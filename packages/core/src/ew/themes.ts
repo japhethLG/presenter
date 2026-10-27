@@ -10,13 +10,21 @@ const THEME_KINDS: Record<number, ThemeKind> = { 12: "presentation", 13: "song",
 const TEXT_STYLE: Record<ThemeKind, number> = { presentation: 3, song: 4, scripture: 5 };
 const COPYRIGHT_STYLE = 8; // estCopyright: the strip along the bottom of song themes
 
-const enum ResourceType {
-  Video = 1,
-  Image = 2,
-  Text = 6,
-  Color = 8,
-  Gradient = 9,
-}
+/**
+ * Margins (fractions of the slide) for text boxes whose theme sets none,
+ * fitted to EasyWorship's renders (tools/e2e/render.mjs). At its default size
+ * it keeps "Only a joy, a few brief years," on one line but wraps "Fill me
+ * with love as I recline.", 0.5% wider in Tahoma bold: that puts the side
+ * margins between 0.0071 and 0.0096 of the slide.
+ */
+export const DEFAULT_MARGINS = {
+  main: { Left: 0.008, Right: 0.008, Top: 0.02, Bottom: 0.02 },
+  caption: { Left: 0.014, Right: 0.014, Top: 0.008, Bottom: 0.008 },
+} as const;
+
+// resource_type values (docs/formats.md). A plain object, not an enum, so Node
+// can load this file by stripping types (tools/e2e/render.mjs does).
+const ResourceType = { Video: 1, Image: 2, Text: 6, Color: 8, Gradient: 9 } as const;
 
 /** `<images>Name.jpg` → `Images/Name.jpg`, the layout of a package's Resources folder. */
 export function mediaPath(original: string): string {
@@ -61,19 +69,21 @@ export function readEwThemes(db: Database): Theme[] {
     return out;
   };
 
-  const textBox = (e: Row): TextBox => {
+  // `role` decides the defaults EasyWorship's renders show for text a theme leaves
+  // unstyled: the main text centred, the credit left-aligned; both outlined and shadowed.
+  const textBox = (e: Row, role: "main" | "caption"): TextBox => {
     const props = properties(num(e.rowid));
     const rtf = str(rows(db, "select rtf from resource_text where resource_id = ?", [num(e.foreground_resource_id)])[0]?.rtf);
-    const margin = (side: string) => Number(props.get(`Text_Margins.${side}`) ?? 0.02);
+    const margin = (side: "Left" | "Right" | "Top" | "Bottom") => Number(props.get(`Text_Margins.${side}`) ?? DEFAULT_MARGINS[role][side]);
     const realSize = /\\sdfsreal ([\d.]+)/.exec(rtf);
     return {
       rect: { x: num(e.x), y: num(e.y), width: num(e.width), height: num(e.height) },
       margins: { left: margin("Left"), right: margin("Right"), top: margin("Top"), bottom: margin("Bottom") },
-      align: /\\ql\b/.test(rtf) ? "left" : /\\qr\b/.test(rtf) ? "right" : "center",
+      align: /\\ql\b/.test(rtf) ? "left" : /\\qr\b/.test(rtf) ? "right" : /\\qc\b/.test(rtf) ? "center" : role === "caption" ? "left" : "center",
       fontSize: realSize ? Number(realSize[1]) : null,
       autoFit: rtf === "" || rtf.includes("\\sdfsauto"),
-      shadow: props.get("Shadow.Enabled") === "1",
-      outline: props.get("Stroke.Enabled") === "1",
+      shadow: props.get("Shadow.Enabled") !== "0",
+      outline: props.get("Stroke.Enabled") !== "0",
     };
   };
 
@@ -96,8 +106,8 @@ export function readEwThemes(db: Database): Theme[] {
       kind,
       title: str(p.title).trim(),
       background,
-      text: text ? textBox(text) : null,
-      caption: caption ? textBox(caption) : null,
+      text: text ? textBox(text, "main") : null,
+      caption: caption ? textBox(caption, "caption") : null,
     });
   }
   return themes;

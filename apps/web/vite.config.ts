@@ -8,7 +8,12 @@ export default defineConfig({
   plugins: [react()],
   build: {
     rollupOptions: {
-      input: { main: resolve(import.meta.dirname, "index.html"), output: resolve(import.meta.dirname, "output.html") },
+      input: {
+        main: resolve(import.meta.dirname, "index.html"),
+        output: resolve(import.meta.dirname, "output.html"),
+        // test-only: tools/e2e/render.mjs compares it with EasyWorship's renders
+        render: resolve(import.meta.dirname, "render.html"),
+      },
     },
   },
 });

@@ -55,6 +55,12 @@ export interface Rect {
   height: number;
 }
 
+/**
+ * EasyWorship's default font size (`\sdfsdef 131.22` in its text RTF), in
+ * pixels of a 1920-wide slide: text starts at this size and shrinks to fit.
+ */
+export const DEFAULT_FONT_SIZE = 131.22;
+
 export interface TextBox {
   rect: Rect;
   /** Fractions of the slide. */

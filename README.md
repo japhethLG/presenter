@@ -86,6 +86,17 @@ and Google Chrome. They are muted, and the Electron windows stay hidden.
   - the output window and where it is placed;
   - Black.
 
+- **`tools/e2e/render.mjs`** is the render check. It compares our slides
+  with EasyWorship's own renders of the same slides: line count, line
+  widths, where the text block starts and how tall it is, and the credit's
+  position. `--explore` also ranks candidate fonts. Its side-by-side images
+  go to `tools/e2e/out/render/`.
+  - It skips without `reference/renders`.
+  - To get renders, show slides in EasyWorship, then run
+    `tools/re/ew_thumbs.py`.
+  - To snapshot the profile itself, run
+    `rsync -a /Users/Shared/Softouch/Easyworship/Default/ reference/profile/Default/`.
+
 Screenshots go to `tools/e2e/out/`.
 
 `packages/core` holds the data model and the EasyWorship importers:
@@ -107,6 +118,7 @@ python3 -I tools/re/ewb_dump.py reference/extract/plugins/Bibles/KJV.ewb 43 3 16
 python3 -I tools/re/ewb_dump.py reference/extract/plugins/Bibles/KJV.ewb --check
 python3 -I tools/re/shaderdata.py reference/extract/plugins/Transitions/hlsl
 python3 -I tools/re/rtti_enum.py reference/extract/app/EasyWorship.arm64 ptSong etText   # Delphi enum values
+python3 -I tools/re/ew_thumbs.py    # EasyWorship's own slide renders → reference/renders (for the render check)
 ```
 
 Use `sqlite3 -readonly` for the profile databases in

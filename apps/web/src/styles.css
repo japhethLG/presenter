@@ -26,17 +26,22 @@ input, select {
 
 /* ---- the stage: always 1920×1080, scaled by SlideView */
 .stage-frame { position: relative; overflow: hidden; background: #000; flex: none; }
-.stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+.stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .layer { position: absolute; inset: 0; }
 .layer.cover { width: 100%; height: 100%; object-fit: cover; }
 .text-box { position: absolute; display: flex; }
 .text-fit {
-  flex: 1; overflow: hidden; color: #fff; font-family: Arial, Helvetica, sans-serif; font-weight: 600;
+  flex: 1; overflow: hidden; color: #fff; font-family: var(--slide-font, Tahoma, Verdana, "DejaVu Sans", sans-serif); font-weight: 700;
   line-height: 1.2; display: flex; flex-direction: column; justify-content: center; overflow-wrap: break-word;
 }
-.text-fit.shadow { text-shadow: 0.05em 0.05em 0.08em rgba(0, 0, 0, 0.85); }
-.text-fit.outline { -webkit-text-stroke: 0.02em #000; paint-order: stroke fill; }
-.caption .text-fit { font-weight: 400; opacity: 0.9; }
+/* EasyWorship splits a line too long for the box into balanced halves rather than filling greedily */
+.text-fit > div { text-wrap: balance; }
+/* The outline is a ring of hard shadows, not -webkit-text-stroke: a stroke this
+   thick leaves spikes at sharp corners (Chrome has no round line joins for it). */
+.text-fit { --outline: 0 0 transparent; --drop: 0 0 transparent; text-shadow: var(--outline), var(--drop); }
+.text-fit.outline { --outline: 0.055em 0.000em 0 #000, 0.051em 0.021em 0 #000, 0.039em 0.039em 0 #000, 0.021em 0.051em 0 #000, 0.000em 0.055em 0 #000, -0.021em 0.051em 0 #000, -0.039em 0.039em 0 #000, -0.051em 0.021em 0 #000, -0.055em 0.000em 0 #000, -0.051em -0.021em 0 #000, -0.039em -0.039em 0 #000, -0.021em -0.051em 0 #000, -0.000em -0.055em 0 #000, 0.021em -0.051em 0 #000, 0.039em -0.039em 0 #000, 0.051em -0.021em 0 #000; }
+.text-fit.shadow { --drop: 0.08em 0.08em 0.06em rgba(0, 0, 0, 0.9); }
+.caption .text-fit { line-height: 1.3; }
 
 /* ---- output window */
 body.output { background: #000; overflow: hidden; }
@@ -136,3 +141,6 @@ button.danger { border-color: var(--live); color: #ffb4b6; }
 .track-text { z-index: 1; }
 .transition-picker { display: flex; align-items: center; gap: 4px; color: var(--muted); }
 .transition-picker input { width: 64px; }
+
+/* ---- the render-check page: transparent, nothing but the stage */
+body.render-check, body.render-check .stage-frame { background: transparent; margin: 0; }

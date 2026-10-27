@@ -1,11 +1,18 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import type { Fill, SlideContent, TextBox, Theme } from "@ewport/core";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { DEFAULT_FONT_SIZE, type Fill, type SlideContent, type TextBox, type Theme } from "@ewport/core";
 import { mediaUrl, type OutputMode } from "./platform.ts";
 
-// Every view renders the same 1920×1080 stage and scales it, so text is fitted
-// once at stage size and wraps identically in thumbnails, preview and output.
+// Every view renders the same stage, 1920×1080 by default, and scales it, so
+// text is fitted once at stage size and wraps identically in thumbnails,
+// preview and output. The size is a context so the render check
+// (tools/e2e/render.mjs) can match the square stage of EasyWorship's renders.
 export const STAGE_W = 1920;
 export const STAGE_H = 1080;
+export interface StageSize {
+  w: number;
+  h: number;
+}
+const StageSizeContext = createContext<StageSize>({ w: STAGE_W, h: STAGE_H });
 
 function useMediaUrl(path: string | undefined) {
   const [url, setUrl] = useState<string>();
@@ -40,25 +47,31 @@ function Background({ fill, still }: { fill: Fill | null | undefined; still?: bo
   }
 }
 
-/** Lines in a box, at the largest font size that fits (or the theme's size when it doesn't auto-fit). */
-function FitText({ box, lines, maxSize, className }: { box: TextBox; lines: string[]; maxSize: number; className: string }) {
+/**
+ * Lines in a box at the theme's font size (EasyWorship's default when it has
+ * none), shrunk until they fit when the box auto-fits, as EasyWorship does: it
+ * never grows text to fill the box. Sizes are pixels of a 1920-wide slide.
+ */
+function FitText({ box, lines, defaultSize, className }: { box: TextBox; lines: string[]; defaultSize: number; className: string }) {
   const inner = useRef<HTMLDivElement>(null);
+  const stage = useContext(StageSizeContext);
+  const maxSize = ((box.fontSize ?? defaultSize) * stage.w) / STAGE_W;
   const [size, setSize] = useState(maxSize);
   const key = lines.join("\n");
 
   useLayoutEffect(() => {
     const el = inner.current;
     if (!el) return;
-    if (!box.autoFit && box.fontSize) return setSize(box.fontSize);
+    if (!box.autoFit) return setSize(maxSize);
     const fits = (s: number) => {
       el.style.fontSize = `${s}px`;
       return el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1;
     };
-    let lo = 12, hi = box.fontSize && !box.autoFit ? box.fontSize : maxSize;
+    let lo = Math.min(maxSize, (12 * stage.w) / STAGE_W), hi = maxSize;
     if (fits(hi)) lo = hi;
     else
-      while (hi - lo > 1) {
-        const mid = Math.floor((lo + hi) / 2);
+      while (hi - lo > 0.5) {
+        const mid = (lo + hi) / 2;
         if (fits(mid)) lo = mid;
         else hi = mid;
       }
@@ -70,7 +83,7 @@ function FitText({ box, lines, maxSize, className }: { box: TextBox; lines: stri
   return (
     <div
       className={`text-box ${className}`}
-      style={{ left: rect.x * STAGE_W, top: rect.y * STAGE_H, width: rect.width * STAGE_W, height: rect.height * STAGE_H }}
+      style={{ left: rect.x * stage.w, top: rect.y * stage.h, width: rect.width * stage.w, height: rect.height * stage.h }}
     >
       <div
         ref={inner}
@@ -78,7 +91,7 @@ function FitText({ box, lines, maxSize, className }: { box: TextBox; lines: stri
         style={{
           fontSize: size,
           textAlign: box.align,
-          padding: `${margins.top * STAGE_H}px ${margins.right * STAGE_W}px ${margins.bottom * STAGE_H}px ${margins.left * STAGE_W}px`,
+          padding: `${margins.top * stage.h}px ${margins.right * stage.w}px ${margins.bottom * stage.h}px ${margins.left * stage.w}px`,
         }}
       >
         {lines.map((l, i) => (
@@ -88,6 +101,9 @@ function FitText({ box, lines, maxSize, className }: { box: TextBox; lines: stri
     </div>
   );
 }
+
+/** The credit and reference line, measured from EasyWorship's renders (tools/e2e/render.mjs). */
+const CAPTION_FONT_SIZE = 48;
 
 export interface SlideViewProps {
   slide: SlideContent | null;
@@ -103,6 +119,12 @@ export interface SlideViewProps {
 /** The theme's text and caption boxes; without a caption box, the caption takes the bottom of the text box. */
 function textLayout(theme: Theme | null, caption: boolean): [TextBox | null, TextBox | null] {
   const text = theme?.text ?? null;
+  if (text && theme?.caption && caption) {
+    // The main text keeps clear of the credit strip it overlaps, as EasyWorship's
+    // renders show (the lyrics centre at 0.46, the middle of 0–0.92, not 0.5).
+    const { rect } = text, top = theme.caption.rect.y;
+    if (rect.y < top && rect.y + rect.height > top) return [{ ...text, rect: { ...rect, height: top - rect.y } }, theme.caption];
+  }
   if (!text || theme?.caption || !caption) return [text, theme?.caption ?? null];
   const { rect } = text;
   return [
@@ -128,21 +150,23 @@ export function SlideText({ slide, theme, mode = "normal" }: Pick<SlideViewProps
   const [textBox, captionBox] = textLayout(theme, Boolean(slide.caption));
   return (
     <>
-      {textBox && slide.lines.length > 0 && <FitText box={textBox} lines={slide.lines} maxSize={120} className="main" />}
-      {captionBox && slide.caption && <FitText box={captionBox} lines={[slide.caption]} maxSize={40} className="caption" />}
+      {textBox && slide.lines.length > 0 && <FitText box={textBox} lines={slide.lines} defaultSize={DEFAULT_FONT_SIZE} className="main" />}
+      {captionBox && slide.caption && <FitText box={captionBox} lines={slide.caption.split("\n")} defaultSize={CAPTION_FONT_SIZE} className="caption" />}
     </>
   );
 }
 
-/** The 1920×1080 stage scaled to `width`. */
-export function Stage({ width, children }: { width: number; children: ReactNode }) {
-  const scale = width / STAGE_W;
+/** The stage (1920×1080 unless `size` says otherwise) scaled to `width`. */
+export function Stage({ width, size = { w: STAGE_W, h: STAGE_H }, children }: { width: number; size?: StageSize; children: ReactNode }) {
+  const scale = width / size.w;
   return (
-    <div className="stage-frame" style={{ width, height: STAGE_H * scale }}>
-      <div className="stage" style={{ transform: `scale(${scale})` }}>
-        {children}
+    <StageSizeContext.Provider value={size}>
+      <div className="stage-frame" style={{ width, height: size.h * scale }}>
+        <div className="stage" style={{ width: size.w, height: size.h, transform: `scale(${scale})` }}>
+          {children}
+        </div>
       </div>
-    </div>
+    </StageSizeContext.Provider>
   );
 }
 

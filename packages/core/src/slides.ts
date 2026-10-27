@@ -1,10 +1,21 @@
 import type { BibleBook, Fill, SlideContent, Song, Theme, ThemeKind, Verse } from "./model.ts";
+import { DEFAULT_MARGINS } from "./ew/themes.ts";
 import { formatRef } from "./scripture.ts";
 
-/** One slide per lyric section; the copyright line shows on the first slide only. */
+/**
+ * One slide per lyric section. Every slide carries the credit as EasyWorship
+ * renders it: "Title - Author", then the copyright on a second line
+ * (tools/e2e/render.mjs compares with its renders). Where the CCLI number goes
+ * is not yet seen in a render; it follows the copyright for now.
+ */
 export function songSlides(song: Song): SlideContent[] {
-  const credit = [song.author, song.copyright, song.ccli && `CCLI #${song.ccli}`].filter(Boolean).join(" · ");
-  return song.sections.map((s, i) => ({ label: s.label, lines: s.lines, caption: i === 0 ? credit : "" }));
+  const credit = [
+    [song.title, song.author].filter(Boolean).join(" - "),
+    [song.copyright, song.ccli && `CCLI #${song.ccli}`].filter(Boolean).join(" · "),
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return song.sections.map((s) => ({ label: s.label, lines: s.lines, caption: credit }));
 }
 
 /** One slide per verse, numbered, with the reference and translation as the caption. */
@@ -23,21 +34,24 @@ export function mediaSlide(path: string): SlideContent {
 
 /** Used until themes are imported: white text on black. */
 export function defaultTheme(kind: ThemeKind): Theme {
-  const box = (y: number, height: number) => ({
+  const box = (y: number, height: number, align: "center" | "left") => {
+    const m = DEFAULT_MARGINS[align === "left" ? "caption" : "main"];
+    return {
     rect: { x: 0, y, width: 1, height },
-    margins: { left: 0.04, right: 0.04, top: 0.05, bottom: 0.05 },
-    align: "center" as const,
+    margins: { left: m.Left, right: m.Right, top: m.Top, bottom: m.Bottom },
+    align,
     fontSize: null,
     autoFit: true,
     shadow: true,
-    outline: false,
-  });
+    outline: true,
+    };
+  };
   return {
     id: `default-${kind}`,
     kind,
     title: "Default",
     background: { kind: "color", color: "#000000" },
-    text: box(0, kind === "song" ? 0.92 : 1),
-    caption: kind === "song" ? box(0.92, 0.08) : null,
+    text: box(0, kind === "song" ? 0.92 : 1, "center"),
+    caption: kind === "song" ? box(0.92, 0.08, "left") : null,
   };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { directionVector, transitionFromEw, lyricsSections, mediaPath, mediaSlide, sectionsToText, textToSections, parsePassage, rtfParagraphs, scriptureSlides, songSlides, tcolor, type BibleBook } from "../src/index.ts";
+import { defaultTheme, directionVector, transitionFromEw, lyricsSections, mediaPath, mediaSlide, sectionsToText, textToSections, parsePassage, rtfParagraphs, scriptureSlides, songSlides, tcolor, type BibleBook } from "../src/index.ts";
 
 describe("rtfParagraphs", () => {
   it("reads EasyWorship lyrics RTF", () => {
@@ -74,11 +74,12 @@ describe("slides", () => {
     id: "s", title: "T", author: "A", copyright: "PD", administrator: "", ccli: "123", tags: "",
     sections: [{ label: "Verse 1", lines: ["a"] }, { label: "Chorus", lines: ["b", "c"] }],
   };
-  it("makes one slide per section, credit on the first", () => {
+  it("makes one slide per section, each with EasyWorship's two-line credit", () => {
     expect(songSlides(song)).toEqual([
-      { label: "Verse 1", lines: ["a"], caption: "A · PD · CCLI #123" },
-      { label: "Chorus", lines: ["b", "c"], caption: "" },
+      { label: "Verse 1", lines: ["a"], caption: "T - A\nPD · CCLI #123" },
+      { label: "Chorus", lines: ["b", "c"], caption: "T - A\nPD · CCLI #123" },
     ]);
+    expect(songSlides({ ...song, author: "", copyright: "", ccli: "" })[0]!.caption).toBe("T");
   });
   it("numbers verses and captions the reference", () => {
     const books: BibleBook[] = [{ number: 43, name: "John", abbrev: "Jn", chapters: [51, 25, 36] }];
@@ -89,6 +90,13 @@ describe("slides", () => {
   it("shows media full screen", () => {
     expect(mediaSlide("Videos/a b.mp4").media).toEqual({ kind: "video", file: "Videos/a b.mp4", loop: true });
     expect(mediaSlide("Images/x.JPG").media).toEqual({ kind: "image", file: "Images/x.JPG" });
+  });
+});
+
+describe("theme defaults", () => {
+  it("outline and shadow the text, and left-align the credit, unless a theme says otherwise", () => {
+    const t = defaultTheme("song");
+    expect([t.text?.outline, t.text?.shadow, t.text?.align, t.caption?.align]).toEqual([true, true, "center", "left"]);
   });
 });
 

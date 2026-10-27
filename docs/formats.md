@@ -316,6 +316,54 @@ A ZIP archive (stored, not compressed) (**observed**):
 - OpenLP's EasyWorship importer is a second public source for both the EW6+
   song databases and the schedule format.
 
+## How EasyWorship draws a song slide
+
+**Observed** in EasyWorship's own renders of the five slides of "A Heart
+Like Thine", 27 October:
+
+- They come from its thumbnail cache (`slide.thumb.6.db`, filled as slides
+  are shown). Each is a 384×384 RGBA PNG holding only the text, with no
+  background.
+- `tools/re/ew_thumbs.py` copies them out, matched to slides through
+  `SongWords.slide_uids`. Thumbnail `rowid` order is not slide order.
+- `tools/e2e/render.mjs` measures them against the port's renders.
+
+What they show, and what the port now does to match:
+
+- **Font.** Bold Tahoma.
+  - Ranked against Verdana, Arial, Helvetica, Geneva and Lucida Grande by
+    where lines wrap and how wide they are, Tahoma matches line widths
+    within 0.01 of the slide. Verdana wraps more lines on every slide.
+  - Lines too long for the box are split into balanced halves ("Come to my
+    soul, / blessed Jesus."), which is CSS `text-wrap: balance`.
+- **Size.** Text starts at the default size `\sdfsdef 131.22` and only
+  shrinks to fit; it never grows to fill the box.
+  - Sizes are pixels of a 1920-wide slide: 131.22 → 26 px at 384.
+  - All five slides render at the same size.
+- **Margins.** The side margins, for a theme that sets none, lie between
+  0.0071 and 0.0096 of the slide. "Only a joy, a few brief years," fits on
+  one line, while "Fill me with love as I recline.", 0.5% wider, wraps. The
+  port uses 0.008.
+- **The text box avoids the credit.** The lyrics centre at 0.46 of the
+  height: the middle of the Song box above the Copyright strip (0–0.92),
+  not of the whole slide.
+- **Outline and shadow.** The text has a black outline and a drop shadow,
+  though the themes set neither. They are on unless a theme sets
+  `Shadow.Enabled` / `Stroke.Enabled` to 0.
+- **The credit** is on every slide, bottom-left and left-aligned, in two
+  lines: "Title - Author", then the copyright. It is about 48 px (of 1920)
+  with loose line spacing.
+
+Still open:
+
+- **Why the renders are square.** The profile's aspect is `Auto`, and only
+  one display was attached. The port keeps 16:9 and renders square only for
+  the comparison.
+- **Where the CCLI number goes.** No demo song has one.
+- **Per-song versus per-slide fitting**, and the shadow's exact offset.
+- **Scripture and other themes.** Renders of a scripture passage, or of a
+  song under a theme with its own text styles, would widen the reference set.
+
 ## Transitions
 
 `plugins/Transitions/{hlsl,metal}` holds one shader per transition. Each file

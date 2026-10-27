@@ -7,7 +7,7 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { chromium } from "playwright-core";
-import { expect, expectEqual, out, outputState, overflowingText, ref, root, run, watchErrors } from "./lib.mjs";
+import { expect, expectEqual, Failure, out, outputState, overflowingText, ref, root, run, watchErrors } from "./lib.mjs";
 
 const PORT = 4317;
 // What reference/profile (a first-run EasyWorship profile) holds: 37 song + 37 scripture themes, 23 images and videos.
@@ -256,6 +256,30 @@ const ok = await run("web e2e", [
     await output.waitForFunction(() => !document.querySelector(".stage .layer, .stage .text-box"), null, { timeout: 5000 });
     await press(page, "b");
     await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
+    await page.getByLabel("Transition", { exact: true }).selectOption("none:");
+  }],
+
+  ["transition sweep: every kind, across a change of background", async () => {
+    // Amazing Grace (the default video theme) → A Heart Like Thine (its own gradient theme):
+    // both tracks change. The old background must stay until the new one has arrived.
+    const kinds = ["blend:", "push:left", "cover:left", "reveal:left", "wipe:left", "iris:out", "iris:in", "drop:"];
+    await page.getByLabel("Transition duration (ms)").fill("800");
+    for (const kind of kinds) {
+      await page.getByLabel("Transition", { exact: true }).selectOption("none:");
+      await page.locator(".schedule li", { hasText: "Amazing Grace" }).dblclick();
+      await output.getByText("Amazing grace how sweet the sound").waitFor();
+      await page.getByLabel("Transition", { exact: true }).selectOption(kind);
+      await page.locator(".schedule li", { hasText: "A Heart Like Thine" }).dblclick();
+      try {
+        await output.locator(".track-background .track-layer.leaving").waitFor({ timeout: 300 });
+      } catch {
+        throw new Failure(`${kind}: the old background vanished at once instead of staying during the transition`);
+      }
+      await output.waitForFunction(() => document.querySelectorAll(".track-background .track-layer, .track-text .track-layer").length === 2, null, { timeout: 3000 });
+      const s = await outputState(output);
+      expect(s.text?.startsWith("Come to my soul"), `${kind}: new text shown`);
+      expectEqual(s.textOnTop, true, `${kind}: text visible after the transition`);
+    }
     await page.getByLabel("Transition", { exact: true }).selectOption("none:");
   }],
 

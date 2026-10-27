@@ -61,10 +61,11 @@ function LayerView<T>({ layer, animateIn, opaque, onGone, children }: { layer: L
 
   useLayoutEffect(() => {
     if (!layer.leaving) return;
-    if (!f.out || layer.transition.kind === "none") return onGone(layer.id);
-    const a = ref.current?.animate(f.out, timing);
+    if (layer.transition.kind === "none") return onGone(layer.id);
+    // Without out-frames (an opaque background under a cover, wipe, iris or drop)
+    // the old layer holds still underneath until the new one has arrived.
+    const a = ref.current?.animate(f.out ?? [{ opacity: 1 }, { opacity: 1 }], timing);
     if (!a) return onGone(layer.id);
-    // a cover/wipe leaves the old layer untouched: drop it when the new one has arrived
     a.onfinish = () => onGone(layer.id);
     return () => a.cancel();
   }, [layer.leaving]); // eslint-disable-line react-hooks/exhaustive-deps

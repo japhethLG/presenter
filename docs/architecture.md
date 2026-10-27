@@ -43,6 +43,16 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   The e2e test caught it.
 - **Two pages.** `index.html` is the operator console and `output.html` is
   the audience screen. The operator opens the output window.
+- **The operator console** (`src/operator/`):
+  - `useOperator.ts` holds all its state and logic;
+  - `App.tsx` lays it out;
+  - `ui.tsx` has the small shared parts (menu, popover, toast, icon button);
+  - `operator.css` starts with the design tokens (colours, sizes, radii) that
+    everything else uses.
+
+  The slides' own styles are in `slides.css`, which the output, stage
+  display and render-check pages load without the operator's styles. Icons
+  are Lucide (ISC licence), bundled.
 - **Storage.** Both pages share one IndexedDB database, `presenter`, with
   these stores:
   - `songs`, `themes` and `bibles` (the raw `.ewb` bytes, opened with sql.js

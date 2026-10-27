@@ -57,6 +57,9 @@ body.stage-body { background: #000; color: #fff; margin: 0; overflow: hidden; }
 .stage-display header { display: flex; align-items: center; gap: 2vw; padding: 1vh 2vw; background: #111; font-size: 3vh; }
 .stage-item { flex: 1; color: #bbb; }
 .stage-clock { font-size: 5vh; font-variant-numeric: tabular-nums; }
+.stage-timer { font-size: 5vh; font-variant-numeric: tabular-nums; padding: 0 1.2vw; border-radius: 0.6vh; background: #1f2a1f; color: #7ee2a8; }
+.stage-timer.soon { background: #3a2c12; color: #ffc65c; }
+.stage-timer.over { background: #b3261e; color: #fff; }
 .stage-mode { background: #b3261e; padding: 0.2vh 1vw; border-radius: 4px; font-size: 2.4vh; }
 .stage-message { background: #b3261e; padding: 1vh 2vw; font-size: 5vh; font-weight: 700; text-align: center; }
 .stage-current { display: flex; flex-direction: column; justify-content: center; text-align: center; font-size: 6.5vh; font-weight: 700; line-height: 1.25; padding: 2vh 3vw; }

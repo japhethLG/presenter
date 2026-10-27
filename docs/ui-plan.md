@@ -154,6 +154,13 @@ Progress:
   - The editors take the library's place, which gets more of the height
     while one is open.
   - Leaving an editor with unsaved changes asks first. ⌘S (Ctrl+S) saves.
+- **Phase 4:** done.
+  - Every text colour passes WCAG AA (4.5:1). White text sits on darker
+    fills (`--accent-fill`, `--live-fill`).
+  - The stage display has a countdown, started from the Alerts popover.
+  - The phone remote matches the new look and shows the live slide's words.
+    It shuts a device out for five minutes after five wrong PINs.
+  - Not done: a light theme.
 
 Each phase lands with `npm run check` passing, and with before and after
 screenshots taken from `tools/e2e/out`.

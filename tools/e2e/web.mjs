@@ -652,6 +652,12 @@ const ok = await run("web e2e", [
     await panel.getByLabel("Stage message").fill("Five minutes left");
     await panel.getByLabel("Stage message").press("Enter");
     await stage.locator(".stage-message", { hasText: "Five minutes left" }).waitFor();
+    await panel.getByLabel("Countdown minutes").fill("5");
+    await panel.getByLabel("Countdown minutes").press("Enter");
+    const countdown = stage.getByLabel("Countdown");
+    await countdown.waitFor();
+    expect(/^(5:00|4:5\d)$/.test(await countdown.innerText()), `a five-minute countdown: ${await countdown.innerText()}`);
+    expectEqual(await output.getByLabel("Countdown").count(), 0, "the countdown is not on the audience output");
     expectEqual(await output.getByText("Five minutes left").count(), 0, "the stage message is not on the audience output");
     await page.evaluate(() => document.activeElement?.blur());
     await page.locator("body").press("ArrowRight");
@@ -663,6 +669,8 @@ const ok = await run("web e2e", [
     await page.locator("body").press("c");
     await panel.getByRole("button", { name: "Hide" }).last().click();
     await panel.getByRole("button", { name: "Clear" }).click();
+    await panel.getByRole("button", { name: "Stop" }).click();
+    await countdown.waitFor({ state: "detached" });
     await output.locator(".alert").waitFor({ state: "detached" });
     await stage.locator(".stage-message").waitFor({ state: "detached" });
     await page.getByRole("button", { name: "Alerts" }).click();

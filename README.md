@@ -35,10 +35,11 @@ If npm's install-script policy skipped Electron's binary download,
 `npm run desktop` fails with Electron missing. Fetch the binary with
 `node node_modules/electron/install.js`.
 
-Import EasyWorship data from the toolbar:
+Import EasyWorship data from the main menu (☰, top left), or from the
+buttons an empty library shows:
 
-- **Import…** takes an `.ewpck` package (its songs, themes and media) or
-  `.ewb` files (Bibles).
+- **Import EasyWorship files…** takes an `.ewpck` package (its songs, themes
+  and media) or `.ewb` files (Bibles).
 - **Import profile folder…** takes a whole EasyWorship profile. On a Mac it is
   `/Users/Shared/Softouch/Easyworship/Default`.
 
@@ -53,14 +54,26 @@ Keyboard in the operator window:
 | ← ↑ PageUp           | previous slide                 |
 | Enter                | take the preview live          |
 | B / C / L            | Black / Clear (text) / Logo    |
+| ?                    | the list of shortcuts          |
+| ⌘S / Ctrl+S          | save, in the song or theme editor |
+
+The shortcuts work everywhere, the editors included, except while typing in
+a field.
+
+The window: the schedule on the left, Preview and Live in the middle and on
+the right, the library underneath. Drag the dividers to resize them. Black,
+Clear, Logo and the transition sit under the Live monitor. The song and theme
+editors open in the library's place, so Live stays in view.
 
 Alerts and the stage display:
 
 - **Alerts** in the toolbar shows a message band or a nursery number on the
   output. They stay on screen through Black.
-- **Alerts** also sends a message to the stage display only.
-- **Open stage** opens the stage display for the band and the speaker: the
-  live slide, the next one, a clock, and the audience screen's state. In the
+- **Alerts** also sends a message to the stage display only, and starts a
+  countdown there.
+- **Stage** (top bar) opens the stage display for the band and the speaker:
+  the live slide, the next one, a clock, the countdown, and the audience
+  screen's state. In the
   desktop app it goes to a third display when there is one.
 
 Phone remote (desktop app):
@@ -71,10 +84,11 @@ Phone remote (desktop app):
   and the schedule to tap.
 - It is off until turned on, the PIN changes every time, and **Turn off**
   stops the server.
+- After five wrong PINs in a row, a device is shut out for five minutes.
 - The port is 7700; `PRESENTER_REMOTE_PORT` changes it.
 
 Themes: in the Themes tab, use **New song theme** or **New scripture
-theme**, or **Edit** / **Copy** on a theme. Set its background, where the
+theme**, or a theme's menu (⋯): **Edit** or **Duplicate**. Set its background, where the
 text goes and how it looks, and the credit strip; the preview updates as you
 go. The built-in Default themes can be copied but not changed.
 
@@ -125,6 +139,11 @@ and Google Chrome. They are muted, and the Electron windows stay hidden.
     must fit their text boxes.
 
   It also fails on any page error or failed request.
+- **`tools/e2e/layout.mjs`** checks the operator window at 1280×720,
+  1366×768, 1600×1000 and 1920×1080:
+  - no control in a bar is clipped, pushed off screen or overlapping another;
+  - Preview and Live always show their selected slide's thumbnail whole;
+  - the editors, the menu and the popovers fit.
 - **`tools/e2e/desktop.mjs`** runs the Electron app the same way:
   - `app://` serving;
   - import;

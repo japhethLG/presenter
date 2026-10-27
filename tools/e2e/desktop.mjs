@@ -104,6 +104,11 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
       await browser.close();
     }
 
+    // five wrong PINs in a row shut the device out, the right PIN included
+    for (let i = 0; i < 5; i++) await fetch(`${local}/events?pin=0000`);
+    const locked = await fetch(`${local}/events?pin=${pin}`);
+    expectEqual(locked.status, 429, "locked out after five wrong PINs");
+
     await panel.getByRole("button", { name: "Turn off" }).click();
     await panel.getByRole("button", { name: "Turn on" }).waitFor();
     const off = await fetch(`${local}/`).then(() => "answered", () => "refused");

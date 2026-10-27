@@ -223,7 +223,7 @@ const stripId = ({ id: _, ...item }: ScheduleItem) => item;
 function TopBar({ op, onImport, onImportFolder, onOpenSchedule }: { op: Operator; onImport(): void; onImportFolder(): void; onOpenSchedule(): void }) {
   const alertsButton = useRef<HTMLButtonElement>(null);
   const remoteButton = useRef<HTMLButtonElement>(null);
-  const alertsOn = Boolean(op.alerts.message || op.alerts.nursery || op.stageMessage);
+  const alertsOn = Boolean(op.alerts.message || op.alerts.nursery || op.stageMessage || op.timerEndsAt);
   return (
     <header className="topbar" data-testid="topbar">
       <Menu
@@ -277,7 +277,7 @@ function TopBar({ op, onImport, onImportFolder, onOpenSchedule }: { op: Operator
 const StatusDot = ({ on }: { on: boolean }) => <span className={`status-dot ${on ? "on" : ""}`} />;
 
 function AlertsForm({ op }: { op: Operator }) {
-  const { alerts, setAlerts, drafts, setDrafts, stageMessage, setStageMessage } = op;
+  const { alerts, setAlerts, drafts, setDrafts, stageMessage, setStageMessage, timerEndsAt, setTimerEndsAt } = op;
   return (
     <div className="popover-body">
       <section>
@@ -303,6 +303,18 @@ function AlertsForm({ op }: { op: Operator }) {
           <button type="submit">Send</button>
           <button type="button" disabled={!stageMessage} onClick={() => setStageMessage("")}>Clear</button>
         </form>
+      </section>
+      <section>
+        <h3>Countdown on the stage display</h3>
+        <form className="field-row" onSubmit={(e) => (e.preventDefault(), Number(drafts.timer) > 0 && setTimerEndsAt(Date.now() + Number(drafts.timer) * 60_000))}>
+          <label className="suffix-input grow">
+            <input aria-label="Countdown minutes" type="number" min={1} step={1} placeholder="5" value={drafts.timer} onChange={(e) => setDrafts({ ...drafts, timer: e.target.value })} />
+            <span>min</span>
+          </label>
+          <button type="submit">Start</button>
+          <button type="button" disabled={!timerEndsAt} onClick={() => setTimerEndsAt(undefined)}>Stop</button>
+        </form>
+        {timerEndsAt && <p className="muted">Ends at {new Date(timerEndsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>}
       </section>
     </div>
   );

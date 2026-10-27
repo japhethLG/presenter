@@ -14,6 +14,14 @@ function slideText(s: LiveState["slide"] | undefined): string[] {
   return s.lines;
 }
 
+/** Minutes and seconds left; past zero it counts up, marked as over. Redrawn by the clock's tick. */
+function Countdown({ endsAt }: { endsAt: number }) {
+  const left = Math.ceil((endsAt - Date.now()) / 1000);
+  const s = Math.abs(left);
+  const text = `${left < 0 ? "+" : ""}${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  return <time className={`stage-timer ${left < 0 ? "over" : left <= 60 ? "soon" : ""}`} aria-label="Countdown">{text}</time>;
+}
+
 function Stage() {
   const [state, setState] = useState<LiveState | null>(null);
   const [now, setNow] = useState(() => new Date());
@@ -21,7 +29,7 @@ function Stage() {
     const bus = outputBus();
     bus.onmessage = (e: MessageEvent<BusMessage>) => e.data.type === "live" && setState(e.data.state);
     bus.postMessage({ type: "hello" } satisfies BusMessage);
-    const tick = setInterval(() => setNow(new Date()), 1000);
+    const tick = setInterval(() => setNow(new Date()), 250);
     return () => {
       bus.close();
       clearInterval(tick);
@@ -34,6 +42,7 @@ function Stage() {
       <header>
         <span className="stage-item">{state?.itemTitle ?? "Nothing live"}</span>
         {mode !== "normal" && <span className={`stage-mode ${mode}`}>{mode.toUpperCase()} on screen</span>}
+        {state?.timerEndsAt && <Countdown endsAt={state.timerEndsAt} />}
         <time className="stage-clock">{now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}</time>
       </header>
       {state?.stageMessage ? <div className="stage-message">{state.stageMessage}</div> : <div />}

@@ -21,6 +21,8 @@ export interface LiveState {
   next?: SlideContent | null;
   itemTitle?: string;
   stageMessage?: string;
+  /** A countdown on the stage display: when it reaches zero, in ms since 1970. */
+  timerEndsAt?: number;
 }
 
 /** Operator → output: the whole live state, small and serializable. Output → operator: "hello" on load. */
@@ -49,6 +51,8 @@ export interface RemoteState {
   itemTitle?: string;
   liveItem?: string;
   slideLabel?: string;
+  /** The live slide's words. */
+  text?: string[];
   index: number;
   slides: string[];
   mode: OutputMode;

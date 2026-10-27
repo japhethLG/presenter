@@ -40,8 +40,9 @@ export function useOperator() {
   // alerts on the output, and a message for the stage display
   const [alerts, setAlerts] = useState<{ message?: string; nursery?: string }>({});
   const [alertsOpen, setAlertsOpen] = useState(false);
-  const [drafts, setDrafts] = useState({ message: "", nursery: "", stage: "" });
+  const [drafts, setDrafts] = useState({ message: "", nursery: "", stage: "", timer: "" });
   const [stageMessage, setStageMessage] = useState("");
+  const [timerEndsAt, setTimerEndsAt] = useState<number | undefined>();
   // the phone remote (desktop app only)
   const [remote, setRemote] = useState<RemoteStatus>({ on: false });
   const [remoteOpen, setRemoteOpen] = useState(false);
@@ -360,6 +361,7 @@ export function useOperator() {
     itemTitle: live?.item.title,
     next: nextSlide(),
     stageMessage,
+    timerEndsAt,
   };
   const liveRef = useRef(liveState);
   liveRef.current = liveState;
@@ -383,6 +385,7 @@ export function useOperator() {
       itemTitle: live?.item.title,
       liveItem: live?.item.id,
       slideLabel: liveState.slide?.label,
+      text: liveState.slide?.custom ? liveState.slide.custom.texts.flatMap((t) => t.lines) : (liveState.slide?.lines ?? []),
       index: live?.index ?? -1,
       slides: liveSlides.map((x, i) => x.label || `Slide ${i + 1}`),
       mode,
@@ -452,7 +455,7 @@ export function useOperator() {
   return {
     songs, themes, presentations, media, bibles, schedule, settings, toast, setToast,
     preview, setPreview, live, setLive, mode, toggle, editing, setEditing, editingTheme, setEditingTheme,
-    alerts, setAlerts, alertsOpen, setAlertsOpen, drafts, setDrafts, stageMessage, setStageMessage,
+    alerts, setAlerts, alertsOpen, setAlertsOpen, drafts, setDrafts, stageMessage, setStageMessage, timerEndsAt, setTimerEndsAt,
     remote, remoteOpen, setRemoteOpen, switchRemote, helpOpen, setHelpOpen, openWindows, openWindow,
     importFiles, importProfile, saveSong, deleteSong, saveTheme, deleteTheme,
     slidesOf, themeOf, previewSong, previewSlides, liveSlides, liveState,

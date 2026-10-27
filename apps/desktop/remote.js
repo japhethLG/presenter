@@ -1,20 +1,37 @@
 // The phone remote: a small HTTP server on the local network, on only while
 // the operator has it switched on, guarded by a 4-digit PIN. Phones load the
 // remote page, follow the live state as server-sent events, and send
-// commands back, which the operator window carries out.
+// commands back, which the operator window carries out. After five wrong PINs
+// a device is shut out for five minutes, so the PIN can't be guessed.
 import { createServer } from "node:http";
 import { networkInterfaces } from "node:os";
 import { readFileSync } from "node:fs";
 
 const page = readFileSync(new URL("./remote.html", import.meta.url));
+const MAX_TRIES = 5;
+const LOCK_MS = 5 * 60_000;
 
 export function createRemote({ onCommand }) {
   let server = null;
   let pin = "";
   let state = {};
   const listeners = new Set();
+  /** Wrong PINs by address: how many in a row, and until when it is shut out. */
+  const failures = new Map();
 
-  const allowed = (url) => url.searchParams.get("pin") === pin;
+  /** "ok", "wrong" or "locked". */
+  function check(req, url) {
+    const who = req.socket.remoteAddress;
+    const f = failures.get(who) ?? { count: 0, until: 0 };
+    if (f.until > Date.now()) return "locked";
+    if (url.searchParams.get("pin") === pin) {
+      failures.delete(who);
+      return "ok";
+    }
+    if (++f.count >= MAX_TRIES) Object.assign(f, { count: 0, until: Date.now() + LOCK_MS });
+    failures.set(who, f);
+    return "wrong";
+  }
 
   function handle(req, res) {
     const url = new URL(req.url, "http://remote");
@@ -22,9 +39,10 @@ export function createRemote({ onCommand }) {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
       return res.end(page);
     }
-    if (!allowed(url)) {
-      res.writeHead(403, { "content-type": "text/plain" });
-      return res.end("wrong PIN");
+    const access = check(req, url);
+    if (access !== "ok") {
+      res.writeHead(access === "locked" ? 429 : 403, { "content-type": "text/plain" });
+      return res.end(access === "locked" ? "too many wrong PINs; try again in a few minutes" : "wrong PIN");
     }
     if (req.method === "GET" && url.pathname === "/events") {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
@@ -65,6 +83,7 @@ export function createRemote({ onCommand }) {
     async start(port, host = "0.0.0.0") {
       if (server) return this.status();
       pin = String(Math.floor(1000 + Math.random() * 9000));
+      failures.clear();
       server = createServer(handle);
       await new Promise((resolve, reject) => {
         server.once("error", reject);

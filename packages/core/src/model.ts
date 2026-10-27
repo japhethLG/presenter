@@ -19,6 +19,8 @@ export interface Song {
   ccli: string;
   tags: string;
   sections: SongSection[];
+  /** Changed in this app: a later import of the same song must not overwrite it. */
+  edited?: boolean;
 }
 
 export interface BibleBook {

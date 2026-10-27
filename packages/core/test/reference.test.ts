@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import initSqlJs, { type Database } from "sql.js";
 import { beforeAll, describe, expect, it } from "vitest";
-import { formatRef, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, readEwSongs, readEwThemes, songSlides } from "../src/index.ts";
+import { formatRef, sectionsToText, textToSections, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, readEwSongs, readEwThemes, songSlides } from "../src/index.ts";
 
 const extract = fileURLToPath(new URL("../../../reference/extract/", import.meta.url));
 let open: (path: string) => Database;
@@ -26,6 +26,9 @@ describe.skipIf(!existsSync(extract))("EasyWorship reference data", () => {
     expect(songs.filter((s) => s.sections.length === 0)).toEqual([]);
     const unlabelled = songs.filter((s) => s.sections.some((x) => !x.label)).map((s) => s.title);
     expect(unlabelled).toEqual([]);
+    // the editor's text round-trips every song exactly
+    const changed = songs.filter((s) => JSON.stringify(textToSections(sectionsToText(s.sections))) !== JSON.stringify(s.sections));
+    expect(changed.map((s) => s.title)).toEqual([]);
     // the one chorus that spans two slides
     const glory = songs.find((s) => s.title === "A New Name In Glory")!;
     expect(glory.sections.slice(0, 2).map((s) => s.label)).toEqual(["Chorus 1", "Chorus 1"]);

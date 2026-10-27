@@ -73,8 +73,14 @@ and as an Electron desktop app. Started 27 October 2026.
    - Black, Clear and Logo;
    - arrow keys and space.
 
-   `npm run check` tests it end to end in Chrome and Electron. Not yet
-   built: editors, drag and
+   `npm run check` tests it end to end in Chrome and Electron.
+
+   Since then, also done:
+   - importing a whole EasyWorship profile folder;
+   - the song editor: new, edit and delete, with lyrics as labelled text.
+     Edits survive a re-import.
+
+   Not yet built: the theme editor, drag and
    drop, transitions, and a schedule file.
 2. **Renderer and output.**
    - Renders a slide from its elements, with positions as fractions of the

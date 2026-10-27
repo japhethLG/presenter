@@ -18,6 +18,8 @@ export interface LibraryProps {
   onSetDefaultTheme(theme: Theme): void;
   onApplyTheme(theme: Theme): void;
   onSetLogo(path: string): void;
+  /** Opens the song editor; null for a new song. */
+  onEditSong(song: Song | null): void;
 }
 
 const songItem = (s: Song): NewItem => ({ type: "song", songId: s.id, title: s.title });
@@ -44,7 +46,7 @@ export function Library(props: LibraryProps) {
   );
 }
 
-function Songs({ songs, onPreview, onAdd }: LibraryProps) {
+function Songs({ songs, onPreview, onAdd, onEditSong }: LibraryProps) {
   const [query, setQuery] = useState("");
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -56,10 +58,13 @@ function Songs({ songs, onPreview, onAdd }: LibraryProps) {
   }, [songs, query]);
   return (
     <div className="library-body">
-      <input className="search" placeholder="Search titles and lyrics" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <div className="row">
+        <input className="search" placeholder="Search titles and lyrics" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <button onClick={() => onEditSong(null)}>New song</button>
+      </div>
       <table className="list">
         <thead>
-          <tr><th>Title</th><th>Author</th><th>Copyright</th></tr>
+          <tr><th>Title</th><th>Author</th><th>Copyright</th><th /></tr>
         </thead>
         <tbody>
           {shown.map((s) => (
@@ -67,6 +72,9 @@ function Songs({ songs, onPreview, onAdd }: LibraryProps) {
               <td>{s.title}</td>
               <td>{s.author}</td>
               <td>{s.copyright}</td>
+              <td className="row-actions">
+                <button onClick={(e) => (e.stopPropagation(), onEditSong(s))}>Edit</button>
+              </td>
             </tr>
           ))}
         </tbody>

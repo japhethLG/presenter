@@ -103,3 +103,27 @@ body.output { background: #000; overflow: hidden; }
 .theme-grid li { display: flex; flex-direction: column; gap: 3px; width: 160px; font-size: 11px; }
 .theme-grid li.selected .stage-frame { outline: 2px solid var(--accent); }
 .theme-grid .row button { padding: 1px 5px; font-size: 11px; }
+
+/* ---- dialogs */
+.modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; z-index: 10; }
+.modal { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; width: min(1100px, 94vw); max-height: 92vh; display: flex; flex-direction: column; }
+.modal > header, .modal > footer { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
+.modal > header { border-bottom: 1px solid var(--line); }
+.modal > footer { border-top: 1px solid var(--line); }
+.modal h2 { font-size: 14px; margin: 0; }
+.modal .spacer { flex: 1; }
+button.primary { background: var(--accent); border-color: var(--accent); }
+button.danger { border-color: var(--live); color: #ffb4b6; }
+.song-editor-body { display: grid; grid-template-columns: 1fr 232px; gap: 10px; padding: 10px 12px; min-height: 0; overflow: hidden; }
+.song-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; align-content: start; min-height: 0; }
+.song-fields label { display: flex; flex-direction: column; gap: 2px; color: var(--muted); font-size: 11px; }
+.song-fields .lyrics { grid-column: 1 / -1; }
+.song-fields textarea {
+  height: 46vh; resize: vertical; background: #17191c; color: var(--text); border: 1px solid var(--line);
+  border-radius: 4px; padding: 8px; font: 14px/1.45 ui-monospace, Menlo, monospace;
+}
+.editor-thumbs { flex-direction: column; flex-wrap: nowrap; max-height: 70vh; padding: 0; }
+.list .row-actions { width: 1%; }
+.list .row-actions button { padding: 0 6px; font-size: 11px; visibility: hidden; }
+.list tr:hover .row-actions button { visibility: visible; }
+.schedule li.missing .title { color: var(--muted); text-decoration: line-through; }

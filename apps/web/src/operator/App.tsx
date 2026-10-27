@@ -4,8 +4,9 @@ import {
   type EwBible, type EwImport, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
 } from "@ewport/core";
 import { outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode } from "../platform.ts";
-import { getAll, loadSchedule, loadSettings, putAll, saveSchedule as storeSchedule, saveSettings as storeSettings, type Settings } from "../store.ts";
+import { getAll, loadSchedule, loadSettings, putAll, remove, saveSchedule as storeSchedule, saveSettings as storeSettings, type Settings } from "../store.ts";
 import { Library } from "./Library.tsx";
+import { newSong, SongEditor } from "./SongEditor.tsx";
 import { SlidePanel } from "./SlidePanel.tsx";
 
 const MIME: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm", mp3: "audio/mpeg" };
@@ -28,6 +29,7 @@ export function App() {
   const [preview, setPreview] = useState<Shown | null>(null);
   const [live, setLive] = useState<Shown | null>(null);
   const [mode, setMode] = useState<OutputMode>("normal");
+  const [editing, setEditing] = useState<{ song: Song; isNew: boolean } | null>(null);
 
   // ---- loading and importing
 
@@ -61,10 +63,33 @@ export function App() {
   }
 
   async function store(name: string, imported: EwImport) {
-    await putAll("songs", imported.songs);
+    // Songs edited here win over a later import of the same song.
+    const edited = new Set((await getAll("songs")).filter((s) => s.edited).map((s) => s.id));
+    const fresh = imported.songs.filter((s) => !edited.has(s.id));
+    const kept = imported.songs.length - fresh.length;
+    await putAll("songs", fresh);
     await putAll("themes", imported.themes);
     await putAll("media", imported.media.map((m) => ({ path: m.path, blob: new Blob([m.bytes as BlobPart], { type: mimeOf(m.path) }) })));
-    setStatus(`${name}: ${imported.songs.length} songs, ${imported.themes.length} themes, ${imported.media.length} media files`);
+    setStatus(`${name}: ${imported.songs.length} songs${kept ? ` (${kept} edited here kept)` : ""}, ${imported.themes.length} themes, ${imported.media.length} media files`);
+  }
+
+  // ---- songs
+
+  async function saveSong(song: Song) {
+    await putAll("songs", [song]);
+    setSongs((list) => [...list.filter((s) => s.id !== song.id), song].sort((a, b) => a.title.localeCompare(b.title)));
+    // schedule items show the song's title
+    if (schedule.items.some((x) => x.type === "song" && x.songId === song.id && x.title !== song.title))
+      saveSchedule({ ...schedule, items: schedule.items.map((x) => (x.type === "song" && x.songId === song.id ? { ...x, title: song.title } : x)) });
+    setEditing(null);
+    setStatus(`Saved "${song.title}"`);
+  }
+
+  async function deleteSong(song: Song) {
+    await remove("songs", song.id);
+    setSongs((list) => list.filter((s) => s.id !== song.id));
+    setEditing(null);
+    setStatus(`Deleted "${song.title}"`);
   }
 
   /** An EasyWorship profile folder, e.g. /Users/Shared/Softouch/Easyworship/Default on a Mac. */
@@ -112,6 +137,8 @@ export function App() {
     [themes, settings],
   );
 
+  const songOf = (item: ScheduleItem | undefined) => (item?.type === "song" ? songs.find((s) => s.id === item.songId) : undefined);
+  const previewSong = songOf(preview?.item);
   const previewSlides = useMemo(() => slidesOf(preview?.item), [preview, slidesOf]);
   const liveSlides = useMemo(() => slidesOf(live?.item), [live, slidesOf]);
 
@@ -165,7 +192,8 @@ export function App() {
   const toggle = (m: OutputMode) => setMode((current) => (current === m ? "normal" : m));
 
   const liveState: LiveState = {
-    slide: liveSlides[live?.index ?? -1] ?? null,
+    // clamped: the live song may have lost slides in the editor
+    slide: liveSlides[Math.min(live?.index ?? -1, liveSlides.length - 1)] ?? null,
     theme: themeOf(live?.item),
     mode,
     logo: settings.logo,
@@ -186,7 +214,8 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.metaKey || e.ctrlKey) return;
+      const t = e.target;
+      if (editing || t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable) || e.metaKey || e.ctrlKey) return;
       const key = e.key.toLowerCase();
       if (["arrowright", "arrowdown", "pagedown", " "].includes(key)) step(1);
       else if (["arrowleft", "arrowup", "pageup"].includes(key)) step(-1);
@@ -231,7 +260,8 @@ export function App() {
           {schedule.items.map((item) => (
             <li
               key={item.id}
-              className={[preview?.item.id === item.id && "selected", live?.item.id === item.id && "live"].filter(Boolean).join(" ")}
+              className={[preview?.item.id === item.id && "selected", live?.item.id === item.id && "live", slidesOf(item).length === 0 && "missing"].filter(Boolean).join(" ")}
+              title={slidesOf(item).length === 0 ? "Missing: its song, Bible or file is no longer in the library" : undefined}
               onClick={() => setPreview({ item, index: 0 })}
               onDoubleClick={() => goLive(item, 0)}
             >
@@ -256,7 +286,12 @@ export function App() {
         index={preview?.index ?? 0}
         onSelect={(i) => preview && setPreview({ ...preview, index: i })}
         onActivate={(i) => preview && goLive(preview.item, i)}
-        actions={<button disabled={!preview} onClick={() => preview && goLive(preview.item, preview.index)}>Go live ⏎</button>}
+        actions={
+          <>
+            {previewSong && <button onClick={() => setEditing({ song: previewSong, isNew: false })}>Edit song</button>}
+            <button disabled={!preview} onClick={() => preview && goLive(preview.item, preview.index)}>Go live ⏎</button>
+          </>
+        }
       />
 
       <SlidePanel
@@ -293,7 +328,19 @@ export function App() {
           if (live?.item.id === item.id) setLive({ ...live, item });
         }}
         onSetLogo={(path) => saveSettings({ ...settings, logo: path })}
+        onEditSong={(song) => setEditing(song ? { song, isNew: false } : { song: newSong(), isNew: true })}
       />
+
+      {editing && (
+        <SongEditor
+          song={editing.song}
+          isNew={editing.isNew}
+          theme={themes.find((t) => t.id === settings.songThemeId) ?? defaultTheme("song")}
+          onSave={(s) => void saveSong(s)}
+          onDelete={(s) => void deleteSong(s)}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
   );
 }

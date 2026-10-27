@@ -44,6 +44,10 @@ Keyboard in the operator window:
 | Enter                | take the preview live          |
 | B / C / L            | Black / Clear (text) / Logo    |
 
+Songs: use **New song** in the Songs tab, **Edit** on a row, or **Edit song** in
+Preview. In the lyrics, a label line (Verse 1, Chorus…) starts a section and a
+blank line starts the next slide.
+
 ## Checks
 
 Run `npm run check` before every commit. It runs the typecheck, the unit

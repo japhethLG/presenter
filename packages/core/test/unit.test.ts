@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lyricsSections, mediaPath, mediaSlide, parsePassage, rtfParagraphs, scriptureSlides, songSlides, tcolor, type BibleBook } from "../src/index.ts";
+import { lyricsSections, mediaPath, mediaSlide, sectionsToText, textToSections, parsePassage, rtfParagraphs, scriptureSlides, songSlides, tcolor, type BibleBook } from "../src/index.ts";
 
 describe("rtfParagraphs", () => {
   it("reads EasyWorship lyrics RTF", () => {
@@ -89,5 +89,23 @@ describe("slides", () => {
   it("shows media full screen", () => {
     expect(mediaSlide("Videos/a b.mp4").media).toEqual({ kind: "video", file: "Videos/a b.mp4", loop: true });
     expect(mediaSlide("Images/x.JPG").media).toEqual({ kind: "image", file: "Images/x.JPG" });
+  });
+});
+
+describe("song text", () => {
+  it("writes a label only when it changes", () => {
+    const sections = [
+      { label: "Verse 1", lines: ["a", "b"] },
+      { label: "Chorus", lines: ["c"] },
+      { label: "Chorus", lines: ["d"] },
+    ];
+    expect(sectionsToText(sections)).toBe("Verse 1\na\nb\n\nChorus\nc\n\nd");
+    expect(textToSections(sectionsToText(sections))).toEqual(sections);
+  });
+  it("tolerates Windows line endings and extra blank lines", () => {
+    expect(textToSections("Verse 1\r\na\r\n\r\n\r\nChorus\r\nb\r\n")).toEqual([
+      { label: "Verse 1", lines: ["a"] },
+      { label: "Chorus", lines: ["b"] },
+    ]);
   });
 });

@@ -63,6 +63,10 @@ export async function putAll<S extends StoreName>(store: S, values: Stores[S][])
   });
 }
 
+export async function remove(store: StoreName, key: string): Promise<void> {
+  await done((await db()).transaction(store, "readwrite").objectStore(store).delete(key));
+}
+
 // The schedule and settings are small and change with every click. They go to
 // localStorage, whose writes are synchronous: Chrome aborts IndexedDB writes
 // still in flight when the window closes or reloads, losing the last edit

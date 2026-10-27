@@ -73,7 +73,7 @@ const ok = await run("web e2e", [
   ["imports the demo package and three Bibles", async () => {
     context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
     page = await open(context);
-    await page.setInputFiles('input[type="file"]', [ref.pkg, ...ref.bibles]);
+    await page.setInputFiles('input[type="file"]:not([webkitdirectory])', [ref.pkg, ...ref.bibles]);
     await page.getByText("RVA.ewb:").waitFor({ timeout: 90_000 });
     await songRows(page).first().waitFor();
     expectEqual(await songRows(page).count(), 223, "songs listed");
@@ -89,7 +89,7 @@ const ok = await run("web e2e", [
   }],
 
   ["rejects files it can't import", async () => {
-    await page.setInputFiles('input[type="file"]', { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hi") });
+    await page.setInputFiles('input[type="file"]:not([webkitdirectory])', { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hi") });
     await page.getByText("notes.txt: not an EasyWorship package").waitFor();
   }],
 
@@ -231,6 +231,65 @@ const ok = await run("web e2e", [
     watchErrors(late, errors);
     await late.getByText("Amazing grace how sweet the sound").waitFor();
     output = late;
+  }],
+
+  ["writes a new song in the editor; typing there leaves the output alone", async () => {
+    // what the shortcuts would change (a background video may finish starting meanwhile)
+    const shown = async () => {
+      const { text, caption, layers } = await outputState(output);
+      return { text, caption, layers };
+    };
+    const before = await shown();
+    await tab(page, "Songs");
+    await page.getByRole("button", { name: "New song" }).click();
+    const editor = page.getByRole("form", { name: "Song editor" });
+    await editor.getByLabel("Title").fill("E2E Test Song");
+    await editor.getByLabel("Author").fill("Test Author");
+    const lyrics = editor.locator("textarea");
+    // b, c, l, space and Enter are live-output shortcuts everywhere else
+    await lyrics.pressSequentially("Verse 1\nbe clear, let it be\nline two\n\nChorus\nsing it loud\n\nsecond chorus slide");
+    expectEqual(await shown(), before, "output after typing in the lyrics box");
+    expectEqual(await page.locator(".toolbar .mode.active").count(), 0, "no Black/Clear/Logo toggled");
+    expectEqual(await editor.locator(".thumb-label").allInnerTexts(), ["Verse 1", "Chorus", "Chorus"], "editor preview slides");
+    await page.screenshot({ path: `${out}/song-editor.png` });
+    await editor.getByRole("button", { name: "Save" }).click();
+    await editor.waitFor({ state: "detached" });
+
+    await page.getByPlaceholder("Search titles and lyrics").fill("sing it loud");
+    await songRows(page).filter({ hasText: "E2E Test Song" }).dblclick();
+    await page.getByRole("button", { name: "Go live ⏎" }).click();
+    await output.getByText("be clear, let it be").waitFor();
+    expect((await outputState(output)).caption.includes("Test Author"), "credit from the editor");
+  }],
+
+  ["edits an imported song; the edit survives a reload and a re-import", async () => {
+    const search = page.getByPlaceholder("Search titles and lyrics");
+    await search.fill("A Mighty Fortress");
+    await songRows(page).first().hover();
+    await songRows(page).first().getByRole("button", { name: "Edit" }).click();
+    const editor = page.getByRole("form", { name: "Song editor" });
+    await editor.getByLabel("Title").fill("A Mighty Fortress (edited)");
+    await editor.getByRole("button", { name: "Save" }).click();
+    await page.reload();
+    await page.locator(".toolbar").waitFor();
+    await page.getByPlaceholder("Search titles and lyrics").fill("Mighty Fortress");
+    await page.getByText("A Mighty Fortress (edited)").waitFor();
+    await page.setInputFiles('input[type="file"]:not([webkitdirectory])', [ref.pkg]);
+    await page.getByText("demo.v5.ewpck: 223 songs (1 edited here kept)").waitFor({ timeout: 60_000 });
+    await page.getByPlaceholder("Search titles and lyrics").fill("Mighty Fortress");
+    expectEqual(await songRows(page).locator("td:first-child").allInnerTexts(), ["A Mighty Fortress (edited)"], "the edit survived the re-import");
+  }],
+
+  ["deleting a scheduled, live song marks its item missing", async () => {
+    // the live window was reloaded above: reopen the output and take the new song live again
+    await page.locator(".schedule li", { hasText: "E2E Test Song" }).dblclick();
+    await output.getByText("be clear, let it be").waitFor();
+    await page.locator(".schedule li", { hasText: "E2E Test Song" }).click();
+    page.once("dialog", (d) => d.accept());
+    await page.getByRole("button", { name: "Edit song" }).click();
+    await page.getByRole("button", { name: "Delete song" }).click();
+    await page.locator(".schedule li.missing", { hasText: "E2E Test Song" }).waitFor();
+    await output.waitForFunction(() => !document.querySelector(".text-box"));
   }],
 
   ["scripture: other Bibles, one-chapter books, bad references", async () => {

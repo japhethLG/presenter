@@ -29,6 +29,8 @@ Caddy; the API stays the same.
 
 ## 0. Old versions tolerate new content
 
+**Done** (28 October, `feature/newer-content`, desktop 0.2.3).
+
 **Problem.** A desktop app on version 0.2.2 receives every record through sync.
 If a newer version adds a schedule item type (a link, an embed), 0.2.2 crashes:
 `slidesOf` in `useOperator.ts` has no `default` branch and returns `undefined`,
@@ -46,6 +48,8 @@ Ship this release first, and give people time to update before any new type is
 written.
 
 ## 1. Offline: the page opens without internet
+
+**Done** (28 October, `feature/offline`).
 
 **What happens today** (checked in the code: there is no service worker and no
 web app manifest):

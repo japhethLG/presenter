@@ -6,6 +6,7 @@ import {
 import { copyTheme, defaultTheme, isKnownItem, newTheme, TRANSITIONS, type ScheduleItem, type TransitionKind } from "@ewport/core";
 import { desktop, type OutputMode } from "../platform.ts";
 import { SyncButton } from "./Account.tsx";
+import { applyUpdate, useUpdateReady } from "../offline.ts";
 import { Settings } from "./Settings.tsx";
 import { Library, MEDIA_ACCEPT } from "./Library.tsx";
 import { SongEditor } from "./SongEditor.tsx";
@@ -247,6 +248,21 @@ export function App() {
   );
 }
 
+/** Shown once a newer version of the web app has been fetched; it loads when pressed, never by itself. */
+function UpdateButton({ live }: { live: boolean }) {
+  if (!useUpdateReady()) return null;
+  return (
+    <button
+      type="button"
+      className="bar-btn update-btn"
+      title="A new version of Presenter is ready. Reload to use it."
+      onClick={() => (!live || confirm("Reloading takes what is live off the output for a moment. Reload now?")) && applyUpdate()}
+    >
+      <Download {...ICON} aria-hidden /> Update ready
+    </button>
+  );
+}
+
 /** A library item shown in Preview carries the placeholder id "library"; the schedule gives it a real one. */
 const stripId = ({ id: _, ...item }: ScheduleItem) => item;
 
@@ -290,6 +306,7 @@ function TopBar({ op, onImport, onImportFolder, onOpenSchedule, onSchedules }: {
           <Smartphone {...ICON} aria-hidden /> Remote <StatusDot on={op.remote.on} />
         </button>
       )}
+      <UpdateButton live={Boolean(op.live)} />
       <span className="topbar-sep" />
       <SyncButton onAccountSettings={() => op.setSettingsOpen("account")} />
       <button type="button" ref={alertsButton} className={`bar-btn ${alertsOn ? "attention" : ""}`} aria-label="Alerts" aria-expanded={op.alertsOpen} onClick={() => op.setAlertsOpen((o) => !o)}>

@@ -31,6 +31,16 @@ a copy in the browser. To make an account for `npm run dev`, run
 `DATA_DIR=apps/server/data node apps/server/server.js add-user <name>`. It
 prints a password, which its user can change in **Settings → Account**.
 
+Without internet, the web version keeps working: it keeps an offline copy of
+itself and of the library. Once opened, it opens again without internet, and
+so do the output and stage windows.
+- In Chrome or Edge, install it (the install button in the address bar). It
+  then opens in its own window, like an app.
+- On a Mac with Safari, use **File → Add to Dock**. Safari clears a site's data
+  after seven days without a visit, but not an app added to the Dock.
+- A new version is fetched in the background. **Update ready** in the top bar
+  loads it when you choose; it never reloads by itself during a service.
+
 The desktop app keeps its library to itself. **Sync** in its top bar signs it
 in to an account on a server, to share the library with the web version and
 other computers.

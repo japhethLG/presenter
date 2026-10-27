@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  DEFAULT_TRANSITION, defaultTheme, mediaSlide, packSchedule, unpackSchedule, TRANSITIONS, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
+  DEFAULT_TRANSITION, copyTheme, defaultTheme, mediaSlide, newTheme, packSchedule, unpackSchedule, TRANSITIONS, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
   type EwBible, type EwImport, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme, type TransitionKind,
 } from "@ewport/core";
 import { outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode } from "../platform.ts";
 import { getAll, loadSchedule, loadSettings, putAll, remove, saveSchedule as storeSchedule, saveSettings as storeSettings, type Settings } from "../store.ts";
 import { Library } from "./Library.tsx";
 import { newSong, SongEditor } from "./SongEditor.tsx";
+import { ThemeEditor } from "./ThemeEditor.tsx";
 import { accepts, dragged, startDrag } from "./drag.ts";
 import { SlidePanel } from "./SlidePanel.tsx";
 
@@ -31,6 +32,7 @@ export function App() {
   const [live, setLive] = useState<Shown | null>(null);
   const [mode, setMode] = useState<OutputMode>("normal");
   const [editing, setEditing] = useState<{ song: Song; isNew: boolean } | null>(null);
+  const [editingTheme, setEditingTheme] = useState<{ theme: Theme; isNew: boolean } | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
 
   // ---- loading and importing
@@ -65,12 +67,13 @@ export function App() {
   }
 
   async function store(name: string, imported: EwImport) {
-    // Songs edited here win over a later import of the same song.
+    // Songs and themes edited here win over a later import of the same one.
     const edited = new Set((await getAll("songs")).filter((s) => s.edited).map((s) => s.id));
     const fresh = imported.songs.filter((s) => !edited.has(s.id));
     const kept = imported.songs.length - fresh.length;
     await putAll("songs", fresh);
-    await putAll("themes", imported.themes);
+    const editedThemes = new Set((await getAll("themes")).filter((t) => t.edited).map((t) => t.id));
+    await putAll("themes", imported.themes.filter((t) => !editedThemes.has(t.id)));
     await putAll("media", imported.media.map((m) => ({ path: m.path, blob: new Blob([m.bytes as BlobPart], { type: mimeOf(m.path) }) })));
     setStatus(`${name}: ${imported.songs.length} songs${kept ? ` (${kept} edited here kept)` : ""}, ${imported.themes.length} themes, ${imported.media.length} media files`);
   }
@@ -85,6 +88,25 @@ export function App() {
       saveSchedule({ ...schedule, items: schedule.items.map((x) => (x.type === "song" && x.songId === song.id ? { ...x, title: song.title } : x)) });
     setEditing(null);
     setStatus(`Saved "${song.title}"`);
+  }
+
+  // ---- themes
+
+  async function saveTheme(theme: Theme) {
+    await putAll("themes", [theme]);
+    setThemes((list) => (list.some((t) => t.id === theme.id) ? list.map((t) => (t.id === theme.id ? theme : t)) : [...list, theme]));
+    setEditingTheme(null);
+    setStatus(`Saved theme "${theme.title}"`);
+  }
+
+  async function deleteTheme(theme: Theme) {
+    await remove("themes", theme.id);
+    setThemes((list) => list.filter((t) => t.id !== theme.id));
+    // whatever used it falls back to the default theme of its kind
+    if (settings.songThemeId === theme.id || settings.scriptureThemeId === theme.id)
+      saveSettings({ ...settings, songThemeId: settings.songThemeId === theme.id ? undefined : settings.songThemeId, scriptureThemeId: settings.scriptureThemeId === theme.id ? undefined : settings.scriptureThemeId });
+    setEditingTheme(null);
+    setStatus(`Deleted theme "${theme.title}"`);
   }
 
   async function deleteSong(song: Song) {
@@ -284,7 +306,7 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target;
-      if (editing || t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable) || e.metaKey || e.ctrlKey) return;
+      if (editing || editingTheme || t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable) || e.metaKey || e.ctrlKey) return;
       const key = e.key.toLowerCase();
       if (["arrowright", "arrowdown", "pagedown", " "].includes(key)) step(1);
       else if (["arrowleft", "arrowup", "pageup"].includes(key)) step(-1);
@@ -309,9 +331,16 @@ export function App() {
       <header className="toolbar">
         <h1>Presenter</h1>
         <button onClick={() => fileInput.current?.click()}>Import…</button>
-        <input ref={fileInput} aria-label="Import files" type="file" multiple accept=".ewpck,.ewb" hidden onChange={(e) => e.target.files && void importFiles(e.target.files)} />
+        <input ref={fileInput} aria-label="Import files" type="file" multiple accept=".ewpck,.ewb" hidden onChange={(e) => {
+          // reset, so choosing the same file again (a re-import) still triggers this
+          const files = e.target.files;
+          if (files?.length) void importFiles(files).finally(() => (e.target.value = ""));
+        }} />
         <button onClick={() => folderInput.current?.click()} title="An EasyWorship profile folder, e.g. /Users/Shared/Softouch/Easyworship/Default">Import profile folder…</button>
-        <input ref={folderInput} aria-label="Import profile folder" type="file" hidden {...{ webkitdirectory: "" }} onChange={(e) => e.target.files && void importProfile(e.target.files)} />
+        <input ref={folderInput} aria-label="Import profile folder" type="file" hidden {...{ webkitdirectory: "" }} onChange={(e) => {
+          const files = e.target.files;
+          if (files?.length) void importProfile(files).finally(() => (e.target.value = ""));
+        }} />
         <span className="status">{status}</span>
         <span className="spacer" />
         <label className="transition-picker">
@@ -454,7 +483,20 @@ export function App() {
         }}
         onSetLogo={(path) => saveSettings({ ...settings, logo: path })}
         onEditSong={(song) => setEditing(song ? { song, isNew: false } : { song: newSong(), isNew: true })}
+        onEditTheme={(t) => setEditingTheme(typeof t === "string" ? { theme: newTheme(t), isNew: true } : { theme: t, isNew: false })}
+        onCopyTheme={(t) => setEditingTheme({ theme: copyTheme(t), isNew: true })}
       />
+
+      {editingTheme && (
+        <ThemeEditor
+          theme={editingTheme.theme}
+          isNew={editingTheme.isNew}
+          media={media}
+          onSave={(t) => void saveTheme(t)}
+          onDelete={(t) => void deleteTheme(t)}
+          onClose={() => setEditingTheme(null)}
+        />
+      )}
 
       {editing && (
         <SongEditor

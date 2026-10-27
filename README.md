@@ -44,6 +44,11 @@ Keyboard in the operator window:
 | Enter                | take the preview live          |
 | B / C / L            | Black / Clear (text) / Logo    |
 
+Themes: in the Themes tab, use **New song theme** or **New scripture
+theme**, or **Edit** / **Copy** on a theme. Set its background, where the
+text goes and how it looks, and the credit strip; the preview updates as you
+go. The built-in Default themes can be copied but not changed.
+
 Drag schedule items to reorder them, drag songs or media from the library
 into the schedule, or drop a theme on a schedule item to use it there.
 

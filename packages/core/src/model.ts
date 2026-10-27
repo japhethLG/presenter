@@ -70,6 +70,10 @@ export interface TextBox {
   autoFit: boolean;
   shadow: boolean;
   outline: boolean;
+  /** CSS colour; white when absent. */
+  color?: string;
+  /** A font family; the app's default (bold Tahoma, as EasyWorship) when absent. */
+  font?: string;
 }
 
 export type ThemeKind = "song" | "scripture" | "presentation";
@@ -82,6 +86,8 @@ export interface Theme {
   text: TextBox | null;
   /** The small line under the text: a song's copyright, a passage's reference. */
   caption: TextBox | null;
+  /** Made or changed in this app: a later import of the same theme must not overwrite it. */
+  edited?: boolean;
 }
 
 /** What one slide says; the theme decides how it looks. */

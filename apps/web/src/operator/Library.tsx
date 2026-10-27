@@ -21,6 +21,9 @@ export interface LibraryProps {
   onSetLogo(path: string): void;
   /** Opens the song editor; null for a new song. */
   onEditSong(song: Song | null): void;
+  /** Opens the theme editor on a theme, or on a new one of a kind. */
+  onEditTheme(theme: Theme | "song" | "scripture"): void;
+  onCopyTheme(theme: Theme): void;
 }
 
 const songItem = (s: Song): NewItem => ({ type: "song", songId: s.id, title: s.title });
@@ -141,8 +144,8 @@ function Media({ media, onPreview, onAdd, onSetLogo }: LibraryProps) {
   );
 }
 
-function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme }: LibraryProps) {
-  const sample = { label: "", lines: ["Amazing grace, how sweet the sound", "That saved a wretch like me"], caption: "John Newton · Public Domain" };
+function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme, onEditTheme, onCopyTheme }: LibraryProps) {
+  const sample = { label: "", lines: ["Amazing grace, how sweet the sound", "That saved a wretch like me"], caption: "Amazing Grace - John Newton\nPublic Domain" };
   const kinds = ["song", "scripture"] as const;
   return (
     <div className="library-body theme-grid">
@@ -151,7 +154,10 @@ function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme }: LibraryPr
         const current = kind === "song" ? settings.songThemeId : settings.scriptureThemeId;
         return (
           <div key={kind}>
-            <h3>{kind === "song" ? "Song themes" : "Scripture themes"}</h3>
+            <h3>
+              {kind === "song" ? "Song themes" : "Scripture themes"}
+              <button onClick={() => onEditTheme(kind)}>New {kind} theme</button>
+            </h3>
             <ul>
               {list.map((t) => (
                 <li key={t.id} draggable title="Drag onto a schedule item to use this theme for it" onDragStart={(e) => startDrag(e, { kind: "theme", id: t.id })} className={t.id === (current ?? `default-${kind}`) ? "selected" : undefined}>
@@ -160,6 +166,11 @@ function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme }: LibraryPr
                   <div className="row">
                     <button onClick={() => onSetDefaultTheme(t)}>Default</button>
                     <button onClick={() => onApplyTheme(t)}>Apply to item</button>
+                  </div>
+                  <div className="row">
+                    {/* the built-in defaults can be copied, not changed */}
+                    {!t.id.startsWith("default-") && <button onClick={() => onEditTheme(t)}>Edit</button>}
+                    <button onClick={() => onCopyTheme(t)}>Copy</button>
                   </div>
                 </li>
               ))}

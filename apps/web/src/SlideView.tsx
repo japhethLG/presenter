@@ -91,6 +91,8 @@ function FitText({ box, lines, defaultSize, className }: { box: TextBox; lines: 
         style={{
           fontSize: size,
           textAlign: box.align,
+          color: box.color,
+          fontFamily: box.font,
           padding: `${margins.top * stage.h}px ${margins.right * stage.w}px ${margins.bottom * stage.h}px ${margins.left * stage.w}px`,
         }}
       >

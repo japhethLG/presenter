@@ -3,6 +3,7 @@ export * from "./scheduleFile.ts";
 export * from "./scripture.ts";
 export * from "./slides.ts";
 export * from "./songText.ts";
+export * from "./themeEdit.ts";
 export * from "./transitions.ts";
 export { readEwb, decodeRef, type EwBible } from "./ew/bible.ts";
 export { readEwFiles, readEwPackage, type EwImport, type MediaFile } from "./ew/package.ts";

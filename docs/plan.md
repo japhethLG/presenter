@@ -90,7 +90,12 @@ and as an Electron desktop app. Started 27 October 2026.
    - drag and drop: reorder the schedule, drag songs or media into it, and
      drop a theme on an item.
 
-   Not yet built: the theme editor, Cube, Hex Tile and Page
+   - the theme editor: background (colour, gradient, picture, video),
+     text position with presets, alignment, font, colour, size, outline,
+     shadow and the credit strip. New, Edit, Copy and Delete. Edited themes
+     survive a re-import.
+
+   Not yet built: Cube, Hex Tile and Page
    Flip, per-slide transitions, and EasyWorship schedule (`.ewsx`) import.
 2. **Renderer and output.**
    - Renders a slide from its elements, with positions as fractions of the

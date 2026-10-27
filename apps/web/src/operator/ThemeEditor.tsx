@@ -1,0 +1,213 @@
+import { useState } from "react";
+import { clampRect, defaultTheme, presetOf, TEXT_PRESETS, type Fill, type SlideContent, type TextBox, type Theme } from "@ewport/core";
+import { SlideView } from "../SlideView.tsx";
+
+interface Props {
+  theme: Theme;
+  isNew: boolean;
+  /** Library media paths (Images/…, Videos/…) for picture and video backgrounds. */
+  media: string[];
+  onSave(theme: Theme): void;
+  onDelete(theme: Theme): void;
+  onClose(): void;
+}
+
+const FONTS = ["", "Arial", "Verdana", "Georgia", "Times New Roman", "Helvetica", "Trebuchet MS", "Gill Sans", "Impact"];
+
+const SAMPLES: Record<string, SlideContent> = {
+  song: { label: "", lines: ["Amazing grace, how sweet the sound", "That saved a wretch like me", "I once was lost, but now am found", "Was blind, but now I see"], caption: "Amazing Grace - John Newton\nPublic Domain" },
+  scripture: { label: "", lines: ["16 For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life."], caption: "John 3:16 (KJV)" },
+};
+
+type BackgroundKind = "none" | Fill["kind"];
+
+/** Hex colour for <input type=color> from any CSS colour we store. */
+const hex = (c: string | undefined, fallback: string) => (c && /^#[0-9a-f]{6}$/i.test(c) ? c : fallback);
+
+/** A percentage field over a 0–1 fraction. */
+function Percent({ label, value, onChange }: { label: string; value: number; onChange(v: number): void }) {
+  return (
+    <label className="field small">
+      <span>{label}</span>
+      <input type="number" min={0} max={100} step={1} value={Math.round(value * 1000) / 10} onChange={(e) => onChange(Number(e.target.value) / 100)} />
+    </label>
+  );
+}
+
+function TextControls({ box, onChange, withPosition }: { box: TextBox; onChange(b: TextBox): void; withPosition: boolean }) {
+  const set = (patch: Partial<TextBox>) => onChange({ ...box, ...patch });
+  const setRect = (patch: Partial<TextBox["rect"]>) => set({ rect: clampRect({ ...box.rect, ...patch }) });
+  const preset = presetOf(box.rect) ?? "custom";
+  return (
+    <>
+      {withPosition && (
+        <>
+          <label className="field">
+            <span>Position</span>
+            <select aria-label="Text position" value={preset} onChange={(e) => e.target.value !== "custom" && set({ rect: { ...TEXT_PRESETS[e.target.value]!.rect } })}>
+              {Object.entries(TEXT_PRESETS).map(([k, p]) => (
+                <option key={k} value={k}>{p.title}</option>
+              ))}
+              <option value="custom">Custom</option>
+            </select>
+          </label>
+          <div className="row">
+            <Percent label="Left %" value={box.rect.x} onChange={(x) => setRect({ x })} />
+            <Percent label="Top %" value={box.rect.y} onChange={(y) => setRect({ y })} />
+            <Percent label="Width %" value={box.rect.width} onChange={(width) => setRect({ width })} />
+            <Percent label="Height %" value={box.rect.height} onChange={(height) => setRect({ height })} />
+          </div>
+        </>
+      )}
+      <div className="row">
+        <label className="field">
+          <span>Align</span>
+          <select aria-label={withPosition ? "Text align" : "Credit align"} value={box.align} onChange={(e) => set({ align: e.target.value as TextBox["align"] })}>
+            <option value="left">Left</option>
+            <option value="center">Centre</option>
+            <option value="right">Right</option>
+          </select>
+        </label>
+        <label className="field">
+          <span>Font</span>
+          <select aria-label={withPosition ? "Text font" : "Credit font"} value={box.font ?? ""} onChange={(e) => set({ font: e.target.value || undefined })}>
+            {FONTS.map((f) => (
+              <option key={f} value={f}>{f || "Default (Tahoma)"}</option>
+            ))}
+          </select>
+        </label>
+        <label className="field small">
+          <span>Colour</span>
+          <input aria-label={withPosition ? "Text colour" : "Credit colour"} type="color" value={hex(box.color, "#ffffff")} onChange={(e) => set({ color: e.target.value })} />
+        </label>
+      </div>
+      <div className="row">
+        <label className="field small">
+          <span>Size</span>
+          <input
+            aria-label={withPosition ? "Text size" : "Credit size"}
+            type="number"
+            min={8}
+            step={2}
+            placeholder="default"
+            value={box.fontSize ?? ""}
+            onChange={(e) => set({ fontSize: e.target.value ? Number(e.target.value) : null })}
+          />
+        </label>
+        <label className="check"><input type="checkbox" checked={box.autoFit} onChange={(e) => set({ autoFit: e.target.checked })} /> Shrink to fit</label>
+        <label className="check"><input type="checkbox" checked={box.outline} onChange={(e) => set({ outline: e.target.checked })} /> Outline</label>
+        <label className="check"><input type="checkbox" checked={box.shadow} onChange={(e) => set({ shadow: e.target.checked })} /> Shadow</label>
+      </div>
+    </>
+  );
+}
+
+/** Edits a song or scripture theme: background, the text box and the credit strip, with a live preview. */
+export function ThemeEditor({ theme, isNew, media, onSave, onDelete, onClose }: Props) {
+  const [draft, setDraft] = useState<Theme>(theme);
+  const update = (patch: Partial<Theme>) => setDraft((t) => ({ ...t, ...patch, edited: true }));
+  const bg = draft.background;
+  const bgKind: BackgroundKind = bg?.kind ?? "none";
+  const files = (folder: "Images" | "Videos") => media.filter((m) => m.startsWith(`${folder}/`));
+
+  const setBackgroundKind = (kind: BackgroundKind) => {
+    const first = (folder: "Images" | "Videos") => files(folder)[0] ?? "";
+    const next: Record<BackgroundKind, Fill | null> = {
+      none: null,
+      color: { kind: "color", color: bg?.kind === "color" ? bg.color : "#1b2a4a" },
+      gradient: bg?.kind === "gradient" ? bg : { kind: "gradient", angle: 135, stops: [{ color: "#1b2a4a", at: 0 }, { color: "#000000", at: 1 }] },
+      image: { kind: "image", file: bg?.kind === "image" ? bg.file : first("Images") },
+      video: { kind: "video", file: bg?.kind === "video" ? bg.file : first("Videos"), loop: true },
+    };
+    update({ background: next[kind] });
+  };
+
+  const fallback = defaultTheme(draft.kind);
+  return (
+    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <form
+        className="modal theme-editor"
+        aria-label="Theme editor"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (draft.title.trim()) onSave({ ...draft, title: draft.title.trim(), edited: true });
+        }}
+        onKeyDown={(e) => e.key === "Escape" && onClose()}
+      >
+        <header>
+          <h2>{isNew ? `New ${draft.kind} theme` : `Edit theme · ${theme.title}`}</h2>
+        </header>
+        <div className="theme-editor-body">
+          <div className="theme-preview">
+            <SlideView slide={SAMPLES[draft.kind] ?? SAMPLES.song!} theme={draft} width={560} />
+          </div>
+          <div className="theme-controls">
+            <label className="field">
+              <span>Name</span>
+              <input aria-label="Theme name" value={draft.title} autoFocus onChange={(e) => update({ title: e.target.value })} />
+            </label>
+
+            <fieldset>
+              <legend>Background</legend>
+              <div className="row">
+                <select aria-label="Background" value={bgKind} onChange={(e) => setBackgroundKind(e.target.value as BackgroundKind)}>
+                  <option value="none">None (transparent)</option>
+                  <option value="color">Colour</option>
+                  <option value="gradient">Gradient</option>
+                  <option value="image" disabled={!files("Images").length}>Picture</option>
+                  <option value="video" disabled={!files("Videos").length}>Video</option>
+                </select>
+                {bg?.kind === "color" && (
+                  <input aria-label="Background colour" type="color" value={hex(bg.color, "#000000")} onChange={(e) => update({ background: { kind: "color", color: e.target.value } })} />
+                )}
+                {bg?.kind === "gradient" && (
+                  <>
+                    <input aria-label="Gradient from" type="color" value={hex(bg.stops[0]?.color, "#000000")} onChange={(e) => update({ background: { ...bg, stops: [{ color: e.target.value, at: 0 }, { color: bg.stops.at(-1)?.color ?? "#000000", at: 1 }] } })} />
+                    <input aria-label="Gradient to" type="color" value={hex(bg.stops.at(-1)?.color, "#000000")} onChange={(e) => update({ background: { ...bg, stops: [{ color: bg.stops[0]?.color ?? "#000000", at: 0 }, { color: e.target.value, at: 1 }] } })} />
+                    <label className="field small">
+                      <span>Angle</span>
+                      <input aria-label="Gradient angle" type="number" step={15} value={bg.angle} onChange={(e) => update({ background: { ...bg, angle: Number(e.target.value) } })} />
+                    </label>
+                  </>
+                )}
+                {(bg?.kind === "image" || bg?.kind === "video") && (
+                  <select aria-label="Background file" value={bg.file} onChange={(e) => update({ background: { ...bg, file: e.target.value } })}>
+                    {files(bg.kind === "image" ? "Images" : "Videos").map((f) => (
+                      <option key={f} value={f}>{f.split("/").pop()}</option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>{draft.kind === "scripture" ? "Verse text" : "Lyrics"}</legend>
+              <TextControls box={draft.text ?? fallback.text!} withPosition onChange={(text) => update({ text })} />
+            </fieldset>
+
+            {draft.kind === "song" && (
+              <fieldset>
+                <legend>
+                  <label className="check">
+                    <input type="checkbox" aria-label="Show credit" checked={Boolean(draft.caption)} onChange={(e) => update({ caption: e.target.checked ? fallback.caption : null })} /> Credit (title, author, copyright)
+                  </label>
+                </legend>
+                {draft.caption && <TextControls box={draft.caption} withPosition={false} onChange={(caption) => update({ caption })} />}
+              </fieldset>
+            )}
+          </div>
+        </div>
+        <footer>
+          {!isNew && (
+            <button type="button" className="danger" onClick={() => confirm(`Delete the theme "${theme.title}"?`) && onDelete(theme)}>
+              Delete theme
+            </button>
+          )}
+          <span className="spacer" />
+          <button type="button" onClick={onClose}>Cancel</button>
+          <button type="submit" className="primary" disabled={!draft.title.trim()}>Save</button>
+        </footer>
+      </form>
+    </div>
+  );
+}

@@ -438,6 +438,61 @@ const ok = await run("web e2e", [
     expectEqual(await scheduleTitles(page), before, "a foreign drop changes nothing");
   }],
 
+  ["builds a theme in the editor and shows it live", async () => {
+    await tab(page, "Themes");
+    await page.getByRole("button", { name: "New song theme" }).click();
+    const editor = page.getByRole("form", { name: "Theme editor" });
+    await editor.getByLabel("Theme name").fill("E2E Theme");
+    await editor.getByLabel("Background", { exact: true }).selectOption("color");
+    await editor.getByLabel("Background colour").fill("#224466");
+    await editor.getByLabel("Text position").selectOption("lower");
+    await editor.getByLabel("Text align").selectOption("left");
+    await editor.getByLabel("Text colour").fill("#ffff00");
+    await page.screenshot({ path: `${out}/theme-editor.png` });
+    await editor.getByRole("button", { name: "Save" }).click();
+    await page.getByText('Saved theme "E2E Theme"').waitFor();
+    await page.locator(".theme-grid li", { hasText: "E2E Theme" }).getByRole("button", { name: "Default" }).click();
+
+    // Alleluia Alleluia (dragged in above) has no theme of its own: it uses the default
+    await page.locator(".schedule li", { hasText: "Alleluia Alleluia" }).dblclick();
+    await output.getByText("Alleluia", { exact: false }).first().waitFor();
+    const look = await output.evaluate(() => {
+      const text = document.querySelector(".track-layer:not(.leaving) .text-box.main");
+      const fit = text.querySelector(".text-fit");
+      const stage = document.querySelector(".stage").getBoundingClientRect();
+      const box = text.getBoundingClientRect();
+      return {
+        color: getComputedStyle(fit).color,
+        align: getComputedStyle(fit).textAlign,
+        background: getComputedStyle(document.querySelector(".track-background .layer")).backgroundColor,
+        top: +((box.top - stage.top) / stage.height).toFixed(2),
+      };
+    });
+    expectEqual(look, { color: "rgb(255, 255, 0)", align: "left", background: "rgb(34, 68, 102)", top: 0.62 }, "the theme on the output");
+    expectEqual((await outputState(output)).textOnTop, true, "text visible");
+    await output.screenshot({ path: `${out}/output-own-theme.png` });
+  }],
+
+  ["edits an imported theme (kept on re-import); deleting a theme falls back to the default", async () => {
+    await page.locator(".theme-grid li", { hasText: "Deep Ocean" }).first().getByRole("button", { name: "Edit" }).click();
+    const editor = page.getByRole("form", { name: "Theme editor" });
+    await editor.getByLabel("Theme name").fill("Deep Ocean (edited)");
+    await editor.getByRole("button", { name: "Save" }).click();
+    await page.getByText('Saved theme "Deep Ocean (edited)"').waitFor();
+    await page.setInputFiles('input[aria-label="Import files"]', [ref.pkg]);
+    await page.getByText(/^demo.v5.ewpck: 223 songs/).waitFor({ timeout: 60_000 });
+    await tab(page, "Songs");
+    await tab(page, "Themes");
+    expect(await page.locator(".theme-grid li", { hasText: "Deep Ocean (edited)" }).count() === 1, "the edited theme survived the re-import");
+
+    page.once("dialog", (d) => d.accept());
+    await page.locator(".theme-grid li", { hasText: "E2E Theme" }).getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("button", { name: "Delete theme" }).click();
+    await page.getByText('Deleted theme "E2E Theme"').waitFor();
+    // the live song had it as the default: it falls back to the built-in black theme
+    await output.waitForFunction(() => getComputedStyle(document.querySelector(".track-background .layer")).backgroundColor === "rgb(0, 0, 0)");
+  }],
+
   ["scripture: other Bibles, one-chapter books, bad references", async () => {
     await tab(page, "Scripture");
     const input = page.getByPlaceholder("Reference, e.g. Jn 3:16-18");

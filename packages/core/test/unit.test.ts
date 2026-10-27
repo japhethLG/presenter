@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultTheme, directionVector, packSchedule, unpackSchedule, transitionFromEw, lyricsSections, mediaPath, mediaSlide, sectionsToText, textToSections, parsePassage, rtfParagraphs, scriptureSlides, songSlides, tcolor, type BibleBook } from "../src/index.ts";
+import { clampRect, copyTheme, newTheme, presetOf, TEXT_PRESETS, defaultTheme, directionVector, packSchedule, unpackSchedule, transitionFromEw, lyricsSections, mediaPath, mediaSlide, sectionsToText, textToSections, parsePassage, rtfParagraphs, scriptureSlides, songSlides, tcolor, type BibleBook } from "../src/index.ts";
 
 describe("rtfParagraphs", () => {
   it("reads EasyWorship lyrics RTF", () => {
@@ -156,5 +156,21 @@ describe("schedule files", () => {
     expect(() => unpackSchedule(JSON.stringify({ format: "presenter-schedule", version: 2 }))).toThrow("newer than this app");
     const broken = { ...packSchedule(schedule, [song], [theme]), schedule: { title: "x", items: [{ id: "a", title: "b", type: "song" }] } };
     expect(() => unpackSchedule(JSON.stringify(broken))).toThrow("item 1 is damaged");
+  });
+});
+
+describe("theme editing", () => {
+  it("makes new themes and copies with their own ids, marked as edited", () => {
+    const a = newTheme("song", "Mine");
+    const b = copyTheme(a);
+    expect(a.id).not.toBe(b.id);
+    expect([a.title, b.title, a.edited, b.edited]).toEqual(["Mine", "Mine (copy)", true, true]);
+    b.text!.rect.x = 0.5;
+    expect(a.text!.rect.x).toBe(0); // a deep copy
+  });
+  it("recognises presets and keeps boxes on the slide", () => {
+    expect(presetOf(TEXT_PRESETS.lower!.rect)).toBe("lower");
+    expect(presetOf({ x: 0.1, y: 0.1, width: 0.2, height: 0.2 })).toBeUndefined();
+    expect(clampRect({ x: -0.2, y: 0.9, width: 2, height: 0.5 })).toEqual({ x: 0, y: 0.9, width: 1, height: 0.09999999999999998 });
   });
 });

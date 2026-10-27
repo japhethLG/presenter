@@ -16,7 +16,7 @@
 // Files (media, Bibles) are stored once, named by their SHA-256, and an
 // account can read only the files it has uploaded.
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import { createReadStream, createWriteStream, existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -77,14 +77,18 @@ export function setPassword({ db }, name, password) {
   db.prepare("DELETE FROM tokens WHERE user_id = ?").run(user.id);
 }
 
-/** Removes an account, its library, and the files no other account has. Returns false if there is none. */
+/**
+ * Removes an account, its library, and every file no account has (its own,
+ * and any left by an upload that finished after its account was removed).
+ * Returns false if there is no such account.
+ */
 export function removeUser({ db, dir }, name) {
   const user = db.prepare("SELECT id FROM users WHERE name = ?").get(name);
   if (!user) return false;
-  const hashes = db.prepare("SELECT hash FROM files WHERE user_id = ?").all(user.id).map((f) => f.hash);
   db.prepare("DELETE FROM users WHERE id = ?").run(user.id);
+  // an upload records its owner before its file appears, so this never takes one in progress
   const owned = db.prepare("SELECT 1 FROM files WHERE hash = ?");
-  for (const hash of hashes) if (!owned.get(hash)) rmSync(join(dir, "files", hash), { force: true });
+  for (const f of readdirSync(join(dir, "files"))) if (/^[0-9a-f]{64}$/.test(f) && !owned.get(f)) rmSync(join(dir, "files", f), { force: true });
   return true;
 }
 
@@ -219,6 +223,8 @@ export function createApi(data) {
           createWriteStream(tmp),
         );
         if (sum.digest("hex") !== hash) throw new HttpError(400, "the file does not match its name");
+        // the owner first: removeUser deletes files nobody owns
+        q.addFile.run(user.id, hash);
         renameSync(tmp, filePath(hash));
       } finally {
         rmSync(tmp, { force: true });
@@ -232,7 +238,7 @@ export function createApi(data) {
   async function missingFiles(user, req, res) {
     const { hashes } = await readJson(req);
     if (!Array.isArray(hashes)) throw new HttpError(400, "hashes: expected a list");
-    send(res, 200, { missing: hashes.filter((h) => typeof h === "string" && /^[0-9a-f]{64}$/.test(h) && !q.hasFile.get(user.id, h)) });
+    send(res, 200, { missing: hashes.filter((h) => typeof h === "string" && /^[0-9a-f]{64}$/.test(h) && !(q.hasFile.get(user.id, h) && existsSync(filePath(h)))) });
   }
 
   function getFile(user, hash, req, res) {

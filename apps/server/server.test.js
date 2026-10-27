@@ -100,6 +100,14 @@ describe("server", () => {
     expect(data.db.prepare("SELECT count(*) AS n FROM docs WHERE id = 'c1'").get().n).toBe(0);
     expect((await call("/me", { token: carol })).status).toBe(401);
     expect(removeUser(data, "carol")).toBe(false);
+    // a file left with no owner (an upload that outlived its account) goes with the next removal
+    const { writeFileSync } = await import("node:fs");
+    const stray = sha(new TextEncoder().encode("stray"));
+    writeFileSync(join(dir, "files", stray), "stray");
+    addUser(data, "erin", "erin-password");
+    removeUser(data, "erin");
+    expect(existsSync(join(dir, "files", stray))).toBe(false);
+    expect(existsSync(join(dir, "files", sha(shared)))).toBe(true);
   });
 
   it("locks an address out after ten wrong passwords", async () => {

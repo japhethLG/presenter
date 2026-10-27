@@ -162,7 +162,8 @@ const ok = await run("web e2e", [
     const p = await open(old);
     expectEqual(await p.getByLabel("Schedule title").inputValue(), "Old Plan", "the schedule it had open");
     expectEqual(await scheduleTitles(p), ["Old Hymn", "Jn 3:16 (KJV)", "Old.jpg"], "its items");
-    expectEqual(await scheduleItems(p).and(p.locator("[data-missing]")).count(), 0, "none missing");
+    // (items show as missing until the library has loaded)
+    await p.waitForFunction(() => !document.querySelector("[data-missing]"), null, { timeout: 30_000 });
     await scheduleItem(p, "Jn 3:16").click();
     expectEqual(await thumbLabels(p, "Preview"), ["John 3:16"], "the Bible works");
     await scheduleItem(p, "Old.jpg").click();

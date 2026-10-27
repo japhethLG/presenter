@@ -318,13 +318,40 @@ A ZIP archive (stored, not compressed) (**observed**):
 
 ### Schedules
 
-- **inferred** EW6+ schedules are `.ewsx` files: a ZIP holding a `main.db`.
-  The binary has `EW.ScheduleFile2009` (the older `.ews` format) and
-  `EW.FileBuilder6`, and `Packages/` has a `Resources/Schedules` folder.
-- None is bundled, so this is **not yet observed**. To check it, save a
-  schedule in the real app and inspect it.
-- OpenLP's EasyWorship importer is a second public source for both the EW6+
-  song databases and the schedule format.
+**Observed** in the binary's strings, next to `main.db`, the code that
+writes and reads EasyWorship's own files:
+
+- `PRAGMA synchronous=OFF`;
+- `INSERT INTO info (rowid, version, version_min) VALUES (1, …)` with
+  `8.0.7.0` and `6.5.1.0`;
+- a `media/` folder;
+- `SELECT presentation_uid, presentation_rev_uid, presentation_type, title,
+  author, aspect_ratio FROM presentation`;
+- queries joining `resource_*` to `file` (`file_hash`, `filename`,
+  `shared_filename`).
+
+So these files are a ZIP holding `main.db` (the presentation schema, as in
+`PresentationLayouts.db`) and `media/`.
+
+**Inferred:**
+
+- A schedule (`.ewsx`) is such a file. Each item is a presentation, ordered
+  by `group_level` and `order_index` (the index
+  `idx_presentations_group_level_order_index` exists for this).
+- Items are typed by `presentation_type`.
+- The binary also has `EW.ScheduleFile2009` (the older `.ews`) and
+  `EW.FileBuilder6`.
+
+**Not yet observed:** no schedule saved by EasyWorship has been seen.
+
+The port's reader (`packages/core/src/ew/scheduleFile.ts`) is
+**experimental**. It takes each item in as the slides EasyWorship stored for
+it (exact text, as a presentation), pictures and videos as media items, and
+`media/` files into the library. Its tests use a file built from the demo's
+own database.
+
+To confirm it, save a schedule in EasyWorship with a song, a passage and a
+picture, then check it opens the same.
 
 ## How EasyWorship draws a song slide
 
@@ -402,7 +429,7 @@ are EasyWorship's own and must be written fresh from the parameter table.
 
 ## Still unknown
 
-- The schedule file format (see above).
+- The schedule file format: the reader is experimental (see above).
 - `EasyWorship.gol` (`GOLN`).
 - `element_style_type` and the `Text_Style_<n>` numbers (100–103, 201–203,
   300–309, 400–401).

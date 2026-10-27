@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  DEFAULT_TRANSITION, copyTheme, defaultTheme, mediaSlide, newTheme, presentationSlides, packSchedule, unpackSchedule, TRANSITIONS, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
+  DEFAULT_TRANSITION, copyTheme, defaultTheme, mediaSlide, newTheme, presentationSlides, readEwScheduleFile, packSchedule, unpackSchedule, TRANSITIONS, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
   type EwBible, type EwImport, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme, type TransitionKind,
 } from "@ewport/core";
 import { desktop, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
@@ -145,6 +145,23 @@ export function App() {
     setStatus(done);
   }
 
+  /** EXPERIMENTAL: a schedule saved by EasyWorship (docs/formats.md, "Schedules"). */
+  async function openEwSchedule(file: File) {
+    let ew;
+    try {
+      ew = readEwScheduleFile(new Uint8Array(await file.arrayBuffer()), await sqlJs());
+    } catch (e) {
+      return setStatus(`${file.name}: ${(e as Error).message}`);
+    }
+    await putAll("presentations", ew.presentations);
+    await putAll("media", ew.media.map((m) => ({ path: m.path, blob: new Blob([m.bytes as BlobPart], { type: mimeOf(m.path) }) })));
+    const items = ew.items.map((item) => ({ ...item, id: crypto.randomUUID() }) as ScheduleItem);
+    saveSchedule({ title: file.name.replace(/\.[^.]+$/, ""), items });
+    setPreview(null);
+    await reload();
+    setStatus(`Opened EasyWorship schedule "${file.name}": ${items.length} items (experimental: each item comes in as its slides)`);
+  }
+
   // ---- slides and themes for an item
 
   const slidesOf = useCallback(
@@ -255,6 +272,7 @@ export function App() {
   }
 
   async function openSchedule(file: File) {
+    if (!/\.json$/i.test(file.name)) return openEwSchedule(file);
     let opened;
     try {
       opened = unpackSchedule(await file.text());
@@ -530,7 +548,7 @@ export function App() {
           <button onClick={newSchedule} aria-label="New schedule" title="New schedule">New</button>
           <button onClick={() => scheduleInput.current?.click()}>Open…</button>
           <button onClick={downloadSchedule} disabled={schedule.items.length === 0}>Save…</button>
-          <input ref={scheduleInput} aria-label="Open schedule file" type="file" accept=".json,application/json" hidden onChange={(e) => {
+          <input ref={scheduleInput} aria-label="Open schedule file" type="file" accept=".json,application/json,.ewsx" hidden onChange={(e) => {
             const f = e.target.files?.[0];
             e.target.value = "";
             if (f) void openSchedule(f);

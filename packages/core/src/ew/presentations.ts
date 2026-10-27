@@ -12,7 +12,12 @@ import { layoutReader } from "./themes.ts";
 
 const ElementType = { Video: 1, Image: 2, Text: 6 } as const;
 
-export function readEwPresentations(db: Database): Presentation[] {
+/**
+ * Reads presentations: by default the library's (type 8). An EasyWorship
+ * schedule file (readEwScheduleFile) holds every item as one, so it asks for
+ * other types too, in schedule order.
+ */
+export function readEwPresentations(db: Database, types: number[] = [8]): Presentation[] {
   const { fill, properties, textBox } = layoutReader(db);
 
   /** A presentation's first-slide background: what a theme gives its slides. */
@@ -32,7 +37,8 @@ export function readEwPresentations(db: Database): Presentation[] {
     return out;
   };
 
-  return rows(db, "select rowid, presentation_uid, title, looping from presentation where presentation_type = 8").map((p) => {
+  const order = "order by group_level, order_index, rowid";
+  return rows(db, `select rowid, presentation_uid, title, looping from presentation where presentation_type in (${types.map(Number).join(",")}) ${order}`).map((p) => {
     const slides = rows(db, "select rowid, title, theme_id from slide where presentation_id = ? order by order_index", [num(p.rowid)]).map((s, i): PresentationSlide => {
       const elements = rows(db, "select rowid, element_type, x, y, width, height, background_resource_id, foreground_resource_id from element where slide_id = ? order by order_index", [num(s.rowid)]);
       const visible = elements.filter((e) => properties(num(e.rowid)).get("Element.Hidden") !== "1");

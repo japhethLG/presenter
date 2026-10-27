@@ -3,8 +3,9 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import initSqlJs, { type Database } from "sql.js";
+import { unzipSync, zipSync } from "fflate";
 import { beforeAll, describe, expect, it } from "vitest";
-import { formatRef, sectionsToText, textToSections, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, readEwSongs, readEwThemes, songSlides } from "../src/index.ts";
+import { readEwScheduleFile, formatRef, sectionsToText, textToSections, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, readEwSongs, readEwThemes, songSlides } from "../src/index.ts";
 
 const extract = fileURLToPath(new URL("../../../reference/extract/", import.meta.url));
 let open: (path: string) => Database;
@@ -175,5 +176,25 @@ describe.skipIf(!existsSync(extract))("EasyWorship presentations", () => {
     expect(blank!.texts).toEqual([]);
     expect(blank!.transition?.kind).toBe("blend");
     expect(blank!.advanceMs).toBeUndefined();
+  });
+});
+
+describe.skipIf(!existsSync(extract))("EasyWorship schedule files (experimental)", () => {
+  // No schedule saved by EasyWorship is at hand yet. This builds one the way
+  // the binary describes them (main.db with the presentation schema, media/),
+  // from the demo package's own database and a picture.
+  it("reads the items of a main.db + media/ ZIP in schedule order", async () => {
+    const SQL = await initSqlJs();
+    const pkg = unzipSync(readFileSync(extract + "plugins/Packages/demo.v5.ewpck"));
+    const zip = zipSync({ "main.db": pkg["Data/PresentationLayouts.db"]!, "media/Sky.jpg": pkg["Resources/Images/Vivid Gradient Still.jpg"]! });
+    const schedule = readEwScheduleFile(zip, SQL);
+    expect(schedule.items).toEqual([{ type: "presentation", presentationId: schedule.presentations[0]!.id, title: "Introduction" }]);
+    expect(schedule.presentations[0]!.slides).toHaveLength(2);
+    expect(schedule.media.map((m) => m.path)).toEqual(["Images/Sky.jpg"]);
+  });
+  it("says what is wrong with other files", async () => {
+    const SQL = await initSqlJs();
+    expect(() => readEwScheduleFile(new TextEncoder().encode("hello"), SQL)).toThrow("not a ZIP file");
+    expect(() => readEwScheduleFile(zipSync({ "a.txt": new Uint8Array([1]) }), SQL)).toThrow("no main.db");
   });
 });

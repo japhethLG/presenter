@@ -6,6 +6,7 @@
 // Needs reference/extract (tools/re/extract.sh) and Google Chrome.
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { unzipSync, zipSync } from "fflate";
 import { chromium } from "playwright-core";
 import { expect, expectEqual, Failure, out, outputState, overflowingText, ref, root, run, watchErrors } from "./lib.mjs";
 
@@ -427,6 +428,32 @@ const ok = await run("web e2e", [
     await page.setInputFiles('input[aria-label="Open schedule file"]', bad);
     await page.getByText("damaged.schedule.json: not a schedule file (not JSON)").waitFor();
     expectEqual(await scheduleTitles(page), before, "a damaged file leaves the schedule alone");
+  }],
+
+  ["opens an EasyWorship schedule file (experimental, built from the demo's database)", async () => {
+    // main.db with the presentation schema plus media/, as the binary describes EasyWorship's schedule files
+    const pkg = unzipSync(readFileSync(ref.pkg));
+    const file = `${out}/From EasyWorship.ewsx`;
+    writeFileSync(file, zipSync({ "main.db": pkg["Data/PresentationLayouts.db"], "media/Sky.jpg": pkg["Resources/Images/Vivid Gradient Still.jpg"] }));
+    const before = await page.getByLabel("Schedule title").inputValue();
+    const saved = await page.evaluate(() => localStorage.getItem("presenter.schedule"));
+    await page.setInputFiles('input[aria-label="Open schedule file"]', file);
+    await page.getByText('Opened EasyWorship schedule "From EasyWorship.ewsx": 1 items').waitFor();
+    expectEqual(await scheduleTitles(page), ["Introduction"], "items");
+    expectEqual(await page.getByLabel("Schedule title").inputValue(), "From EasyWorship", "title from the file name");
+    await page.locator(".schedule li", { hasText: "Introduction" }).click();
+    expectEqual(await page.locator(".preview .thumb-label").allInnerTexts(), ["Slide 1", "Slide 2"], "its slides");
+    // a file that isn't one is refused, and the schedule is left as it was
+    const bad = `${out}/not-a-schedule.ewsx`;
+    writeFileSync(bad, "hello");
+    await page.setInputFiles('input[aria-label="Open schedule file"]', bad);
+    await page.getByText("not-a-schedule.ewsx: not an EasyWorship schedule (not a ZIP file)").waitFor();
+    expectEqual(await scheduleTitles(page), ["Introduction"], "unchanged by a bad file");
+    // back to the schedule the rest of the run uses
+    await page.evaluate((s) => localStorage.setItem("presenter.schedule", s), saved);
+    await page.reload();
+    await page.locator(".toolbar").waitFor();
+    expectEqual(await page.getByLabel("Schedule title").inputValue(), before, "schedule restored");
   }],
 
   ["a schedule file brings its songs to a computer that lacks them", async () => {

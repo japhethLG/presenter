@@ -1,17 +1,26 @@
-// End-to-end test of the Electron app: hidden windows, muted (PRESENTER_TEST=1).
+// End-to-end test of the Electron app: hidden windows, muted (PRESENTER_TEST=1),
+// in a throwaway profile.
 //
-//   npm run build && node tools/e2e/desktop.mjs
+//   npm run build && node tools/e2e/desktop.mjs                    the app from the repository
+//   E2E_APP=release/…/Presenter.app node tools/e2e/desktop.mjs     a packaged app (npm run release)
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { _electron } from "playwright-core";
 import { expect, expectEqual, out, outputState, ref, root, run, watchErrors } from "./lib.mjs";
 
-const env = { ...process.env, PRESENTER_TEST: "1" };
+const profile = mkdtempSync(`${tmpdir()}/presenter-e2e-`);
+const env = { ...process.env, PRESENTER_TEST: "1", PRESENTER_USER_DATA: profile };
+const packagedApp = process.env.E2E_APP;
+const launch = packagedApp
+  ? { executablePath: `${packagedApp}/Contents/MacOS/Presenter`, args: [], env }
+  : { args: [`${root}apps/desktop`], env };
 delete env.ELECTRON_RUN_AS_NODE; // set in shells started from VS Code; it turns Electron into plain Node
 const errors = [];
 let app, main, output;
 
-const ok = await run("desktop e2e", [
+const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
   ["starts and serves the app from app://", async () => {
-    app = await _electron.launch({ args: [`${root}apps/desktop`], env });
+    app = await _electron.launch(launch);
     main = await app.firstWindow();
     watchErrors(main, errors);
     await main.locator(".toolbar").waitFor();
@@ -65,4 +74,5 @@ const ok = await run("desktop e2e", [
 ]);
 
 await app?.close();
+rmSync(profile, { recursive: true, force: true });
 process.exit(ok ? 0 : 1);

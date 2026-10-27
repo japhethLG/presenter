@@ -13,9 +13,11 @@
     "typecheck": "tsc -p packages/core --noEmit && tsc -p apps/web --noEmit",
     "desktop": "npm start -w @ewport/desktop",
     "e2e": "npm run build && node tools/e2e/web.mjs && node tools/e2e/desktop.mjs && node tools/e2e/render.mjs",
-    "check": "npm run typecheck && npm test && npm run e2e"
+    "check": "npm run typecheck && npm test && npm run e2e",
+    "release": "node tools/package-desktop.mjs && E2E_APP=\"release/Presenter-darwin-arm64/Presenter.app\" node tools/e2e/desktop.mjs"
   },
   "devDependencies": {
+    "@electron/packager": "^20.3.0",
     "playwright-core": "^1.64.1",
     "typescript": "^7.0.2",
     "vitest": "^5.0.5"

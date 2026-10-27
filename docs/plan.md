@@ -99,6 +99,9 @@ and as an Electron desktop app. Started 27 October 2026.
      text boxes (with their backgrounds), pictures and background, its own
      transition in, and auto-advance, looping when the presentation loops.
 
+   - an installable Mac app (`npm run release`: an ad-hoc-signed
+     `Presenter.app` in a `.dmg`), tested end to end as packaged.
+
    Not yet built: Cube, Hex Tile and Page Flip, and EasyWorship schedule
    (`.ewsx`) import.
 2. **Renderer and output.**

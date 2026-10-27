@@ -21,6 +21,14 @@ npm run dev          # the web app at http://localhost:5173 (open the output win
 npm run desktop      # the Electron app; output goes full screen on a second display
 ```
 
+To build the installable Mac app, run `npm run release`. It writes
+`release/Presenter-<version>-arm64.dmg` and `release/Presenter-darwin-arm64/Presenter.app`,
+then runs the desktop e2e tests on the packaged app.
+
+The app is signed ad hoc, not with an Apple developer ID, so another Mac
+asks before opening a downloaded copy: right-click it, choose Open, and
+confirm once.
+
 If npm's install-script policy skipped Electron's binary download,
 `npm run desktop` fails with Electron missing. Fetch the binary with
 `node node_modules/electron/install.js`.

@@ -1,14 +1,20 @@
 // The desktop shell: the web build in a window, plus what a browser can't do
 // well: putting the output window full screen on the second display.
 import { app, BrowserWindow, net, protocol, screen } from "electron";
+import { existsSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const web = fileURLToPath(new URL("../web/dist/", import.meta.url));
+// The web build: next to this file in the packaged app (tools/package-desktop.mjs),
+// in apps/web/dist when run from the repository.
+const packaged = fileURLToPath(new URL("./web/", import.meta.url));
+const web = existsSync(packaged) ? packaged : fileURLToPath(new URL("../web/dist/", import.meta.url));
 
 // PRESENTER_TEST=1 (the e2e tests): windows stay hidden and sound is muted.
 const testing = process.env.PRESENTER_TEST === "1";
 if (testing) app.commandLine.appendSwitch("mute-audio");
+// A separate profile (the tests use a throwaway one, so they never touch real data).
+if (process.env.PRESENTER_USER_DATA) app.setPath("userData", process.env.PRESENTER_USER_DATA);
 
 // Serve the build from app://presenter/ rather than file://, so both windows
 // share one real origin (IndexedDB and BroadcastChannel are per origin).

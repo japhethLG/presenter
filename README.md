@@ -41,6 +41,17 @@ The app is signed ad hoc, not with an Apple developer ID, so another Mac
 asks before opening a downloaded copy: right-click it, choose Open, and
 confirm once.
 
+Other computers:
+- `npm run release:all` also builds the Windows app,
+  `release/Presenter-0.1.0-win32-x64.zip`: unzip it anywhere and run
+  `Presenter.exe`. It is not signed, so Windows SmartScreen warns the first
+  time: **More info**, then **Run anyway**. It is built on the Mac and has
+  not been run on Windows yet.
+- `node tools/package-desktop.mjs darwin-x64` builds the Intel Mac app,
+  `release/Presenter-0.1.0-x64.dmg`. To test it on an Apple Silicon Mac
+  (under Rosetta), run
+  `E2E_APP="release/Presenter-darwin-x64/Presenter.app" node tools/e2e/desktop.mjs`.
+
 If npm's install-script policy skipped Electron's binary download,
 `npm run desktop` fails with Electron missing. Fetch the binary with
 `node node_modules/electron/install.js`.

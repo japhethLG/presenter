@@ -1,7 +1,15 @@
-// Builds the installable desktop app: release/Presenter-<platform>-<arch>/Presenter.app
-// and, on macOS, release/Presenter-<version>-<arch>.dmg.
+// Builds the installable desktop app, for this computer or for the targets named:
 //
-//   node tools/package-desktop.mjs          (npm run release builds, packages and tests it)
+//   node tools/package-desktop.mjs                          this computer's (npm run release)
+//   node tools/package-desktop.mjs darwin-arm64 win32-x64   (npm run release:all)
+//   node tools/package-desktop.mjs darwin-x64              an Intel Mac's (it runs under Rosetta here, to test)
+//
+// A Mac build is release/Presenter-<platform>-<arch>/Presenter.app and
+// release/Presenter-<version>-<arch>.dmg; a Windows build is the folder
+// release/Presenter-win32-x64 (Presenter.exe inside) and
+// release/Presenter-<version>-win32-x64.zip. Windows builds are made on a Mac
+// and not signed: Windows SmartScreen warns before the first start
+// ("More info", then "Run anyway").
 //
 // The app is signed ad hoc (arm64 Macs run only signed code), not with a
 // developer ID, so another Mac will warn before opening a downloaded copy:
@@ -16,6 +24,9 @@ const electron = JSON.parse(readFileSync(`${root}node_modules/electron/package.j
 const stage = `${root}release/stage`;
 const out = `${root}release`;
 
+const targets = process.argv.slice(2).length ? process.argv.slice(2) : [`${process.platform}-${process.arch}`];
+for (const t of targets) if (!/^(darwin|win32|linux)-(arm64|x64)$/.test(t)) throw new Error(`not a target: ${t} (e.g. darwin-arm64, darwin-x64, win32-x64)`);
+
 execFileSync("npm", ["run", "build", "-w", "@ewport/web"], { cwd: root, stdio: "inherit" });
 
 // What goes into the app: the main process and the web build, nothing else.
@@ -27,33 +38,44 @@ cpSync(`${root}packages/core/src/screens.ts`, `${stage}/screens.ts`);
 cpSync(`${root}apps/web/dist`, `${stage}/web`, { recursive: true });
 writeFileSync(`${stage}/package.json`, JSON.stringify({ name: "presenter", productName: "Presenter", version: pkg.version, main: "main.js", type: "module" }, null, 2));
 
-const [appDir] = await packager({
-  dir: stage,
-  out,
-  name: "Presenter",
-  appBundleId: "io.github.japhethlg.presenter",
-  appVersion: pkg.version,
-  electronVersion: electron,
-  platform: process.platform,
-  arch: process.arch,
-  asar: true,
-  overwrite: true,
-  prune: false,
-});
-rmSync(stage, { recursive: true, force: true });
+for (const target of targets) {
+  const [platform, arch] = target.split("-");
+  const [appDir] = await packager({
+    dir: stage,
+    out,
+    name: "Presenter",
+    appBundleId: "io.github.japhethlg.presenter",
+    appVersion: pkg.version,
+    electronVersion: electron,
+    platform,
+    arch,
+    asar: true,
+    overwrite: true,
+    prune: false,
+    // Presenter.exe's details (Windows reads them from the file)
+    win32metadata: { CompanyName: "Presenter", ProductName: "Presenter", FileDescription: "Presenter" },
+  });
 
-if (process.platform === "darwin") {
-  const app = `${appDir}/Presenter.app`;
-  execFileSync("codesign", ["--force", "--deep", "--sign", "-", app], { stdio: "inherit" });
-  // the disk image holds the app and a shortcut to Applications, to drag it onto
-  const dmg = `${out}/Presenter-${pkg.version}-${process.arch}.dmg`;
-  const folder = `${out}/dmg`;
-  rmSync(folder, { recursive: true, force: true });
-  mkdirSync(folder);
-  execFileSync("ditto", [app, `${folder}/Presenter.app`]);
-  symlinkSync("/Applications", `${folder}/Applications`);
-  rmSync(dmg, { force: true });
-  execFileSync("hdiutil", ["create", "-volname", "Presenter", "-srcfolder", folder, "-ov", "-format", "UDZO", dmg], { stdio: "inherit" });
-  rmSync(folder, { recursive: true, force: true });
-  console.log(`built ${app}\nand   ${dmg}`);
-} else console.log(`built ${appDir}`);
+  if (platform === "darwin") {
+    const app = `${appDir}/Presenter.app`;
+    execFileSync("codesign", ["--force", "--deep", "--sign", "-", app], { stdio: "inherit" });
+    // the disk image holds the app and a shortcut to Applications, to drag it onto
+    const dmg = `${out}/Presenter-${pkg.version}-${arch}.dmg`;
+    const folder = `${out}/dmg`;
+    rmSync(folder, { recursive: true, force: true });
+    mkdirSync(folder);
+    execFileSync("ditto", [app, `${folder}/Presenter.app`]);
+    symlinkSync("/Applications", `${folder}/Applications`);
+    rmSync(dmg, { force: true });
+    execFileSync("hdiutil", ["create", "-volname", "Presenter", "-srcfolder", folder, "-ov", "-format", "UDZO", dmg], { stdio: "inherit" });
+    rmSync(folder, { recursive: true, force: true });
+    console.log(`built ${app}\nand   ${dmg}`);
+  } else {
+    // one zip of the folder, to unpack anywhere and run Presenter.exe from
+    const zip = `${out}/Presenter-${pkg.version}-${target}.zip`;
+    rmSync(zip, { force: true });
+    execFileSync("ditto", ["-c", "-k", "--keepParent", appDir, zip]);
+    console.log(`built ${appDir}\nand   ${zip}`);
+  }
+}
+rmSync(stage, { recursive: true, force: true });

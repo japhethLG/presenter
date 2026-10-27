@@ -89,7 +89,7 @@ export function SongEditor({ song, isNew, theme, onSave, onDelete, onClose }: Pr
       </div>
       <footer className="editor-foot">
         {!isNew && (
-          <button type="button" className="danger" onClick={() => confirm(`Delete "${song.title}"?`) && onDelete(song)}>
+          <button type="button" className="danger" onClick={() => onDelete(song)}>
             Delete song
           </button>
         )}

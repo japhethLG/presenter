@@ -642,11 +642,16 @@ const ok = await run("web e2e", [
     await scheduleItem(page, "E2E Test Song").dblclick();
     await output.getByText("be clear, let it be").waitFor();
     await scheduleItem(page, "E2E Test Song").click();
-    page.once("dialog", (d) => d.accept());
     await panel(page, "Preview").getByRole("button", { name: "Edit song" }).click();
+    // not while it is live
     await page.getByRole("button", { name: "Delete song" }).click();
+    await page.getByText('"E2E Test Song" is live. Take it off the output first.').waitFor();
+    await scheduleItem(page, "Amazing Grace").dblclick();
+    await output.getByText("Amazing grace", { exact: false }).first().waitFor();
+    page.once("dialog", (d) => d.accept());
+    await page.getByRole("button", { name: "Delete song" }).click();
+    await page.getByRole("form", { name: "Song editor" }).waitFor({ state: "detached" });
     await scheduleItem(page, "E2E Test Song").and(page.locator("[data-missing]")).waitFor();
-    await output.waitForFunction(() => !document.querySelector(".text-box"));
   }],
 
   ["saves the schedule to a file, starts a new one, and opens the file again", async () => {
@@ -1264,6 +1269,8 @@ const ok = await run("web e2e", [
     await songRows(page).nth(0).click();
     await songRows(page).nth(2).click({ modifiers: ["Shift"] });
     expectEqual(await page.getByTestId("selected-count").innerText(), "3 selected", "a shift-click range");
+    await page.getByRole("toolbar", { name: "Selected songs" }).getByRole("button", { name: "Add to schedule" }).click();
+    expectEqual((await scheduleTitles(page)).slice(-3), titles.slice(0, 3), "all three added to the schedule, in order");
     await songRows(page).nth(1).click({ modifiers: ["ControlOrMeta"] });
     expectEqual(await page.getByTestId("selected-count").innerText(), "2 selected", "a ⌘/ctrl-click takes one out");
     asked = confirmed(page);

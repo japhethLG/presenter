@@ -7,7 +7,7 @@ import {
   DEFAULT_TRANSITION, defaultTheme, mediaSlide, openBible, presentationSlides, readEwScheduleFile, readPptx, readZefania, packSchedule, unpackSchedule, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
   type EwBible, type EwImport, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
 } from "@ewport/core";
-import { desktop, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
+import { desktop, forgetMediaUrl, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
 import { device, doc, docs, dropUnusedFiles, getAll, putAll, putDoc, putFile, remove, saveDevice, saveSettings as storeSettings, settings as loadSettings, upgraded, type Collection, type SavedSchedule, type Settings, type StoredMedia } from "../store.ts";
 import { getFile, onRemoteChange, startSync } from "../sync.ts";
 import { canPlace, getScreens, placementOf, severalScreens } from "../screens.ts";
@@ -281,15 +281,6 @@ export function useOperator() {
     setStatus(`Deleted the collection "${c.title}"`);
   };
 
-  async function deleteSong(song: Song) {
-    await remove("songs", song.id);
-    for (const c of docs("collections")) if (c.songIds.includes(song.id)) putDoc("collections", c.id, { ...c, songIds: c.songIds.filter((id) => id !== song.id) });
-    setCollections(docs("collections"));
-    setSongs((list) => list.filter((s) => s.id !== song.id));
-    setEditing(null);
-    setStatus(`Deleted "${song.title}"`);
-  }
-
   // ---- deleting from the library
 
   /** Where the schedules use something: "2 schedules", for a confirmation. */
@@ -315,6 +306,7 @@ export function useOperator() {
     setCollections(docs("collections"));
     setSongs((all) => all.filter((s) => !ids.has(s.id)));
     if (preview && uses(preview.item)) setPreview(null);
+    if (editing && ids.has(editing.song.id)) setEditing(null);
     setStatus(`Deleted ${what}`);
   }
 
@@ -362,6 +354,7 @@ export function useOperator() {
     if (!confirm(`Delete "${name}"?${notes}`)) return;
     const record = (await getAll("media")).find((m) => m.path === path);
     await remove("media", path);
+    forgetMediaUrl(path);
     if (record) await dropUnusedFiles([record.hash]);
     if (settings.logo === path) saveSettings({ ...settings, logo: undefined });
     setMedia((all) => all.filter((m) => m !== path));
@@ -453,10 +446,13 @@ export function useOperator() {
     setSchedules(docs("schedules"));
     if (device().scheduleId !== saved.id) saveDevice({ ...device(), scheduleId: saved.id });
   };
-  const addToSchedule = (item: NewScheduleItem) => {
-    const full = { ...item, id: crypto.randomUUID() } as ScheduleItem;
-    saveSchedule({ ...schedule, items: [...schedule.items, full] });
-    setPreview({ item: full, index: 0 });
+  const addToSchedule = (item: NewScheduleItem) => addAllToSchedule([item]);
+  /** Adds items at the end, in one change (one at a time, each would start from the same schedule). */
+  const addAllToSchedule = (list: NewScheduleItem[]) => {
+    const full = list.map((item) => ({ ...item, id: crypto.randomUUID() }) as ScheduleItem);
+    if (!full.length) return;
+    saveSchedule({ ...schedule, items: [...schedule.items, ...full] });
+    setPreview({ item: full.at(-1)!, index: 0 });
   };
   const moveItem = (id: string, by: number) => {
     const items = [...schedule.items];
@@ -772,10 +768,10 @@ export function useOperator() {
     preview, setPreview, live, setLive, mode, toggle, editing, setEditing, editingTheme, setEditingTheme,
     alerts, setAlerts, alertsOpen, setAlertsOpen, drafts, setDrafts, stageMessage, setStageMessage, timerEndsAt, setTimerEndsAt,
     remote, remoteOpen, setRemoteOpen, switchRemote, helpOpen, setHelpOpen, settingsOpen, setSettingsOpen, openWindows, openWindow,
-    importFiles, importProfile, saveSong, deleteSong, saveTheme, deleteTheme,
+    importFiles, importProfile, saveSong, saveTheme, deleteTheme,
     uploadMedia, deleteSongs, deletePresentation, deleteBible, deleteMedia,
     slidesOf, themeOf, previewSong, previewSlides, liveSlides, liveState,
-    saveSchedule, addToSchedule, moveItem, removeItem, dropOnSchedule, applyTheme, newSchedule, downloadSchedule, openSchedule, saveSettings,
+    saveSchedule, addToSchedule, addAllToSchedule, moveItem, removeItem, dropOnSchedule, applyTheme, newSchedule, downloadSchedule, openSchedule, saveSettings,
     openScheduleById, duplicateSchedule, deleteSchedule,
     goLive, step, setStatus, newSong,
   };

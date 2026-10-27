@@ -173,7 +173,8 @@ export function App() {
               isNew={op.editing.isNew}
               theme={op.themes.find((t) => t.id === op.settings.songThemeId) ?? defaultTheme("song")}
               onSave={(s) => void op.saveSong(s)}
-              onDelete={(s) => void op.deleteSong(s)}
+              // asks first, and refuses while the song is live
+              onDelete={(s) => void op.deleteSongs([s])}
               onClose={() => op.setEditing(null)}
             />
           )}
@@ -214,6 +215,7 @@ export function App() {
             }
             onPreview={(item) => op.setPreview({ item: { ...item, id: "library" } as ScheduleItem, index: 0 })}
             onAdd={op.addToSchedule}
+            onAddAll={op.addAllToSchedule}
             onSetDefaultTheme={(t) => op.saveSettings(t.kind === "scripture" ? { ...op.settings, scriptureThemeId: t.id } : { ...op.settings, songThemeId: t.id })}
             onApplyTheme={(t) => {
               if (!preview || preview.item.id === "library") return op.setStatus("Select a schedule item first.", "error");

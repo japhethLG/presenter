@@ -39,6 +39,8 @@ const urls = new Map<string, Promise<string | undefined>>();
 /** The URL each path had last time: shown at once, while mediaUrl checks it is still that file. */
 const lastUrl = new Map<string, string>();
 export const knownMediaUrl = (path: string) => lastUrl.get(path);
+/** After a delete: a file added later under the same name must not start out showing this one. */
+export const forgetMediaUrl = (path: string) => void lastUrl.delete(path);
 export async function mediaUrl(path: string): Promise<string | undefined> {
   const m = await get("media", path);
   if (!m) return void lastUrl.delete(path);

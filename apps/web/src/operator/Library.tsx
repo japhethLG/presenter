@@ -25,6 +25,8 @@ export interface LibraryProps {
   /** Show in Preview. */
   onPreview(item: NewItem): void;
   onAdd(item: NewItem): void;
+  /** Adds several, in order. */
+  onAddAll(items: NewItem[]): void;
   onSetDefaultTheme(theme: Theme): void;
   onApplyTheme(theme: Theme): void;
   onSetLogo(path: string): void;
@@ -131,7 +133,7 @@ export const tagsOf = (song: Song) => song.tags.split(/[,;]/).map((t) => t.trim(
 type Filter = { kind: "all" } | { kind: "collection"; id: string } | { kind: "tag"; tag: string };
 
 function Songs(props: LibraryProps) {
-  const { songs, collections, onPreview, onAdd, onEditSong, onSaveCollection, onDeleteSongs, onImport, onImportFolder } = props;
+  const { songs, collections, onPreview, onAdd, onAddAll, onEditSong, onSaveCollection, onDeleteSongs, onImport, onImportFolder } = props;
   const [query, setQuery] = useState("");
   // the selected songs; the last one clicked is where a shift-click range starts
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -201,7 +203,7 @@ function Songs(props: LibraryProps) {
           <div className="selection-bar" role="toolbar" aria-label="Selected songs">
             <span data-testid="selected-count">{chosen.length} selected</span>
             <span className="spacer" />
-            <button type="button" onClick={() => chosen.forEach((s) => onAdd(songItem(s)))}><Plus {...ICON} aria-hidden /> Add to schedule</button>
+            <button type="button" onClick={() => onAddAll(chosen.map(songItem))}><Plus {...ICON} aria-hidden /> Add to schedule</button>
             <Menu
               label="Add the selected songs to a collection"
               align="end"

@@ -66,6 +66,21 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
     console.log(`      ${info.displays} display(s); output at ${JSON.stringify(info.output)}`);
   }],
 
+  ["Settings: the screens for the output and the stage display", async () => {
+    await main.getByRole("button", { name: "Settings" }).click();
+    const output = main.getByLabel("Output (the audience screen)");
+    await output.waitFor();
+    const displays = await app.evaluate(({ screen }) => screen.getAllDisplays().length);
+    // automatic, each display, a window
+    expectEqual(await output.locator("option").count(), displays + 2, "choices for the output");
+    await output.selectOption("window");
+    await main.getByRole("button", { name: "Close" }).click();
+    expectEqual(await main.evaluate(() => JSON.parse(localStorage.getItem("presenter.device")).outputScreen), "window", "the choice is kept");
+    await main.getByRole("button", { name: "Settings" }).click();
+    await main.getByLabel("Output (the audience screen)").selectOption("");
+    await main.getByRole("button", { name: "Close" }).click();
+  }],
+
   ["Black works through the desktop shell too", async () => {
     await main.locator("body").press("b");
     await output.waitForFunction(() => !document.querySelector(".stage .layer, .stage .text-box"));

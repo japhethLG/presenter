@@ -9,6 +9,7 @@ import {
 import { desktop, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
 import { device, doc, docs, getAll, putAll, putDoc, putFile, remove, saveDevice, saveSettings as storeSettings, settings as loadSettings, upgraded, type Collection, type SavedSchedule, type Settings, type StoredMedia } from "../store.ts";
 import { getFile, onRemoteChange, startSync } from "../sync.ts";
+import { getScreens, placementOf, severalScreens } from "../screens.ts";
 import { newSong } from "./SongEditor.tsx";
 import { dragged } from "./drag.ts";
 import type { Tone } from "./ui.tsx";
@@ -72,6 +73,7 @@ export function useOperator() {
   const [remote, setRemote] = useState<RemoteStatus>({ on: false });
   const [remoteOpen, setRemoteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   // ---- loading and importing
 
@@ -561,13 +563,26 @@ export function useOperator() {
 
   const popups = useRef<Partial<Record<"output" | "stage", Window | null>>>({});
   const [openWindows, setOpenWindows] = useState({ output: false, stage: false });
-  const openWindow = (kind: "output" | "stage") => {
+  async function openWindow(kind: "output" | "stage") {
     // one already open is brought forward, not reloaded (that would restart its video)
     const current = popups.current[kind];
     if (current && !current.closed) return current.focus();
-    popups.current[kind] = open(`${kind}.html`, `presenter-${kind}`, "popup,width=960,height=540");
-    setOpenWindows((w) => ({ ...w, [kind]: true }));
-  };
+    const choice = kind === "output" ? device().outputScreen : device().stageScreen;
+    let w: Window | null;
+    if (desktop) {
+      // the desktop app places it (apps/desktop/main.js), told the choice in the address
+      w = open(`${kind}.html${choice ? `?screen=${encodeURIComponent(choice)}` : ""}`, `presenter-${kind}`, "popup,width=960,height=540");
+    } else {
+      // the browser asks the operator once, and only when there is another screen to use
+      const target = placementOf(kind, await getScreens(severalScreens()));
+      w = target
+        ? open(`${kind}.html#fill`, `presenter-${kind}`, `popup,fullscreen,left=${target.left},top=${target.top},width=${target.width},height=${target.height}`)
+        : open(`${kind}.html`, `presenter-${kind}`, "popup,width=960,height=540");
+    }
+    if (!w) return setStatus(`The browser blocked the ${kind === "output" ? "output" : "stage display"} window. Press the button again, or allow pop-ups for this site.`, "error");
+    popups.current[kind] = w;
+    setOpenWindows((o) => ({ ...o, [kind]: true }));
+  }
   // a closed window is noticed within a second (there is no event for it)
   useEffect(() => {
     const timer = setInterval(() => {
@@ -581,7 +596,7 @@ export function useOperator() {
     songs, themes, presentations, media, bibles, schedule, schedules, collections, saveCollection, deleteCollection, settings, toast, setToast,
     preview, setPreview, live, setLive, mode, toggle, editing, setEditing, editingTheme, setEditingTheme,
     alerts, setAlerts, alertsOpen, setAlertsOpen, drafts, setDrafts, stageMessage, setStageMessage, timerEndsAt, setTimerEndsAt,
-    remote, remoteOpen, setRemoteOpen, switchRemote, helpOpen, setHelpOpen, openWindows, openWindow,
+    remote, remoteOpen, setRemoteOpen, switchRemote, helpOpen, setHelpOpen, settingsOpen, setSettingsOpen, openWindows, openWindow,
     importFiles, importProfile, saveSong, deleteSong, saveTheme, deleteTheme,
     slidesOf, themeOf, previewSong, previewSlides, liveSlides, liveState,
     saveSchedule, addToSchedule, moveItem, removeItem, dropOnSchedule, applyTheme, newSchedule, downloadSchedule, openSchedule, saveSettings,

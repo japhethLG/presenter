@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { outputBus, type BusMessage, type LiveState } from "../platform.ts";
+import { useFillScreen } from "../FillScreen.tsx";
 import "../slides.css";
 
 function slideText(s: LiveState["slide"] | undefined): string[] {
@@ -37,8 +38,10 @@ function Stage() {
   }, []);
 
   const mode = state?.mode ?? "black";
+  const fill = useFillScreen();
   return (
-    <div className="stage-display">
+    <div className="stage-display" title="Click to toggle full screen" onClick={fill.toggle}>
+      {fill.note}
       <header>
         <span className="stage-item">{state?.itemTitle ?? "Nothing live"}</span>
         {mode !== "normal" && <span className={`stage-mode ${mode}`}>{mode.toUpperCase()} on screen</span>}

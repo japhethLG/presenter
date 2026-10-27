@@ -1,11 +1,12 @@
 import { useRef, useState } from "react";
 import {
   ArrowDown, ArrowUp, BookOpen, ChevronLeft, ChevronRight, Copy, Download, FileDown, FilePlus, FileUp, Film, FolderOpen, FolderInput, ImageIcon, Keyboard, ListMusic, Megaphone,
-  Menu as MenuIcon, Monitor, MonitorUp, MoreHorizontal, Music, Pencil, Plus, Presentation, Smartphone, Trash2, TriangleAlert, X,
+  Menu as MenuIcon, Monitor, MonitorUp, MoreHorizontal, Music, Pencil, Plus, Presentation, Settings as SettingsIcon, Smartphone, Trash2, TriangleAlert, X,
 } from "lucide-react";
 import { copyTheme, defaultTheme, newTheme, TRANSITIONS, type ScheduleItem, type TransitionKind } from "@ewport/core";
 import { desktop, type OutputMode } from "../platform.ts";
 import { SyncButton } from "./Account.tsx";
+import { Settings } from "./Settings.tsx";
 import { Library } from "./Library.tsx";
 import { SongEditor } from "./SongEditor.tsx";
 import { ThemeEditor } from "./ThemeEditor.tsx";
@@ -216,6 +217,7 @@ export function App() {
       </main>
 
       {op.helpOpen && <Shortcuts onClose={() => op.setHelpOpen(false)} />}
+      {op.settingsOpen && <Settings onClose={() => op.setSettingsOpen(false)} />}
       <Toast text={op.toast.text} tone={op.toast.tone} onDone={() => op.setToast({ text: "", tone: "info" })} />
     </div>
   );
@@ -244,18 +246,19 @@ function TopBar({ op, onImport, onImportFolder, onOpenSchedule, onSchedules }: {
           { label: "Import schedule file…", icon: FileUp, hint: ".json .ewsx", onSelect: onOpenSchedule },
           { label: "Export schedule file…", icon: FileDown, disabled: op.schedule.items.length === 0, onSelect: op.downloadSchedule },
           "separator",
-          { label: "Open output window", icon: Monitor, onSelect: () => op.openWindow("output") },
-          { label: "Open stage display", icon: MonitorUp, onSelect: () => op.openWindow("stage") },
+          { label: "Open output window", icon: Monitor, onSelect: () => void op.openWindow("output") },
+          { label: "Open stage display", icon: MonitorUp, onSelect: () => void op.openWindow("stage") },
           "separator",
+          { label: "Settings…", icon: SettingsIcon, onSelect: () => op.setSettingsOpen(true) },
           { label: "Keyboard shortcuts", icon: Keyboard, hint: "?", onSelect: () => op.setHelpOpen(true) },
         ]}
       />
       <span className="wordmark">Presenter</span>
       <span className="spacer" />
-      <button type="button" className="bar-btn" aria-label="Open output" data-open={op.openWindows.output || undefined} title="Open the output window (the audience screen)" onClick={() => op.openWindow("output")}>
+      <button type="button" className="bar-btn" aria-label="Open output" data-open={op.openWindows.output || undefined} title="Open the output window (the audience screen)" onClick={() => void op.openWindow("output")}>
         <Monitor {...ICON} aria-hidden /> Output <StatusDot on={op.openWindows.output} />
       </button>
-      <button type="button" className="bar-btn" aria-label="Open stage display" data-open={op.openWindows.stage || undefined} title="Open the stage display (for the band and speaker)" onClick={() => op.openWindow("stage")}>
+      <button type="button" className="bar-btn" aria-label="Open stage display" data-open={op.openWindows.stage || undefined} title="Open the stage display (for the band and speaker)" onClick={() => void op.openWindow("stage")}>
         <MonitorUp {...ICON} aria-hidden /> Stage <StatusDot on={op.openWindows.stage} />
       </button>
       {desktop && (
@@ -269,6 +272,7 @@ function TopBar({ op, onImport, onImportFolder, onOpenSchedule, onSchedules }: {
         <Megaphone {...ICON} aria-hidden /> Alerts {alertsOn && <span className="badge">On</span>}
       </button>
       <IconButton icon={Keyboard} label="Keyboard shortcuts" onClick={() => op.setHelpOpen((o) => !o)} />
+      <IconButton icon={SettingsIcon} label="Settings" onClick={() => op.setSettingsOpen(true)} />
 
       <Popover label="Alerts" open={op.alertsOpen} onClose={() => op.setAlertsOpen(false)} anchor={alertsButton}>
         <AlertsForm op={op} />

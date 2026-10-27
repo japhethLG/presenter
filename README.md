@@ -75,6 +75,20 @@ the right, the library underneath. Drag the dividers to resize them. Black,
 Clear, Logo and the transition sit under the Live monitor. The song and theme
 editors open in the library's place, so Live stays in view.
 
+Screens: **Settings** (the gear in the top bar) chooses where the output and
+the stage display open.
+- **Automatic** puts the output on a screen other than the operator's, and the
+  stage display on the next one. With two screens, the output takes the second
+  and the stage display opens in a window.
+- Or pick a screen by name, or **A window on this screen**.
+- The choice belongs to the computer, so it is not synced.
+- The desktop app opens them full screen.
+- In the browser, Chrome and Edge can do it once allowed: **Find my screens**
+  in Settings, or the first press of **Output** with a second screen
+  connected, asks for permission. The browser may then want one click on the
+  output to fill its screen; the output says so. Other browsers open a window
+  to drag across and click.
+
 Alerts and the stage display:
 
 - **Alerts** in the toolbar shows a message band or a nursery number on the

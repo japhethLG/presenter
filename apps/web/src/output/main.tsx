@@ -4,6 +4,7 @@ import { outputBus, type BusMessage, type LiveState } from "../platform.ts";
 import { STAGE_H, STAGE_W } from "../SlideView.tsx";
 import { TransitionStage } from "../TransitionStage.tsx";
 import { AlertsOverlay } from "../Alerts.tsx";
+import { useFillScreen } from "../FillScreen.tsx";
 import { DEFAULT_TRANSITION } from "@ewport/core";
 import "../slides.css";
 
@@ -11,6 +12,7 @@ import "../slides.css";
 function Output() {
   const [state, setState] = useState<LiveState>({ slide: null, theme: null, mode: "black", transition: DEFAULT_TRANSITION });
   const [size, setSize] = useState({ w: innerWidth, h: innerHeight });
+  const fill = useFillScreen();
 
   useEffect(() => {
     const bus = outputBus();
@@ -30,12 +32,13 @@ function Output() {
     <div
       className="output-root"
       title="Click to toggle full screen"
-      onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())}
+      onClick={fill.toggle}
     >
       <div className="output-frame" style={{ width, height: (width * STAGE_H) / STAGE_W }}>
         <TransitionStage state={state} width={width} transition={state.transition} />
         <AlertsOverlay alerts={state.alerts} />
       </div>
+      {fill.note}
     </div>
   );
 }

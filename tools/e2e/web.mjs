@@ -631,6 +631,7 @@ const ok = await run("web e2e", [
     expectEqual(await songRows(p).count(), 223, "songs");
     await openSaved(p, "Sunday Service");
     expectEqual(await scheduleTitles(p), await scheduleTitles(page), "the schedule");
+    await p.getByTestId("collection").filter({ hasText: "Advent" }).waitFor({ timeout: 15_000 });
     expectEqual(await p.getByTestId("collection").locator(".filter-name").allInnerTexts(), ["Advent"], "the collections");
     // and the files: a Bible, and a picture
     await scheduleItem(p, "Jn 3:16-18").click();
@@ -953,6 +954,43 @@ const ok = await run("web e2e", [
       expectEqual(await overflowingText(page), [], `${r}: overflowing text`);
     }
     await page.screenshot({ path: `${out}/operator.png` });
+  }],
+
+  ["Settings: screens need the browser's permission here (one screen, headless)", async () => {
+    await page.getByRole("button", { name: "Settings" }).click();
+    const dialog = page.getByRole("dialog", { name: "Settings" });
+    await dialog.getByRole("region", { name: "Screens" }).waitFor();
+    // headless Chrome has the Window Management API but has not been allowed to use it
+    await dialog.getByRole("button", { name: "Find my screens" }).waitFor();
+    await page.screenshot({ path: `${out}/settings.png` });
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+  }],
+
+  ["with two screens (simulated), the output opens on the other one, to fill it", async () => {
+    const two = await browser.newContext();
+    await two.addInitScript(() => {
+      const laptop = { label: "Built-in", left: 0, top: 0, width: 1512, height: 982, isPrimary: true };
+      const projector = { label: "Projector", left: 1512, top: 0, width: 1920, height: 1080, isPrimary: false };
+      Object.defineProperty(screen, "isExtended", { get: () => true });
+      window.getScreenDetails = async () => ({ screens: [laptop, projector], currentScreen: laptop });
+      const query = navigator.permissions.query.bind(navigator.permissions);
+      navigator.permissions.query = (d) => (d.name === "window-management" ? Promise.resolve({ state: "granted" }) : query(d));
+      const real = window.open;
+      window.opened = [];
+      window.open = (...args) => (window.opened.push(args), real.apply(window, args));
+    });
+    const p = await open(two);
+    const [popup] = await Promise.all([p.waitForEvent("popup"), p.getByRole("button", { name: "Open output" }).click()]);
+    const [url, , features] = (await p.evaluate(() => window.opened))[0];
+    expectEqual(url, "output.html#fill", "the output's address asks it to fill its screen");
+    expect(features.includes("left=1512") && features.includes("width=1920") && features.includes("height=1080"), `placed on the projector: ${features}`);
+    // headless Chrome won't go full screen without a click: the note asks for one
+    await popup.getByText("Click to fill this screen").waitFor();
+    // the settings name the screens, and automatic means the projector
+    await p.getByRole("button", { name: "Settings" }).click();
+    expectEqual(await p.getByLabel("Output (the audience screen)").locator("option").first().innerText(), "Automatic: Projector (1920×1080)", "automatic, named");
+    await two.close();
   }],
 
   ["no page errors in either window", async () => {

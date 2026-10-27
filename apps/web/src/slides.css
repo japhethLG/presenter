@@ -65,3 +65,10 @@ body.stage-body { background: #000; color: #fff; margin: 0; overflow: hidden; }
 .stage-current { display: flex; flex-direction: column; justify-content: center; text-align: center; font-size: 6.5vh; font-weight: 700; line-height: 1.25; padding: 2vh 3vw; }
 .stage-next { border-top: 2px solid #333; padding: 1.5vh 3vw 2vh; color: #9a9a9a; font-size: 3.6vh; text-align: center; }
 .stage-next h2 { margin: 0 0 0.6vh; font-size: 2.2vh; color: #e6b800; text-transform: uppercase; letter-spacing: 0.08em; }
+
+/* the output and stage display, opened on a screen the browser won't fill without a click */
+.fill-note {
+  position: fixed; left: 50%; bottom: 4vh; transform: translateX(-50%); z-index: 10;
+  padding: 10px 18px; border-radius: 999px; background: rgb(20 21 24 / 0.92); color: #ebecee;
+  font: 500 16px/1.2 system-ui, sans-serif; pointer-events: none; cursor: default;
+}

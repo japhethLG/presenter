@@ -22,6 +22,8 @@ execFileSync("npm", ["run", "build", "-w", "@ewport/web"], { cwd: root, stdio: "
 rmSync(stage, { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });
 for (const file of ["main.js", "preload.cjs", "remote.js", "remote.html"]) cpSync(`${root}apps/desktop/${file}`, `${stage}/${file}`);
+// shared with the web version (apps/desktop/screens.ts is a link to it)
+cpSync(`${root}packages/core/src/screens.ts`, `${stage}/screens.ts`);
 cpSync(`${root}apps/web/dist`, `${stage}/web`, { recursive: true });
 writeFileSync(`${stage}/package.json`, JSON.stringify({ name: "presenter", productName: "Presenter", version: pkg.version, main: "main.js", type: "module" }, null, 2));
 

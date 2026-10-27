@@ -89,6 +89,18 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   when it opens so it gets the current state.
   - Media never crosses the channel; the output window loads it from
     IndexedDB itself.
+- **Screens.** `packages/core/src/screens.ts` decides where the output and
+  stage display go, from the screens, the operator's screen and this
+  computer's choices. The web version and the desktop app share it.
+  - The web version gets the screens from the Window Management API
+    (`screens.ts`), after the operator allows it, and opens the window at the
+    screen's position with `#fill`. The window then asks for full screen, and
+    shows "Click to fill this screen" when the browser wants a click first.
+  - The desktop app gets them from Electron's `screen` module. The operator
+    window passes the choice in the address (`output.html?screen=…`), and
+    `main.js` places the window full screen.
+  - A screen is saved by its name and position, since ids change between
+    sessions; a saved screen that is gone falls back to automatic.
 - **Rendering.** `SlideView` draws every slide on a 1920×1080 stage and scales
   it with a CSS transform, so text is auto-fitted once at stage size and wraps
   the same in thumbnails, preview, live and output. Video backgrounds are
@@ -138,12 +150,12 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   origin. Under `file://` they would not reliably share IndexedDB and
   BroadcastChannel.
 - It catches the operator's `window.open("output.html")` and places that
-  window:
-  - full screen on the first non-primary display;
-  - in a 960×540 window when there is only one display.
+  window by `screens.ts` (imported as TypeScript: Electron's Node strips the
+  types; `apps/desktop/screens.ts` links to the file in core, and the
+  packaged app gets a copy): full screen on its display, or a 960×540 window
+  on the operator's. The stage display goes the same way.
 
-It also opens the stage display on a third display when there is one, and
-runs the phone remote:
+It also runs the phone remote:
 
 - `remote.js` is an HTTP server, off until the operator turns it on, guarded
   by a fresh 4-digit PIN.

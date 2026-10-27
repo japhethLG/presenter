@@ -63,6 +63,8 @@ export interface RemoteState {
 }
 
 interface DesktopBridge {
+  /** The displays, and the one the operator window is on. */
+  screens: { list(): Promise<import("./screens.ts").Screens> };
   remote: {
     start(): Promise<RemoteStatus>;
     stop(): Promise<RemoteStatus>;

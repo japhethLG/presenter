@@ -5,6 +5,8 @@ import { existsSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRemote } from "./remote.js";
+// shared with the web version; in the packaged app it sits next to this file
+import { placeWindow } from "./screens.ts";
 
 // The web build: next to this file in the packaged app (tools/package-desktop.mjs),
 // in apps/web/dist when run from the repository.
@@ -23,14 +25,24 @@ protocol.registerSchemesAsPrivileged([
   { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
 ]);
 
-/** The output goes on the first display that isn't the operator's; the stage display on the next one. */
-function windowBounds(which) {
-  const primary = screen.getPrimaryDisplay();
-  const externals = screen.getAllDisplays().filter((d) => d.id !== primary.id);
-  const display = which === "output" ? externals[0] : externals[1];
-  return display
-    ? { bounds: display.bounds, fullscreen: true }
-    : { bounds: { ...primary.workArea, width: 960, height: 540 }, fullscreen: false };
+/** The displays as packages/core/src/screens.ts knows screens, with the one the operator window is on. */
+function screens(operatorWindow) {
+  const info = (d) => ({ label: d.label || "", left: d.bounds.x, top: d.bounds.y, width: d.bounds.width, height: d.bounds.height, primary: d.id === screen.getPrimaryDisplay().id });
+  const all = screen.getAllDisplays();
+  const mine = screen.getDisplayMatching(operatorWindow.getBounds());
+  return { screens: all.map(info), operator: info(mine), mine };
+}
+
+/**
+ * Where the output or the stage display goes (screens.ts decides, as in the web
+ * version): full screen on a display, or a 960×540 window on the operator's.
+ */
+function windowBounds(which, choice, operatorWindow) {
+  const { screens: all, operator, mine } = screens(operatorWindow);
+  const target = placeWindow(which, all, operator, { [which]: choice || undefined });
+  return target
+    ? { bounds: { x: target.left, y: target.top, width: target.width, height: target.height }, fullscreen: true }
+    : { bounds: { ...mine.workArea, width: 960, height: 540 }, fullscreen: false };
 }
 
 app.whenReady().then(() => {
@@ -53,6 +65,10 @@ app.whenReady().then(() => {
   // commands go to the operator window, which owns the schedule and live state.
   const remote = createRemote({ onCommand: (command) => main.webContents.send("remote:command", command) });
   const remotePort = Number(process.env.PRESENTER_REMOTE_PORT ?? 7700);
+  ipcMain.handle("screens:list", () => {
+    const { screens: all, operator } = screens(main);
+    return { screens: all, operator };
+  });
   ipcMain.handle("remote:start", () => remote.start(remotePort, process.env.PRESENTER_REMOTE_HOST));
   ipcMain.handle("remote:stop", () => remote.stop());
   ipcMain.handle("remote:status", () => remote.status());
@@ -61,7 +77,8 @@ app.whenReady().then(() => {
   main.webContents.setWindowOpenHandler(({ url }) => {
     const which = url.includes("output.html") ? "output" : url.includes("stage.html") ? "stage" : null;
     if (!which) return { action: "deny" };
-    const { bounds, fullscreen } = windowBounds(which);
+    const choice = new URL(url).searchParams.get("screen");
+    const { bounds, fullscreen } = windowBounds(which, choice, main);
     return {
       action: "allow",
       overrideBrowserWindowOptions: { ...bounds, fullscreen: fullscreen && !testing, show: !testing, backgroundColor: "#000000", autoHideMenuBar: true, title: which === "output" ? "Output" : "Stage display" },

@@ -2,6 +2,7 @@
 //
 //   npm run build && node tools/e2e/web.mjs      against the production build (vite preview)
 //   E2E_DEV=1 node tools/e2e/web.mjs             against the dev server
+//   E2E_URL=https://…/presenter/ node tools/e2e/web.mjs   against a deployed copy
 //
 // Needs reference/extract (tools/re/extract.sh) and Google Chrome.
 import { spawn } from "node:child_process";
@@ -14,8 +15,8 @@ const PORT = 4317;
 // What reference/profile (a first-run EasyWorship profile) holds: 37 song + 37 scripture themes, 23 images and videos.
 const PROFILE_THEMES = 74;
 const PROFILE_MEDIA = 23;
-const URL = `http://localhost:${PORT}/`;
-const server = spawn("npx", ["vite", ...(process.env.E2E_DEV ? [] : ["preview"]), "--port", String(PORT), "--strictPort"], {
+const URL = process.env.E2E_URL ?? `http://localhost:${PORT}/`;
+const server = process.env.E2E_URL ? null : spawn("npx", ["vite", ...(process.env.E2E_DEV ? [] : ["preview"]), "--port", String(PORT), "--strictPort"], {
   cwd: `${root}apps/web`,
   stdio: "ignore",
 });
@@ -797,5 +798,5 @@ const ok = await run("web e2e", [
 ]);
 
 await browser.close();
-server.kill();
+server?.kill();
 process.exit(ok ? 0 : 1);

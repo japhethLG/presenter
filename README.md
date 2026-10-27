@@ -163,6 +163,17 @@ and Google Chrome. They are muted, and the Electron windows stay hidden.
 
 Screenshots go to `tools/e2e/out/`.
 
+## Deploying the web version
+
+`tools/deploy.sh` builds the web version and puts it on clawd at
+<https://bigclawdprojects.crabdance.com/presenter/>:
+
+- It deploys what is committed (pass `--allow-dirty` to override).
+- `--dry-run` only stages it.
+- The deployed commit is in `/presenter/version.json`.
+- `E2E_URL=https://bigclawdprojects.crabdance.com/presenter/ node tools/e2e/web.mjs`
+  runs the browser tests against the live copy.
+
 `packages/core` holds the data model and the EasyWorship importers:
 
 - songs, with the lyrics RTF split into labelled slides;

@@ -179,19 +179,52 @@ describe.skipIf(!existsSync(extract))("EasyWorship presentations", () => {
   });
 });
 
-describe.skipIf(!existsSync(extract))("EasyWorship schedule files (experimental)", () => {
-  // No schedule saved by EasyWorship is at hand yet. This builds one the way
-  // the binary describes them (main.db with the presentation schema, media/),
-  // from the demo package's own database and a picture.
-  it("reads the items of a main.db + media/ ZIP in schedule order", async () => {
+describe.skipIf(!existsSync(extract))("EasyWorship schedule files", () => {
+  // No schedule saved by EasyWorship is at hand yet. This builds one as the
+  // binary and OpenLP's importer describe them: main.db with the presentation
+  // schema (here the demo's own, plus a song and a picture) and media/.
+  async function build() {
     const SQL = await initSqlJs();
     const pkg = unzipSync(readFileSync(extract + "plugins/Packages/demo.v5.ewpck"));
-    const zip = zipSync({ "main.db": pkg["Data/PresentationLayouts.db"]!, "media/Sky.jpg": pkg["Resources/Images/Vivid Gradient Still.jpg"]! });
+    const db = new SQL.Database(pkg["Data/PresentationLayouts.db"]!);
+    db.exec(`
+      update presentation set group_level = 5;
+      insert into presentation (rowid, presentation_uid, presentation_type, title, author, copyright, reference_number, group_level, order_index)
+        values (9001, 'hymn-uid', 6, 'Test Hymn', 'A. Writer', 'Public Domain', '12345', 0, 0),
+               (9002, 'sky-uid', 2, 'Sky picture', '', '', '', 0, 1);
+      insert into slide (rowid, presentation_id, order_index) values (9001, 9001, 0), (9003, 9001, 1), (9002, 9002, 0);
+      insert into resource (rowid, resource_type) values (90001, 6), (90003, 6), (90002, 2);
+      insert into resource_text (resource_id, rtf) values
+        (90001, '{\\rtf1\\ansi Verse 1\\par Holy, holy, holy\\par}'),
+        (90003, '{\\rtf1\\ansi Chorus\\par Early in the morning\\par}');
+      insert into element (rowid, slide_id, element_type, element_style_type, order_index, foreground_resource_id) values
+        (90001, 9001, 6, 4, 1, 90001), (90003, 9003, 6, 4, 1, 90003), (90002, 9002, 2, 0, 1, 90002);
+      insert into file (rowid, file_hash, filename) values (77, 'h', 'a1b2c3.jpg');
+      insert into resource_image (resource_id, file_id, original_filename) values (90002, 77, '<images>Sky.jpg');
+    `);
+    const picture = pkg["Resources/Images/Vivid Gradient Still.jpg"]!;
+    const zip = zipSync({ "main.db": db.export(), "media/a1b2c3.jpg": picture }, { level: 0 });
+    // EasyWorship writes a bad CRC for main.db (OpenLP skips the check): break it here too
+    const view = new DataView(zip.buffer);
+    view.setUint32(14, 0xdeadbeef, true); // the first local header's CRC
+    for (let i = 30; i < zip.length - 4; i++)
+      if (view.getUint32(i, true) === 0x02014b50) { view.setUint32(i + 16, 0xdeadbeef, true); break; } // and main.db's central directory entry (the first)
+    return { SQL, zip, picture };
+  }
+
+  it("reads songs as songs, pictures through the file table, the rest as slides, in schedule order", async () => {
+    const { SQL, zip, picture } = await build();
     const schedule = readEwScheduleFile(zip, SQL);
-    expect(schedule.items).toEqual([{ type: "presentation", presentationId: schedule.presentations[0]!.id, title: "Introduction" }]);
-    expect(schedule.presentations[0]!.slides).toHaveLength(2);
-    expect(schedule.media.map((m) => m.path)).toEqual(["Images/Sky.jpg"]);
+    expect(schedule.items.map((i) => [i.type, i.title])).toEqual([["song", "Test Hymn"], ["media", "Sky picture"], ["presentation", "Introduction"]]);
+    expect(schedule.songs).toEqual([{
+      id: "hymn-uid", title: "Test Hymn", author: "A. Writer", copyright: "Public Domain", administrator: "", ccli: "12345", tags: "",
+      sections: [{ label: "Verse 1", lines: ["Holy, holy, holy"] }, { label: "Chorus", lines: ["Early in the morning"] }],
+    }]);
+    expect(schedule.items[1]).toMatchObject({ type: "media", path: "Images/Sky.jpg" });
+    expect(schedule.media).toEqual([{ path: "Images/Sky.jpg", bytes: picture }]);
+    expect(schedule.presentations.map((p) => p.title)).toEqual(["Introduction"]);
   });
+
   it("says what is wrong with other files", async () => {
     const SQL = await initSqlJs();
     expect(() => readEwScheduleFile(new TextEncoder().encode("hello"), SQL)).toThrow("not a ZIP file");

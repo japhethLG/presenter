@@ -110,9 +110,9 @@ and as an Electron desktop app. Started 27 October 2026.
    - the phone remote (desktop app): a PIN-guarded page on the local
      network with slide control, Black/Clear/Logo and the schedule.
 
-   - opening EasyWorship schedule files (`.ewsx`), **experimental**: built
-     from the binary's description of its files, still to be checked
-     against a schedule EasyWorship has saved.
+   - opening EasyWorship schedule files (`.ewsx`): songs as songs, the rest
+     as slides and media. This agrees with the binary and with OpenLP's
+     importer, and is still to be tried on a schedule EasyWorship has saved.
 2. **Renderer and output.**
    - Renders a slide from its elements, with positions as fractions of the
      slide:

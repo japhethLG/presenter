@@ -82,8 +82,9 @@ into the schedule, or drop a theme on a schedule item to use it there.
 Schedules: rename one by clicking its title. **Save…** writes a
 `*.schedule.json` with copies of the songs and themes it uses, so it opens on
 another computer too. **Open…** reads one back, and **New** starts an empty
-schedule. **Open…** also opens a schedule saved by EasyWorship (`.ewsx`).
-That is experimental: no real EasyWorship schedule has been tested yet (see
+schedule. **Open…** also opens a schedule saved by EasyWorship (`.ewsx`);
+its songs join the library. The reader matches OpenLP's EasyWorship
+importer, but has not yet been tried on a schedule EasyWorship saved (see
 docs/formats.md).
 
 Songs: use **New song** in the Songs tab, **Edit** on a row, or **Edit song** in

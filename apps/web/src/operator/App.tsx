@@ -145,7 +145,7 @@ export function App() {
     setStatus(done);
   }
 
-  /** EXPERIMENTAL: a schedule saved by EasyWorship (docs/formats.md, "Schedules"). */
+  /** A schedule saved by EasyWorship (docs/formats.md, "Schedules"; not yet tried on a real one). */
   async function openEwSchedule(file: File) {
     let ew;
     try {
@@ -153,13 +153,15 @@ export function App() {
     } catch (e) {
       return setStatus(`${file.name}: ${(e as Error).message}`);
     }
+    // its songs join the library unless the library has them already
+    await putAll("songs", ew.songs.filter((x) => !songs.some((s) => s.id === x.id)));
     await putAll("presentations", ew.presentations);
     await putAll("media", ew.media.map((m) => ({ path: m.path, blob: new Blob([m.bytes as BlobPart], { type: mimeOf(m.path) }) })));
     const items = ew.items.map((item) => ({ ...item, id: crypto.randomUUID() }) as ScheduleItem);
     saveSchedule({ title: file.name.replace(/\.[^.]+$/, ""), items });
     setPreview(null);
     await reload();
-    setStatus(`Opened EasyWorship schedule "${file.name}": ${items.length} items (experimental: each item comes in as its slides)`);
+    setStatus(`Opened EasyWorship schedule "${file.name}": ${items.length} items, ${ew.songs.length} songs`);
   }
 
   // ---- slides and themes for an item

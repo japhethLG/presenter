@@ -342,16 +342,31 @@ So these files are a ZIP holding `main.db` (the presentation schema, as in
 - The binary also has `EW.ScheduleFile2009` (the older `.ews`) and
   `EW.FileBuilder6`.
 
-**Not yet observed:** no schedule saved by EasyWorship has been seen.
+**A second source agrees:** OpenLP's EasyWorship importer
+(`openlp/plugins/songs/lib/importers/easyworship.py`, `import_ewsx`). It:
 
-The port's reader (`packages/core/src/ew/scheduleFile.ts`) is
-**experimental**. It takes each item in as the slides EasyWorship stored for
-it (exact text, as a presentation), pictures and videos as media items, and
-`media/` files into the library. Its tests use a file built from the demo's
-own database.
+- opens `main.db` at the root of the ZIP;
+- takes `presentation_type = 6` as songs;
+- reads each slide's song text from the RTF of the `element_type 6`,
+  `element_style_type 4` element (`resource_text.rtf`), in `slide.order_index`
+  order;
+- skips the ZIP's CRC check, with the comment "eswx has bad CRC for the
+  database for some reason (custom CRC?)".
 
-To confirm it, save a schedule in EasyWorship with a song, a passage and a
-picture, then check it opens the same.
+**Not yet observed:** no schedule saved by EasyWorship has been seen here.
+
+The port's reader is `packages/core/src/ew/scheduleFile.ts`:
+
+- Songs come in as songs, the way OpenLP reads them, and join the library.
+- Scripture and presentations come in as the slides EasyWorship stored.
+- Pictures and videos come in as media items. Their packed copies are found
+  through the `file` table (`filename`, `shared_filename`) under `media/`.
+
+Its tests use a file built from the demo's database plus a song and a
+picture, with a deliberately bad CRC on `main.db`.
+
+To confirm it on a real file, save a schedule in EasyWorship with a song, a
+passage and a picture, and open it.
 
 ## How EasyWorship draws a song slide
 
@@ -429,7 +444,7 @@ are EasyWorship's own and must be written fresh from the parameter table.
 
 ## Still unknown
 
-- The schedule file format: the reader is experimental (see above).
+- The schedule file format: the reader matches OpenLP's, but is untried on a real file (see above).
 - `EasyWorship.gol` (`GOLN`).
 - `element_style_type` and the `Text_Style_<n>` numbers (100–103, 201–203,
   300–309, 400–401).

@@ -170,7 +170,7 @@ export function ThemeEditor({ theme, isNew, media, onSave, onDelete, onClose }: 
         <div className="theme-controls">
           <label className="field">
             <span>Name</span>
-            <input aria-label="Theme name" value={draft.title} autoFocus onChange={(e) => update({ title: e.target.value })} />
+            <input aria-label="Theme name" value={draft.title} autoFocus={isNew} onChange={(e) => update({ title: e.target.value })} />
           </label>
 
           <fieldset>

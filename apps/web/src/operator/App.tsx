@@ -245,10 +245,10 @@ function TopBar({ op, onImport, onImportFolder, onOpenSchedule }: { op: Operator
       />
       <span className="wordmark">Presenter</span>
       <span className="spacer" />
-      <button type="button" className="bar-btn" aria-label="Open output" title="Open the output window (the audience screen)" onClick={() => op.openWindow("output")}>
+      <button type="button" className="bar-btn" aria-label="Open output" data-open={op.openWindows.output || undefined} title="Open the output window (the audience screen)" onClick={() => op.openWindow("output")}>
         <Monitor {...ICON} aria-hidden /> Output <StatusDot on={op.openWindows.output} />
       </button>
-      <button type="button" className="bar-btn" aria-label="Open stage display" title="Open the stage display (for the band and speaker)" onClick={() => op.openWindow("stage")}>
+      <button type="button" className="bar-btn" aria-label="Open stage display" data-open={op.openWindows.stage || undefined} title="Open the stage display (for the band and speaker)" onClick={() => op.openWindow("stage")}>
         <MonitorUp {...ICON} aria-hidden /> Stage <StatusDot on={op.openWindows.stage} />
       </button>
       {desktop && (

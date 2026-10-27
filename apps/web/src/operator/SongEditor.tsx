@@ -70,7 +70,7 @@ export function SongEditor({ song, isNew, theme, onSave, onDelete, onClose }: Pr
         </div>
         <label className="field lyrics">
           <span>Lyrics <em>· a label line (Verse 1, Chorus…), then its lines; a blank line starts the next slide</em></span>
-          <textarea value={lyrics} autoFocus={!isNew} onChange={(e) => setLyrics(e.target.value)} spellCheck placeholder={"Verse 1\nFirst line\nSecond line\n\nChorus\n…"} />
+          <textarea value={lyrics} onChange={(e) => setLyrics(e.target.value)} spellCheck placeholder={"Verse 1\nFirst line\nSecond line\n\nChorus\n…"} />
         </label>
         <div className="editor-slides">
           <span className="eyebrow">{slides.length} {slides.length === 1 ? "slide" : "slides"}</span>

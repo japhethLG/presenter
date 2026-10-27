@@ -44,6 +44,9 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
     watchErrors(output, errors);
     await output.waitForLoadState();
     expectEqual(output.url(), "app://presenter/output.html", "output window URL");
+    // the Output button's light stays on while the window is open (window.open gave a real window)
+    await main.waitForTimeout(1500);
+    expect(await main.getByRole("button", { name: "Open output" }).getAttribute("data-open") !== null, "the Output light is on");
     await main.getByRole("button", { name: "Go live", exact: true }).click();
     await output.getByText("Amazing grace how sweet the sound").waitFor();
     await main.locator("body").press("ArrowRight");

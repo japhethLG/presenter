@@ -231,6 +231,40 @@ const ok = await run("web e2e", [
     await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
   }],
 
+  ["keys after a mouse click: Space steps, menus keep their arrows, the toast goes", async () => {
+    // a clicked button keeps the focus; the keys must still drive Live (not press it again)
+    await scheduleItem(page, "Amazing Grace").click();
+    await page.getByRole("button", { name: "Go live", exact: true }).click();
+    await output.getByText("Amazing grace how sweet the sound").waitFor();
+    await page.keyboard.press("Space");
+    await output.getByText("T'was grace that taught").waitFor();
+    await panel(page, "Live").getByRole("button", { name: "Black", exact: true }).click();
+    await page.keyboard.press("Space");
+    expectEqual(await pressedModes(page).count(), 1, "Space after clicking Black steps on; Black stays on");
+    expectEqual(await currentLabel(page, "Live"), "Verse 3", "stepped under Black");
+    await panel(page, "Live").getByRole("button", { name: "Black", exact: true }).click();
+    // arrowing through a menu leaves Live alone
+    await page.getByRole("button", { name: "Main menu" }).click();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Escape");
+    expectEqual(await currentLabel(page, "Live"), "Verse 3", "Live after arrowing through the menu");
+    // Output, clicked again, brings the window forward without reloading it
+    await output.evaluate(() => (window.__kept = true));
+    await page.getByRole("button", { name: "Open output" }).click();
+    await page.waitForTimeout(300);
+    expectEqual(await output.evaluate(() => window.__kept), true, "the output window was not reloaded");
+    // a message goes after its few seconds, though the window redraws all the while
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save schedule" }).click()]);
+    await download.cancel();
+    await page.getByRole("status").waitFor();
+    for (let i = 0; i < 14; i++) {
+      await page.locator("body").press(i % 2 ? "ArrowLeft" : "ArrowRight");
+      await page.waitForTimeout(500);
+    }
+    expectEqual(await page.getByRole("status").count(), 0, "the message is gone after 7 s of stepping");
+  }],
+
   ["transitions: two layers while animating, one after; the video background keeps playing", async () => {
     await page.getByLabel("Transition", { exact: true }).selectOption("push:left");
     await page.getByLabel("Transition duration (ms)").fill("1500");

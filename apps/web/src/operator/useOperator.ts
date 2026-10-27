@@ -413,14 +413,27 @@ export function useOperator() {
     }
   }
 
+  // The button last pressed with the mouse or a finger. It keeps the focus, but
+  // Enter and Space should then drive Live, not press it again. (:focus-visible
+  // can't tell: Chrome sets it on any key pressed while a button has the focus.)
+  const clicked = useRef<Element | null>(null);
+  useEffect(() => {
+    const onPointer = (e: PointerEvent) => (clicked.current = e.target instanceof Element ? e.target.closest("button") : null);
+    addEventListener("pointerdown", onPointer, true);
+    return () => removeEventListener("pointerdown", onPointer, true);
+  }, []);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Tab") clicked.current = null;
       const t = e.target;
       // they work while an editor is open too, except while typing in one of its fields
       if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable) || e.metaKey || e.ctrlKey) return;
       const key = e.key.toLowerCase();
-      // Enter and Space on a focused button press that button
-      if ((key === "enter" || key === " ") && t instanceof HTMLButtonElement) return;
+      // a menu's own keys (it handles them first), and Enter or Space on a button
+      // reached with the keyboard (not one just clicked: clicking focuses it too)
+      if (e.defaultPrevented || (t instanceof Element && t.closest('[role="menu"]'))) return;
+      if ((key === "enter" || key === " ") && t instanceof HTMLButtonElement && t !== clicked.current) return;
       if (["arrowright", "arrowdown", "pagedown", " "].includes(key)) step(1);
       else if (["arrowleft", "arrowup", "pageup"].includes(key)) step(-1);
       else if (key === "b") toggle("black");
@@ -430,6 +443,9 @@ export function useOperator() {
       else if (e.key === "?") setHelpOpen((o) => !o);
       else return;
       e.preventDefault();
+      // a button clicked a moment ago still has the focus, and Space would press it
+      // again when the key comes up (cancelling the keydown doesn't stop that)
+      if (t instanceof HTMLButtonElement) t.blur();
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
@@ -440,6 +456,9 @@ export function useOperator() {
   const popups = useRef<Partial<Record<"output" | "stage", Window | null>>>({});
   const [openWindows, setOpenWindows] = useState({ output: false, stage: false });
   const openWindow = (kind: "output" | "stage") => {
+    // one already open is brought forward, not reloaded (that would restart its video)
+    const current = popups.current[kind];
+    if (current && !current.closed) return current.focus();
     popups.current[kind] = open(`${kind}.html`, `presenter-${kind}`, "popup,width=960,height=540");
     setOpenWindows((w) => ({ ...w, [kind]: true }));
   };

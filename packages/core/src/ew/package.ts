@@ -1,6 +1,7 @@
 import { unzipSync } from "fflate";
 import type { SqlJsStatic } from "sql.js";
-import type { Song, Theme } from "../model.ts";
+import type { Presentation, Song, Theme } from "../model.ts";
+import { readEwPresentations } from "./presentations.ts";
 import { readEwSongs } from "./songs.ts";
 import { readEwThemes } from "./themes.ts";
 
@@ -17,6 +18,7 @@ export interface MediaFile {
 export interface EwImport {
   songs: Song[];
   themes: Theme[];
+  presentations: Presentation[];
   media: MediaFile[];
 }
 
@@ -32,6 +34,7 @@ export function readEwFiles(files: Record<string, Uint8Array>, SQL: SqlJsStatic)
   const result: EwImport = {
     songs: songsDb && wordsDb ? readEwSongs(songsDb, wordsDb) : [],
     themes: layoutsDb ? readEwThemes(layoutsDb) : [],
+    presentations: layoutsDb ? readEwPresentations(layoutsDb) : [],
     media: Object.entries(files).flatMap(([name, bytes]) => {
       const m = /(?:^|\/)Resources\/(.+)$/.exec(name.replace(/\\/g, "/"));
       return m && bytes.length > 0 && !m[1]!.endsWith("/") ? [{ path: m[1]!, bytes }] : [];

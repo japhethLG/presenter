@@ -107,14 +107,21 @@ function Track<T>({ contentKey, data, transition, opaque, render, className }: {
 export function TransitionStage({ state, width, transition }: { state: LiveState; width: number; transition: Transition }) {
   // Black, Clear and Logo fade, with the slide transition's duration.
   const lastMode = useRef(state.mode);
-  const effective: Transition = lastMode.current !== state.mode ? { kind: "blend", direction: "", durationMs: transition.durationMs } : transition;
+  // A presentation slide's own transition (EasyWorship's TransitionIn) wins over the chosen one.
+  const effective: Transition = lastMode.current !== state.mode ? { kind: "blend", direction: "", durationMs: transition.durationMs } : (state.slide?.transition ?? transition);
   useLayoutEffect(() => {
     lastMode.current = state.mode;
   });
 
   const bg = backgroundOf(state);
   const text = { slide: state.slide, theme: state.theme, mode: state.mode };
-  const textKey = JSON.stringify(state.mode === "normal" && state.slide && !state.slide.media ? [state.slide.lines, state.slide.caption, state.theme?.text, state.theme?.caption] : null);
+  const textKey = JSON.stringify(
+    state.mode === "normal" && state.slide && !state.slide.media
+      ? state.slide.custom
+        ? [state.slide.custom.texts, state.slide.custom.images]
+        : [state.slide.lines, state.slide.caption, state.theme?.text, state.theme?.caption]
+      : null,
+  );
   return (
     <Stage width={width}>
       <Track<Fill | null> className="track-background" contentKey={JSON.stringify(bg)} data={bg} transition={effective} opaque render={(fill) => <SlideBackground fill={fill} />} />

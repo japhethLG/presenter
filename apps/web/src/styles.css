@@ -168,3 +168,8 @@ body.render-check, body.render-check .stage-frame { background: transparent; mar
 .theme-controls input[type="color"] { width: 40px; height: 26px; padding: 1px; }
 .theme-grid h3 { display: flex; align-items: center; gap: 10px; }
 .theme-grid h3 button { font-size: 11px; padding: 0 6px; }
+
+/* presentation slides: a text box's own background, and placed pictures */
+.box-fill { position: absolute; inset: 0; }
+.slide-image { position: absolute; }
+.text-box > .text-fit { position: relative; }

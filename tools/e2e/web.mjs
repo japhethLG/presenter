@@ -493,6 +493,30 @@ const ok = await run("web e2e", [
     await output.waitForFunction(() => getComputedStyle(document.querySelector(".track-background .layer")).backgroundColor === "rgb(0, 0, 0)");
   }],
 
+  ["presentations: the demo's Introduction with its own transitions and auto-advance", async () => {
+    await tab(page, "Presentations");
+    const row = page.locator(".library .list tbody tr", { hasText: "Introduction" });
+    expectEqual(await row.locator("td").allInnerTexts(), ["Introduction", "2"], "listed with its slide count");
+    await page.getByLabel("Transition", { exact: true }).selectOption("none:");
+    await row.dblclick();
+    await page.locator(".schedule li", { hasText: "Introduction" }).waitFor();
+    expectEqual(await page.locator(".preview .thumb-label").allInnerTexts(), ["Slide 1", "Slide 2"], "slides");
+
+    await page.getByRole("button", { name: "Go live ⏎" }).click();
+    // the slide's own transition (Cover, 750 ms) runs although the chosen one is None
+    await output.locator(".track-text .track-layer.leaving").waitFor({ timeout: 1000 });
+    await output.getByText("Speakers Name").waitFor();
+    expectEqual(await output.evaluate(() => document.querySelector(".track-layer:not(.leaving) .text-box.main .box-fill")?.style.opacity), "0.4", "its text box has a 40% background");
+    await output.waitForTimeout(800);
+    await output.screenshot({ path: `${out}/output-presentation.png` });
+    // after 5 s it moves on by itself to the blank second slide
+    const shown = Date.now();
+    await output.waitForFunction(() => !document.querySelector(".track-layer:not(.leaving) .text-box"), null, { timeout: 8000 });
+    const waited = Date.now() - shown;
+    expect(waited > 3000, `advanced after its 5 s delay, not at once (${waited} ms)`);
+    expectEqual(await page.locator(".live .thumbs li.selected .thumb-label").innerText(), "Slide 2", "Live is on slide 2");
+  }],
+
   ["scripture: other Bibles, one-chapter books, bad references", async () => {
     await tab(page, "Scripture");
     const input = page.getByPlaceholder("Reference, e.g. Jn 3:16-18");

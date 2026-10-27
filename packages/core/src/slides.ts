@@ -1,4 +1,4 @@
-import type { BibleBook, Fill, SlideContent, Song, Theme, ThemeKind, Verse } from "./model.ts";
+import type { BibleBook, Fill, Presentation, SlideContent, Song, Theme, ThemeKind, Verse } from "./model.ts";
 import { DEFAULT_MARGINS } from "./ew/themes.ts";
 import { formatRef } from "./scripture.ts";
 
@@ -24,6 +24,17 @@ export function scriptureSlides(verses: Verse[], books: BibleBook[], translation
     const ref = formatRef(v, books);
     return { label: ref, lines: [`${v.verse} ${v.text}`], caption: `${ref} (${translation})` };
   });
+}
+
+export function presentationSlides(p: Presentation): SlideContent[] {
+  return p.slides.map((s) => ({
+    label: s.label,
+    lines: [],
+    caption: "",
+    custom: { background: s.background, texts: s.texts, images: s.images },
+    ...(s.transition ? { transition: s.transition } : {}),
+    ...(s.advanceMs ? { advanceMs: s.advanceMs } : {}),
+  }));
 }
 
 export function mediaSlide(path: string): SlideContent {

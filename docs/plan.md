@@ -95,8 +95,12 @@ and as an Electron desktop app. Started 27 October 2026.
      shadow and the credit strip. New, Edit, Copy and Delete. Edited themes
      survive a re-import.
 
-   Not yet built: Cube, Hex Tile and Page
-   Flip, per-slide transitions, and EasyWorship schedule (`.ewsx`) import.
+   - presentations from EasyWorship packages and profiles: each slide's own
+     text boxes (with their backgrounds), pictures and background, its own
+     transition in, and auto-advance, looping when the presentation loops.
+
+   Not yet built: Cube, Hex Tile and Page Flip, and EasyWorship schedule
+   (`.ewsx`) import.
 2. **Renderer and output.**
    - Renders a slide from its elements, with positions as fractions of the
      slide:

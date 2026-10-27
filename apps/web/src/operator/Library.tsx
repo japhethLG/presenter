@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
-import { defaultTheme, parsePassage, type EwBible, type NewScheduleItem, type Song, type Theme } from "@ewport/core";
+import { defaultTheme, parsePassage, type EwBible, type NewScheduleItem, type Presentation, type Song, type Theme } from "@ewport/core";
 import type { Settings } from "../store.ts";
 import { SlideView } from "../SlideView.tsx";
 import { startDrag } from "./drag.ts";
 
-type Tab = "songs" | "scripture" | "media" | "themes";
+type Tab = "songs" | "scripture" | "presentations" | "media" | "themes";
 type NewItem = NewScheduleItem;
 
 export interface LibraryProps {
@@ -12,6 +12,7 @@ export interface LibraryProps {
   bibles: Map<string, EwBible>;
   media: string[];
   themes: Theme[];
+  presentations: Presentation[];
   settings: Settings;
   /** Show in Preview. */
   onPreview(item: NewItem): void;
@@ -27,6 +28,7 @@ export interface LibraryProps {
 }
 
 const songItem = (s: Song): NewItem => ({ type: "song", songId: s.id, title: s.title });
+const presentationItem = (p: Presentation): NewItem => ({ type: "presentation", presentationId: p.id, title: p.title });
 const mediaItem = (path: string): NewItem => ({ type: "media", path, title: path.split("/").pop() ?? path });
 
 export function Library(props: LibraryProps) {
@@ -35,7 +37,7 @@ export function Library(props: LibraryProps) {
     <section className="panel library">
       <header>
         <nav className="tabs">
-          {(["songs", "scripture", "media", "themes"] as const).map((t) => (
+          {(["songs", "scripture", "presentations", "media", "themes"] as const).map((t) => (
             <button key={t} className={tab === t ? "active" : undefined} onClick={() => setTab(t)}>
               {t[0]!.toUpperCase() + t.slice(1)}
             </button>
@@ -44,6 +46,7 @@ export function Library(props: LibraryProps) {
       </header>
       {tab === "songs" && <Songs {...props} />}
       {tab === "scripture" && <Scripture {...props} />}
+      {tab === "presentations" && <Presentations {...props} />}
       {tab === "media" && <Media {...props} />}
       {tab === "themes" && <Themes {...props} />}
     </section>
@@ -124,6 +127,27 @@ function Scripture({ bibles, onPreview, onAdd }: LibraryProps) {
           <button key={b.number} onClick={() => setRef(`${b.name} `)}>{b.name}</button>
         ))}
       </div>
+    </div>
+  );
+}
+
+function Presentations({ presentations, onPreview, onAdd }: LibraryProps) {
+  return (
+    <div className="library-body">
+      <table className="list">
+        <thead>
+          <tr><th>Title</th><th>Slides</th></tr>
+        </thead>
+        <tbody>
+          {presentations.map((p) => (
+            <tr key={p.id} draggable onDragStart={(e) => startDrag(e, { kind: "new", item: presentationItem(p) })} onClick={() => onPreview(presentationItem(p))} onDoubleClick={() => onAdd(presentationItem(p))}>
+              <td>{p.title}</td>
+              <td>{p.slides.length}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {presentations.length === 0 && <p className="empty">No presentations yet. They come with an EasyWorship package or profile.</p>}
     </div>
   );
 }

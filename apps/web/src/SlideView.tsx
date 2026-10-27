@@ -85,6 +85,11 @@ function FitText({ box, lines, defaultSize, className }: { box: TextBox; lines: 
       className={`text-box ${className}`}
       style={{ left: rect.x * stage.w, top: rect.y * stage.h, width: rect.width * stage.w, height: rect.height * stage.h }}
     >
+      {box.fill && (
+        <div className="box-fill" style={{ opacity: box.fillOpacity ?? 1 }}>
+          <Background fill={box.fill} still />
+        </div>
+      )}
       <div
         ref={inner}
         className={`text-fit${box.shadow ? " shadow" : ""}${box.outline ? " outline" : ""}`}
@@ -139,6 +144,7 @@ function textLayout(theme: Theme | null, caption: boolean): [TextBox | null, Tex
 export function backgroundOf({ slide, theme, mode = "normal", logo }: Pick<SlideViewProps, "slide" | "theme" | "mode" | "logo">): Fill | null {
   if (mode === "black") return null;
   if (mode === "logo") return logo ? ({ kind: /\.(mp4|mov|webm|m4v)$/i.test(logo) ? "video" : "image", file: logo, loop: true } as Fill) : null;
+  if (slide?.custom) return slide.custom.background ?? theme?.background ?? null;
   return slide?.media ?? theme?.background ?? null;
 }
 
@@ -149,11 +155,29 @@ export function SlideBackground({ fill, still }: { fill: Fill | null; still?: bo
 /** The text and caption of a slide, positioned on the stage (nothing in Black, Clear or Logo). */
 export function SlideText({ slide, theme, mode = "normal" }: Pick<SlideViewProps, "slide" | "theme" | "mode">) {
   if (mode !== "normal" || !slide || slide.media) return null;
+  if (slide.custom) return <CustomSlide parts={slide.custom} />;
   const [textBox, captionBox] = textLayout(theme, Boolean(slide.caption));
   return (
     <>
       {textBox && slide.lines.length > 0 && <FitText box={textBox} lines={slide.lines} defaultSize={DEFAULT_FONT_SIZE} className="main" />}
       {captionBox && slide.caption && <FitText box={captionBox} lines={slide.caption.split("\n")} defaultSize={CAPTION_FONT_SIZE} className="caption" />}
+    </>
+  );
+}
+
+/** A presentation slide's own pictures and text boxes, in their order. */
+function CustomSlide({ parts }: { parts: NonNullable<SlideContent["custom"]> }) {
+  const stage = useContext(StageSizeContext);
+  return (
+    <>
+      {parts.images.map((img, i) => (
+        <div key={`i${i}`} className="slide-image" style={{ left: img.rect.x * stage.w, top: img.rect.y * stage.h, width: img.rect.width * stage.w, height: img.rect.height * stage.h }}>
+          <Background fill={{ kind: "image", file: img.file }} />
+        </div>
+      ))}
+      {parts.texts.map((t, i) => (
+        <FitText key={`t${i}`} box={t.box} lines={t.lines} defaultSize={DEFAULT_FONT_SIZE} className={i === 0 ? "main" : "secondary"} />
+      ))}
     </>
   );
 }

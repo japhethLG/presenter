@@ -1,5 +1,5 @@
 // Everything the app keeps lives in one IndexedDB database, in both windows.
-import type { Schedule, Song, Theme, Transition } from "@ewport/core";
+import type { Presentation, Schedule, Song, Theme, Transition } from "@ewport/core";
 
 export interface StoredBible {
   id: string;
@@ -20,6 +20,7 @@ export interface Settings {
 interface Stores {
   songs: Song;
   themes: Theme;
+  presentations: Presentation;
   bibles: StoredBible;
   media: { path: string; blob: Blob };
   kv: unknown;
@@ -27,15 +28,17 @@ interface Stores {
 
 type StoreName = keyof Stores;
 
-const KEYS: Record<StoreName, string | null> = { songs: "id", themes: "id", bibles: "id", media: "path", kv: null };
+const KEYS: Record<StoreName, string | null> = { songs: "id", themes: "id", presentations: "id", bibles: "id", media: "path", kv: null };
 
 let opening: Promise<IDBDatabase> | undefined;
 
 function db(): Promise<IDBDatabase> {
   return (opening ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open("presenter", 1);
+    // version 2 added presentations; an upgrade creates whichever stores are missing
+    const req = indexedDB.open("presenter", 2);
     req.onupgradeneeded = () => {
-      for (const [name, keyPath] of Object.entries(KEYS)) req.result.createObjectStore(name, keyPath ? { keyPath } : undefined);
+      for (const [name, keyPath] of Object.entries(KEYS))
+        if (!req.result.objectStoreNames.contains(name)) req.result.createObjectStore(name, keyPath ? { keyPath } : undefined);
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);

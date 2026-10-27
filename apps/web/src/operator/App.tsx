@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  DEFAULT_TRANSITION, copyTheme, defaultTheme, mediaSlide, newTheme, packSchedule, unpackSchedule, TRANSITIONS, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
-  type EwBible, type EwImport, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme, type TransitionKind,
+  DEFAULT_TRANSITION, copyTheme, defaultTheme, mediaSlide, newTheme, presentationSlides, packSchedule, unpackSchedule, TRANSITIONS, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
+  type EwBible, type EwImport, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme, type TransitionKind,
 } from "@ewport/core";
 import { outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode } from "../platform.ts";
 import { getAll, loadSchedule, loadSettings, putAll, remove, saveSchedule as storeSchedule, saveSettings as storeSettings, type Settings } from "../store.ts";
@@ -22,6 +22,7 @@ interface Shown {
 export function App() {
   const [songs, setSongs] = useState<Song[]>([]);
   const [themes, setThemes] = useState<Theme[]>([]);
+  const [presentations, setPresentations] = useState<Presentation[]>([]);
   const [media, setMedia] = useState<string[]>([]);
   const [bibles, setBibles] = useState(new Map<string, EwBible>());
   const [schedule, setSchedule] = useState<Schedule>(loadSchedule);
@@ -39,9 +40,10 @@ export function App() {
 
   const reload = useCallback(async () => {
     const SQL = await sqlJs();
-    const [s, t, b, m] = await Promise.all([getAll("songs"), getAll("themes"), getAll("bibles"), getAll("media")]);
+    const [s, t, b, m, p] = await Promise.all([getAll("songs"), getAll("themes"), getAll("bibles"), getAll("media"), getAll("presentations")]);
     setSongs(s.sort((a, b) => a.title.localeCompare(b.title)));
     setThemes(t);
+    setPresentations(p.sort((a, b) => a.title.localeCompare(b.title)));
     setMedia(m.map((x) => x.path).filter((p) => /^(Images|Videos)\//.test(p)).sort());
     setBibles(new Map(b.map((x) => [x.id, readEwb(new SQL.Database(x.bytes))])));
   }, []);
@@ -74,8 +76,9 @@ export function App() {
     await putAll("songs", fresh);
     const editedThemes = new Set((await getAll("themes")).filter((t) => t.edited).map((t) => t.id));
     await putAll("themes", imported.themes.filter((t) => !editedThemes.has(t.id)));
+    await putAll("presentations", imported.presentations);
     await putAll("media", imported.media.map((m) => ({ path: m.path, blob: new Blob([m.bytes as BlobPart], { type: mimeOf(m.path) }) })));
-    setStatus(`${name}: ${imported.songs.length} songs${kept ? ` (${kept} edited here kept)` : ""}, ${imported.themes.length} themes, ${imported.media.length} media files`);
+    setStatus(`${name}: ${imported.songs.length} songs${kept ? ` (${kept} edited here kept)` : ""}, ${imported.themes.length} themes, ${imported.presentations.length} presentations, ${imported.media.length} media files`);
   }
 
   // ---- songs
@@ -146,9 +149,13 @@ export function App() {
         }
         case "media":
           return [mediaSlide(item.path)];
+        case "presentation": {
+          const p = presentations.find((x) => x.id === item.presentationId);
+          return p ? presentationSlides(p) : [];
+        }
       }
     },
-    [songs, bibles],
+    [songs, bibles, presentations],
   );
 
   const themeOf = useCallback(
@@ -225,7 +232,7 @@ export function App() {
   }
 
   function downloadSchedule() {
-    const file = packSchedule(schedule, songs, themes);
+    const file = packSchedule(schedule, songs, themes, presentations);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 1)], { type: "application/json" }));
     a.download = `${schedule.title.replace(/[\\/:*?"<>|]+/g, "-").trim() || "schedule"}.schedule.json`;
@@ -244,8 +251,11 @@ export function App() {
     // the library's own copies win; the file's fill in what this library lacks
     const newSongs = opened.songs.filter((s) => !songs.some((x) => x.id === s.id));
     const newThemes = opened.themes.filter((t) => !themes.some((x) => x.id === t.id));
+    const newPresentations = opened.presentations.filter((p) => !presentations.some((x) => x.id === p.id));
     await putAll("songs", newSongs);
     await putAll("themes", newThemes);
+    await putAll("presentations", newPresentations);
+    setPresentations((list) => [...list, ...newPresentations]);
     setSongs((list) => [...list, ...newSongs].sort((a, b) => a.title.localeCompare(b.title)));
     setThemes((list) => [...list, ...newThemes]);
     saveSchedule(opened.schedule);
@@ -280,6 +290,20 @@ export function App() {
   );
 
   const toggle = (m: OutputMode) => setMode((current) => (current === m ? "normal" : m));
+
+  // Auto-advance (a presentation slide's SlideAdvance): on to the next slide of the
+  // same item after its delay, back to the first after the last when the presentation
+  // loops. It waits while the output shows Black, Clear or Logo.
+  const liveIndex = Math.min(live?.index ?? -1, liveSlides.length - 1);
+  const advanceMs = liveSlides[liveIndex]?.advanceMs;
+  useEffect(() => {
+    if (!live || !advanceMs || mode !== "normal") return;
+    const loops = live.item.type === "presentation" && presentations.find((p) => live.item.type === "presentation" && p.id === live.item.presentationId)?.looping;
+    const next = liveIndex + 1 < liveSlides.length ? liveIndex + 1 : loops ? 0 : -1;
+    if (next < 0) return;
+    const timer = setTimeout(() => setLive({ ...live, index: next }), advanceMs);
+    return () => clearTimeout(timer);
+  }, [live, liveIndex, advanceMs, mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const liveState: LiveState = {
     // clamped: the live song may have lost slides in the editor
@@ -473,6 +497,7 @@ export function App() {
         bibles={bibles}
         media={media}
         themes={themes}
+        presentations={presentations}
         settings={settings}
         onPreview={(item) => setPreview({ item: { ...item, id: "library" } as ScheduleItem, index: 0 })}
         onAdd={addToSchedule}

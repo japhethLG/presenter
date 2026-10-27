@@ -1,6 +1,8 @@
 // The port's own data model. EasyWorship's tables map onto it in src/ew/.
 
 /** A colour as CSS hex, `#rrggbb`. */
+import type { Transition } from "./transitions.ts";
+
 export type Color = string;
 
 export interface SongSection {
@@ -74,6 +76,9 @@ export interface TextBox {
   color?: string;
   /** A font family; the app's default (bold Tahoma, as EasyWorship) when absent. */
   font?: string;
+  /** A box's own background (presentation text boxes), and its opacity 0–1. */
+  fill?: Fill;
+  fillOpacity?: number;
 }
 
 export type ThemeKind = "song" | "scripture" | "presentation";
@@ -90,6 +95,27 @@ export interface Theme {
   edited?: boolean;
 }
 
+/** One slide of a presentation: everything it shows is its own, not the theme's. */
+export interface PresentationSlide {
+  label: string;
+  /** Null: the slide has no background of its own. */
+  background: Fill | null;
+  texts: { box: TextBox; lines: string[] }[];
+  images: { rect: Rect; file: string }[];
+  /** The slide's own transition in (EasyWorship's TransitionIn). */
+  transition?: Transition;
+  /** Go on to the next slide after this long (EasyWorship's SlideAdvance). */
+  advanceMs?: number;
+}
+
+export interface Presentation {
+  id: string;
+  title: string;
+  slides: PresentationSlide[];
+  /** After the last slide, auto-advance goes back to the first. */
+  looping: boolean;
+}
+
 /** What one slide says; the theme decides how it looks. */
 export interface SlideContent {
   /** "Verse 1", "John 3:16", "Sky.jpg": shown on thumbnails, not on screen. */
@@ -98,12 +124,17 @@ export interface SlideContent {
   caption: string;
   /** A media item fills the slide instead of the theme's background. */
   media?: Fill;
+  /** A presentation slide: drawn from its own boxes instead of the theme's. */
+  custom?: Pick<PresentationSlide, "background" | "texts" | "images">;
+  transition?: Transition;
+  advanceMs?: number;
 }
 
 export type ScheduleItem = { id: string; title: string; themeId?: string } & (
   | { type: "song"; songId: string }
   | { type: "scripture"; bibleId: string; passage: string }
   | { type: "media"; path: string }
+  | { type: "presentation"; presentationId: string }
 );
 
 /** A schedule item before it is added (no id yet). */

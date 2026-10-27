@@ -1,4 +1,4 @@
-import type { Schedule, ScheduleItem, Song, Theme } from "./model.ts";
+import type { Presentation, Schedule, ScheduleItem, Song, Theme } from "./model.ts";
 
 // The app's own schedule file (`*.schedule.json`). It carries copies of the
 // songs and themes its items use, so it opens on another computer whose
@@ -12,17 +12,20 @@ export interface ScheduleFile {
   schedule: Schedule;
   songs: Song[];
   themes: Theme[];
+  presentations: Presentation[];
 }
 
-export function packSchedule(schedule: Schedule, songs: Song[], themes: Theme[]): ScheduleFile {
+export function packSchedule(schedule: Schedule, songs: Song[], themes: Theme[], presentations: Presentation[] = []): ScheduleFile {
   const songIds = new Set(schedule.items.flatMap((i) => (i.type === "song" ? [i.songId] : [])));
   const themeIds = new Set(schedule.items.flatMap((i) => (i.themeId ? [i.themeId] : [])));
+  const presentationIds = new Set(schedule.items.flatMap((i) => (i.type === "presentation" ? [i.presentationId] : [])));
   return {
     format: SCHEDULE_FORMAT,
     version: 1,
     schedule,
     songs: songs.filter((s) => songIds.has(s.id)),
     themes: themes.filter((t) => themeIds.has(t.id)),
+    presentations: presentations.filter((p) => presentationIds.has(p.id)),
   };
 }
 
@@ -37,6 +40,8 @@ function validItem(i: unknown): i is ScheduleItem {
       return typeof i.bibleId === "string" && typeof i.passage === "string";
     case "media":
       return typeof i.path === "string";
+    case "presentation":
+      return typeof i.presentationId === "string";
     default:
       return false;
   }
@@ -62,5 +67,6 @@ export function unpackSchedule(text: string): ScheduleFile {
     schedule: { title: s.title, items: s.items as ScheduleItem[] },
     songs: Array.isArray(data.songs) ? (data.songs as Song[]).filter((x) => isObject(x) && typeof x.id === "string" && Array.isArray(x.sections)) : [],
     themes: Array.isArray(data.themes) ? (data.themes as Theme[]).filter((x) => isObject(x) && typeof x.id === "string") : [],
+    presentations: Array.isArray(data.presentations) ? (data.presentations as Presentation[]).filter((x) => isObject(x) && typeof x.id === "string" && Array.isArray(x.slides)) : [],
   };
 }

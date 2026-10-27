@@ -31,7 +31,8 @@ export function mediaPath(original: string): string {
   return original.replace(/^<(\w+)>/, (_, folder: string) => folder[0]!.toUpperCase() + folder.slice(1) + "/");
 }
 
-export function readEwThemes(db: Database): Theme[] {
+/** Reads the parts presentations are built from: fills, element properties, text boxes. */
+export function layoutReader(db: Database) {
   const fill = (resourceId: number | null): Fill | null => {
     if (!resourceId) return null;
     const type = num(rows(db, "select resource_type from resource where rowid = ?", [resourceId])[0]?.resource_type);
@@ -87,6 +88,11 @@ export function readEwThemes(db: Database): Theme[] {
     };
   };
 
+  return { fill, properties, textBox };
+}
+
+export function readEwThemes(db: Database): Theme[] {
+  const { fill, properties, textBox } = layoutReader(db);
   const themes: Theme[] = [];
   for (const p of rows(db, "select rowid, presentation_uid, presentation_type, title from presentation where presentation_type in (12, 13, 14)")) {
     const kind = THEME_KINDS[num(p.presentation_type)]!;

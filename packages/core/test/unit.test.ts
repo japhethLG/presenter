@@ -148,6 +148,7 @@ describe("schedule files", () => {
     const file = packSchedule(schedule, [song, other], [theme, defaultTheme("scripture")]);
     expect(file.songs.map((s) => s.id)).toEqual(["s1"]);
     expect(file.themes.map((t) => t.id)).toEqual(["th1"]);
+    expect(file.presentations).toEqual([]);
     expect(unpackSchedule(JSON.stringify(file))).toEqual(file);
   });
   it("says what is wrong with a bad file", () => {

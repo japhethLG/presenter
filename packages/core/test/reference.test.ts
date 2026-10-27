@@ -156,3 +156,24 @@ describe.skipIf(!existsSync(profile))("EasyWorship profile folder", () => {
     expect(missing).toEqual([]);
   });
 });
+
+describe.skipIf(!existsSync(extract))("EasyWorship presentations", () => {
+  it("reads the demo's Introduction: text, a box background, per-slide transition and auto-advance", async () => {
+    const SQL = await initSqlJs();
+    const pkg = readEwPackage(readFileSync(extract + "plugins/Packages/demo.v5.ewpck"), SQL);
+    expect(pkg.presentations.map((p) => p.title)).toEqual(["Introduction"]);
+    const [intro] = pkg.presentations;
+    expect(intro!.slides).toHaveLength(2);
+    const [title, blank] = intro!.slides;
+    // the title slide: "Speakers Name / Title" in a box with a gradient at 40%; the subtitle box is hidden
+    expect(title!.texts.map((t) => t.lines)).toEqual([["Speakers Name", "Title"]]);
+    expect(title!.texts[0]!.box.fill?.kind).toBe("gradient");
+    expect(title!.texts[0]!.box.fillOpacity).toBe(0.4);
+    expect(title!.transition).toEqual({ kind: "cover", direction: "up", durationMs: 750 });
+    expect(title!.advanceMs).toBe(5000);
+    // the blank slide: no text, its transition has no UID (Blend), no auto-advance
+    expect(blank!.texts).toEqual([]);
+    expect(blank!.transition?.kind).toBe("blend");
+    expect(blank!.advanceMs).toBeUndefined();
+  });
+});

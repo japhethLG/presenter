@@ -246,6 +246,16 @@ Every visual thing is a **presentation** made of **slides** made of
     `Value-<Input>` (the transition's inputs, e.g. `Value-Direction`),
     `LockBackground`, `AlwaysReset`.
   - `SlideAdvance`: `Action`, and `Delay` (ms).
+- **Presentations** (`presentation_type` 8; **checked** on the demo's
+  "Introduction"):
+  - A slide's background is its first element's foreground or background.
+    When it has none, it is its theme's: `slide.theme_id` names the theme
+    presentation, and its first slide's background applies.
+  - Text elements carry their text as RTF in `resource_text`.
+  - An element's `background_resource_id` fills its own box, with
+    `Background.Opacity` in percent (40 in the demo).
+  - `TransitionIn` and `SlideAdvance` (`Action` 1, `Delay` in ms) are slide
+    properties.
 - `token`: live text tokens (clocks, countdowns) with format, interval and
   overrun (`EW.TokenData`, `EW.Clock`).
 

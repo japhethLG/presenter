@@ -142,6 +142,14 @@ export type ScheduleItem = { id: string; title: string; themeId?: string } & (
   | { type: "presentation"; presentationId: string }
 );
 
+/**
+ * The item types this version knows. A schedule synced from a newer version
+ * may hold others: they are kept, shown as needing that version, and never
+ * crash an older one.
+ */
+export const ITEM_TYPES: readonly string[] = ["song", "scripture", "media", "presentation"];
+export const isKnownItem = (item: { type: string }) => ITEM_TYPES.includes(item.type);
+
 /** A schedule item before it is added (no id yet). */
 export type NewScheduleItem = ScheduleItem extends infer T ? (T extends ScheduleItem ? Omit<T, "id"> : never) : never;
 

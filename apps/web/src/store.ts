@@ -324,12 +324,22 @@ export async function forgetLibrary(): Promise<void> {
   for (const store of [...BIG, "files", "outbox"]) tx.objectStore(store).clear();
   await committed(tx);
   for (const store of SMALL) localStorage.removeItem(`presenter.docs.${store}`);
-  for (const key of ["pending", "cursor"]) localStorage.removeItem(`presenter.${key}`);
+  for (const key of ["pending", "cursor", "cursorStores"]) localStorage.removeItem(`presenter.${key}`);
   saveDevice({ ...device(), scheduleId: undefined });
 }
 
-export const cursor = () => read<number>("cursor", 0);
-export const setCursor = (seq: number) => write("cursor", seq);
+/**
+ * Where the last fetch from the server ended. It counts only while this
+ * version knows the same stores as the one that fetched: an older version
+ * skips records of stores it doesn't know (but moves past them), so a version
+ * that knows more starts again from the beginning to get them.
+ */
+const STORES_KEY = [...BIG, ...SMALL].join(",");
+export const cursor = () => (read<string>("cursorStores", "") === STORES_KEY ? read<number>("cursor", 0) : 0);
+export function setCursor(seq: number) {
+  write("cursor", seq);
+  write("cursorStores", STORES_KEY);
+}
 
 // ---- what earlier versions stored
 

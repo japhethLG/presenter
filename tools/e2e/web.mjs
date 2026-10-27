@@ -769,7 +769,9 @@ const ok = await run("web e2e", [
     await syncNow(p);
     await p.getByRole("button", { name: "Sync: Synced" }).waitFor({ timeout: 15_000 });
     await syncNow(page);
-    expect((await savedTitles(page)).includes("Planned offline"), "the schedule made offline reached the other computer");
+    await showSaved(page);
+    await page.getByTestId("saved-schedule").filter({ hasText: "Planned offline" }).waitFor({ timeout: 15_000 }); // over the network, a moment
+    await page.keyboard.press("Escape");
 
     // signing out of the web version takes the library off the computer
     await p.getByRole("button", { name: /^Sync:/ }).click();
@@ -1077,8 +1079,9 @@ const ok = await run("web e2e", [
     const [url, , features] = (await p.evaluate(() => window.opened))[0];
     expectEqual(url, "output.html#fill", "the output's address asks it to fill its screen");
     expect(features.includes("left=1512") && features.includes("width=1920") && features.includes("height=1080"), `placed on the projector: ${features}`);
-    // headless Chrome won't go full screen without a click: the note asks for one
-    await popup.getByText("Click to fill this screen").waitFor();
+    // it goes full screen, or, where the browser wants a click first (headless Chrome on
+    // http://localhost), the note asks for one
+    await popup.waitForFunction(() => document.fullscreenElement || document.querySelector(".fill-note"));
     // the settings name the screens, and automatic means the projector
     await p.getByRole("button", { name: "Settings" }).click();
     expectEqual(await p.getByLabel("Output (the audience screen)").locator("option").first().innerText(), "Automatic: Projector (1920×1080)", "automatic, named");

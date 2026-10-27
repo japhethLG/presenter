@@ -63,7 +63,7 @@ export function SongEditor({ song, isNew, theme, onSave, onDelete, onClose }: Pr
         <div className="song-fields">
           {FIELDS.map(([key, label]) => (
             <label key={key} className={`field ${key === "title" ? "full" : ""}`}>
-              <span>{label}</span>
+              <span>{label}{key === "tags" && <em> · separated by commas</em>}</span>
               <input value={fields[key]} autoFocus={key === "title" && isNew} onChange={(e) => setFields({ ...fields, [key]: e.target.value })} />
             </label>
           ))}

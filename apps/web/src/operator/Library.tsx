@@ -1,12 +1,12 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { BookOpen, Download, Ellipsis, Film, FolderInput, ImageIcon, Music, Pencil, Plus, Presentation as PresentationIcon } from "lucide-react";
+import { BookOpen, Download, Ellipsis, Film, FolderInput, FolderMinus, FolderPlus, ImageIcon, Library as LibraryIcon, ListMusic, Music, Pencil, Plus, Presentation as PresentationIcon, Tag, Trash2 } from "lucide-react";
 import {
   defaultTheme, findBook, mediaSlide, parsePassage, presentationSlides,
   type BibleBook, type EwBible, type NewScheduleItem, type Presentation, type Song, type Theme,
 } from "@ewport/core";
-import type { Settings } from "../store.ts";
+import type { Collection, Settings } from "../store.ts";
 import { SlideView } from "../SlideView.tsx";
-import { startDrag } from "./drag.ts";
+import { accepts, dragged, startDrag } from "./drag.ts";
 import { Empty, ICON, IconButton, Menu } from "./ui.tsx";
 
 type Tab = "songs" | "scripture" | "presentations" | "media" | "themes";
@@ -19,6 +19,9 @@ export interface LibraryProps {
   themes: Theme[];
   presentations: Presentation[];
   settings: Settings;
+  collections: Collection[];
+  onSaveCollection(collection: Collection): void;
+  onDeleteCollection(collection: Collection): void;
   /** Show in Preview. */
   onPreview(item: NewItem): void;
   onAdd(item: NewItem): void;
@@ -110,26 +113,58 @@ function matchingLine(song: Song, q: string) {
   return undefined;
 }
 
-function Songs({ songs, onPreview, onAdd, onEditSong, onImport, onImportFolder }: LibraryProps) {
+/** A song's tags: EasyWorship keeps them as one line, separated by commas or semicolons. */
+export const tagsOf = (song: Song) => song.tags.split(/[,;]/).map((t) => t.trim()).filter(Boolean);
+
+type Filter = { kind: "all" } | { kind: "collection"; id: string } | { kind: "tag"; tag: string };
+
+function Songs(props: LibraryProps) {
+  const { songs, collections, onPreview, onAdd, onEditSong, onSaveCollection, onImport, onImportFolder } = props;
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter>({ kind: "all" });
+  const collection = filter.kind === "collection" ? collections.find((c) => c.id === filter.id) : undefined;
+  // a collection deleted (here or on another computer) falls back to all songs
+  const pool = useMemo(() => {
+    if (filter.kind === "collection") {
+      const ids = new Set(collection?.songIds ?? []);
+      return collection ? songs.filter((s) => ids.has(s.id)) : songs;
+    }
+    if (filter.kind === "tag") return songs.filter((s) => tagsOf(s).some((t) => t.toLowerCase() === filter.tag.toLowerCase()));
+    return songs;
+  }, [songs, filter, collection]);
   const q = query.trim().toLowerCase();
   const shown = useMemo(() => {
-    if (!q) return songs.map((song) => ({ song, line: undefined }));
+    if (!q) return pool.map((song) => ({ song, line: undefined }));
     // titles first, then songs whose lyrics contain the words
-    const byTitle = songs.filter((s) => s.title.toLowerCase().includes(q));
-    const byWords = songs.filter((s) => !byTitle.includes(s)).map((song) => ({ song, line: matchingLine(song, q) })).filter((x) => x.line);
+    const byTitle = pool.filter((s) => s.title.toLowerCase().includes(q));
+    const byWords = pool.filter((s) => !byTitle.includes(s)).map((song) => ({ song, line: matchingLine(song, q) })).filter((x) => x.line);
     return [...byTitle.map((song) => ({ song, line: undefined })), ...byWords];
-  }, [songs, q]);
+  }, [pool, q]);
+  const sorted = [...collections].sort((a, b) => a.title.localeCompare(b.title));
+  const toggleIn = (c: Collection, s: Song) =>
+    onSaveCollection({ ...c, songIds: c.songIds.includes(s.id) ? c.songIds.filter((id) => id !== s.id) : [...c.songIds, s.id] });
+  if (songs.length === 0)
+    return (
+      <Empty icon={Music} title="No songs yet">
+        Bring in your EasyWorship songs, themes and media: a package (.ewpck) or a whole profile folder.
+        <span className="empty-actions">
+          <button type="button" className="primary" onClick={onImport}><Download {...ICON} aria-hidden /> Import files…</button>
+          <button type="button" onClick={onImportFolder}><FolderInput {...ICON} aria-hidden /> Import profile folder…</button>
+        </span>
+      </Empty>
+    );
+  const where = filter.kind === "collection" && collection ? ` in ${collection.title}` : filter.kind === "tag" ? ` tagged ${filter.tag}` : "";
   return (
-    <>
-      <div className="library-toolbar">
-        <input className="search" type="search" aria-label="Search songs" placeholder="Search titles and lyrics" value={query} onChange={(e) => setQuery(e.target.value)} />
-        {songs.length > 0 && <span className="muted count">{q ? `${shown.length} of ${songs.length}` : `${songs.length} songs`}</span>}
-        <button type="button" onClick={() => onEditSong(null)}><Plus {...ICON} aria-hidden /> New song</button>
-      </div>
-      <div className="library-body">
-        {songs.length > 0 && (
+    <div className="songs-split">
+      <SongFilters {...props} filter={collection || filter.kind !== "collection" ? filter : { kind: "all" }} setFilter={setFilter} />
+      <div className="songs-main">
+        <div className="library-toolbar">
+          <input className="search" type="search" aria-label="Search songs" placeholder="Search titles and lyrics" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <span className="muted count">{q || pool !== songs ? `${shown.length} of ${songs.length}` : `${songs.length} songs`}</span>
+          <button type="button" onClick={() => onEditSong(null)}><Plus {...ICON} aria-hidden /> New song</button>
+        </div>
+        <div className="library-body">
           <table className="list">
             <colgroup><col className="wide" /><col /><col /><col className="row-actions" /></colgroup>
             <thead>
@@ -155,24 +190,144 @@ function Songs({ songs, onPreview, onAdd, onEditSong, onImport, onImportFolder }
                   <td className="row-actions">
                     <IconButton icon={Plus} label="Add to schedule" onClick={(e) => (e.stopPropagation(), onAdd(songItem(s)))} />
                     <IconButton icon={Pencil} label="Edit song" onClick={(e) => (e.stopPropagation(), onEditSong(s))} />
+                    <span onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+                      <Menu
+                        label={`Collections for ${s.title}`}
+                        align="end"
+                        trigger={<FolderPlus {...ICON} aria-hidden />}
+                        entries={sorted.length
+                          ? sorted.map((c) => {
+                              const inIt = c.songIds.includes(s.id);
+                              return { label: `${inIt ? "Remove from" : "Add to"} ${c.title}`, icon: inIt ? FolderMinus : FolderPlus, onSelect: () => toggleIn(c, s) };
+                            })
+                          : [{ label: "No collections yet: make one on the left", disabled: true, onSelect: () => {} }]}
+                      />
+                    </span>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        )}
-        {songs.length === 0 && (
-          <Empty icon={Music} title="No songs yet">
-            Bring in your EasyWorship songs, themes and media: a package (.ewpck) or a whole profile folder.
-            <span className="empty-actions">
-              <button type="button" className="primary" onClick={onImport}><Download {...ICON} aria-hidden /> Import files…</button>
-              <button type="button" onClick={onImportFolder}><FolderInput {...ICON} aria-hidden /> Import profile folder…</button>
-            </span>
-          </Empty>
-        )}
-        {songs.length > 0 && shown.length === 0 && <p className="empty">No song has “{query.trim()}” in its title or words.</p>}
+          {shown.length === 0 && (
+            <p className="empty">
+              {q ? `No song${where} has “${query.trim()}” in its title or words.` : filter.kind === "collection" ? "This collection is empty. Drag songs onto it, or use a song's collection button." : "No songs here."}
+            </p>
+          )}
+        </div>
       </div>
-    </>
+    </div>
+  );
+}
+
+/** A name typed in place: Enter or leaving the field keeps it, Escape drops it. */
+function NameInput({ initial, label, onDone }: { initial: string; label: string; onDone(name: string | null): void }) {
+  const [value, setValue] = useState(initial);
+  const finish = () => onDone(value.trim() || null);
+  return (
+    <input
+      className="name-input"
+      aria-label={label}
+      autoFocus
+      value={value}
+      onChange={(e) => setValue(e.target.value)}
+      onFocus={(e) => e.target.select()}
+      onBlur={finish}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Escape") (e.stopPropagation(), onDone(null));
+      }}
+    />
+  );
+}
+
+/** The songs tab's left column: all songs, the collections (drop songs on them), the tags. */
+function SongFilters({ songs, collections, onSaveCollection, onDeleteCollection, filter, setFilter }: LibraryProps & { filter: Filter; setFilter(f: Filter): void }) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const [dropOn, setDropOn] = useState<string | null>(null);
+  const tags = useMemo(() => {
+    const count = new Map<string, number>();
+    for (const s of songs) for (const t of new Set(tagsOf(s).map((x) => x.toLowerCase()))) count.set(t, (count.get(t) ?? 0) + 1);
+    const names = new Map(songs.flatMap((s) => tagsOf(s).map((t) => [t.toLowerCase(), t] as const)));
+    return [...count].map(([key, n]) => ({ tag: names.get(key)!, n })).sort((a, b) => a.tag.localeCompare(b.tag));
+  }, [songs]);
+  const known = new Set(songs.map((s) => s.id));
+  const sorted = [...collections].sort((a, b) => a.title.localeCompare(b.title));
+  const isOn = (f: Filter) => JSON.stringify(f) === JSON.stringify(filter);
+  const create = (title: string | null) => {
+    setEditing(null);
+    if (!title) return;
+    const c = { id: crypto.randomUUID(), title, songIds: [] };
+    onSaveCollection(c);
+    setFilter({ kind: "collection", id: c.id });
+  };
+  return (
+    <nav className="song-filters" aria-label="Song filters">
+      <button type="button" className="filter" aria-pressed={isOn({ kind: "all" })} onClick={() => setFilter({ kind: "all" })}>
+        <LibraryIcon {...ICON} aria-hidden /> <span className="filter-name">All songs</span> <span className="filter-count">{songs.length}</span>
+      </button>
+      <div className="filter-head">
+        <span>Collections</span>
+        <IconButton icon={Plus} label="New collection" onClick={() => setEditing("new")} />
+      </div>
+      <ul className="filter-list">
+        {sorted.map((c) =>
+          editing === c.id ? (
+            <li key={c.id}><NameInput initial={c.title} label="Collection name" onDone={(title) => (setEditing(null), title && onSaveCollection({ ...c, title }))} /></li>
+          ) : (
+            <li
+              key={c.id}
+              className="filter-item"
+              data-testid="collection"
+              data-drop={dropOn === c.id || undefined}
+              onDragOver={(e) => {
+                if (!accepts(e)) return;
+                e.preventDefault();
+                setDropOn(c.id);
+              }}
+              onDragLeave={() => setDropOn(null)}
+              onDrop={(e) => {
+                setDropOn(null);
+                const what = dragged(e);
+                if (what?.kind !== "new" || what.item.type !== "song") return;
+                e.preventDefault();
+                const id = what.item.songId;
+                if (!c.songIds.includes(id)) onSaveCollection({ ...c, songIds: [...c.songIds, id] });
+              }}
+            >
+              <button type="button" className="filter" aria-pressed={isOn({ kind: "collection", id: c.id })} onClick={() => setFilter({ kind: "collection", id: c.id })}>
+                <ListMusic {...ICON} aria-hidden /> <span className="filter-name">{c.title}</span>
+                <span className="filter-count">{c.songIds.filter((id) => known.has(id)).length}</span>
+              </button>
+              <Menu
+                label={`Actions for ${c.title}`}
+                align="end"
+                trigger={<Ellipsis {...ICON} aria-hidden />}
+                entries={[
+                  { label: "Rename", icon: Pencil, onSelect: () => setEditing(c.id) },
+                  { label: "Delete", icon: Trash2, danger: true, onSelect: () => confirm(`Delete the collection "${c.title}"? Its songs stay in the library.`) && (onDeleteCollection(c), isOn({ kind: "collection", id: c.id }) && setFilter({ kind: "all" })) },
+                ]}
+              />
+            </li>
+          ),
+        )}
+        {editing === "new" && <li><NameInput initial="" label="Collection name" onDone={create} /></li>}
+        {sorted.length === 0 && editing !== "new" && <li className="filter-hint">Group songs for a season or a team: Christmas, Youth, Communion.</li>}
+      </ul>
+      {tags.length > 0 && (
+        <>
+          <div className="filter-head"><span>Tags</span></div>
+          <ul className="filter-list">
+            {tags.map(({ tag, n }) => (
+              <li key={tag} className="filter-item">
+                <button type="button" className="filter" aria-pressed={isOn({ kind: "tag", tag })} onClick={() => setFilter({ kind: "tag", tag })}>
+                  <Tag {...ICON} aria-hidden /> <span className="filter-name">{tag}</span> <span className="filter-count">{n}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </nav>
   );
 }
 

@@ -195,6 +195,9 @@ export function App() {
             themes={op.themes}
             presentations={op.presentations}
             settings={op.settings}
+            collections={op.collections}
+            onSaveCollection={op.saveCollection}
+            onDeleteCollection={op.deleteCollection}
             onPreview={(item) => op.setPreview({ item: { ...item, id: "library" } as ScheduleItem, index: 0 })}
             onAdd={op.addToSchedule}
             onSetDefaultTheme={(t) => op.saveSettings(t.kind === "scripture" ? { ...op.settings, scriptureThemeId: t.id } : { ...op.settings, songThemeId: t.id })}

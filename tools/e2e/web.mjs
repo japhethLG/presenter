@@ -564,6 +564,46 @@ const ok = await run("web e2e", [
     await elsewhere.close();
   }],
 
+  ["collections and tags filter the songs", async () => {
+    await tab(page, "Songs");
+    const search = page.getByPlaceholder("Search titles and lyrics");
+    await search.fill("");
+    await page.getByRole("button", { name: "New collection" }).click();
+    await page.getByLabel("Collection name").fill("Christmas");
+    await page.getByLabel("Collection name").press("Enter");
+    const christmas = page.getByTestId("collection").filter({ hasText: "Christmas" });
+    await page.getByText("This collection is empty.").waitFor();
+    await page.getByRole("button", { name: "All songs" }).click();
+    // a song dragged onto it, another added from its row
+    await search.fill("Amazing Grace");
+    await songRows(page).first().dragTo(christmas);
+    await search.fill("A Mighty Fortress");
+    await songRows(page).first().hover();
+    await songRows(page).first().getByRole("button", { name: /^Collections for/ }).click();
+    await page.getByRole("menuitem", { name: "Add to Christmas" }).click();
+    await search.fill("");
+    await christmas.getByRole("button", { name: /^Christmas/ }).click();
+    expectEqual(await songTitles(page), ["A Mighty Fortress (edited)", "Amazing Grace"], "the collection's songs (the first was renamed by an earlier scenario)");
+    expectEqual(await christmas.locator(".filter-count").textContent(), "2", "its count");
+    // renamed from its menu
+    await christmas.hover();
+    await christmas.getByRole("button", { name: "Actions for Christmas" }).click();
+    await page.getByRole("menuitem", { name: "Rename" }).click();
+    await page.getByLabel("Collection name").fill("Advent");
+    await page.getByLabel("Collection name").press("Enter");
+    await page.getByTestId("collection").filter({ hasText: "Advent" }).waitFor();
+    // tags come from the songs
+    await songRows(page).filter({ hasText: "Amazing Grace" }).getByRole("button", { name: "Edit song" }).click();
+    const editor = page.getByRole("form", { name: "Song editor" });
+    await editor.getByLabel(/^Tags/).fill("Hymn, Grace");
+    await editor.getByRole("button", { name: /^Save/ }).click();
+    await page.getByRole("button", { name: "All songs" }).click();
+    await page.getByRole("button", { name: /^Hymn/ }).click();
+    expectEqual(await songTitles(page), ["Amazing Grace"], "songs tagged Hymn");
+    await page.getByRole("button", { name: "All songs" }).click();
+    await page.screenshot({ path: `${out}/library-collections.png` });
+  }],
+
   ["saved schedules: the list, a copy, a delete", async () => {
     const titles = await savedTitles(page);
     expect(titles.includes("Sunday Service") && titles.includes("From EasyWorship"), `saved schedules listed: ${titles}`);
@@ -591,6 +631,7 @@ const ok = await run("web e2e", [
     expectEqual(await songRows(p).count(), 223, "songs");
     await openSaved(p, "Sunday Service");
     expectEqual(await scheduleTitles(p), await scheduleTitles(page), "the schedule");
+    expectEqual(await p.getByTestId("collection").locator(".filter-name").allInnerTexts(), ["Advent"], "the collections");
     // and the files: a Bible, and a picture
     await scheduleItem(p, "Jn 3:16-18").click();
     await thumbs(p, "Preview").first().waitFor({ timeout: 30_000 });

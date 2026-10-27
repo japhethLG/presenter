@@ -117,6 +117,15 @@ Schedules are saved as you change them.
 importer, but has not yet been tried on a schedule EasyWorship saved (see
 docs/formats.md).
 
+Collections and tags: the Songs tab's left column lists all songs, the
+collections and the tags; click one to show only its songs.
+- **+** beside Collections makes one. Drag songs onto it, or use a song's
+  collection button (it adds or removes the song).
+- A collection's menu (⋯) renames or deletes it. Deleting it leaves its songs
+  in the library.
+- Tags come from the songs: type them in the song editor, separated by
+  commas.
+
 Songs: use **New song** in the Songs tab, **Edit** on a row, or **Edit song** in
 Preview. In the lyrics, a label line (Verse 1, Chorus…) starts a section and a
 blank line starts the next slide.

@@ -7,7 +7,7 @@ import {
   type EwBible, type EwImport, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
 } from "@ewport/core";
 import { desktop, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
-import { device, doc, docs, getAll, putAll, putDoc, putFile, remove, saveDevice, saveSettings as storeSettings, settings as loadSettings, upgraded, type SavedSchedule, type Settings, type StoredMedia } from "../store.ts";
+import { device, doc, docs, getAll, putAll, putDoc, putFile, remove, saveDevice, saveSettings as storeSettings, settings as loadSettings, upgraded, type Collection, type SavedSchedule, type Settings, type StoredMedia } from "../store.ts";
 import { getFile, onRemoteChange, startSync } from "../sync.ts";
 import { newSong } from "./SongEditor.tsx";
 import { dragged } from "./drag.ts";
@@ -51,6 +51,7 @@ export function useOperator() {
   const [bibles, setBibles] = useState(new Map<string, EwBible>());
   const [schedule, setSchedule] = useState<SavedSchedule>(currentSchedule);
   const [schedules, setSchedules] = useState<SavedSchedule[]>(() => docs("schedules"));
+  const [collections, setCollections] = useState<Collection[]>(() => docs("collections"));
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [toast, setToast] = useState<{ text: string; tone: Tone }>({ text: "", tone: "info" });
   const setStatus = (text: string, tone: Tone = "info") => setToast({ text, tone });
@@ -103,6 +104,7 @@ export function useOperator() {
     return onRemoteChange((stores) => {
       if (["songs", "themes", "presentations", "bibles", "media"].some((s) => stores.has(s as never))) void reload();
       if (stores.has("settings")) setSettings(loadSettings());
+      if (stores.has("collections")) setCollections(docs("collections"));
       if (stores.has("schedules")) {
         setSchedules(docs("schedules"));
         // the open schedule, changed on another device (or deleted there: kept here until it is closed)
@@ -176,8 +178,22 @@ export function useOperator() {
     setStatus(`Deleted theme "${theme.title}"`);
   }
 
+  // ---- collections
+
+  const saveCollection = (c: Collection) => {
+    putDoc("collections", c.id, c);
+    setCollections(docs("collections"));
+  };
+  const deleteCollection = (c: Collection) => {
+    putDoc("collections", c.id, null);
+    setCollections(docs("collections"));
+    setStatus(`Deleted the collection "${c.title}"`);
+  };
+
   async function deleteSong(song: Song) {
     await remove("songs", song.id);
+    for (const c of docs("collections")) if (c.songIds.includes(song.id)) putDoc("collections", c.id, { ...c, songIds: c.songIds.filter((id) => id !== song.id) });
+    setCollections(docs("collections"));
     setSongs((list) => list.filter((s) => s.id !== song.id));
     setEditing(null);
     setStatus(`Deleted "${song.title}"`);
@@ -562,7 +578,7 @@ export function useOperator() {
   }, []);
 
   return {
-    songs, themes, presentations, media, bibles, schedule, schedules, settings, toast, setToast,
+    songs, themes, presentations, media, bibles, schedule, schedules, collections, saveCollection, deleteCollection, settings, toast, setToast,
     preview, setPreview, live, setLive, mode, toggle, editing, setEditing, editingTheme, setEditingTheme,
     alerts, setAlerts, alertsOpen, setAlertsOpen, drafts, setDrafts, stageMessage, setStageMessage, timerEndsAt, setTimerEndsAt,
     remote, remoteOpen, setRemoteOpen, switchRemote, helpOpen, setHelpOpen, openWindows, openWindow,

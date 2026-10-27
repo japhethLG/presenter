@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { account, isDesktop, onStatus } from "../sync.ts";
 import { SignInPage } from "./Account.tsx";
 import { App } from "./App.tsx";
+import { followAppearance } from "./appearance.ts";
 import "../slides.css";
 import "./operator.css";
 
@@ -13,4 +14,5 @@ function Root() {
   return signedIn ? <App /> : <SignInPage onDone={() => setSignedIn(true)} />;
 }
 
+followAppearance();
 createRoot(document.getElementById("root")!).render(<Root />);

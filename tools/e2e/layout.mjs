@@ -84,6 +84,37 @@ const thumbVisible = (page, panel) =>
     return t.top >= l.top - 1 && t.bottom <= l.bottom + 1 && t.left >= l.left - 1 && t.right <= l.right + 1 ? true : `thumbnail at ${Math.round(t.top)}–${Math.round(t.bottom)}, list ${Math.round(l.top)}–${Math.round(l.bottom)}`;
   }, panel);
 
+/**
+ * Text colours that miss WCAG AA (4.5:1) on a surface they appear on, in the
+ * theme the page shows: the tokens, read from the page.
+ */
+const contrastProblems = (page) =>
+  page.evaluate(() => {
+    const css = getComputedStyle(document.documentElement);
+    const rgb = (name) => {
+      const v = css.getPropertyValue(name).trim();
+      // the build may shorten #ffffff to #fff
+      const hex = v.match(/^#([0-9a-f]{6})$/i)?.[1] ?? v.match(/^#([0-9a-f]{3})$/i)?.[1].replace(/./g, "$&$&");
+      if (!hex) throw new Error(`${name} is not #rrggbb: ${v}`);
+      return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+    };
+    const lum = (c) => c.map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((sum, x, i) => sum + x * [0.2126, 0.7152, 0.0722][i], 0);
+    const ratio = (a, b) => {
+      const [hi, lo] = [lum(rgb(a)), lum(rgb(b))].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    const problems = [];
+    for (const text of ["--text-1", "--text-2", "--text-3", "--live", "--warn", "--danger-text"])
+      for (const surface of ["--surface-1", "--surface-2", "--surface-3", "--field"])
+        if (ratio(text, surface) < 4.5) problems.push(`${text} on ${surface}: ${ratio(text, surface).toFixed(2)}`);
+    // white text on the filled buttons
+    for (const fill of ["--accent-fill", "--live-fill"]) {
+      const white = 1.05 / (lum(rgb(fill)) + 0.05);
+      if (white < 4.5) problems.push(`white on ${fill}: ${white.toFixed(2)}`);
+    }
+    return problems;
+  });
+
 let context, page;
 
 const ok = await run("layout", [
@@ -137,6 +168,42 @@ const ok = await run("layout", [
     await page.getByRole("tab", { name: "Songs", exact: true }).click();
     await page.screenshot({ path: `${out}/layout-${w}x${h}.png` });
   }]),
+
+  ["the dark theme's colours pass WCAG AA", async () => {
+    expectEqual(await contrastProblems(page), [], "contrast problems");
+  }],
+
+  ["the light theme: nothing clipped, colours pass WCAG AA, every tab", async () => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("radio", { name: "Light" }).click();
+    expectEqual(await page.getByRole("radio", { checked: true }).innerText(), "Light", "the choice shown");
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(300); // the buttons' colour transitions
+    await page.screenshot({ path: `${out}/layout-light-settings.png` });
+    await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Close" }).click();
+    expectEqual(await page.evaluate(() => document.documentElement.dataset.theme), "light", "the theme");
+    expectEqual(await contrastProblems(page), [], "contrast problems");
+    expectEqual(await page.evaluate(() => getComputedStyle(document.querySelector("input")).colorScheme), "light", "form controls drawn light");
+    for (const tab of ["Songs", "Scripture", "Presentations", "Media", "Themes"]) {
+      await page.getByRole("tab", { name: tab, exact: true }).click();
+      expectEqual(await chromeProblems(page), [], `chrome problems on the ${tab} tab`);
+      await page.screenshot({ path: `${out}/layout-light-${tab.toLowerCase()}.png` });
+    }
+    await page.getByRole("tab", { name: "Songs", exact: true }).click();
+    // it stays light after a reload, and goes back to dark
+    await page.reload();
+    await page.getByTestId("topbar").waitFor();
+    expectEqual(await page.evaluate(() => document.documentElement.dataset.theme), "light", "the theme after a reload");
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("radio", { name: "Dark" }).click();
+    await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Close" }).click();
+    expectEqual(await page.evaluate(() => document.documentElement.dataset.theme), "dark", "back to dark");
+    // the reload left Preview and Live empty: the next scenario wants a song live
+    await page.getByTestId("schedule-item").first().dblclick();
+    await page.locator("body").press("ArrowRight");
+    await page.getByTestId("schedule-item").nth(1).click();
+  }],
 
   ["stepping to the last slide keeps it in view", async () => {
     await page.setViewportSize({ width: 1280, height: 720 });

@@ -4,6 +4,7 @@ import { placeWindow, screenKey, screenName, type ScreenInfo, type WindowKind } 
 import { desktop } from "../platform.ts";
 import { canPlace, getScreens, type Screens } from "../screens.ts";
 import { device, saveDevice, type DeviceSettings } from "../store.ts";
+import { applyAppearance } from "./appearance.ts";
 import { IconButton } from "./ui.tsx";
 
 /** This computer's settings: never synced, since every computer has its own screens. */
@@ -23,6 +24,23 @@ export function Settings({ onClose }: { onClose(): void }) {
           <IconButton icon={X} label="Close" autoFocus onClick={onClose} />
         </header>
         <div className="settings-body">
+          <section className="settings-section" aria-label="Appearance">
+            <h3>Appearance</h3>
+            <div className="segmented" role="radiogroup" aria-label="Appearance">
+              {(["dark", "light", "system"] as const).map((a) => (
+                <button
+                  key={a}
+                  type="button"
+                  role="radio"
+                  aria-checked={(d.appearance ?? "dark") === a}
+                  onClick={() => (change({ ...d, appearance: a }), applyAppearance(a))}
+                >
+                  {a === "system" ? "Match the computer" : a[0]!.toUpperCase() + a.slice(1)}
+                </button>
+              ))}
+            </div>
+            <p className="muted">For the operator window. The output and stage display always show the slides as they are.</p>
+          </section>
           <ScreenSettings d={d} change={change} />
         </div>
       </div>

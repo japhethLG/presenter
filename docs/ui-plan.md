@@ -160,7 +160,7 @@ Progress:
   - The stage display has a countdown, started from the Alerts popover.
   - The phone remote matches the new look and shows the live slide's words.
     It shuts a device out for five minutes after five wrong PINs.
-  - Not done: a light theme.
+  - A light theme, added later, with its contrast checked by `layout.mjs`.
 
 Each phase lands with `npm run check` passing, and with before and after
 screenshots taken from `tools/e2e/out`.

@@ -14,6 +14,8 @@ EasyWorship's own data.
 - [docs/architecture.md](docs/architecture.md): how the code is laid out.
 - [docs/ui-plan.md](docs/ui-plan.md): the planned revamp of the operator
   window.
+- [docs/roadmap.md](docs/roadmap.md): features to explore next, researched
+  and ranked, with the decisions they need.
 
 ## Running it
 

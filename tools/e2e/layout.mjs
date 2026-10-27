@@ -6,28 +6,38 @@
 //   npm run build && node tools/e2e/layout.mjs
 import { spawn } from "node:child_process";
 import { chromium } from "playwright-core";
-import { expect, expectEqual, out, ref, root, run, watchErrors } from "./lib.mjs";
+import { expect, expectEqual, out, ref, root, run, signInIfAsked, startApi, watchErrors } from "./lib.mjs";
 
 const PORT = 4319;
+const API_PORT = 4321;
 const SIZES = [[1280, 720], [1366, 768], [1600, 1000], [1920, 1080]];
-const server = spawn("npx", ["vite", "preview", "--port", String(PORT), "--strictPort"], { cwd: `${root}apps/web`, stdio: "ignore" });
+const stopApi = await startApi(API_PORT);
+const server = spawn("npx", ["vite", "preview", "--port", String(PORT), "--strictPort"], { cwd: `${root}apps/web`, stdio: "ignore", env: { ...process.env, PRESENTER_API_PORT: String(API_PORT) } });
 const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--mute-audio"] });
 const errors = [];
 
+// each browser context signs in to an account of its own
+const accounts = new WeakMap();
+let lastAccount = 0;
 async function open(context) {
+  if (!accounts.has(context)) accounts.set(context, `e2e-${++lastAccount}`);
   const page = await context.newPage();
   watchErrors(page, errors);
+  await goto(page);
+  await signInIfAsked(page, accounts.get(context));
+  return page;
+}
+
+/** Loads the app, waiting for the preview server to start. */
+async function goto(page) {
   for (let i = 0; ; i++) {
     try {
-      await page.goto(`http://localhost:${PORT}/`);
-      break;
+      return await page.goto(`http://localhost:${PORT}/`);
     } catch (e) {
       if (i > 60) throw e;
       await page.waitForTimeout(250);
     }
   }
-  await page.getByTestId("topbar").waitFor();
-  return page;
 }
 
 /**
@@ -77,8 +87,17 @@ const thumbVisible = (page, panel) =>
 let context, page;
 
 const ok = await run("layout", [
-  ["the first run, empty, at the smallest size", async () => {
+  ["the sign-in page, then the first run, empty, at the smallest size", async () => {
     const empty = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const signIn = await empty.newPage();
+    await goto(signIn);
+    await signIn.getByRole("form", { name: "Sign in" }).waitFor();
+    await signIn.getByLabel("User name").fill("nobody");
+    await signIn.getByLabel("Password").fill("not the password");
+    await signIn.getByRole("button", { name: "Sign in" }).click();
+    await signIn.getByRole("alert").filter({ hasText: "Wrong user name or password." }).waitFor();
+    await signIn.screenshot({ path: `${out}/layout-sign-in.png` });
+    await signIn.close();
     const p = await open(empty);
     expectEqual(await chromeProblems(p), [], "chrome problems");
     expect(await p.getByText("The schedule is empty").isVisible(), "the empty schedule says how to fill it");
@@ -159,6 +178,13 @@ const ok = await run("layout", [
     await page.getByRole("menu", { name: "Main menu" }).waitFor();
     await page.screenshot({ path: `${out}/layout-menu.png` });
     await page.keyboard.press("Escape");
+    for (const [button, dialog, shot] of [["Saved schedules", "Saved schedules", "schedules"], [/^Sync:/, "Sync", "sync"]]) {
+      await page.getByRole("button", { name: button }).click();
+      const box = await page.getByRole("dialog", { name: dialog }).boundingBox();
+      expect(box && box.x >= 0 && box.x + box.width <= 1280 && box.y + box.height <= 720, `${dialog} popover inside the window: ${JSON.stringify(box)}`);
+      await page.screenshot({ path: `${out}/layout-${shot}.png` });
+      await page.keyboard.press("Escape");
+    }
     await page.locator("body").press("?");
     await page.getByRole("dialog", { name: "Keyboard shortcuts" }).waitFor();
     await page.screenshot({ path: `${out}/layout-shortcuts.png` });
@@ -172,4 +198,5 @@ const ok = await run("layout", [
 
 await browser.close();
 server.kill();
+stopApi();
 process.exit(ok ? 0 : 1);

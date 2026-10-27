@@ -9,23 +9,31 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { unzipSync, zipSync } from "fflate";
 import { chromium } from "playwright-core";
-import { expect, expectEqual, Failure, out, outputState, overflowingText, ref, root, run, watchErrors } from "./lib.mjs";
+import { expect, expectEqual, Failure, out, outputState, overflowingText, ref, root, run, signInIfAsked, startApi, watchErrors } from "./lib.mjs";
 
 const PORT = 4317;
+const API_PORT = 4320;
 // What reference/profile (a first-run EasyWorship profile) holds: 37 song + 37 scripture themes, 23 images and videos.
 const PROFILE_THEMES = 74;
 const PROFILE_MEDIA = 23;
 const URL = process.env.E2E_URL ?? `http://localhost:${PORT}/`;
+const stopApi = process.env.E2E_URL ? null : await startApi(API_PORT);
 const server = process.env.E2E_URL ? null : spawn("npx", ["vite", ...(process.env.E2E_DEV ? [] : ["preview"]), "--port", String(PORT), "--strictPort"], {
   cwd: `${root}apps/web`,
   stdio: "ignore",
+  env: { ...process.env, PRESENTER_API_PORT: String(API_PORT) },
 });
 // Muted: these runs must never play sound. Chrome's default autoplay policy is
 // kept on purpose; the output window has to work under it.
 const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--mute-audio"] });
 const errors = [];
 
-async function open(context) {
+// Each browser context is a computer, signed in to its own account unless it is given one.
+const accounts = new WeakMap();
+let lastAccount = 0;
+async function open(context, account) {
+  if (account) accounts.set(context, account);
+  if (!accounts.has(context)) accounts.set(context, `e2e-${++lastAccount}`);
   const page = await context.newPage();
   watchErrors(page, errors);
   for (let i = 0; ; i++) {
@@ -37,7 +45,7 @@ async function open(context) {
       await page.waitForTimeout(250);
     }
   }
-  await page.getByTestId("topbar").waitFor();
+  await signInIfAsked(page, accounts.get(context));
   return page;
 }
 
@@ -61,6 +69,32 @@ const themeAction = async (page, title, action) => {
 };
 const bibleSelect = (page) => page.getByLabel("Bible", { exact: true });
 const press = (page, key) => page.locator("body").press(key);
+/** Shows the schedule panel's list of saved schedules, unless it is showing. */
+const showSaved = async (page) => {
+  const button = page.getByRole("button", { name: "Saved schedules" });
+  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
+};
+/** Opens a saved schedule from that list. */
+const openSaved = async (page, title) => {
+  await showSaved(page);
+  await page.getByTestId("saved-schedule").filter({ has: page.getByText(title, { exact: true }) }).first().getByRole("button").first().click();
+};
+const savedTitles = async (page) => {
+  await showSaved(page);
+  const titles = await page.getByTestId("saved-schedule").locator(".saved-title").allInnerTexts();
+  await page.keyboard.press("Escape");
+  return titles;
+};
+const mainMenu = async (page, item) => {
+  await page.getByRole("button", { name: "Main menu" }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+};
+/** The open schedule, as this computer keeps it. */
+const storedSchedule = (page) =>
+  page.evaluate(() => {
+    const id = JSON.parse(localStorage.getItem("presenter.device")).scheduleId;
+    return JSON.parse(localStorage.getItem("presenter.docs.schedules"))[id].data;
+  });
 
 let context, page, output;
 
@@ -256,7 +290,7 @@ const ok = await run("web e2e", [
     await page.waitForTimeout(300);
     expectEqual(await output.evaluate(() => window.__kept), true, "the output window was not reloaded");
     // a message goes after its few seconds, though the window redraws all the while
-    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save schedule" }).click()]);
+    const [download] = await Promise.all([page.waitForEvent("download"), mainMenu(page, "Export schedule file…")]);
     await download.cancel();
     await page.getByRole("status").waitFor();
     for (let i = 0; i < 14; i++) {
@@ -463,7 +497,7 @@ const ok = await run("web e2e", [
   ["saves the schedule to a file, starts a new one, and opens the file again", async () => {
     await page.getByLabel("Schedule title").fill("Sunday Service");
     const before = await scheduleTitles(page);
-    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save schedule" }).click()]);
+    const [download] = await Promise.all([page.waitForEvent("download"), mainMenu(page, "Export schedule file…")]);
     expectEqual(download.suggestedFilename(), "Sunday Service.schedule.json", "file name");
     const file = `${out}/Sunday Service.schedule.json`;
     await download.saveAs(file);
@@ -472,7 +506,6 @@ const ok = await run("web e2e", [
     // the deleted E2E Test Song is not in the library, so its copy can't be in the file
     expect(saved.songs.some((s) => s.title === "Amazing Grace") && !saved.songs.some((s) => s.title === "E2E Test Song"), "songs carried in the file");
 
-    page.once("dialog", (d) => d.accept());
     await page.getByRole("button", { name: "New schedule" }).click();
     expectEqual(await scheduleTitles(page), [], "a new schedule is empty");
     expectEqual(await page.getByLabel("Schedule title").inputValue(), "Untitled schedule", "new title");
@@ -495,7 +528,6 @@ const ok = await run("web e2e", [
     const file = `${out}/From EasyWorship.ewsx`;
     writeFileSync(file, zipSync({ "main.db": pkg["Data/PresentationLayouts.db"], "media/Sky.jpg": pkg["Resources/Images/Vivid Gradient Still.jpg"] }));
     const before = await page.getByLabel("Schedule title").inputValue();
-    const saved = await page.evaluate(() => localStorage.getItem("presenter.schedule"));
     await page.setInputFiles('input[aria-label="Open schedule file"]', file);
     await page.getByText('Opened EasyWorship schedule "From EasyWorship.ewsx": 1 items').waitFor();
     expectEqual(await scheduleTitles(page), ["Introduction"], "items");
@@ -508,11 +540,12 @@ const ok = await run("web e2e", [
     await page.setInputFiles('input[aria-label="Open schedule file"]', bad);
     await page.getByText("not-a-schedule.ewsx: not an EasyWorship schedule (not a ZIP file)").waitFor();
     expectEqual(await scheduleTitles(page), ["Introduction"], "unchanged by a bad file");
-    // back to the schedule the rest of the run uses
-    await page.evaluate((s) => localStorage.setItem("presenter.schedule", s), saved);
+    // back to the schedule the rest of the run uses; the EasyWorship one stays in the list
+    await openSaved(page, before);
+    expectEqual(await page.getByLabel("Schedule title").inputValue(), before, "schedule reopened");
     await page.reload();
     await page.getByTestId("topbar").waitFor();
-    expectEqual(await page.getByLabel("Schedule title").inputValue(), before, "schedule restored");
+    expectEqual(await page.getByLabel("Schedule title").inputValue(), before, "still open after a reload");
   }],
 
   ["a schedule file brings its songs to a computer that lacks them", async () => {
@@ -529,6 +562,95 @@ const ok = await run("web e2e", [
     await scheduleItem(p, "Amazing Grace").click();
     expect((await thumbs(p, "Preview").count()) > 0, "Amazing Grace has its slides here");
     await elsewhere.close();
+  }],
+
+  ["saved schedules: the list, a copy, a delete", async () => {
+    const titles = await savedTitles(page);
+    expect(titles.includes("Sunday Service") && titles.includes("From EasyWorship"), `saved schedules listed: ${titles}`);
+    const items = await scheduleTitles(page);
+    await showSaved(page);
+    // (the file opened earlier made a second "Sunday Service")
+    await page.getByRole("button", { name: "Actions for Sunday Service", exact: true }).first().click();
+    await page.getByRole("menuitem", { name: "Duplicate" }).click();
+    expectEqual(await page.getByLabel("Schedule title").inputValue(), "Sunday Service (copy)", "the copy is open");
+    expectEqual(await scheduleTitles(page), items, "the copy's items");
+    page.once("dialog", (d) => d.accept());
+    await showSaved(page);
+    await page.getByRole("button", { name: "Actions for Sunday Service (copy)" }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    expect(!(await savedTitles(page)).includes("Sunday Service (copy)"), "the copy is deleted");
+    await openSaved(page, "Sunday Service");
+    expectEqual(await scheduleTitles(page), items, "the original is untouched");
+  }],
+
+  ["another computer signed in to the same account has the same library, and they stay in step", async () => {
+    const other = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+    const p = await open(other, accounts.get(context));
+    // the library arrives from the server
+    await p.getByText("223 songs", { exact: true }).waitFor({ timeout: 60_000 });
+    expectEqual(await songRows(p).count(), 223, "songs");
+    await openSaved(p, "Sunday Service");
+    expectEqual(await scheduleTitles(p), await scheduleTitles(page), "the schedule");
+    // and the files: a Bible, and a picture
+    await scheduleItem(p, "Jn 3:16-18").click();
+    await thumbs(p, "Preview").first().waitFor({ timeout: 30_000 });
+    expectEqual(await thumbLabels(p, "Preview"), ["John 3:16", "John 3:17", "John 3:18"], "the passage, from the synced Bible");
+    await scheduleItem(p, "Vivid Gradient Still.jpg").click();
+    await p.waitForFunction(() => [...document.querySelectorAll("[aria-label=Preview] [data-testid=monitor] .layer")].some((l) => getComputedStyle(l).backgroundImage.startsWith('url("blob:')), null, { timeout: 30_000 });
+
+    // a song made on one appears on the other; deleted there, it goes here
+    await tab(p, "Songs");
+    await p.getByRole("button", { name: "New song" }).click();
+    const editor = p.getByRole("form", { name: "Song editor" });
+    await editor.getByLabel("Title").fill("Synced Song");
+    await editor.getByLabel(/^Lyrics/).fill("Verse 1\nMade on the other computer");
+    await editor.getByRole("button", { name: /^Save/ }).click();
+    const syncNow = async (q) => {
+      await q.getByRole("button", { name: /^Sync:/ }).click();
+      await q.getByRole("button", { name: "Sync now" }).click();
+      await q.keyboard.press("Escape");
+    };
+    await p.getByRole("button", { name: "Sync: Synced" }).waitFor();
+    await syncNow(page);
+    await tab(page, "Songs");
+    const search = page.getByPlaceholder("Search titles and lyrics");
+    await search.fill("Synced Song");
+    await songRows(page).filter({ hasText: "Synced Song" }).waitFor({ timeout: 15_000 });
+    page.once("dialog", (d) => d.accept());
+    await songRows(page).filter({ hasText: "Synced Song" }).getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("button", { name: "Delete song" }).click();
+    await search.fill("");
+    await page.getByRole("button", { name: "Sync: Synced" }).waitFor();
+    await syncNow(p);
+    await p.getByPlaceholder("Search titles and lyrics").fill("Synced Song");
+    await songRows(p).filter({ hasText: "Synced Song" }).waitFor({ state: "detached", timeout: 15_000 });
+
+    // offline, it keeps working and keeps the change; back online, it sends it
+    await other.setOffline(true);
+    await p.getByRole("button", { name: "New schedule" }).click();
+    await p.getByLabel("Schedule title").fill("Planned offline");
+    await p.getByRole("button", { name: "Sync: Offline" }).waitFor({ timeout: 15_000 });
+    await scheduleItems(p).first().waitFor({ state: "detached" });
+    await other.setOffline(false);
+    await syncNow(p);
+    await p.getByRole("button", { name: "Sync: Synced" }).waitFor({ timeout: 15_000 });
+    await syncNow(page);
+    expect((await savedTitles(page)).includes("Planned offline"), "the schedule made offline reached the other computer");
+
+    // signing out of the web version takes the library off the computer
+    await p.getByRole("button", { name: /^Sync:/ }).click();
+    await p.getByRole("button", { name: "Sign out" }).click();
+    await p.getByRole("form", { name: "Sign in" }).waitFor();
+    const left = await p.evaluate(async () => {
+      const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));
+      const count = (store) => new Promise((r) => (db.transaction(store).objectStore(store).count().onsuccess = (e) => r(e.target.result)));
+      return { songs: await count("songs"), files: await count("files"), schedules: localStorage.getItem("presenter.docs.schedules") };
+    });
+    expectEqual(left, { songs: 0, files: 0, schedules: null }, "what is left after signing out");
+    await other.close();
+    // the first computer still has it all
+    await page.getByRole("button", { name: "Saved schedules" }).waitFor();
+    await openSaved(page, "Sunday Service");
   }],
 
   ["drag and drop: reorder, add from the library, apply a theme", async () => {
@@ -549,7 +671,7 @@ const ok = await run("web e2e", [
     await themeCard(page, "Deep Ocean").dragTo(item("Amazing Grace"));
     await item("Amazing Grace").click();
     await page.waitForFunction(() => [...document.querySelectorAll("[aria-label=Preview] [data-testid=monitor] .layer")].some((l) => l.style.background.includes("linear-gradient")));
-    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("presenter.schedule")).items.find((i) => i.title === "Amazing Grace").themeId);
+    const saved = (await storedSchedule(page)).items.find((i) => i.title === "Amazing Grace").themeId;
     expect(typeof saved === "string" && saved.length > 0, "the theme is saved with the item");
 
     // things that are not ours (a text drag) are ignored
@@ -799,4 +921,5 @@ const ok = await run("web e2e", [
 
 await browser.close();
 server?.kill();
+stopApi?.();
 process.exit(ok ? 0 : 1);

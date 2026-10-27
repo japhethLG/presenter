@@ -4,6 +4,7 @@
 packages/core     the data model and EasyWorship importers (no DOM, tested in Node)
 apps/web          the operator console and the output window (React, Vite)
 apps/desktop      Electron: the web build plus output on the second display
+apps/server       the sync server: accounts, their libraries and files (Node, node:sqlite)
 tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2e/)
 ```
 
@@ -37,10 +38,6 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
 
 ## web
 
-- **Storage of the schedule and settings.** These are kept in
-  `localStorage`, not IndexedDB. Chrome aborts IndexedDB writes still in
-  flight when a window closes or reloads, which lost the last schedule edit.
-  The e2e test caught it.
 - **Two pages.** `index.html` is the operator console and `output.html` is
   the audience screen. The operator opens the output window.
 - **The operator console** (`src/operator/`):
@@ -53,11 +50,39 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   The slides' own styles are in `slides.css`, which the output, stage
   display and render-check pages load without the operator's styles. Icons
   are Lucide (ISC licence), bundled.
-- **Storage.** Both pages share one IndexedDB database, `presenter`, with
-  these stores:
-  - `songs`, `themes` and `bibles` (the raw `.ewb` bytes, opened with sql.js
-    at start-up);
-  - `media` (blobs, keyed by paths like `Videos/x.mp4`).
+- **Storage** (`store.ts`): each device keeps its own copy of the library,
+  and everything works from that copy, so the live output never waits on the
+  network.
+  - IndexedDB, database `presenter`, holds the large records: `songs`,
+    `themes`, `presentations`, `bibles` and `media`. A Bible or media record
+    names its file by SHA-256; the files are in the `files` store.
+  - `localStorage` holds the small records that change with every click: the
+    saved `schedules`, the `collections` and the account's `settings`. Chrome
+    aborts IndexedDB writes still in flight when a window closes or reloads,
+    which lost the last schedule edit (the e2e test caught it); localStorage
+    writes are synchronous.
+  - What belongs to this device only (the open schedule, light or dark, which
+    screens the output and stage display use, the panel sizes) is never
+    synced.
+  - Every change also goes into an outbox: the `outbox` store for the large
+    records, `presenter.pending` for the small ones.
+- **Sync** (`sync.ts`), in the operator window only:
+  - It sends the outbox, then asks for the changes since the last sequence
+    number it saw. It runs soon after a change, every 10 seconds, and when
+    the network comes back.
+  - A file goes to the server before the record that names it. Files are
+    fetched when a record arrives, Bibles first, so a service never waits on
+    one; the output window fetches one itself if it is still missing.
+  - A change from the server is not applied over one still waiting here.
+  - When the window closes, the small records still waiting go with a
+    `keepalive` request.
+  - The web version needs an account: its first page is the sign-in. Signing
+    out takes the library off the computer, and another account signing in
+    replaces it.
+  - The desktop app keeps its library to itself until it signs in (the Sync
+    button in the top bar, with the server's address). Its library then goes
+    into the account; where both have the same record, the newer change wins,
+    and a record never changed on the desktop counts as older.
 - **The output window.** It follows the operator over the BroadcastChannel
   `presenter-output`. The operator sends the whole live state on every change:
   slide content, theme and Black/Clear/Logo mode. The output says `hello`
@@ -87,6 +112,23 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     are stored.
 - **sql.js under Vite.** The `.wasm` URL is imported with `?url` and passed to
   `locateFile`.
+
+## server
+
+`apps/server/server.js` is one file with no dependencies beyond Node 24:
+
+- `node:sqlite` holds the accounts, sign-in tokens (stored hashed) and every
+  account's records as JSON, each with the time it changed on its device and
+  a sequence number.
+  - The newer change wins; a delete is a record with no data.
+- Files are stored once under `files/`, named by SHA-256, and checked against
+  that name as they arrive. An account reads only files it has uploaded.
+- Passwords are hashed with scrypt. Ten wrong passwords from one address lock
+  it out for ten minutes.
+- There is no sign-up: accounts are made with `node server.js add-user`.
+- It sends `Access-Control-Allow-Origin: *`, because the desktop app calls
+  from `app://presenter`. That is safe because it uses tokens in a header,
+  never cookies.
 
 ## desktop
 

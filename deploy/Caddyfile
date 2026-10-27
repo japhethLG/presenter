@@ -1,17 +1,26 @@
-# Serves the web build (apps/web/dist). TLS and the /presenter prefix are the main
-# proxy's job.
+# Serves the web build (apps/web/dist) and passes /api/ to the sync server. TLS and
+# the /presenter prefix are the main proxy's job.
 {
 	admin off
 	auto_https off
+	# the main proxy says who the client is; the sync server limits wrong passwords by it
+	servers {
+		trusted_proxies static private_ranges
+	}
 }
 
 :8080 {
-	root * /srv
-	encode zstd gzip
-	# file names under assets/ carry a content hash: keep them; check the pages each time
-	@hashed path /assets/*
-	header @hashed Cache-Control "public, max-age=31536000, immutable"
-	header ?Cache-Control "no-cache"
-	header X-Content-Type-Options nosniff
-	file_server
+	handle /api/* {
+		reverse_proxy presenter-api:8090
+	}
+	handle {
+		root * /srv
+		encode zstd gzip
+		# file names under assets/ carry a content hash: keep them; check the pages each time
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		header ?Cache-Control "no-cache"
+		header X-Content-Type-Options nosniff
+		file_server
+	}
 }

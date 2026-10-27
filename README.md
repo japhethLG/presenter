@@ -19,9 +19,19 @@ EasyWorship's own data.
 
 ```bash
 npm install
+npm run server       # the sync server on :8790, data in apps/server/data (for npm run dev)
 npm run dev          # the web app at http://localhost:5173 (open the output window from the toolbar)
 npm run desktop      # the Electron app; output goes full screen on a second display
 ```
+
+The web version keeps its library on the sync server, under an account, and
+a copy in the browser. To make an account for `npm run dev`, run
+`DATA_DIR=apps/server/data node apps/server/server.js add-user <name>`. It
+prints a password.
+
+The desktop app keeps its library to itself. **Sync** in its top bar signs it
+in to an account on a server, to share the library with the web version and
+other computers.
 
 To build the installable Mac app, run `npm run release`. It writes
 `release/Presenter-<version>-arm64.dmg` and `release/Presenter-darwin-arm64/Presenter.app`,
@@ -95,11 +105,15 @@ go. The built-in Default themes can be copied but not changed.
 Drag schedule items to reorder them, drag songs or media from the library
 into the schedule, or drop a theme on a schedule item to use it there.
 
-Schedules: rename one by clicking its title. **Save…** writes a
-`*.schedule.json` with copies of the songs and themes it uses, so it opens on
-another computer too. **Open…** reads one back, and **New** starts an empty
-schedule. **Open…** also opens a schedule saved by EasyWorship (`.ewsx`);
-its songs join the library. The reader matches OpenLP's EasyWorship
+Schedules are saved as you change them.
+- Rename one by clicking its title.
+- **New schedule** starts another.
+- **Saved schedules** (the folder button) lists them all, newest first, to
+  open, duplicate or delete.
+- **Export this one…** writes a `*.schedule.json` with copies of the songs
+  and themes it uses, so it opens on a computer without the account.
+  **Import file…** reads one back, or a schedule saved by EasyWorship
+  (`.ewsx`); its songs join the library. The reader matches OpenLP's EasyWorship
 importer, but has not yet been tried on a schedule EasyWorship saved (see
 docs/formats.md).
 
@@ -123,6 +137,9 @@ E2E_DEV=1 node tools/e2e/web.mjs   # the browser tests against the dev server in
 The end-to-end tests need `reference/extract` (from `tools/re/extract.sh`)
 and Google Chrome. They are muted, and the Electron windows stay hidden.
 
+The browser tests start their own sync server, with a throwaway data folder
+and accounts `e2e-1`, `e2e-2`…. Each browser context signs in to its own.
+
 - **`tools/e2e/web.mjs`** drives headless Chrome through these scenarios:
   - an empty start;
   - importing the demo package and three Bibles, and rejecting other files;
@@ -135,6 +152,10 @@ and Google Chrome. They are muted, and the Electron windows stay hidden.
   - scripture in several Bibles;
   - media;
   - an output window opened late;
+  - saved schedules;
+  - two computers on one account: the library, Bibles and files arrive,
+    edits and deletes go both ways, a change made offline is sent later, and
+    signing out takes the library off the computer;
   - a fit sweep: every one of the 223 demo songs, and the longest passages,
     must fit their text boxes.
 
@@ -148,7 +169,9 @@ and Google Chrome. They are muted, and the Electron windows stay hidden.
   - `app://` serving;
   - import;
   - the output window and where it is placed;
-  - Black.
+  - Black;
+  - signing in to sync: the library goes to the server, and stays after
+    signing out.
 
 - **`tools/e2e/render.mjs`** is the render check. It compares our slides
   with EasyWorship's own renders of the same slides: line count, line
@@ -166,13 +189,18 @@ Screenshots go to `tools/e2e/out/`.
 ## Deploying the web version
 
 `tools/deploy.sh` builds the web version and puts it on clawd at
-<https://bigclawdprojects.crabdance.com/presenter/>:
+<https://bigclawdprojects.crabdance.com/presenter/>, with the sync server
+beside it:
 
 - It deploys what is committed (pass `--allow-dirty` to override).
 - `--dry-run` only stages it.
 - The deployed commit is in `/presenter/version.json`.
-- `E2E_URL=https://bigclawdprojects.crabdance.com/presenter/ node tools/e2e/web.mjs`
-  runs the browser tests against the live copy.
+- The accounts and libraries are in the Docker volume `presenter-data`, which
+  a deploy leaves alone.
+- Accounts: `ssh clawd docker exec presenter-api node /app/server.js add-user <name>`
+  prints a password. Also `passwd <name>`, `remove-user <name>` and `users`.
+- `tools/e2e/live.sh` runs the browser tests against the live copy, with
+  throwaway accounts it makes and then removes.
 
 `packages/core` holds the data model and the EasyWorship importers:
 

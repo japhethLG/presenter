@@ -1,8 +1,13 @@
-# The web version of Presenter: static files served by a small Caddy, at
-# https://bigclawdprojects.crabdance.com/presenter/ (the main proxy's
-# ~/caddy/Caddyfile strips the prefix; the app uses relative paths). Joins the main
-# proxy's network, so no host port is published. tools/deploy.sh puts this folder at
-# ~/Desktop/experiments/presenter on clawd.
+# The web version of Presenter, at https://bigclawdprojects.crabdance.com/presenter/
+# (the main proxy's ~/caddy/Caddyfile strips the prefix; the app uses relative paths):
+#
+#   presenter      a small Caddy: the pages, and /api/ passed to the sync server
+#   presenter-api  the sync server (apps/server/server.js): accounts, libraries, files
+#
+# Both join the main proxy's network, so no host port is published.
+# tools/deploy.sh puts this folder at ~/Desktop/experiments/presenter on clawd. The
+# libraries live in the Docker volume presenter-data, not in this folder (a deploy
+# replaces the folder).
 services:
   presenter:
     image: caddy:2-alpine
@@ -13,6 +18,24 @@ services:
       - ./site:/srv:ro
     networks:
       - caddy_default
+
+  presenter-api:
+    image: node:24-alpine
+    container_name: presenter-api
+    restart: unless-stopped
+    command: ["node", "--disable-warning=ExperimentalWarning", "/app/server.js"]
+    environment:
+      DATA_DIR: /data
+      PORT: "8090"
+    volumes:
+      - ./server:/app:ro
+      - presenter-data:/data
+    networks:
+      - caddy_default
+
+volumes:
+  presenter-data:
+    name: presenter-data
 
 networks:
   caddy_default:

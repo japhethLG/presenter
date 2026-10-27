@@ -1,0 +1,93 @@
+import { createHash } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { addUser, createApi, openData, setPassword } from "./server.js";
+
+let dir, data, server, base;
+
+beforeAll(async () => {
+  dir = mkdtempSync(join(tmpdir(), "presenter-server-"));
+  data = openData(dir);
+  addUser(data, "alice", "alice-password");
+  addUser(data, "bob", "bob-password");
+  server = createServer(createApi(data));
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  base = `http://127.0.0.1:${server.address().port}/presenter/api`;
+});
+afterAll(() => {
+  server.close();
+  data.db.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const call = (path, { token, method = "GET", body, headers = {} } = {}) =>
+  fetch(`${base}${path}`, {
+    method,
+    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
+    body: body === undefined || body instanceof Uint8Array ? body : JSON.stringify(body),
+  });
+const login = async (name, password) => (await (await call("/login", { method: "POST", body: { name, password } })).json()).token;
+const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
+describe("server", () => {
+  it("signs in with the right password only", async () => {
+    expect((await call("/login", { method: "POST", body: { name: "alice", password: "wrong-password" } })).status).toBe(403);
+    expect((await call("/me")).status).toBe(401);
+    const token = await login("alice", "alice-password");
+    expect(await (await call("/me", { token })).json()).toEqual({ name: "alice" });
+    expect((await call("/logout", { token, method: "POST" })).status).toBe(200);
+    expect((await call("/me", { token })).status).toBe(401);
+  });
+
+  it("keeps each account's records apart, and the newer change wins", async () => {
+    const alice = await login("alice", "alice-password");
+    const bob = await login("bob", "bob-password");
+    const song = { id: "s1", title: "Amazing Grace" };
+    await call("/docs", { token: alice, method: "POST", body: { docs: [{ store: "songs", id: "s1", updated: 100, data: song }] } });
+    const first = await (await call("/changes?since=0", { token: alice })).json();
+    expect(first.docs.map((d) => d.data)).toEqual([song]);
+    expect((await (await call("/changes?since=0", { token: bob })).json()).docs).toEqual([]);
+
+    // an older change (a device that was offline) does not overwrite a newer one
+    await call("/docs", { token: alice, method: "POST", body: { docs: [{ store: "songs", id: "s1", updated: 50, data: { ...song, title: "old" } }] } });
+    expect((await (await call(`/changes?since=${first.seq}`, { token: alice })).json()).docs).toEqual([]);
+    // a newer one does, and a delete is a record with no data
+    await call("/docs", { token: alice, method: "POST", body: { docs: [{ store: "songs", id: "s1", updated: 200, data: null }] } });
+    const after = await (await call(`/changes?since=${first.seq}`, { token: alice })).json();
+    expect(after.docs).toMatchObject([{ store: "songs", id: "s1", data: null, updated: 200 }]);
+
+    expect((await call("/docs", { token: alice, method: "POST", body: { docs: [{ store: "nope", id: "x", updated: 1 }] } })).status).toBe(400);
+  });
+
+  it("stores files by their hash, readable by the account that uploaded them", async () => {
+    const alice = await login("alice", "alice-password");
+    const bob = await login("bob", "bob-password");
+    const bytes = new TextEncoder().encode("a picture");
+    const hash = sha(bytes);
+    const missing = async (token) => (await (await call("/files/missing", { token, method: "POST", body: { hashes: [hash, "nonsense"] } })).json()).missing;
+    expect(await missing(alice)).toEqual([hash]);
+    expect((await call(`/files/${sha(new Uint8Array([1]))}`, { token: alice, method: "PUT", body: bytes })).status).toBe(400);
+    expect((await call(`/files/${hash}`, { token: alice, method: "PUT", body: bytes })).status).toBe(200);
+    expect(new Uint8Array(await (await call(`/files/${hash}`, { token: alice })).arrayBuffer())).toEqual(bytes);
+    expect(await missing(alice)).toEqual([]);
+    expect(await missing(bob)).toEqual([hash]);
+    // bob has not uploaded it, so it isn't his to read
+    expect((await call(`/files/${hash}`, { token: bob })).status).toBe(404);
+  });
+
+  it("signs out everywhere when the password changes", async () => {
+    const token = await login("bob", "bob-password");
+    setPassword(data, "bob", "new-bob-password");
+    expect((await call("/me", { token })).status).toBe(401);
+    expect(await login("bob", "new-bob-password")).toBeTruthy();
+  });
+
+  it("locks an address out after ten wrong passwords", async () => {
+    const wrong = () => call("/login", { method: "POST", body: { name: "alice", password: "nope" }, headers: { "X-Forwarded-For": "203.0.113.9" } });
+    for (let i = 0; i < 10; i++) expect((await wrong()).status).toBe(403);
+    expect((await wrong()).status).toBe(429);
+  });
+});

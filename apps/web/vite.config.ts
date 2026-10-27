@@ -2,10 +2,15 @@ import react from "@vitejs/plugin-react";
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
 
-// Two pages: the operator console and the output window it opens.
+// The sync server (apps/server) runs beside the dev and preview servers.
+const api = { "/api": `http://127.0.0.1:${process.env.PRESENTER_API_PORT ?? 8790}` };
+
+// Pages: the operator console and the output and stage windows it opens.
 export default defineConfig({
   base: "./",
   plugins: [react()],
+  server: { proxy: api },
+  preview: { proxy: api },
   build: {
     rollupOptions: {
       input: {

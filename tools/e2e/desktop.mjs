@@ -6,7 +6,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { _electron, chromium } from "playwright-core";
-import { expect, expectEqual, out, outputState, ref, root, run, watchErrors } from "./lib.mjs";
+import { expect, expectEqual, out, outputState, ref, root, run, startApi, TEST_PASSWORD, watchErrors } from "./lib.mjs";
 
 const profile = mkdtempSync(`${tmpdir()}/presenter-e2e-`);
 // the remote on a port the system picks, so a test never clashes with a running app
@@ -116,6 +116,42 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
     await panel.getByRole("button", { name: "Turn on" }).waitFor();
     const off = await fetch(`${local}/`).then(() => "answered", () => "refused");
     expectEqual(off, "refused", "the server is off when the remote is turned off");
+  }],
+
+  ["sync: signing in brings this computer's library into the account", async () => {
+    const port = 4322;
+    const stopApi = await startApi(port);
+    try {
+      const server = `http://127.0.0.1:${port}/`;
+      await main.getByRole("button", { name: "Sync: Sync off" }).click();
+      const form = main.getByRole("form", { name: "Sign in" });
+      await form.getByLabel("Server").fill(server);
+      await form.getByLabel("User name").fill("e2e-1");
+      await form.getByLabel("Password").fill(TEST_PASSWORD);
+      await form.getByRole("button", { name: "Sign in" }).click();
+      await main.getByRole("button", { name: "Sync: Synced" }).waitFor({ timeout: 60_000 });
+      // what the server now has for the account
+      const { token } = await (await fetch(`${server}api/login`, { method: "POST", body: JSON.stringify({ name: "e2e-1", password: TEST_PASSWORD }) })).json();
+      const auth = { Authorization: `Bearer ${token}` };
+      const docs = [];
+      for (let since = 0, more = true; more; ) {
+        const page = await (await fetch(`${server}api/changes?since=${since}`, { headers: auth })).json();
+        docs.push(...page.docs);
+        ({ seq: since, more } = page);
+      }
+      const count = (store) => docs.filter((d) => d.store === store && d.data).length;
+      expectEqual([count("songs"), count("bibles"), count("media")], [223, 1, 9], "songs, Bibles and media on the server");
+      const hashes = docs.filter((d) => d.store === "media" || d.store === "bibles").map((d) => d.data.hash);
+      const { missing } = await (await fetch(`${server}api/files/missing`, { method: "POST", headers: auth, body: JSON.stringify({ hashes }) })).json();
+      expectEqual(missing, [], "files the server lacks");
+      // the desktop app keeps its library when it signs out
+      await main.getByRole("button", { name: "Sync: Synced" }).click();
+      await main.getByRole("button", { name: "Sign out" }).click();
+      await main.getByRole("button", { name: "Sync: Sync off" }).waitFor();
+      expectEqual(await main.getByTestId("song-row").count() > 0, true, "songs still here");
+    } finally {
+      stopApi();
+    }
   }],
 
   ["no page errors", async () => expectEqual(errors, [], "page errors")],

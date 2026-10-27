@@ -1,7 +1,7 @@
 import initSqlJs, { type SqlJsStatic } from "sql.js";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import type { SlideContent, Theme, Transition } from "@ewport/core";
-import { get } from "./store.ts";
+import { mediaFile } from "./sync.ts";
 
 // sql.js can't find its .wasm inside a bundle; hand it the URL Vite emitted.
 let sql: Promise<SqlJsStatic> | undefined;
@@ -30,13 +30,16 @@ export type BusMessage = { type: "live"; state: LiveState } | { type: "hello" };
 
 export const outputBus = () => new BroadcastChannel("presenter-output");
 
-// Media is read from IndexedDB by each window itself (a blob URL made in one
-// window is not something the other should depend on).
+// Media is read by each window itself, from this device's copy, or fetched
+// from the server the first time (a blob URL made in one window is not
+// something the other should depend on).
 const urls = new Map<string, Promise<string | undefined>>();
 export function mediaUrl(path: string): Promise<string | undefined> {
   let url = urls.get(path);
   if (!url) {
-    url = get("media", path).then((m) => (m ? URL.createObjectURL(m.blob) : undefined));
+    url = mediaFile(path).then((blob) => (blob ? URL.createObjectURL(blob) : undefined));
+    // not found: asked again next time (it may still be on its way from the server)
+    void url.then((u) => u || urls.delete(path));
     urls.set(path, url);
   }
   return url;

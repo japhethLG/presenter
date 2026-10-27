@@ -7,13 +7,36 @@ import {
   type EwBible, type EwImport, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
 } from "@ewport/core";
 import { desktop, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
-import { getAll, loadSchedule, loadSettings, putAll, remove, saveSchedule as storeSchedule, saveSettings as storeSettings, type Settings } from "../store.ts";
+import { device, doc, docs, getAll, putAll, putDoc, putFile, remove, saveDevice, saveSettings as storeSettings, settings as loadSettings, upgraded, type SavedSchedule, type Settings, type StoredMedia } from "../store.ts";
+import { getFile, onRemoteChange, startSync } from "../sync.ts";
 import { newSong } from "./SongEditor.tsx";
 import { dragged } from "./drag.ts";
 import type { Tone } from "./ui.tsx";
 
 const MIME: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm", mp3: "audio/mpeg" };
 const mimeOf = (path: string) => MIME[path.split(".").pop()!.toLowerCase()] ?? "application/octet-stream";
+
+/** The schedule this device has open: the last one it had, else the latest, else a new one. */
+function currentSchedule(): SavedSchedule {
+  const open = device().scheduleId;
+  const kept = open ? doc("schedules", open) : undefined;
+  if (kept) return kept;
+  const latest = docs("schedules").sort((a, b) => b.updated - a.updated)[0];
+  return latest ?? blankSchedule();
+}
+const blankSchedule = (): SavedSchedule => ({ id: crypto.randomUUID(), title: "Untitled schedule", items: [], updated: Date.now() });
+/** An empty schedule nobody named isn't worth keeping in the list. */
+const unused = (s: SavedSchedule) => s.items.length === 0 && s.title === "Untitled schedule";
+
+/** Stores media files here and returns their records. */
+async function storeMedia(files: { path: string; bytes: Uint8Array }[]): Promise<StoredMedia[]> {
+  const out: StoredMedia[] = [];
+  for (const m of files) {
+    const type = mimeOf(m.path);
+    out.push({ path: m.path, hash: await putFile(m.bytes, type), type, size: m.bytes.length });
+  }
+  return out;
+}
 
 export interface Shown {
   item: ScheduleItem;
@@ -26,7 +49,8 @@ export function useOperator() {
   const [presentations, setPresentations] = useState<Presentation[]>([]);
   const [media, setMedia] = useState<string[]>([]);
   const [bibles, setBibles] = useState(new Map<string, EwBible>());
-  const [schedule, setSchedule] = useState<Schedule>(loadSchedule);
+  const [schedule, setSchedule] = useState<SavedSchedule>(currentSchedule);
+  const [schedules, setSchedules] = useState<SavedSchedule[]>(() => docs("schedules"));
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [toast, setToast] = useState<{ text: string; tone: Tone }>({ text: "", tone: "info" });
   const setStatus = (text: string, tone: Tone = "info") => setToast({ text, tone });
@@ -51,17 +75,41 @@ export function useOperator() {
   // ---- loading and importing
 
   const reload = useCallback(async () => {
+    await upgraded;
     const SQL = await sqlJs();
     const [s, t, b, m, p] = await Promise.all([getAll("songs"), getAll("themes"), getAll("bibles"), getAll("media"), getAll("presentations")]);
     setSongs(s.sort((a, b) => a.title.localeCompare(b.title)));
     setThemes(t);
     setPresentations(p.sort((a, b) => a.title.localeCompare(b.title)));
     setMedia(m.map((x) => x.path).filter((p) => /^(Images|Videos)\//.test(p)).sort());
-    setBibles(new Map(b.map((x) => [x.id, readEwb(new SQL.Database(x.bytes))])));
+    // a Bible synced from another device is fetched the first time (a few MB)
+    const opened = await Promise.all(b.map(async (x) => {
+      const file = await getFile(x.hash);
+      return file ? ([x.id, readEwb(new SQL.Database(new Uint8Array(await file.arrayBuffer())))] as const) : null;
+    }));
+    setBibles(new Map(opened.filter((x) => x !== null)));
   }, []);
 
   useEffect(() => {
     void reload();
+  }, [reload]);
+
+  // ---- the sync: changes from other devices
+
+  const scheduleRef = useRef(schedule);
+  scheduleRef.current = schedule;
+  useEffect(() => {
+    startSync();
+    return onRemoteChange((stores) => {
+      if (["songs", "themes", "presentations", "bibles", "media"].some((s) => stores.has(s as never))) void reload();
+      if (stores.has("settings")) setSettings(loadSettings());
+      if (stores.has("schedules")) {
+        setSchedules(docs("schedules"));
+        // the open schedule, changed on another device (or deleted there: kept here until it is closed)
+        const fresh = doc("schedules", scheduleRef.current.id);
+        if (fresh && fresh.updated !== scheduleRef.current.updated) setSchedule(fresh);
+      }
+    });
   }, [reload]);
 
   async function importFiles(files: FileList) {
@@ -74,7 +122,7 @@ export function useOperator() {
         done.push(await store(file.name, readEwPackage(bytes, SQL)));
       } else if (/\.ewb$/i.test(file.name)) {
         const bible = readEwb(new SQL.Database(bytes));
-        await putAll("bibles", [{ id: bible.abbrev, name: bible.name, abbrev: bible.abbrev, bytes }]);
+        await putAll("bibles", [{ id: bible.abbrev, name: bible.name, abbrev: bible.abbrev, hash: await putFile(bytes, "application/octet-stream") }]);
         done.push(`${file.name}: ${bible.name}`);
       } else done.push(`${file.name}: not an EasyWorship package (.ewpck) or Bible (.ewb)`);
     }
@@ -93,7 +141,7 @@ export function useOperator() {
     const editedThemes = new Set((await getAll("themes")).filter((t) => t.edited).map((t) => t.id));
     await putAll("themes", imported.themes.filter((t) => !editedThemes.has(t.id)));
     await putAll("presentations", imported.presentations);
-    await putAll("media", imported.media.map((m) => ({ path: m.path, blob: new Blob([m.bytes as BlobPart], { type: mimeOf(m.path) }) })));
+    await putAll("media", await storeMedia(imported.media));
     return `${name}: ${imported.songs.length} songs${kept ? ` (${kept} edited here kept)` : ""}, ${imported.themes.length} themes, ${imported.presentations.length} presentations, ${imported.media.length} media files`;
   }
 
@@ -160,9 +208,9 @@ export function useOperator() {
     // its songs join the library unless the library has them already
     await putAll("songs", ew.songs.filter((x) => !songs.some((s) => s.id === x.id)));
     await putAll("presentations", ew.presentations);
-    await putAll("media", ew.media.map((m) => ({ path: m.path, blob: new Blob([m.bytes as BlobPart], { type: mimeOf(m.path) }) })));
+    await putAll("media", await storeMedia(ew.media));
     const items = ew.items.map((item) => ({ ...item, id: crypto.randomUUID() }) as ScheduleItem);
-    saveSchedule({ title: file.name.replace(/\.[^.]+$/, ""), items });
+    openSaved({ ...blankSchedule(), title: file.name.replace(/\.[^.]+$/, ""), items });
     setPreview(null);
     await reload();
     setStatus(`Opened EasyWorship schedule "${file.name}": ${items.length} items, ${ew.songs.length} songs`);
@@ -211,9 +259,13 @@ export function useOperator() {
 
   // ---- schedule
 
+  /** Saves the open schedule (every change is saved, on this device and then the server). */
   const saveSchedule = (next: Schedule) => {
-    setSchedule(next);
-    storeSchedule(next);
+    const saved = { ...schedule, ...next, updated: Date.now() };
+    setSchedule(saved);
+    putDoc("schedules", saved.id, saved);
+    setSchedules(docs("schedules"));
+    if (device().scheduleId !== saved.id) saveDevice({ ...device(), scheduleId: saved.id });
   };
   const addToSchedule = (item: NewScheduleItem) => {
     const full = { ...item, id: crypto.randomUUID() } as ScheduleItem;
@@ -259,13 +311,52 @@ export function useOperator() {
     if (live?.item.id === itemId) setLive({ ...live, item });
   };
 
-  // ---- schedule files (*.schedule.json, with copies of the songs and themes they use)
+  // ---- saved schedules
 
-  function newSchedule() {
-    if (schedule.items.length && !confirm("Start a new, empty schedule? The current one is not kept unless you saved it.")) return;
-    saveSchedule({ title: "Untitled schedule", items: [] });
+  /** Makes a schedule the open one (and saves it). */
+  function openSaved(next: SavedSchedule) {
+    if (next.id !== schedule.id && unused(schedule) && doc("schedules", schedule.id)) putDoc("schedules", schedule.id, null);
+    const saved = { ...next, updated: next.updated || Date.now() };
+    if (!doc("schedules", saved.id)) putDoc("schedules", saved.id, saved);
+    saveDevice({ ...device(), scheduleId: saved.id });
+    setSchedule(saved);
+    setSchedules(docs("schedules"));
     setPreview(null);
   }
+
+  /** Opens a saved schedule by id. */
+  const openScheduleById = (id: string) => {
+    const s = doc("schedules", id);
+    if (s) openSaved(s);
+  };
+
+  function newSchedule() {
+    if (unused(schedule)) return;
+    openSaved(blankSchedule());
+  }
+
+  function duplicateSchedule(id: string) {
+    const s = doc("schedules", id);
+    if (!s) return;
+    // its items get ids of their own, so the copies never share a live or preview state
+    openSaved({ ...s, id: crypto.randomUUID(), title: `${s.title} (copy)`, items: s.items.map((x) => ({ ...x, id: crypto.randomUUID() })), updated: Date.now() });
+    setStatus(`Made a copy of "${s.title}"`);
+  }
+
+  function deleteSchedule(id: string) {
+    const s = doc("schedules", id);
+    if (!s) return;
+    putDoc("schedules", id, null);
+    const rest = docs("schedules");
+    setSchedules(rest);
+    if (id === schedule.id) {
+      const latest = rest.sort((a, b) => b.updated - a.updated)[0];
+      openSaved(latest ?? blankSchedule());
+    }
+    setStatus(`Deleted the schedule "${s.title}"`);
+  }
+
+  // ---- schedule files (*.schedule.json, with copies of the songs and themes they use)
 
   function downloadSchedule() {
     const file = packSchedule(schedule, songs, themes, presentations);
@@ -295,8 +386,7 @@ export function useOperator() {
     setPresentations((list) => [...list, ...newPresentations]);
     setSongs((list) => [...list, ...newSongs].sort((a, b) => a.title.localeCompare(b.title)));
     setThemes((list) => [...list, ...newThemes]);
-    saveSchedule(opened.schedule);
-    setPreview(null);
+    openSaved({ ...blankSchedule(), ...opened.schedule });
     setStatus(`Opened "${opened.schedule.title}": ${opened.schedule.items.length} items${newSongs.length ? `, ${newSongs.length} songs added to the library` : ""}`);
   }
   const saveSettings = (next: Settings) => {
@@ -472,13 +562,14 @@ export function useOperator() {
   }, []);
 
   return {
-    songs, themes, presentations, media, bibles, schedule, settings, toast, setToast,
+    songs, themes, presentations, media, bibles, schedule, schedules, settings, toast, setToast,
     preview, setPreview, live, setLive, mode, toggle, editing, setEditing, editingTheme, setEditingTheme,
     alerts, setAlerts, alertsOpen, setAlertsOpen, drafts, setDrafts, stageMessage, setStageMessage, timerEndsAt, setTimerEndsAt,
     remote, remoteOpen, setRemoteOpen, switchRemote, helpOpen, setHelpOpen, openWindows, openWindow,
     importFiles, importProfile, saveSong, deleteSong, saveTheme, deleteTheme,
     slidesOf, themeOf, previewSong, previewSlides, liveSlides, liveState,
     saveSchedule, addToSchedule, moveItem, removeItem, dropOnSchedule, applyTheme, newSchedule, downloadSchedule, openSchedule, saveSettings,
+    openScheduleById, duplicateSchedule, deleteSchedule,
     goLive, step, setStatus, newSong,
   };
 }

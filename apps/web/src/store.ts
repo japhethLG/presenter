@@ -1,13 +1,33 @@
-// Everything the app keeps lives in one IndexedDB database, in both windows.
+// This device's copy of the library. The sync (sync.ts) keeps it in step with
+// the server; everything here works without it, so the live output never waits
+// on the network.
+//
+// Large records live in IndexedDB; the schedules, collections and settings are
+// small and change with every click, so they live in localStorage, whose writes
+// are synchronous: Chrome aborts IndexedDB writes still in flight when the
+// window closes or reloads, losing the last edit (the e2e test "keeps it after
+// a reload" caught this).
+//
+// Every change also goes into an outbox, which the sync empties.
 import type { Presentation, Schedule, Song, Theme, Transition } from "@ewport/core";
 
 export interface StoredBible {
   id: string;
   name: string;
   abbrev: string;
-  bytes: Uint8Array;
+  /** The `.ewb` file, by its SHA-256 (see getFile). */
+  hash: string;
 }
 
+export interface StoredMedia {
+  /** `Images/Sky.jpg`: the path themes and media items refer to. */
+  path: string;
+  hash: string;
+  type: string;
+  size: number;
+}
+
+/** Settings shared by every device signed in to the account. */
 export interface Settings {
   songThemeId?: string;
   scriptureThemeId?: string;
@@ -17,31 +37,79 @@ export interface Settings {
   transition?: Transition;
 }
 
-interface Stores {
+export interface SavedSchedule extends Schedule {
+  id: string;
+  /** When it was last changed, in ms since 1970. */
+  updated: number;
+}
+
+export interface Collection {
+  id: string;
+  title: string;
+  songIds: string[];
+}
+
+interface BigStores {
   songs: Song;
   themes: Theme;
   presentations: Presentation;
   bibles: StoredBible;
-  media: { path: string; blob: Blob };
-  kv: unknown;
+  media: StoredMedia;
+}
+interface SmallStores {
+  schedules: SavedSchedule;
+  collections: Collection;
+  settings: Settings;
+}
+export type BigStore = keyof BigStores;
+export type SmallStore = keyof SmallStores;
+export type Store = BigStore | SmallStore;
+export const BIG: BigStore[] = ["songs", "themes", "presentations", "bibles", "media"];
+export const SMALL: SmallStore[] = ["schedules", "collections", "settings"];
+
+/** One change waiting to go to the server; `data` null is a delete. */
+export interface Change {
+  store: Store;
+  id: string;
+  updated: number;
+  data: unknown;
 }
 
-type StoreName = keyof Stores;
+const KEYS: Record<BigStore, string> = { songs: "id", themes: "id", presentations: "id", bibles: "id", media: "path" };
+const keyOf = (store: BigStore, value: object) => (value as Record<string, string>)[KEYS[store]]!;
+const outboxKey = (store: Store, id: string) => `${store}\n${id}`;
 
-const KEYS: Record<StoreName, string | null> = { songs: "id", themes: "id", presentations: "id", bibles: "id", media: "path", kv: null };
+// Writes that came from the server must not go back to it.
+let onChange: () => void = () => {};
+/** Called after every local change (the sync schedules a push). */
+export const whenChanged = (callback: () => void) => (onChange = callback);
+
+// ---- IndexedDB
 
 let opening: Promise<IDBDatabase> | undefined;
 
 function db(): Promise<IDBDatabase> {
-  return (opening ??= new Promise((resolve, reject) => {
-    // version 2 added presentations; an upgrade creates whichever stores are missing
-    const req = indexedDB.open("presenter", 2);
+  return (opening ??= new Promise<IDBDatabase>((resolve, reject) => {
+    // 2 added presentations; 3 the files and the outbox (records name their file by hash)
+    const req = indexedDB.open("presenter", 3);
     req.onupgradeneeded = () => {
-      for (const [name, keyPath] of Object.entries(KEYS))
-        if (!req.result.objectStoreNames.contains(name)) req.result.createObjectStore(name, keyPath ? { keyPath } : undefined);
+      const d = req.result;
+      for (const store of BIG) if (!d.objectStoreNames.contains(store)) d.createObjectStore(store, { keyPath: KEYS[store] });
+      if (!d.objectStoreNames.contains("files")) d.createObjectStore("files", { keyPath: "hash" });
+      if (!d.objectStoreNames.contains("outbox")) d.createObjectStore("outbox");
+      if (d.objectStoreNames.contains("kv")) d.deleteObjectStore("kv");
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
+    // another window still has the old version open: it closes it when asked (below)
+    req.onblocked = () => console.warn("waiting for another Presenter window to close the old database");
+  }).then((d) => {
+    // another window upgrades or deletes the database: let it, and open it afresh next time
+    d.onversionchange = () => {
+      d.close();
+      opening = undefined;
+    };
+    return d;
   }));
 }
 
@@ -50,33 +118,65 @@ const done = <T>(req: IDBRequest<T>) =>
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
+const committed = (tx: IDBTransaction) =>
+  new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = tx.onabort = () => reject(tx.error);
+  });
 
-export async function getAll<S extends StoreName>(store: S): Promise<Stores[S][]> {
+export async function getAll<S extends BigStore>(store: S): Promise<BigStores[S][]> {
   return done((await db()).transaction(store).objectStore(store).getAll());
 }
 
-export async function get<S extends StoreName>(store: S, key: string): Promise<Stores[S] | undefined> {
+export async function get<S extends BigStore>(store: S, key: string): Promise<BigStores[S] | undefined> {
   return done((await db()).transaction(store).objectStore(store).get(key));
 }
 
-export async function putAll<S extends StoreName>(store: S, values: Stores[S][]): Promise<void> {
-  const tx = (await db()).transaction(store, "readwrite");
-  for (const v of values) tx.objectStore(store).put(v);
-  await new Promise<void>((resolve, reject) => {
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
+/** Stores records here and queues them for the server. */
+export async function putAll<S extends BigStore>(store: S, values: BigStores[S][]): Promise<void> {
+  if (!values.length) return;
+  const tx = (await db()).transaction([store, "outbox"], "readwrite");
+  const updated = Date.now();
+  for (const v of values) {
+    tx.objectStore(store).put(v);
+    tx.objectStore("outbox").put({ store, id: keyOf(store, v), updated, data: v } satisfies Change, outboxKey(store, keyOf(store, v)));
+  }
+  await committed(tx);
+  onChange();
 }
 
-export async function remove(store: StoreName, key: string): Promise<void> {
-  await done((await db()).transaction(store, "readwrite").objectStore(store).delete(key));
+export async function remove(store: BigStore, key: string): Promise<void> {
+  const tx = (await db()).transaction([store, "outbox"], "readwrite");
+  tx.objectStore(store).delete(key);
+  tx.objectStore("outbox").put({ store, id: key, updated: Date.now(), data: null } satisfies Change, outboxKey(store, key));
+  await committed(tx);
+  onChange();
 }
 
-// The schedule and settings are small and change with every click. They go to
-// localStorage, whose writes are synchronous: Chrome aborts IndexedDB writes
-// still in flight when the window closes or reloads, losing the last edit
-// (the e2e test "keeps it after a reload" caught this).
-function loadSmall<T>(key: string, fallback: T): T {
+// ---- files (media and Bibles), named by their SHA-256
+
+export async function sha256(bytes: BufferSource): Promise<string> {
+  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Keeps a file here; returns its hash. */
+export async function putFile(bytes: Uint8Array, type: string): Promise<string> {
+  const hash = await sha256(bytes as BufferSource);
+  await done((await db()).transaction("files", "readwrite").objectStore("files").put({ hash, blob: new Blob([bytes as BlobPart], { type }) }));
+  return hash;
+}
+
+export async function localFile(hash: string): Promise<Blob | undefined> {
+  return ((await done((await db()).transaction("files").objectStore("files").get(hash))) as { blob: Blob } | undefined)?.blob;
+}
+
+export async function keepFile(hash: string, blob: Blob): Promise<void> {
+  await done((await db()).transaction("files", "readwrite").objectStore("files").put({ hash, blob }));
+}
+
+// ---- small records, in localStorage
+
+function read<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(`presenter.${key}`);
     return raw ? (JSON.parse(raw) as T) : fallback;
@@ -84,11 +184,170 @@ function loadSmall<T>(key: string, fallback: T): T {
     return fallback;
   }
 }
-function saveSmall(key: string, value: unknown) {
-  localStorage.setItem(`presenter.${key}`, JSON.stringify(value));
+const write = (key: string, value: unknown) => localStorage.setItem(`presenter.${key}`, JSON.stringify(value));
+
+type Small<S extends SmallStore> = Record<string, { updated: number; data: SmallStores[S] }>;
+const smallAll = <S extends SmallStore>(store: S) => read<Small<S>>(`docs.${store}`, {});
+
+export const docs = <S extends SmallStore>(store: S): SmallStores[S][] => Object.values(smallAll(store)).map((x) => x.data);
+export const doc = <S extends SmallStore>(store: S, id: string): SmallStores[S] | undefined => smallAll(store)[id]?.data;
+
+/** Pending small changes, by outbox key: their data is read from the store when they are sent. */
+const pending = () => read<Record<string, number>>("pending", {});
+
+export function putDoc<S extends SmallStore>(store: S, id: string, data: SmallStores[S] | null, updated = Date.now()) {
+  const all = smallAll(store);
+  if (data === null) delete all[id];
+  else all[id] = { updated, data };
+  write(`docs.${store}`, all);
+  write("pending", { ...pending(), [outboxKey(store, id)]: updated });
+  onChange();
 }
 
-export const loadSchedule = (): Schedule => loadSmall("schedule", { title: "Untitled schedule", items: [] });
-export const saveSchedule = (s: Schedule) => saveSmall("schedule", s);
-export const loadSettings = (): Settings => loadSmall("settings", {});
-export const saveSettings = (s: Settings) => saveSmall("settings", s);
+export const settings = (): Settings => doc("settings", "main") ?? {};
+export const saveSettings = (s: Settings) => putDoc("settings", "main", s);
+
+// ---- this device only (never synced)
+
+export interface DeviceSettings {
+  /** The schedule open on this device. */
+  scheduleId?: string;
+  appearance?: "system" | "light" | "dark";
+  /** Where the output and stage windows go: a screen chosen by name, "window", or automatic when absent. */
+  outputScreen?: string;
+  stageScreen?: string;
+}
+export const device = (): DeviceSettings => read("device", {});
+export const saveDevice = (d: DeviceSettings) => write("device", d);
+
+// ---- for the sync
+
+/** Everything waiting to go to the server. */
+export async function outbox(): Promise<Change[]> {
+  const big = (await done((await db()).transaction("outbox").objectStore("outbox").getAll())) as Change[];
+  return [...smallOutbox(), ...big];
+}
+
+/** The small records waiting, read at once (for a window that is closing). */
+export function smallOutbox(): Change[] {
+  return Object.entries(pending()).map(([key, updated]) => {
+    const [store, id] = key.split("\n") as [SmallStore, string];
+    const entry = smallAll(store)[id];
+    // the same time means it is unchanged since; otherwise a delete
+    return { store, id, updated, data: entry && entry.updated === updated ? entry.data : null } satisfies Change;
+  });
+}
+
+/** The server has these; drops them from the outbox unless they changed again since. */
+export async function sent(changes: Change[]): Promise<void> {
+  const p = pending();
+  const tx = (await db()).transaction("outbox", "readwrite");
+  const box = tx.objectStore("outbox");
+  for (const c of changes) {
+    const key = outboxKey(c.store, c.id);
+    if ((SMALL as Store[]).includes(c.store)) {
+      if (p[key] === c.updated) delete p[key];
+    } else {
+      const req = box.get(key);
+      req.onsuccess = () => (req.result as Change | undefined)?.updated === c.updated && box.delete(key);
+    }
+  }
+  write("pending", p);
+  await committed(tx);
+}
+
+/** Applies changes from the server, except where this device has a newer one waiting. */
+export async function receive(changes: Change[]): Promise<void> {
+  const waiting = new Set((await outbox()).map((c) => outboxKey(c.store, c.id)));
+  const fresh = changes.filter((c) => !waiting.has(outboxKey(c.store, c.id)));
+  const big = fresh.filter((c): c is Change & { store: BigStore } => (BIG as Store[]).includes(c.store));
+  if (big.length) {
+    const stores = [...new Set(big.map((c) => c.store))];
+    const tx = (await db()).transaction(stores, "readwrite");
+    for (const c of big) c.data === null ? tx.objectStore(c.store).delete(c.id) : tx.objectStore(c.store).put(c.data);
+    await committed(tx);
+  }
+  for (const store of SMALL) {
+    const mine = fresh.filter((c) => c.store === store);
+    if (!mine.length) continue;
+    const all = smallAll(store);
+    for (const c of mine) c.data === null ? delete all[c.id] : (all[c.id] = { updated: c.updated, data: c.data as never });
+    write(`docs.${store}`, all);
+  }
+}
+
+/**
+ * Queues every record here for the server: when a device that kept its library
+ * on its own is first signed in. Records never changed here count as old, so
+ * the server's copy of the same one wins; songs and themes edited here, and the
+ * small records (which know when they changed), win when they are newer.
+ */
+export async function queueEverything(): Promise<void> {
+  const tx = (await db()).transaction([...BIG, "outbox"], "readwrite");
+  for (const store of BIG) {
+    const req = tx.objectStore(store).getAll();
+    req.onsuccess = () => {
+      for (const v of req.result as { edited?: boolean }[]) {
+        const id = keyOf(store, v);
+        tx.objectStore("outbox").put({ store, id, updated: v.edited ? Date.now() : 0, data: v } satisfies Change, outboxKey(store, id));
+      }
+    };
+  }
+  await committed(tx);
+  const p = pending();
+  for (const store of SMALL) for (const [id, entry] of Object.entries(smallAll(store))) p[outboxKey(store, id)] = entry.updated;
+  write("pending", p);
+  onChange();
+}
+
+/** Forgets this device's copy of the library (another account signs in here). */
+export async function forgetLibrary(): Promise<void> {
+  const tx = (await db()).transaction([...BIG, "files", "outbox"], "readwrite");
+  for (const store of [...BIG, "files", "outbox"]) tx.objectStore(store).clear();
+  await committed(tx);
+  for (const store of SMALL) localStorage.removeItem(`presenter.docs.${store}`);
+  for (const key of ["pending", "cursor"]) localStorage.removeItem(`presenter.${key}`);
+  saveDevice({ ...device(), scheduleId: undefined });
+}
+
+export const cursor = () => read<number>("cursor", 0);
+export const setCursor = (seq: number) => write("cursor", seq);
+
+// ---- what earlier versions stored
+
+/**
+ * Before version 3, media records held their file and Bibles their bytes, and
+ * the one schedule and the settings had keys of their own. Moves them to
+ * today's layout, once.
+ */
+export async function upgradeOldData(): Promise<void> {
+  const legacySchedule = read<Schedule | null>("schedule", null);
+  if (legacySchedule) {
+    const id = crypto.randomUUID();
+    putDoc("schedules", id, { ...legacySchedule, id, updated: Date.now() });
+    saveDevice({ ...device(), scheduleId: id });
+    localStorage.removeItem("presenter.schedule");
+  }
+  const legacySettings = read<Settings | null>("settings", null);
+  if (legacySettings) {
+    saveSettings(legacySettings);
+    localStorage.removeItem("presenter.settings");
+  }
+  const media = (await getAll("media")) as (StoredMedia & { blob?: Blob })[];
+  const oldMedia = media.filter((m) => m.blob);
+  const bibles = (await getAll("bibles")) as (StoredBible & { bytes?: Uint8Array })[];
+  const oldBibles = bibles.filter((b) => b.bytes);
+  if (!oldMedia.length && !oldBibles.length) return;
+  const newMedia: StoredMedia[] = [];
+  for (const m of oldMedia) {
+    const bytes = new Uint8Array(await m.blob!.arrayBuffer());
+    newMedia.push({ path: m.path, hash: await putFile(bytes, m.blob!.type), type: m.blob!.type, size: bytes.length });
+  }
+  const newBibles: StoredBible[] = [];
+  for (const b of oldBibles) newBibles.push({ id: b.id, name: b.name, abbrev: b.abbrev, hash: await putFile(b.bytes!, "application/octet-stream") });
+  await putAll("media", newMedia);
+  await putAll("bibles", newBibles);
+}
+
+/** Done once the data from earlier versions is moved (in whichever window loads first). */
+export const upgraded = upgradeOldData().catch((e) => console.error("upgrading the stored data:", e));

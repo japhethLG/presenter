@@ -1,0 +1,281 @@
+// Keeps this device's library (store.ts) in step with the server
+// (apps/server/server.js): it sends the outbox, then fetches what changed
+// since the last time. It runs after every change, every few seconds, and when
+// the network comes back. Without a connection the app carries on with its own
+// copy and catches up later.
+//
+// The web version always has an account on its own server. The desktop app
+// keeps its library to itself until it is signed in to one.
+import { cursor, forgetLibrary, get, getAll, keepFile, localFile, outbox, queueEverything, receive, sent, setCursor, smallOutbox, whenChanged, type Change, type Store } from "./store.ts";
+
+export interface Account {
+  /** The server's address, ending in "/": the site the web version is served from. */
+  server: string;
+  name: string;
+  token: string;
+}
+
+export type SyncStatus = { state: "off" } | { state: "syncing" } | { state: "synced"; at: number } | { state: "offline"; waiting: number } | { state: "signed-out" };
+
+const ACCOUNT = "presenter.account";
+/** Which account this device's copy of the library belongs to. */
+const OWNER = "presenter.owner";
+const EVERY_MS = 10_000;
+const BATCH_BYTES = 4 * 1024 * 1024;
+
+export const isDesktop = Boolean((globalThis as { presenterDesktop?: unknown }).presenterDesktop);
+/** Where the web version's own server is: next to its pages. */
+export const ownServer = () => new URL("./", location.href).href;
+
+export function account(): Account | null {
+  try {
+    return JSON.parse(localStorage.getItem(ACCOUNT) ?? "null");
+  } catch {
+    return null;
+  }
+}
+
+class SignedOut extends Error {}
+
+async function api(path: string, init: RequestInit = {}): Promise<Response> {
+  const a = account();
+  if (!a) throw new SignedOut();
+  const res = await fetch(new URL(`api/${path}`, a.server), { ...init, headers: { ...init.headers, Authorization: `Bearer ${a.token}` } });
+  if (res.status === 401) {
+    // the password changed, or the account was removed: sign in again
+    localStorage.removeItem(ACCOUNT);
+    throw new SignedOut();
+  }
+  if (!res.ok) throw new Error(`${path}: ${res.status} ${(await res.json().catch(() => ({}))).error ?? ""}`.trim());
+  return res;
+}
+
+// ---- status, for the top bar
+
+let status: SyncStatus = { state: account() ? "syncing" : isDesktop ? "off" : "signed-out" };
+const listeners = new Set<(s: SyncStatus) => void>();
+const changeListeners = new Set<(stores: Set<Store>) => void>();
+function setStatus(s: SyncStatus) {
+  status = s;
+  for (const l of listeners) l(s);
+}
+export const syncStatus = () => status;
+export function onStatus(listener: (s: SyncStatus) => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+/** Called with the stores the server changed here. */
+export function onRemoteChange(listener: (stores: Set<Store>) => void) {
+  changeListeners.add(listener);
+  return () => void changeListeners.delete(listener);
+}
+
+// ---- signing in and out
+
+/** Signs in; returns an error message, or null. */
+export async function signIn(server: string, name: string, password: string): Promise<string | null> {
+  let res;
+  try {
+    res = await fetch(new URL("api/login", server), { method: "POST", body: JSON.stringify({ name, password }) });
+  } catch {
+    return "Can't reach the server. Check the address and the connection.";
+  }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) return res.status === 429 ? "Too many wrong passwords. Try again in a few minutes." : res.status === 403 ? "Wrong user name or password." : `The server said: ${body.error ?? res.status}`;
+  const owner = localStorage.getItem(OWNER);
+  const key = `${body.name}@${server}`;
+  if (owner !== key) {
+    // The web version holds one account's library at a time. The desktop app
+    // brings the library it already has into the account, and so does a
+    // browser's first sign-in (its library from before there were accounts).
+    if (owner && !isDesktop) await forgetLibrary();
+    else {
+      setCursor(0);
+      await queueEverything();
+    }
+    localStorage.setItem(OWNER, key);
+  }
+  localStorage.setItem(ACCOUNT, JSON.stringify({ server, name: body.name, token: body.token } satisfies Account));
+  setStatus({ state: "syncing" });
+  void syncNow();
+  return null;
+}
+
+/**
+ * Signs out. The web version forgets the library (a shared computer must not
+ * keep it), after sending what is still waiting when it can; the desktop app
+ * keeps its copy and stops syncing.
+ */
+export async function signOut(): Promise<void> {
+  try {
+    await syncNow();
+    await api("logout", { method: "POST" });
+  } catch {
+    // signed out here regardless
+  }
+  localStorage.removeItem(ACCOUNT);
+  if (!isDesktop) {
+    await forgetLibrary();
+    localStorage.removeItem(OWNER);
+  }
+  setStatus({ state: isDesktop ? "off" : "signed-out" });
+}
+
+// ---- the sync itself
+
+let running: Promise<void> | null = null;
+let again = false;
+
+/** Sends the outbox and fetches what changed; at most one at a time. */
+export function syncNow(): Promise<void> {
+  if (running) {
+    again = true;
+    return running;
+  }
+  running = (async () => {
+    do {
+      again = false;
+      await once();
+    } while (again);
+  })().finally(() => (running = null));
+  return running;
+}
+
+async function once() {
+  if (!account()) return setStatus({ state: isDesktop ? "off" : "signed-out" });
+  try {
+    if (status.state !== "synced") setStatus({ state: "syncing" });
+    await push();
+    await pull();
+    setStatus({ state: "synced", at: Date.now() });
+  } catch (e) {
+    if (e instanceof SignedOut) return setStatus({ state: isDesktop ? "off" : "signed-out" });
+    console.warn("sync:", e);
+    setStatus({ state: "offline", waiting: (await outbox()).length });
+  }
+}
+
+/** Files the server has from this device already (it never forgets one). */
+const uploaded = new Set<string>();
+
+async function push() {
+  const changes = await outbox();
+  if (!changes.length) return;
+  // a record goes after the file it names, so no device ever sees one without the other
+  const named = changes.flatMap((c) => (c.data && (c.store === "media" || c.store === "bibles") ? [(c.data as { hash: string }).hash] : []));
+  await upload([...new Set(named)].filter((h) => !uploaded.has(h)));
+  let batch: Change[] = [];
+  let size = 0;
+  const flush = async () => {
+    if (!batch.length) return;
+    await api("docs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ docs: batch }) });
+    await sent(batch);
+    batch = [];
+    size = 0;
+  };
+  for (const c of changes) {
+    const bytes = JSON.stringify(c.data).length;
+    if (size + bytes > BATCH_BYTES) await flush();
+    batch.push(c);
+    size += bytes;
+  }
+  await flush();
+}
+
+async function upload(hashes: string[]) {
+  if (!hashes.length) return;
+  const { missing } = (await (await api("files/missing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hashes }) })).json()) as { missing: string[] };
+  for (const hash of missing) {
+    const blob = await localFile(hash);
+    // not here: it came from the server and was never fetched, so the server has it
+    if (blob) await api(`files/${hash}`, { method: "PUT", body: blob });
+  }
+  for (const hash of hashes) uploaded.add(hash);
+}
+
+async function pull() {
+  const changed = new Set<Store>();
+  for (;;) {
+    const page = (await (await api(`changes?since=${cursor()}`)).json()) as { docs: (Change & { seq: number })[]; seq: number; more: boolean };
+    await receive(page.docs);
+    for (const d of page.docs) changed.add(d.store);
+    setCursor(page.seq);
+    if (!page.more) break;
+  }
+  if (changed.size) {
+    for (const l of changeListeners) l(changed);
+    void prefetch();
+  }
+}
+
+// ---- files
+
+const fetching = new Map<string, Promise<Blob | undefined>>();
+
+/** A file by its hash: from this device, or else fetched from the server and kept. */
+export function getFile(hash: string): Promise<Blob | undefined> {
+  let f = fetching.get(hash);
+  if (!f) {
+    f = (async () => {
+      const here = await localFile(hash);
+      if (here || !account()) return here;
+      try {
+        const blob = await (await api(`files/${hash}`)).blob();
+        await keepFile(hash, blob);
+        uploaded.add(hash);
+        return blob;
+      } catch {
+        return undefined;
+      } finally {
+        fetching.delete(hash);
+      }
+    })();
+    fetching.set(hash, f);
+  }
+  return f;
+}
+
+/** Fetches every file the library names that isn't here yet, Bibles first, so a service never waits on one. */
+async function prefetch() {
+  const hashes = [...(await getAll("bibles")).map((b) => b.hash), ...(await getAll("media")).map((m) => m.hash)];
+  for (const hash of hashes) if (!(await localFile(hash))) await getFile(hash);
+}
+
+/** The media item at a path, with its file. */
+export async function mediaFile(path: string): Promise<Blob | undefined> {
+  const m = await get("media", path);
+  if (!m) return undefined;
+  const blob = await getFile(m.hash);
+  // the type is the record's: a fetched file comes as bytes
+  return blob && blob.type !== m.type ? new Blob([blob], { type: m.type }) : blob;
+}
+
+// ---- when to sync
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+/** Soon after a change, so a burst of edits goes in one request. */
+const soon = () => {
+  clearTimeout(timer);
+  timer = setTimeout(() => void syncNow(), 400);
+};
+
+/** Starts syncing in the operator window (the output and stage windows only read). */
+export function startSync() {
+  whenChanged(soon);
+  void syncNow();
+  void prefetch();
+  setInterval(() => document.visibilityState === "visible" && void syncNow(), EVERY_MS);
+  addEventListener("online", () => void syncNow());
+  addEventListener("visibilitychange", () => document.visibilityState === "visible" && void syncNow());
+  // a reload or close: what is still waiting goes with keepalive (cut short otherwise)
+  addEventListener("pagehide", flushOnExit);
+}
+
+function flushOnExit() {
+  const a = account();
+  if (!a) return;
+  const small = smallOutbox();
+  const body = JSON.stringify({ docs: small });
+  if (!small.length || body.length > 60_000) return;
+  void fetch(new URL("api/docs", a.server), { method: "POST", keepalive: true, headers: { Authorization: `Bearer ${a.token}`, "Content-Type": "application/json" }, body });
+}

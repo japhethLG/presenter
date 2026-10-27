@@ -13,3 +13,4 @@ release/
 .DS_Store
 *.log
 tools/e2e/out/
+apps/server/data/

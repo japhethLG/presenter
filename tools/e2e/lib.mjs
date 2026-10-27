@@ -81,3 +81,40 @@ export const outputState = (page) =>
       return Boolean(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(".text-box"));
     })(),
   }));
+
+/**
+ * The sync server for a test run, in this process, with a throwaway data
+ * folder and accounts e2e-1, e2e-2… (each browser context signs in to its own,
+ * so it starts with an empty library).
+ */
+export async function startApi(port) {
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { createServer } = await import("node:http");
+  const { addUser, createApi, openData } = await import("../../apps/server/server.js");
+  const dir = mkdtempSync(`${tmpdir()}/presenter-e2e-`);
+  const data = openData(dir);
+  for (let i = 1; i <= TEST_ACCOUNTS; i++) addUser(data, `e2e-${i}`, TEST_PASSWORD);
+  const server = createServer(createApi(data));
+  await new Promise((r) => server.listen(port, "127.0.0.1", r));
+  return () => {
+    server.closeAllConnections();
+    server.close();
+    data.db.close();
+    rmSync(dir, { recursive: true, force: true });
+  };
+}
+export const TEST_ACCOUNTS = 12;
+/** Against a deployed copy, E2E_PASSWORD is the password of its e2e-* accounts (tools/e2e/live.sh makes them). */
+export const TEST_PASSWORD = process.env.E2E_PASSWORD ?? "e2e-password";
+
+/** Signs a page in to an account, if it shows the sign-in form. */
+export async function signInIfAsked(page, name) {
+  const form = page.getByRole("form", { name: "Sign in" });
+  await Promise.race([page.getByTestId("topbar").waitFor(), form.waitFor()]);
+  if (!(await form.isVisible())) return;
+  await form.getByLabel("User name").fill(name);
+  await form.getByLabel("Password").fill(TEST_PASSWORD);
+  await form.getByRole("button", { name: "Sign in" }).click();
+  await page.getByTestId("topbar").waitFor();
+}

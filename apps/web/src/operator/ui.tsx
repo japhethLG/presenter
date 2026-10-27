@@ -9,7 +9,7 @@ export const ICON = { size: 16, strokeWidth: 1.75 } as const;
 export const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
 
 /** A square button showing only an icon; `label` is its accessible name and tooltip. */
-export function IconButton({ icon: Icon, label, className, ...rest }: { icon: LucideIcon; label: string } & ButtonHTMLAttributes<HTMLButtonElement>) {
+export function IconButton({ icon: Icon, label, className, ...rest }: { icon: LucideIcon; label: string; ref?: React.Ref<HTMLButtonElement> } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button type="button" className={`icon-btn ${className ?? ""}`} aria-label={label} title={label} {...rest}>
       <Icon {...ICON} aria-hidden />
@@ -95,20 +95,24 @@ export function Menu({ trigger, label, entries, align = "start", className }: { 
 }
 
 /** A panel that drops down from the top bar; it closes on Escape or a click elsewhere. */
-export function Popover({ label, open, onClose, children, anchor }: { label: string; open: boolean; onClose(): void; children: ReactNode; anchor: React.RefObject<HTMLElement | null> }) {
+export function Popover({ label, open, onClose, children, anchor, align = "end", className }: {
+  label: string; open: boolean; onClose(): void; children: ReactNode; anchor: React.RefObject<HTMLElement | null>;
+  /** Which edge of the anchor it lines up with. */
+  align?: "start" | "end"; className?: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   // a click on the button that opened it is left to that button (it toggles)
   useDismiss(open, [ref, anchor], onClose);
-  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+  const [pos, setPos] = useState<React.CSSProperties | null>(null);
   useLayoutEffect(() => {
     if (!open || !anchor.current) return;
     const r = anchor.current.getBoundingClientRect();
-    setPos({ top: r.bottom + 6, right: Math.max(8, innerWidth - r.right) });
-  }, [open, anchor]);
+    setPos(align === "start" ? { top: r.bottom + 6, left: Math.max(8, r.left) } : { top: r.bottom + 6, right: Math.max(8, innerWidth - r.right) });
+  }, [open, anchor, align]);
   if (!open) return null;
   return (
     <div
-      className="popover"
+      className={`popover ${className ?? ""}`}
       role="dialog"
       aria-label={label}
       ref={ref}

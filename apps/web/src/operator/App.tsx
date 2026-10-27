@@ -1,10 +1,11 @@
 import { useRef, useState } from "react";
 import {
-  ArrowDown, ArrowUp, BookOpen, ChevronLeft, ChevronRight, Download, FilePlus, Film, FolderOpen, FolderInput, ImageIcon, Keyboard, ListMusic, Megaphone,
-  Menu as MenuIcon, Monitor, MonitorUp, Music, Pencil, Plus, Presentation, Save, Smartphone, TriangleAlert, X,
+  ArrowDown, ArrowUp, BookOpen, ChevronLeft, ChevronRight, Copy, Download, FileDown, FilePlus, FileUp, Film, FolderOpen, FolderInput, ImageIcon, Keyboard, ListMusic, Megaphone,
+  Menu as MenuIcon, Monitor, MonitorUp, MoreHorizontal, Music, Pencil, Plus, Presentation, Smartphone, Trash2, TriangleAlert, X,
 } from "lucide-react";
 import { copyTheme, defaultTheme, newTheme, TRANSITIONS, type ScheduleItem, type TransitionKind } from "@ewport/core";
 import { desktop, type OutputMode } from "../platform.ts";
+import { SyncButton } from "./Account.tsx";
 import { Library } from "./Library.tsx";
 import { SongEditor } from "./SongEditor.tsx";
 import { ThemeEditor } from "./ThemeEditor.tsx";
@@ -80,6 +81,7 @@ export function App() {
   const folderInput = useRef<HTMLInputElement>(null);
   const scheduleInput = useRef<HTMLInputElement>(null);
   const { preview, live } = op;
+  const [pickerOpen, setPickerOpen] = useState(false);
   // an editor takes the library's place, with more of the height
   const editorOpen = Boolean(op.editing || op.editingTheme);
   const top = editorOpen ? Math.min(layout.top, 0.45) : layout.top;
@@ -91,6 +93,7 @@ export function App() {
         onImport={() => fileInput.current?.click()}
         onImportFolder={() => folderInput.current?.click()}
         onOpenSchedule={() => scheduleInput.current?.click()}
+        onSchedules={() => setPickerOpen(true)}
       />
       <input ref={fileInput} aria-label="Import files" type="file" multiple accept=".ewpck,.ewb" hidden onChange={(e) => {
         // reset, so choosing the same file again (a re-import) still triggers this
@@ -108,7 +111,7 @@ export function App() {
       }} />
 
       <main className="workspace" style={{ gridTemplateColumns: `${layout.schedule}px 1px minmax(0, 1fr)` }}>
-        <SchedulePanel op={op} onOpen={() => scheduleInput.current?.click()} />
+        <SchedulePanel op={op} onImportFile={() => scheduleInput.current?.click()} pickerOpen={pickerOpen} setPickerOpen={setPickerOpen} />
         <Splitter axis="x" label="Resize the schedule" onMove={(e) => saveLayout({ ...layout, schedule: Math.round(Math.min(440, Math.max(180, e.clientX))) })} />
         <div className="stage-area" ref={stageArea} style={{ gridTemplateRows: `minmax(0, ${top}fr) 1px minmax(0, ${1 - top}fr)` }}>
           <div className="monitors">
@@ -220,7 +223,7 @@ const stripId = ({ id: _, ...item }: ScheduleItem) => item;
 
 // ---- top bar: the main menu, the output windows, alerts, the phone remote
 
-function TopBar({ op, onImport, onImportFolder, onOpenSchedule }: { op: Operator; onImport(): void; onImportFolder(): void; onOpenSchedule(): void }) {
+function TopBar({ op, onImport, onImportFolder, onOpenSchedule, onSchedules }: { op: Operator; onImport(): void; onImportFolder(): void; onOpenSchedule(): void; onSchedules(): void }) {
   const alertsButton = useRef<HTMLButtonElement>(null);
   const remoteButton = useRef<HTMLButtonElement>(null);
   const alertsOn = Boolean(op.alerts.message || op.alerts.nursery || op.stageMessage || op.timerEndsAt);
@@ -234,8 +237,9 @@ function TopBar({ op, onImport, onImportFolder, onOpenSchedule }: { op: Operator
           { label: "Import profile folder…", icon: FolderInput, onSelect: onImportFolder },
           "separator",
           { label: "New schedule", icon: FilePlus, onSelect: op.newSchedule },
-          { label: "Open schedule…", icon: FolderOpen, onSelect: onOpenSchedule },
-          { label: "Save schedule…", icon: Save, disabled: op.schedule.items.length === 0, onSelect: op.downloadSchedule },
+          { label: "Saved schedules…", icon: FolderOpen, onSelect: onSchedules },
+          { label: "Import schedule file…", icon: FileUp, hint: ".json .ewsx", onSelect: onOpenSchedule },
+          { label: "Export schedule file…", icon: FileDown, disabled: op.schedule.items.length === 0, onSelect: op.downloadSchedule },
           "separator",
           { label: "Open output window", icon: Monitor, onSelect: () => op.openWindow("output") },
           { label: "Open stage display", icon: MonitorUp, onSelect: () => op.openWindow("stage") },
@@ -257,6 +261,7 @@ function TopBar({ op, onImport, onImportFolder, onOpenSchedule }: { op: Operator
         </button>
       )}
       <span className="topbar-sep" />
+      <SyncButton />
       <button type="button" ref={alertsButton} className={`bar-btn ${alertsOn ? "attention" : ""}`} aria-label="Alerts" aria-expanded={op.alertsOpen} onClick={() => op.setAlertsOpen((o) => !o)}>
         <Megaphone {...ICON} aria-hidden /> Alerts {alertsOn && <span className="badge">On</span>}
       </button>
@@ -354,9 +359,10 @@ const TYPE_ICON = { song: Music, scripture: BookOpen, presentation: Presentation
 const typeIcon = (item: ScheduleItem) =>
   item.type === "media" ? (/\.(mp4|mov|webm|m4v)$/i.test(item.path) ? Film : ImageIcon) : TYPE_ICON[item.type];
 
-function SchedulePanel({ op, onOpen }: { op: Operator; onOpen(): void }) {
+function SchedulePanel({ op, onImportFile, pickerOpen, setPickerOpen }: { op: Operator; onImportFile(): void; pickerOpen: boolean; setPickerOpen(open: boolean): void }) {
   const { schedule, preview, live } = op;
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const pickerButton = useRef<HTMLButtonElement>(null);
   const drop = (e: React.DragEvent, beforeId?: string) => {
     setDropTarget(null);
     op.dropOnSchedule(e, beforeId);
@@ -366,9 +372,11 @@ function SchedulePanel({ op, onOpen }: { op: Operator; onOpen(): void }) {
       <header className="panel-head">
         <input className="schedule-title" aria-label="Schedule title" value={schedule.title} onChange={(e) => op.saveSchedule({ ...schedule, title: e.target.value })} />
         <IconButton icon={FilePlus} label="New schedule" onClick={op.newSchedule} />
-        <IconButton icon={FolderOpen} label="Open schedule…" onClick={onOpen} />
-        <IconButton icon={Save} label="Save schedule…" disabled={schedule.items.length === 0} onClick={op.downloadSchedule} />
+        <IconButton ref={pickerButton} icon={FolderOpen} label="Saved schedules" aria-expanded={pickerOpen} onClick={() => setPickerOpen(!pickerOpen)} />
       </header>
+      <Popover label="Saved schedules" className="schedule-picker" align="start" open={pickerOpen} onClose={() => setPickerOpen(false)} anchor={pickerButton}>
+        <SchedulePicker op={op} onImportFile={() => (setPickerOpen(false), onImportFile())} onDone={() => setPickerOpen(false)} />
+      </Popover>
       <ol
         className={`schedule-list ${dropTarget === "end" ? "drop-end" : ""}`}
         data-testid="schedule-list"
@@ -424,6 +432,52 @@ function SchedulePanel({ op, onOpen }: { op: Operator; onOpen(): void }) {
         <footer className="panel-foot">{schedule.items.length} {schedule.items.length === 1 ? "item" : "items"}</footer>
       )}
     </section>
+  );
+}
+
+const when = (at: number) => {
+  const d = new Date(at);
+  return d.toDateString() === new Date().toDateString()
+    ? `today ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+    : d.toLocaleDateString([], { month: "short", day: "numeric", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+};
+
+/** Every saved schedule, newest first: open one, copy it or delete it. Changes are saved as they are made. */
+function SchedulePicker({ op, onImportFile, onDone }: { op: Operator; onImportFile(): void; onDone(): void }) {
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const list = [...op.schedules].sort((a, b) => b.updated - a.updated).filter((s) => !q || s.title.toLowerCase().includes(q));
+  return (
+    <div className="popover-body">
+      <section>
+        <input type="search" aria-label="Find a schedule" placeholder="Find a schedule" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} />
+        <ul className="saved-schedules" data-testid="saved-schedules">
+          {list.map((s) => (
+            <li key={s.id} className="saved-schedule" data-testid="saved-schedule" aria-current={s.id === op.schedule.id}>
+              <button type="button" onClick={() => (op.openScheduleById(s.id), onDone())}>
+                <span className="saved-title">{s.title || "Untitled schedule"}</span>
+                <span className="saved-meta">{s.items.length} {s.items.length === 1 ? "item" : "items"} · {when(s.updated)}</span>
+              </button>
+              <Menu
+                label={`Actions for ${s.title}`}
+                className="icon-menu"
+                align="end"
+                trigger={<MoreHorizontal {...ICON} aria-hidden />}
+                entries={[
+                  { label: "Duplicate", icon: Copy, onSelect: () => (op.duplicateSchedule(s.id), onDone()) },
+                  { label: "Delete", icon: Trash2, danger: true, onSelect: () => confirm(`Delete the schedule "${s.title}"?`) && op.deleteSchedule(s.id) },
+                ]}
+              />
+            </li>
+          ))}
+          {list.length === 0 && <li className="muted saved-none">{q ? "No schedule by that name." : "No saved schedules yet."}</li>}
+        </ul>
+      </section>
+      <section className="picker-foot">
+        <button type="button" onClick={onImportFile}><FileUp {...ICON} aria-hidden /> Import file…</button>
+        <button type="button" disabled={op.schedule.items.length === 0} onClick={() => (op.downloadSchedule(), onDone())}><FileDown {...ICON} aria-hidden /> Export this one…</button>
+      </section>
+    </div>
   );
 }
 

@@ -11,10 +11,11 @@
     "build": "npm run build -w @ewport/web",
     "test": "vitest run",
     "typecheck": "tsc -p packages/core --noEmit && tsc -p apps/web --noEmit",
-    "desktop": "npm start -w @ewport/desktop",
     "e2e": "npm run build && node tools/e2e/web.mjs && node tools/e2e/layout.mjs && node tools/e2e/desktop.mjs && node tools/e2e/render.mjs",
     "check": "npm run typecheck && npm test && npm run e2e",
-    "release": "node tools/package-desktop.mjs && E2E_APP=\"release/Presenter-darwin-arm64/Presenter.app\" node tools/e2e/desktop.mjs"
+    "release": "node tools/package-desktop.mjs && E2E_APP=\"release/Presenter-darwin-arm64/Presenter.app\" node tools/e2e/desktop.mjs",
+    "desktop": "npm start -w @ewport/desktop",
+    "server": "DATA_DIR=apps/server/data PORT=8790 node --disable-warning=ExperimentalWarning apps/server/server.js"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.0",

@@ -8,18 +8,23 @@ import {
   type EwBible, type EwImport, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
 } from "@ewport/core";
 import { desktop, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
-import { device, doc, docs, getAll, putAll, putDoc, putFile, remove, saveDevice, saveSettings as storeSettings, settings as loadSettings, upgraded, type Collection, type SavedSchedule, type Settings, type StoredMedia } from "../store.ts";
+import { device, doc, docs, dropUnusedFiles, getAll, putAll, putDoc, putFile, remove, saveDevice, saveSettings as storeSettings, settings as loadSettings, upgraded, type Collection, type SavedSchedule, type Settings, type StoredMedia } from "../store.ts";
 import { getFile, onRemoteChange, startSync } from "../sync.ts";
 import { canPlace, getScreens, placementOf, severalScreens } from "../screens.ts";
+import type { SettingsSection } from "./Settings.tsx";
 import { newSong } from "./SongEditor.tsx";
 import { dragged } from "./drag.ts";
 import type { Tone } from "./ui.tsx";
 
 const MIME: Record<string, string> = {
-  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", bmp: "image/bmp", svg: "image/svg+xml", webp: "image/webp",
-  mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm", mp3: "audio/mpeg",
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", bmp: "image/bmp", svg: "image/svg+xml", webp: "image/webp", avif: "image/avif",
+  mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm", mp3: "audio/mpeg",
 };
 const mimeOf = (path: string) => MIME[path.split(".").pop()!.toLowerCase()] ?? "application/octet-stream";
+/** Pictures and videos the app can add: the ones browsers show. */
+export const MEDIA_FILES = /\.(jpe?g|png|gif|bmp|svg|webp|avif|mp4|m4v|mov|webm)$/i;
+/** A file is read whole to be stored; past this, a browser tab may run out of memory. */
+const MAX_MEDIA = 1024 ** 3;
 
 /** The schedule this device has open: the last one it had, else the latest, else a new one. */
 function currentSchedule(): SavedSchedule {
@@ -77,7 +82,8 @@ export function useOperator() {
   const [remote, setRemote] = useState<RemoteStatus>({ on: false });
   const [remoteOpen, setRemoteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  // the Settings dialog, open at a section, or at the one shown last
+  const [settingsOpen, setSettingsOpen] = useState<false | true | SettingsSection>(false);
 
   // ---- loading and importing
 
@@ -132,7 +138,9 @@ export function useOperator() {
   async function importFiles(files: FileList) {
     const SQL = await sqlJs();
     const done: string[] = [];
-    for (const file of Array.from(files)) {
+    const pictures = Array.from(files).filter((f) => MEDIA_FILES.test(f.name));
+    if (pictures.length) done.push((await addMedia(pictures)).report);
+    for (const file of Array.from(files).filter((f) => !pictures.includes(f))) {
       setStatus(`Importing ${file.name}…`);
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (/\.ewpck$/i.test(file.name)) {
@@ -161,11 +169,59 @@ export function useOperator() {
         } catch (e) {
           done.push(`${file.name}: ${(e as Error).message}`);
         }
-      } else done.push(`${file.name}: not a PowerPoint file (.pptx), EasyWorship package (.ewpck) or Bible (.ewb, Zefania .xml)`);
+      } else done.push(`${file.name}: not a picture, video, PowerPoint file (.pptx), EasyWorship package (.ewpck) or Bible (.ewb, Zefania .xml)`);
     }
     // the result is shown once the library has reloaded, so it never runs ahead of the lists
     await reload();
-    setStatus(done.join("; "), done.some((d) => /: not an? /.test(d)) ? "error" : "info");
+    setStatus(done.join("; "), done.some((d) => /: not an? |: too large/.test(d)) ? "error" : "info");
+  }
+
+  /**
+   * Adds pictures and videos to the library, under Images/ and Videos/; returns
+   * their paths and a line reporting it. A name already taken by another file
+   * gets a number ("Sky (2).jpg"): replacing it would change every theme and
+   * schedule item that shows it. The same file under the same name is already here.
+   */
+  async function addMedia(files: File[]): Promise<{ paths: string[]; report: string }> {
+    const have = new Map((await getAll("media")).map((m) => [m.path, m.hash]));
+    const paths: string[] = [];
+    const problems: string[] = [];
+    for (const file of files) {
+      const type = mimeOf(file.name);
+      const folder = type.startsWith("image/") ? "Images" : type.startsWith("video/") ? "Videos" : null;
+      if (!folder || !MEDIA_FILES.test(file.name)) {
+        problems.push(`${file.name}: not a picture or video this app can show (JPEG, PNG, GIF, WebP, SVG; MP4, WebM, MOV)`);
+        continue;
+      }
+      if (file.size > MAX_MEDIA) {
+        problems.push(`${file.name}: too large (over 1 GB); make a smaller copy`);
+        continue;
+      }
+      setStatus(`Adding ${file.name}…`);
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const hash = await putFile(bytes, type);
+      const dot = file.name.lastIndexOf(".");
+      const [stem, ext] = dot > 0 ? [file.name.slice(0, dot), file.name.slice(dot)] : [file.name, ""];
+      let path = `${folder}/${file.name}`;
+      for (let n = 2; have.has(path) && have.get(path) !== hash; n++) path = `${folder}/${stem} (${n})${ext}`;
+      if (have.get(path) !== hash) {
+        await putAll("media", [{ path, hash, type, size: bytes.length }]);
+        have.set(path, hash);
+      }
+      paths.push(path);
+    }
+    await reload();
+    const pictures = paths.filter((p) => p.startsWith("Images/")).length;
+    const videos = paths.length - pictures;
+    const added = [pictures && `${pictures} ${pictures === 1 ? "picture" : "pictures"}`, videos && `${videos} ${videos === 1 ? "video" : "videos"}`].filter(Boolean).join(" and ");
+    return { paths, report: [added && `Added ${added}`, ...problems].filter(Boolean).join("; ") };
+  }
+
+  /** Adds pictures and videos and says so; returns their paths. */
+  async function uploadMedia(files: File[]): Promise<string[]> {
+    const { paths, report } = await addMedia(files);
+    setStatus(report, paths.length < files.length ? "error" : "info");
+    return paths;
   }
 
   /** Stores an import; returns the line that reports it. */
@@ -232,6 +288,85 @@ export function useOperator() {
     setSongs((list) => list.filter((s) => s.id !== song.id));
     setEditing(null);
     setStatus(`Deleted "${song.title}"`);
+  }
+
+  // ---- deleting from the library
+
+  /** Where the schedules use something: "2 schedules", for a confirmation. */
+  const scheduleUses = (uses: (x: ScheduleItem) => boolean) => {
+    const n = docs("schedules").filter((s) => s.items.some(uses)).length;
+    return n ? ` It is in ${n === 1 ? "a schedule" : `${n} schedules`}, which will show it as missing.` : "";
+  };
+  /** Something on the output can't be deleted: the output would go blank mid-service. */
+  const isLive = (uses: (x: ScheduleItem) => boolean, what: string) => {
+    if (!live || !uses(live.item)) return false;
+    setStatus(`${what} is live. Take it off the output first.`, "error");
+    return true;
+  };
+
+  async function deleteSongs(list: Song[]) {
+    const ids = new Set(list.map((s) => s.id));
+    const uses = (x: ScheduleItem) => x.type === "song" && ids.has(x.songId);
+    if (!list.length || isLive(uses, list.length === 1 ? `"${list[0]!.title}"` : "One of these songs")) return;
+    const what = list.length === 1 ? `"${list[0]!.title}"` : `${list.length} songs`;
+    if (!confirm(`Delete ${what}?${scheduleUses(uses)}`)) return;
+    for (const s of list) await remove("songs", s.id);
+    for (const c of docs("collections")) if (c.songIds.some((id) => ids.has(id))) putDoc("collections", c.id, { ...c, songIds: c.songIds.filter((id) => !ids.has(id)) });
+    setCollections(docs("collections"));
+    setSongs((all) => all.filter((s) => !ids.has(s.id)));
+    if (preview && uses(preview.item)) setPreview(null);
+    setStatus(`Deleted ${what}`);
+  }
+
+  async function deletePresentation(p: Presentation) {
+    const uses = (x: ScheduleItem) => x.type === "presentation" && x.presentationId === p.id;
+    if (isLive(uses, `"${p.title}"`) || !confirm(`Delete the presentation "${p.title}"?${scheduleUses(uses)}`)) return;
+    await remove("presentations", p.id);
+    // its pictures go with it, unless the media tab shows them or another presentation uses them
+    const filesOf = (x: Presentation) => x.slides.flatMap((s) => [...s.images.map((i) => i.file), ...[s.background, ...s.texts.map((t) => t.box.fill)].flatMap((f) => (f && (f.kind === "image" || f.kind === "video") ? [f.file] : []))]);
+    const others = new Set(presentations.filter((x) => x.id !== p.id).flatMap(filesOf));
+    const stored = new Map((await getAll("media")).map((m) => [m.path, m.hash]));
+    const own = [...new Set(filesOf(p))].filter((f) => !/^(Images|Videos)\//.test(f) && !others.has(f) && stored.has(f));
+    for (const f of own) await remove("media", f);
+    await dropUnusedFiles(own.map((f) => stored.get(f)!));
+    setPresentations((all) => all.filter((x) => x.id !== p.id));
+    if (preview && uses(preview.item)) setPreview(null);
+    setStatus(`Deleted the presentation "${p.title}"`);
+  }
+
+  async function deleteBible(id: string) {
+    const bible = bibles.get(id);
+    const record = (await getAll("bibles")).find((b) => b.id === id);
+    if (!bible || !record) return;
+    const uses = (x: ScheduleItem) => x.type === "scripture" && x.bibleId === id;
+    if (isLive(uses, `A passage from ${bible.name}`) || !confirm(`Delete the Bible "${bible.name}"?${scheduleUses(uses)}`)) return;
+    await remove("bibles", id);
+    await dropUnusedFiles([record.hash]);
+    setBibles((all) => new Map([...all].filter(([k]) => k !== id)));
+    if (preview && uses(preview.item)) setPreview(null);
+    setStatus(`Deleted the Bible "${bible.name}"`);
+  }
+
+  async function deleteMedia(path: string) {
+    const name = path.split("/").pop()!;
+    const uses = (x: ScheduleItem) => x.type === "media" && x.path === path;
+    const background = (t: Theme | null) => (t?.background?.kind === "image" || t?.background?.kind === "video") && t.background.file === path;
+    if (isLive(uses, `"${name}"`)) return;
+    if (live && background(themeOf(live.item))) return setStatus(`"${name}" is the background of what is live. Take it off the output first.`, "error");
+    const inThemes = themes.filter(background).map((t) => `"${t.title}"`);
+    const notes = [
+      inThemes.length && ` It is the background of ${inThemes.length === 1 ? "the theme" : "the themes"} ${inThemes.join(", ")}, which will have none.`,
+      settings.logo === path && " It is the logo.",
+      scheduleUses(uses),
+    ].filter(Boolean).join("");
+    if (!confirm(`Delete "${name}"?${notes}`)) return;
+    const record = (await getAll("media")).find((m) => m.path === path);
+    await remove("media", path);
+    if (record) await dropUnusedFiles([record.hash]);
+    if (settings.logo === path) saveSettings({ ...settings, logo: undefined });
+    setMedia((all) => all.filter((m) => m !== path));
+    if (preview && uses(preview.item)) setPreview(null);
+    setStatus(`Deleted "${name}"`);
   }
 
   /** An EasyWorship profile folder, e.g. /Users/Shared/Softouch/Easyworship/Default on a Mac. */
@@ -579,7 +714,10 @@ export function useOperator() {
       else if (["arrowleft", "arrowup", "pageup"].includes(key)) step(-1);
       else if (key === "b") toggle("black");
       else if (key === "c") toggle("clear");
-      else if (key === "l") toggle("logo");
+      else if (key === "l") {
+        toggle("logo");
+        if (!settings.logo && mode !== "logo") setStatus("No logo chosen yet: the output shows black. Choose one in Settings, under Logo.", "error");
+      }
       else if (key === "enter" && preview) goLive(preview.item, preview.index);
       else if (e.key === "?") setHelpOpen((o) => !o);
       else return;
@@ -635,6 +773,7 @@ export function useOperator() {
     alerts, setAlerts, alertsOpen, setAlertsOpen, drafts, setDrafts, stageMessage, setStageMessage, timerEndsAt, setTimerEndsAt,
     remote, remoteOpen, setRemoteOpen, switchRemote, helpOpen, setHelpOpen, settingsOpen, setSettingsOpen, openWindows, openWindow,
     importFiles, importProfile, saveSong, deleteSong, saveTheme, deleteTheme,
+    uploadMedia, deleteSongs, deletePresentation, deleteBible, deleteMedia,
     slidesOf, themeOf, previewSong, previewSlides, liveSlides, liveState,
     saveSchedule, addToSchedule, moveItem, removeItem, dropOnSchedule, applyTheme, newSchedule, downloadSchedule, openSchedule, saveSettings,
     openScheduleById, duplicateSchedule, deleteSchedule,

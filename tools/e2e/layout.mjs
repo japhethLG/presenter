@@ -53,7 +53,7 @@ const chromeProblems = (page) =>
       const r = el.getBoundingClientRect();
       return s.visibility !== "hidden" && s.display !== "none" && r.width > 0 && r.height > 0;
     };
-    for (const bar of document.querySelectorAll(".topbar, .panel-head, .slide-bar, .library-toolbar, .editor-foot")) {
+    for (const bar of document.querySelectorAll(".topbar, .panel-head, .slide-bar, .library-toolbar, .editor-foot, .selection-bar, .settings-actions, .bg-file-current")) {
       const b = bar.getBoundingClientRect();
       const controls = [...bar.querySelectorAll("button, input, select, .wordmark, .eyebrow")].filter(visible).filter((el) => !el.closest(".item-actions, .popover, .menu"));
       for (const el of controls) {
@@ -176,6 +176,7 @@ const ok = await run("layout", [
   ["the light theme: nothing clipped, colours pass WCAG AA, every tab", async () => {
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Appearance", exact: true }).click();
     await page.getByRole("radio", { name: "Light" }).click();
     expectEqual(await page.getByRole("radio", { checked: true }).innerText(), "Light", "the choice shown");
     await page.mouse.move(0, 0);
@@ -196,6 +197,7 @@ const ok = await run("layout", [
     await page.getByTestId("topbar").waitFor();
     expectEqual(await page.evaluate(() => document.documentElement.dataset.theme), "light", "the theme after a reload");
     await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Appearance", exact: true }).click();
     await page.getByRole("radio", { name: "Dark" }).click();
     await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Close" }).click();
     expectEqual(await page.evaluate(() => document.documentElement.dataset.theme), "dark", "back to dark");
@@ -230,6 +232,12 @@ const ok = await run("layout", [
     expectEqual(await chromeProblems(page), [], "chrome problems with the theme editor open");
     expect((await themeEditor.locator(".theme-preview .stage-frame").boundingBox()).width >= 240, "the theme preview is a usable size");
     await page.screenshot({ path: `${out}/layout-theme-editor.png` });
+    // a picture background: the library's pictures to choose from
+    await themeEditor.getByLabel("Background", { exact: true }).selectOption("image");
+    await themeEditor.getByRole("group", { name: "Library pictures" }).waitFor();
+    expectEqual(await chromeProblems(page), [], "chrome problems with the picture picker open");
+    await page.screenshot({ path: `${out}/layout-theme-picture.png` });
+    page.once("dialog", (d) => d.accept()); // discard the change
     await themeEditor.getByRole("button", { name: "Cancel" }).click();
     await page.getByRole("tab", { name: "Songs", exact: true }).click();
   }],
@@ -256,6 +264,25 @@ const ok = await run("layout", [
     await page.getByRole("dialog", { name: "Keyboard shortcuts" }).waitFor();
     await page.screenshot({ path: `${out}/layout-shortcuts.png` });
     await page.keyboard.press("Escape");
+  }],
+
+  ["the account settings and a selection of songs fit at the smallest size", async () => {
+    await page.getByRole("button", { name: /^Sync:/ }).click();
+    await page.getByRole("button", { name: "Account…" }).click();
+    const dialog = page.getByRole("dialog", { name: "Settings" });
+    await dialog.getByTestId("account-devices").waitFor();
+    const box = await dialog.boundingBox();
+    expect(box && box.x >= 0 && box.x + box.width <= 1280 && box.y >= 0 && box.y + box.height <= 720, `the dialog inside the window: ${JSON.stringify(box)}`);
+    expectEqual(await chromeProblems(page), [], "chrome problems in the account settings");
+    await page.screenshot({ path: `${out}/layout-settings-account.png` });
+    await page.keyboard.press("Escape");
+    await page.getByPlaceholder("Search titles and lyrics").fill("");
+    await page.getByTestId("song-row").nth(1).click();
+    await page.getByTestId("song-row").nth(3).click({ modifiers: ["Shift"] });
+    await page.getByRole("toolbar", { name: "Selected songs" }).waitFor();
+    expectEqual(await chromeProblems(page), [], "chrome problems with songs selected");
+    await page.screenshot({ path: `${out}/layout-songs-selected.png` });
+    await page.getByRole("button", { name: "Clear the selection" }).click();
   }],
 
   ["no page errors", async () => {

@@ -68,13 +68,13 @@ export function addUser({ db }, name, password) {
   db.prepare("INSERT INTO users (name, password, created) VALUES (?, ?, ?)").run(name, hashPassword(password), Date.now());
 }
 
-export function setPassword({ db }, name, password) {
+/** Changes a password, and signs the account out everywhere except the device holding `keep` (a token's hash). */
+export function setPassword({ db }, name, password, keep = "") {
   if (password.length < 8) throw new Error("a password needs at least 8 characters");
   const user = db.prepare("SELECT id FROM users WHERE name = ?").get(name);
   if (!user) throw new Error(`no user ${name}`);
   db.prepare("UPDATE users SET password = ? WHERE id = ?").run(hashPassword(password), user.id);
-  // signed out everywhere
-  db.prepare("DELETE FROM tokens WHERE user_id = ?").run(user.id);
+  db.prepare("DELETE FROM tokens WHERE user_id = ? AND hash != ?").run(user.id, keep);
 }
 
 /**
@@ -125,7 +125,9 @@ export function createApi(data) {
   const { db, dir } = data;
   const failures = new Map();
   const q = {
-    user: db.prepare("SELECT id, name, password FROM users WHERE name = ?"),
+    user: db.prepare("SELECT id, name, password, created FROM users WHERE name = ?"),
+    devices: db.prepare("SELECT count(*) AS n FROM tokens WHERE user_id = ?"),
+    dropOthers: db.prepare("DELETE FROM tokens WHERE user_id = ? AND hash != ?"),
     token: db.prepare("SELECT users.id, users.name FROM tokens JOIN users ON users.id = tokens.user_id WHERE tokens.hash = ?"),
     addToken: db.prepare("INSERT INTO tokens (hash, user_id, created) VALUES (?, ?, ?)"),
     dropToken: db.prepare("DELETE FROM tokens WHERE hash = ?"),
@@ -149,20 +151,39 @@ export function createApi(data) {
   // behind the proxy, the client's address is the first in X-Forwarded-For
   const address = (req) => String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress).split(",")[0].trim();
 
-  async function login(req, res) {
+  /** The account, if the password is right; wrong ones count against the address, here and in a password change alike. */
+  function checkPassword(req, name, password) {
     const from = address(req);
     const tries = failures.get(from);
     if (tries && tries.count >= MAX_TRIES && Date.now() - tries.at < LOCK_MS) throw new HttpError(429, "too many wrong passwords; try again in a few minutes");
-    const { name, password } = await readJson(req);
     const user = typeof name === "string" && q.user.get(name.trim());
     if (!user || typeof password !== "string" || !passwordMatches(user.password, password)) {
       failures.set(from, { count: (tries && Date.now() - tries.at < LOCK_MS ? tries.count : 0) + 1, at: Date.now() });
       throw new HttpError(403, "wrong user name or password");
     }
     failures.delete(from);
+    return user;
+  }
+
+  async function login(req, res) {
+    const { name, password } = await readJson(req);
+    const user = checkPassword(req, name, password);
     const token = randomBytes(32).toString("base64url");
     q.addToken.run(tokenHash(token), user.id, Date.now());
     send(res, 200, { token, name: user.name });
+  }
+
+  /** A new password, given the current one; the other devices are signed out, this one stays in. */
+  async function changePassword(user, req, res) {
+    const { current, password } = await readJson(req);
+    if (typeof password !== "string" || password.length < 8) throw new HttpError(400, "a password needs at least 8 characters");
+    try {
+      checkPassword(req, user.name, current);
+    } catch (e) {
+      throw e.status === 403 ? new HttpError(403, "the current password is wrong") : e;
+    }
+    setPassword(data, user.name, password, tokenHash(user.token));
+    send(res, 200, { ok: true });
   }
 
   function changes(user, url, res) {
@@ -261,7 +282,9 @@ export function createApi(data) {
       const path = url.pathname.replace(/^.*?\/api\//, "/api/");
       if (path === "/api/login" && req.method === "POST") return await login(req, res);
       const user = signedIn(req);
-      if (path === "/api/me" && req.method === "GET") return send(res, 200, { name: user.name });
+      if (path === "/api/me" && req.method === "GET") return send(res, 200, { name: user.name, created: q.user.get(user.name).created, devices: q.devices.get(user.id).n });
+      if (path === "/api/password" && req.method === "POST") return await changePassword(user, req, res);
+      if (path === "/api/logout-others" && req.method === "POST") return (q.dropOthers.run(user.id, tokenHash(user.token)), send(res, 200, { ok: true }));
       if (path === "/api/logout" && req.method === "POST") return (q.dropToken.run(tokenHash(user.token)), send(res, 200, { ok: true }));
       if (path === "/api/changes" && req.method === "GET") return changes(user, url, res);
       if (path === "/api/docs" && req.method === "POST") return await putDocs(user, req, res);

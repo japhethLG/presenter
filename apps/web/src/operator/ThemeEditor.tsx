@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { clampRect, defaultTheme, presetOf, TEXT_PRESETS, type Fill, type SlideContent, type TextBox, type Theme } from "@ewport/core";
 import { SlideView } from "../SlideView.tsx";
+import { MediaPicker } from "./MediaPicker.tsx";
 import { IconButton, Kbd, MOD } from "./ui.tsx";
 
 interface Props {
@@ -9,6 +10,8 @@ interface Props {
   isNew: boolean;
   /** Library media paths (Images/…, Videos/…) for picture and video backgrounds. */
   media: string[];
+  /** Adds pictures and videos to the library; resolves to their paths. */
+  onUpload(files: File[]): Promise<string[]>;
   onSave(theme: Theme): void;
   onDelete(theme: Theme): void;
   onClose(): void;
@@ -104,6 +107,20 @@ function TextControls({ box, onChange, withPosition }: { box: TextBox; onChange(
   );
 }
 
+type MediaFill = Extract<Fill, { kind: "image" | "video" }>;
+
+/** A picture or video background: the file, and for a video whether it loops. */
+function BackgroundFile({ fill, media, onChange, onUpload }: { fill: MediaFill; media: string[]; onChange(fill: MediaFill): void; onUpload(files: File[]): Promise<string[]> }) {
+  return (
+    <>
+      <MediaPicker kind={fill.kind} value={fill.file} media={media} label={`a background ${fill.kind === "image" ? "picture" : "video"}`} onUpload={onUpload} onChange={(file) => onChange({ ...fill, file })} />
+      {fill.kind === "video" && (
+        <label className="check"><input type="checkbox" checked={fill.loop} onChange={(e) => onChange({ ...fill, loop: e.target.checked })} /> Loop the video</label>
+      )}
+    </>
+  );
+}
+
 /** The preview's width: as large as its column allows, at 16:9. */
 function usePreviewWidth() {
   const ref = useRef<HTMLDivElement>(null);
@@ -122,7 +139,7 @@ function usePreviewWidth() {
  * Edits a song or scripture theme: background, the text box and the credit
  * strip, with a live preview. Like the song editor, it takes the library's place.
  */
-export function ThemeEditor({ theme, isNew, media, onSave, onDelete, onClose }: Props) {
+export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, onClose }: Props) {
   const [draft, setDraft] = useState<Theme>(theme);
   const [previewRef, previewWidth] = usePreviewWidth();
   const dirty = draft !== theme;
@@ -130,16 +147,17 @@ export function ThemeEditor({ theme, isNew, media, onSave, onDelete, onClose }: 
   const update = (patch: Partial<Theme>) => setDraft((t) => ({ ...t, ...patch, edited: true }));
   const bg = draft.background;
   const bgKind: BackgroundKind = bg?.kind ?? "none";
-  const files = (folder: "Images" | "Videos") => media.filter((m) => m.startsWith(`${folder}/`));
+  // a picture or video background needs its file before the theme can be saved
+  const unchosen = (bg?.kind === "image" || bg?.kind === "video") && !bg.file;
 
   const setBackgroundKind = (kind: BackgroundKind) => {
-    const first = (folder: "Images" | "Videos") => files(folder)[0] ?? "";
     const next: Record<BackgroundKind, Fill | null> = {
       none: null,
       color: { kind: "color", color: bg?.kind === "color" ? bg.color : "#1b2a4a" },
       gradient: bg?.kind === "gradient" ? bg : { kind: "gradient", angle: 135, stops: [{ color: "#1b2a4a", at: 0 }, { color: "#000000", at: 1 }] },
-      image: { kind: "image", file: bg?.kind === "image" ? bg.file : first("Images") },
-      video: { kind: "video", file: bg?.kind === "video" ? bg.file : first("Videos"), loop: true },
+      // none chosen yet: the picker opens on the library's
+      image: { kind: "image", file: bg?.kind === "image" ? bg.file : "" },
+      video: { kind: "video", file: bg?.kind === "video" ? bg.file : "", loop: true },
     };
     update({ background: next[kind] });
   };
@@ -151,7 +169,7 @@ export function ThemeEditor({ theme, isNew, media, onSave, onDelete, onClose }: 
       aria-label="Theme editor"
       onSubmit={(e) => {
         e.preventDefault();
-        if (draft.title.trim()) onSave({ ...draft, title: draft.title.trim(), edited: true });
+        if (draft.title.trim() && !unchosen) onSave({ ...draft, title: draft.title.trim(), edited: true });
       }}
       onKeyDown={(e) => {
         if (e.key === "Escape") close();
@@ -180,8 +198,8 @@ export function ThemeEditor({ theme, isNew, media, onSave, onDelete, onClose }: 
                 <option value="none">None (transparent)</option>
                 <option value="color">Colour</option>
                 <option value="gradient">Gradient</option>
-                <option value="image" disabled={!files("Images").length}>Picture</option>
-                <option value="video" disabled={!files("Videos").length}>Video</option>
+                <option value="image">Picture</option>
+                <option value="video">Video</option>
               </select>
               {bg?.kind === "color" && (
                 <input aria-label="Background colour" type="color" value={hex(bg.color, "#000000")} onChange={(e) => update({ background: { kind: "color", color: e.target.value } })} />
@@ -196,14 +214,10 @@ export function ThemeEditor({ theme, isNew, media, onSave, onDelete, onClose }: 
                   </label>
                 </>
               )}
-              {(bg?.kind === "image" || bg?.kind === "video") && (
-                <select aria-label="Background file" value={bg.file} onChange={(e) => update({ background: { ...bg, file: e.target.value } })}>
-                  {files(bg.kind === "image" ? "Images" : "Videos").map((f) => (
-                    <option key={f} value={f}>{f.split("/").pop()}</option>
-                  ))}
-                </select>
-              )}
             </div>
+            {(bg?.kind === "image" || bg?.kind === "video") && (
+              <BackgroundFile key={bg.kind} fill={bg} media={media} onUpload={onUpload} onChange={(background) => update({ background })} />
+            )}
           </fieldset>
 
           <fieldset>
@@ -231,7 +245,8 @@ export function ThemeEditor({ theme, isNew, media, onSave, onDelete, onClose }: 
         )}
         <span className="spacer" />
         <button type="button" onClick={close}>Cancel</button>
-        <button type="submit" className="primary" disabled={!draft.title.trim()}>Save <Kbd>{MOD}S</Kbd></button>
+        {unchosen && <span className="muted">Choose the background {bg?.kind === "video" ? "video" : "picture"} first.</span>}
+        <button type="submit" className="primary" disabled={!draft.title.trim() || unchosen}>Save <Kbd>{MOD}S</Kbd></button>
       </footer>
     </form>
   );

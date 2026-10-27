@@ -1,47 +1,103 @@
-import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Monitor, Star, SunMoon, UserRound, X, type LucideIcon } from "lucide-react";
 import { placeWindow, screenKey, screenName, type ScreenInfo, type WindowKind } from "@ewport/core";
 import { desktop } from "../platform.ts";
 import { canPlace, getScreens, type Screens } from "../screens.ts";
 import { device, saveDevice, type DeviceSettings } from "../store.ts";
 import { applyAppearance } from "./appearance.ts";
-import { IconButton } from "./ui.tsx";
+import { AccountSettings } from "./Account.tsx";
+import { MediaPicker } from "./MediaPicker.tsx";
+import { ICON, IconButton } from "./ui.tsx";
 
-/** This computer's settings: never synced, since every computer has its own screens. */
-export function Settings({ onClose }: { onClose(): void }) {
+export type SettingsSection = "account" | "logo" | "appearance" | "screens";
+const SECTIONS: { id: SettingsSection; label: string; icon: LucideIcon }[] = [
+  { id: "account", label: "Account", icon: UserRound },
+  { id: "logo", label: "Logo", icon: Star },
+  { id: "appearance", label: "Appearance", icon: SunMoon },
+  { id: "screens", label: "Screens", icon: Monitor },
+];
+/** The section shown last, shown again next time. */
+let lastSection: SettingsSection = "account";
+
+/** The account (kept on the server), and this computer's own settings (never synced: every computer has its own screens). */
+export function Settings({ section: asked, logo, media, onLogo, onUpload, onClose }: {
+  section?: SettingsSection;
+  /** The logo's media path, and the library's media to pick another from. */
+  logo: string | undefined;
+  media: string[];
+  onLogo(path: string | undefined): void;
+  onUpload(files: File[]): Promise<string[]>;
+  onClose(): void;
+}) {
+  const [section, setSection] = useState(asked ?? lastSection);
   const [d, setD] = useState(device);
   const change = (next: DeviceSettings) => {
     saveDevice(next);
     setD(next);
   };
+  const show = (s: SettingsSection) => setSection((lastSection = s));
+  // Escape closes it wherever the focus is (after a file dialog it is on the page, not in here)
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close.current();
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, []);
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal settings" role="dialog" aria-label="Settings" onKeyDown={(e) => e.key === "Escape" && onClose()}>
+      <div className="modal settings" role="dialog" aria-label="Settings">
         <header>
           <h2>Settings</h2>
-          <span className="muted">This computer only</span>
           <span className="spacer" />
           <IconButton icon={X} label="Close" autoFocus onClick={onClose} />
         </header>
-        <div className="settings-body">
-          <section className="settings-section" aria-label="Appearance">
-            <h3>Appearance</h3>
-            <div className="segmented" role="radiogroup" aria-label="Appearance">
-              {(["dark", "light", "system"] as const).map((a) => (
-                <button
-                  key={a}
-                  type="button"
-                  role="radio"
-                  aria-checked={(d.appearance ?? "dark") === a}
-                  onClick={() => (change({ ...d, appearance: a }), applyAppearance(a))}
-                >
-                  {a === "system" ? "Match the computer" : a[0]!.toUpperCase() + a.slice(1)}
-                </button>
-              ))}
-            </div>
-            <p className="muted">For the operator window. The output and stage display always show the slides as they are.</p>
-          </section>
-          <ScreenSettings d={d} change={change} />
+        <div className="settings-split">
+          <nav className="settings-nav" aria-label="Settings sections">
+            {SECTIONS.map(({ id, label, icon: Icon }) => (
+              <button key={id} type="button" aria-current={section === id || undefined} onClick={() => show(id)}>
+                <Icon {...ICON} aria-hidden /> {label}
+              </button>
+            ))}
+          </nav>
+          <div className="settings-body">
+            {section === "account" && <AccountSettings />}
+            {section === "logo" && (
+              <section className="settings-section" aria-label="Logo">
+                <h3>Logo <span className="scope">Every computer on the account</span></h3>
+                <p className="muted">What the Logo button (L) shows on the output in place of the slides: your church's logo, or a welcome picture.</p>
+                <MediaPicker
+                  kind="image"
+                  value={logo ?? ""}
+                  media={media}
+                  label="a logo"
+                  onUpload={onUpload}
+                  onChange={onLogo}
+                  extra={logo && <button type="button" onClick={() => onLogo(undefined)}>Remove</button>}
+                />
+              </section>
+            )}
+            {section === "appearance" && (
+              <section className="settings-section" aria-label="Appearance">
+                <h3>Appearance <span className="scope">This computer</span></h3>
+                <div className="segmented" role="radiogroup" aria-label="Appearance">
+                  {(["dark", "light", "system"] as const).map((a) => (
+                    <button
+                      key={a}
+                      type="button"
+                      role="radio"
+                      aria-checked={(d.appearance ?? "dark") === a}
+                      onClick={() => (change({ ...d, appearance: a }), applyAppearance(a))}
+                    >
+                      {a === "system" ? "Match the computer" : a[0]!.toUpperCase() + a.slice(1)}
+                    </button>
+                  ))}
+                </div>
+                <p className="muted">For the operator window. The output and stage display always show the slides as they are.</p>
+              </section>
+            )}
+            {section === "screens" && <ScreenSettings d={d} change={change} />}
+          </div>
         </div>
       </div>
     </div>
@@ -61,7 +117,7 @@ function ScreenSettings({ d, change }: { d: DeviceSettings; change(d: DeviceSett
 
   return (
     <section className="settings-section" aria-label="Screens">
-      <h3>Screens</h3>
+      <h3>Screens <span className="scope">This computer</span></h3>
       {found === undefined ? null : !found ? (
         canPlace() ? (
           <div className="settings-note">

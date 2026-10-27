@@ -295,6 +295,14 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .list .row-actions > * { opacity: 0; }
 .list tr:hover .row-actions > *, .list tr:focus-within .row-actions > *, .list .row-actions > :has([aria-expanded="true"]) { opacity: 1; }
 
+/* several songs selected */
+.selection-bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--accent-soft); border-bottom: 1px solid var(--surface-0); }
+.selection-bar .menu-trigger { width: auto; padding: 0 10px; gap: 6px; background: var(--surface-2); border-color: var(--border-strong); color: var(--text-1); }
+
+/* the media tab takes files dropped from the computer */
+.media-tab { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.media-tab[data-dropping]::after { content: ""; position: absolute; inset: 4px; border: 2px dashed var(--accent); border-radius: var(--r-2); background: var(--accent-soft); pointer-events: none; }
+
 /* the songs tab: filters on the left */
 .songs-split { flex: 1; min-height: 0; display: flex; }
 .songs-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -421,6 +429,16 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .theme-controls fieldset { border: 1px solid var(--border); border-radius: var(--r-2); padding: 8px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 10px; }
 .theme-controls legend { color: var(--text-2); font-size: var(--fs-sm); font-weight: 600; padding: 0 4px; }
 .theme-controls .row { flex-wrap: wrap; }
+.bg-file { display: flex; flex-direction: column; gap: 8px; }
+.bg-file-current { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.bg-file-thumb { flex: none; width: 80px; height: 45px; border-radius: var(--r-1); overflow: hidden; background: var(--surface-0); box-shadow: 0 0 0 1px var(--border-strong); }
+.bg-file-name { flex: 1 1 96px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-size: var(--fs-sm); }
+.bg-file-grid { display: grid; grid-template-columns: repeat(auto-fill, 96px); gap: 8px; max-height: 220px; overflow: auto; padding: 2px; }
+.bg-file-option { height: auto; flex-direction: column; align-items: stretch; gap: 4px; padding: 0; border: 0; background: transparent; }
+.bg-file-option:hover:not(:disabled) { background: transparent; }
+.bg-file-option > :first-child { border-radius: var(--r-1); overflow: hidden; box-shadow: 0 0 0 1px var(--border-strong); }
+.bg-file-option[aria-pressed="true"] > :first-child { box-shadow: 0 0 0 2px var(--accent); }
+.bg-file-option span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-2); text-align: left; }
 
 /* ---- library: tabs, toolbars */
 .tab-count { margin-left: 2px; font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
@@ -514,12 +532,25 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .schedule-picker .popover-body .picker-foot { flex-direction: row; justify-content: flex-end; }
 
 /* ---- settings */
-.modal.settings { width: min(560px, 94vw); }
-.modal.settings > header .muted { margin-left: 4px; }
-.settings-body { overflow: auto; padding: 0 16px 16px; display: flex; flex-direction: column; gap: 16px; }
+.modal.settings { width: min(720px, 94vw); height: min(560px, 92vh); }
+.settings-split { flex: 1; min-height: 0; display: flex; }
+.settings-nav { flex: none; width: 168px; padding: 8px; display: flex; flex-direction: column; gap: 2px; border-right: 1px solid var(--border); }
+.settings-nav button { justify-content: flex-start; background: transparent; border-color: transparent; color: var(--text-2); }
+.settings-nav button:hover:not(:disabled) { background: var(--surface-2); color: var(--text-1); }
+.settings-nav button[aria-current] { background: var(--accent-soft); color: var(--text-1); }
+.settings-body { flex: 1; min-width: 0; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
 .settings-section { display: flex; flex-direction: column; gap: 10px; }
 .settings-section + .settings-section { padding-top: 16px; border-top: 1px solid var(--border); }
-.settings-section h3 { font-size: var(--fs-md); font-weight: 600; }
+.settings-section h3 { display: flex; align-items: baseline; gap: 8px; font-size: var(--fs-md); font-weight: 600; }
+.settings-section h3 .scope { font-size: var(--fs-xs); font-weight: 500; color: var(--text-3); }
+.settings-section .row > .field { flex: 1; min-width: 0; }
+.settings-section input { width: 100%; }
+.settings-facts { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; font-size: var(--fs-md); }
+.settings-facts > div { display: contents; }
+.settings-facts dt { color: var(--text-3); }
+.settings-facts dd { margin: 0; color: var(--text-1); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.settings-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.form-note { color: var(--text-2); font-size: var(--fs-sm); }
 .settings-note { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .settings-field select { width: 100%; }
 .settings-section .segmented { align-self: flex-start; }

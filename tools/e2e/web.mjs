@@ -7,6 +7,7 @@
 // Needs reference/extract (tools/re/extract.sh) and Google Chrome.
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { crc32, deflateSync } from "node:zlib";
 import { unzipSync, zipSync } from "fflate";
 import { chromium } from "playwright-core";
 import { deck } from "../../packages/core/test/pptxDeck.ts";
@@ -33,11 +34,13 @@ const errors = [];
 // Each browser context is a computer, signed in to its own account unless it is given one.
 const accounts = new WeakMap();
 let lastAccount = 0;
-async function open(context, account) {
+/** A page of the app, signed in. `refusals`: the server will refuse it on purpose (a wrong password, a revoked sign-in), so only script errors count. */
+async function open(context, account, { refusals = false } = {}) {
   if (account) accounts.set(context, account);
   if (!accounts.has(context)) accounts.set(context, `e2e-${++lastAccount}`);
   const page = await context.newPage();
-  watchErrors(page, errors);
+  if (refusals) page.on("pageerror", (e) => errors.push(`${page.url()}: ${e.message}`));
+  else watchErrors(page, errors);
   for (let i = 0; ; i++) {
     try {
       await page.goto(URL);
@@ -50,6 +53,55 @@ async function open(context, account) {
   await signInIfAsked(page, accounts.get(context));
   return page;
 }
+
+/** A small PNG of one colour, [r, g, b]. */
+function png([r, g, b], w = 32, h = 18) {
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const head = Buffer.alloc(4);
+    head.writeUInt32BE(data.length);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body));
+    return Buffer.concat([head, body, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8; // bits per channel
+  ihdr[9] = 2; // RGB
+  const row = Buffer.from([0, ...Array.from({ length: w }, () => [r, g, b]).flat()]);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(Buffer.concat(Array(h).fill(row)))), chunk("IEND", Buffer.alloc(0))]);
+}
+const RED = [200, 30, 30], BLUE = [30, 60, 200], GREEN = [30, 160, 60];
+const picture = (name, colour, w, h) => ({ name, mimeType: "image/png", buffer: png(colour, w, h) });
+/** The colour in the middle of the first picture shown inside an element (a card, a monitor, the output). */
+async function colourIn(locator) {
+  for (let i = 0; ; i++) {
+    const c = await locator.evaluate(async (el) => {
+      const layer = [...el.querySelectorAll(".layer")].find((l) => getComputedStyle(l).backgroundImage.startsWith("url("));
+      const url = layer && /url\("(.*)"\)/.exec(getComputedStyle(layer).backgroundImage)?.[1];
+      if (!url) return null;
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const canvas = document.createElement("canvas");
+      [canvas.width, canvas.height] = [img.width, img.height];
+      const g = canvas.getContext("2d");
+      g.drawImage(img, 0, 0);
+      return [...g.getImageData(img.width >> 1, img.height >> 1, 1, 1).data.slice(0, 3)];
+    });
+    if (c || i > 100) return c;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+/** Waits for a confirmation, answers yes, and returns what it asked. */
+const confirmed = (page) => new Promise((resolve) => page.once("dialog", (d) => (resolve(d.message()), void d.accept())));
+const syncNow = async (q) => {
+  await q.getByRole("button", { name: /^Sync:/ }).click();
+  await q.getByRole("button", { name: "Sync now" }).click();
+  await q.keyboard.press("Escape");
+  await q.getByRole("button", { name: "Sync: Synced" }).waitFor({ timeout: 15_000 });
+};
 
 const tab = (page, name) => page.getByRole("tab", { name, exact: true }).click();
 const songRows = (page) => page.getByTestId("song-row");
@@ -70,6 +122,12 @@ const themeAction = async (page, title, action) => {
   await page.getByRole("menuitem", { name: action, exact: true }).click();
 };
 const bibleSelect = (page) => page.getByLabel("Bible", { exact: true });
+const mediaCard = (page, name) => page.getByTestId("media-item").filter({ has: page.getByText(name, { exact: true }) });
+/** A media card's action: Set as logo, New song theme with it, New scripture theme with it, Delete. */
+const mediaAction = async (page, name, action) => {
+  await mediaCard(page, name).getByRole("button", { name: `Actions for ${name}` }).click();
+  await page.getByRole("menuitem", { name: action, exact: true }).click();
+};
 const press = (page, key) => page.locator("body").press(key);
 /** Shows the schedule panel's list of saved schedules, unless it is showing. */
 const showSaved = async (page) => {
@@ -98,6 +156,7 @@ const storedSchedule = (page) =>
     return JSON.parse(localStorage.getItem("presenter.docs.schedules"))[id].data;
   });
 
+let themesDefault;
 let context, page, output;
 
 const ok = await run("web e2e", [
@@ -206,7 +265,7 @@ const ok = await run("web e2e", [
 
   ["rejects files it can't import", async () => {
     await page.setInputFiles('input[aria-label="Import files"]', { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hi") });
-    await page.getByText("notes.txt: not a PowerPoint file (.pptx), EasyWorship package (.ewpck) or Bible (.ewb, Zefania .xml)").waitFor();
+    await page.getByText("notes.txt: not a picture, video, PowerPoint file (.pptx), EasyWorship package (.ewpck) or Bible (.ewb, Zefania .xml)").waitFor();
   }],
 
   ["searches song titles, then lyrics", async () => {
@@ -322,7 +381,7 @@ const ok = await run("web e2e", [
     await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
 
     await tab(page, "Media");
-    await page.getByTestId("media-item").filter({ hasText: "Echo Morph Still.jpg" }).getByRole("button", { name: "Set as logo" }).click();
+    await mediaAction(page, "Echo Morph Still.jpg", "Set as logo");
     await press(page, "l");
     await output.waitForFunction(() => [...document.querySelectorAll(".layer")].some((l) => getComputedStyle(l).backgroundImage.startsWith("url(")));
     expectEqual((await outputState(output)).text, null, "Logo hides the text");
@@ -675,7 +734,7 @@ const ok = await run("web e2e", [
     await songRows(page).first().dragTo(christmas);
     await search.fill("A Mighty Fortress");
     await songRows(page).first().hover();
-    await songRows(page).first().getByRole("button", { name: /^Collections for/ }).click();
+    await songRows(page).first().getByRole("button", { name: /^Actions for/ }).click();
     await page.getByRole("menuitem", { name: "Add to Christmas" }).click();
     await search.fill("");
     await christmas.getByRole("button", { name: /^Christmas/ }).click();
@@ -743,11 +802,6 @@ const ok = await run("web e2e", [
     await editor.getByLabel("Title").fill("Synced Song");
     await editor.getByLabel(/^Lyrics/).fill("Verse 1\nMade on the other computer");
     await editor.getByRole("button", { name: /^Save/ }).click();
-    const syncNow = async (q) => {
-      await q.getByRole("button", { name: /^Sync:/ }).click();
-      await q.getByRole("button", { name: "Sync now" }).click();
-      await q.keyboard.press("Escape");
-    };
     await p.getByRole("button", { name: "Sync: Synced" }).waitFor();
     await syncNow(page);
     await tab(page, "Songs");
@@ -1074,9 +1128,277 @@ const ok = await run("web e2e", [
     await tab(page, "Songs");
   }],
 
+  ["adds pictures from the computer: by its button, dropped on the tab, or imported; a name taken by another file gets a number", async () => {
+    await tab(page, "Media");
+    const before = await page.getByTestId("media-item").count();
+    const add = (files) => page.setInputFiles('input[aria-label="Add pictures and videos"]', files);
+    await add(picture("E2E Red.png", RED));
+    await mediaCard(page, "E2E Red.png").waitFor();
+    await page.getByText("Added 1 picture", { exact: true }).waitFor();
+    // the same file under the same name is already here; another file of that name is kept apart
+    await add(picture("E2E Red.png", RED));
+    await add(picture("E2E Red.png", BLUE));
+    await mediaCard(page, "E2E Red (2).png").waitFor();
+    expectEqual(await page.getByTestId("media-item").count(), before + 2, "one new card for each new file");
+    expectEqual(await colourIn(mediaCard(page, "E2E Red.png")), RED, "the first file");
+    expectEqual(await colourIn(mediaCard(page, "E2E Red (2).png")), BLUE, "the second file, under its own name");
+    // dropped from the computer onto the tab
+    await page.evaluate((bytes) => {
+      const dt = new DataTransfer();
+      dt.items.add(new File([new Uint8Array(bytes)], "E2E Dropped.png", { type: "image/png" }));
+      const tabPanel = document.querySelector("[role=tabpanel] > *");
+      for (const type of ["dragenter", "dragover", "drop"]) tabPanel.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt }));
+    }, [...png(GREEN)]);
+    await mediaCard(page, "E2E Dropped.png").waitFor();
+    // or imported with the other files
+    await page.setInputFiles('input[aria-label="Import files"]', picture("E2E Imported.png", GREEN, 40, 20));
+    await mediaCard(page, "E2E Imported.png").waitFor();
+    // what can't be shown is refused
+    await add({ name: "hymn.mp3", mimeType: "audio/mpeg", buffer: Buffer.from("ID3") });
+    await page.getByText("hymn.mp3: not a picture or video this app can show", { exact: false }).waitFor();
+    await page.screenshot({ path: `${out}/library-media-added.png` });
+  }],
+
+  ["a theme's background: a picture added in the theme editor or picked from the library, shown live", async () => {
+    await tab(page, "Themes");
+    const wasDefault = await page.getByTestId("theme-card").and(page.locator("[data-default]")).first().locator(".card-title").innerText();
+    await page.getByRole("button", { name: "New song theme" }).click();
+    const editor = page.getByRole("form", { name: "Theme editor" });
+    await editor.getByLabel("Theme name").fill("E2E Picture Theme");
+    await editor.getByLabel("Background", { exact: true }).selectOption("image");
+    expectEqual(await editor.getByTestId("picked-file").innerText(), "No picture chosen", "nothing chosen yet");
+    expect(await editor.getByRole("button", { name: /^Save/ }).isDisabled(), "it can't be saved without its picture");
+    await editor.locator('input[aria-label="Add a background picture"]').setInputFiles(picture("E2E Green.png", GREEN, 64, 36));
+    await editor.getByTestId("picked-file").filter({ hasText: "E2E Green.png" }).waitFor();
+    // or one of the library's
+    await editor.getByRole("button", { name: "Choose…" }).click();
+    await editor.getByRole("group", { name: "Library pictures" }).getByRole("button", { name: "E2E Red (2).png" }).click();
+    expectEqual(await editor.getByTestId("picked-file").innerText(), "E2E Red (2).png", "picked from the library");
+    await page.screenshot({ path: `${out}/theme-editor-picture.png` });
+    await editor.getByRole("button", { name: "Choose…" }).click();
+    await editor.getByRole("group", { name: "Library pictures" }).getByRole("button", { name: "E2E Green.png" }).click();
+    await editor.getByRole("button", { name: /^Save/ }).click();
+    await page.getByText('Saved theme "E2E Picture Theme"').waitFor();
+    await themeAction(page, "E2E Picture Theme", "Set as default");
+    await scheduleItem(page, "Alleluia Alleluia").dblclick();
+    await output.getByText("Alleluia", { exact: false }).first().waitFor();
+    expectEqual(await colourIn(output.locator(".track-background")), GREEN, "the picture behind the song on the output");
+    await output.screenshot({ path: `${out}/output-picture-theme.png` });
+
+    // a new theme from the media tab starts with the picture
+    await tab(page, "Media");
+    await mediaAction(page, "E2E Red.png", "New scripture theme with it");
+    expectEqual(await editor.getByLabel("Theme name").inputValue(), "E2E Red", "named after the picture");
+    expectEqual(await editor.getByTestId("picked-file").innerText(), "E2E Red.png", "its background");
+    await editor.getByRole("button", { name: "Cancel" }).click();
+    await editor.waitFor({ state: "detached" });
+    themesDefault = wasDefault;
+  }],
+
+  ["deletes: not what is live; a picture, a presentation, a Bible, several songs, a theme; another computer follows", async () => {
+    // what is live, or behind it, stays
+    await tab(page, "Media");
+    await mediaAction(page, "E2E Green.png", "Delete");
+    await page.getByText('"E2E Green.png" is the background of what is live. Take it off the output first.').waitFor();
+    await tab(page, "Songs");
+    const search = page.getByPlaceholder("Search titles and lyrics");
+    await search.fill("Alleluia Alleluia");
+    await songRows(page).first().getByRole("button", { name: /^Actions for/ }).click();
+    await page.getByRole("menuitem", { name: "Delete song" }).click();
+    await page.getByText('"Alleluia Alleluia" is live. Take it off the output first.').waitFor();
+
+    // a picture: the question says what uses it; the logo goes with it
+    await tab(page, "Media");
+    await mediaAction(page, "E2E Imported.png", "Set as logo");
+    let asked = confirmed(page);
+    await mediaAction(page, "E2E Imported.png", "Delete");
+    expect((await asked).includes("It is the logo."), `the question mentions the logo: ${await asked}`);
+    await mediaCard(page, "E2E Imported.png").waitFor({ state: "detached" });
+    expectEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("presenter.docs.settings")).main.data.logo ?? null), null, "no logo left");
+    await mediaAction(page, "Echo Morph Still.jpg", "Set as logo");
+    asked = confirmed(page);
+    await mediaAction(page, "E2E Red (2).png", "Delete");
+    await asked;
+    await mediaCard(page, "E2E Red (2).png").waitFor({ state: "detached" });
+
+    // a presentation, with the pictures only it had
+    await tab(page, "Presentations");
+    const sunday = page.getByTestId("presentation-item").filter({ hasText: "Sunday" });
+    await sunday.hover();
+    await sunday.getByRole("button", { name: "Actions for Sunday" }).click();
+    asked = confirmed(page);
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await asked;
+    await sunday.waitFor({ state: "detached" });
+    const pptxMedia = await page.evaluate(async () => {
+      const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));
+      const all = await new Promise((r) => (db.transaction("media").objectStore("media").getAll().onsuccess = (e) => r(e.target.result)));
+      return all.filter((m) => m.path.startsWith("PowerPoint/pptx-Sunday.pptx/")).length;
+    });
+    expectEqual(pptxMedia, 0, "the presentation's pictures went with it");
+
+    // a Bible: not while a passage from it is live
+    await scheduleItem(page, "Juan 3:16 (RVA)").dblclick();
+    await output.getByText("Porque de tal manera amó Dios al mundo").waitFor();
+    await tab(page, "Scripture");
+    await bibleSelect(page).selectOption({ label: "Reina-Valera Antigua" });
+    const deleteBible = async () => {
+      await page.getByRole("button", { name: "Bible actions" }).click();
+      await page.getByRole("menuitem", { name: "Delete Reina-Valera Antigua" }).click();
+    };
+    await deleteBible();
+    await page.getByText("A passage from Reina-Valera Antigua is live. Take it off the output first.").waitFor();
+    await scheduleItem(page, "Alleluia Alleluia").dblclick();
+    asked = confirmed(page);
+    await deleteBible();
+    expect((await asked).includes("It is in a schedule"), `the question mentions the schedule: ${await asked}`);
+    await page.getByText('Deleted the Bible "Reina-Valera Antigua"').waitFor();
+    expect(!(await bibleSelect(page).locator("option").allInnerTexts()).includes("Reina-Valera Antigua"), "gone from the list");
+    expect((await scheduleItem(page, "Juan 3:16 (RVA)").getAttribute("title"))?.startsWith("Missing"), "its schedule item is marked missing");
+
+    // several songs at once: a range, less one
+    await tab(page, "Songs");
+    await search.fill("lord");
+    const titles = await songTitles(page);
+    expect(titles.length >= 3 && !titles.includes("Alleluia Alleluia"), `songs to pick from: ${titles}`);
+    await songRows(page).nth(0).click();
+    await songRows(page).nth(2).click({ modifiers: ["Shift"] });
+    expectEqual(await page.getByTestId("selected-count").innerText(), "3 selected", "a shift-click range");
+    await songRows(page).nth(1).click({ modifiers: ["ControlOrMeta"] });
+    expectEqual(await page.getByTestId("selected-count").innerText(), "2 selected", "a ⌘/ctrl-click takes one out");
+    asked = confirmed(page);
+    await page.getByRole("toolbar", { name: "Selected songs" }).getByRole("button", { name: "Delete" }).click();
+    expect((await asked).startsWith("Delete 2 songs?"), `the question: ${await asked}`);
+    await page.getByText("Deleted 2 songs", { exact: true }).waitFor();
+    const left = await songTitles(page);
+    expect(!left.includes(titles[0]) && !left.includes(titles[2]) && left.includes(titles[1]), `the two are gone: ${left}`);
+    await search.fill("");
+    const deletedSongs = [titles[0], titles[2]];
+
+    // a theme, from its card
+    await tab(page, "Themes");
+    await themeAction(page, "Deep Ocean (edited)", "Duplicate");
+    await page.getByRole("form", { name: "Theme editor" }).getByRole("button", { name: /^Save/ }).click();
+    await page.getByText('Saved theme "Deep Ocean (edited) (copy)"').waitFor();
+    asked = confirmed(page);
+    await themeAction(page, "Deep Ocean (edited) (copy)", "Delete");
+    await asked;
+    await themeCard(page, "Deep Ocean (edited) (copy)").waitFor({ state: "detached" });
+    await themeAction(page, themesDefault, "Set as default");
+
+    // another computer on the account: the deletes reached it, and the added pictures with their files
+    await syncNow(page);
+    const other = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+    const p = await open(other, accounts.get(context));
+    await tab(page, "Songs");
+    const songCount = await page.getByText(/^\d+ songs$/).innerText();
+    await p.getByText(songCount, { exact: true }).waitFor({ timeout: 60_000 });
+    for (const t of deletedSongs) expectEqual(await songRows(p).filter({ has: p.getByText(t, { exact: true }) }).count(), 0, `${t} deleted there too`);
+    await tab(p, "Media");
+    await mediaCard(p, "E2E Red.png").waitFor({ timeout: 30_000 });
+    expectEqual(await colourIn(mediaCard(p, "E2E Red.png")), RED, "an added picture, its file from the server");
+    expectEqual(await mediaCard(p, "E2E Red (2).png").count(), 0, "a deleted picture");
+    await tab(p, "Presentations");
+    expectEqual(await p.getByTestId("presentation-item").filter({ hasText: "Sunday" }).count(), 0, "the deleted presentation");
+    await tab(p, "Scripture");
+    await bibleSelect(p).waitFor();
+    expect(!(await bibleSelect(p).locator("option").allInnerTexts()).includes("Reina-Valera Antigua"), "the deleted Bible");
+    await other.close();
+  }],
+
+  ["a picture deleted and added again under its name shows the new file", async () => {
+    await tab(page, "Media");
+    expectEqual(await colourIn(mediaCard(page, "E2E Red.png")), RED, "the old file, shown here before");
+    const asked = confirmed(page);
+    await mediaAction(page, "E2E Red.png", "Delete");
+    await asked;
+    await mediaCard(page, "E2E Red.png").waitFor({ state: "detached" });
+    await page.setInputFiles('input[aria-label="Add pictures and videos"]', picture("E2E Red.png", BLUE));
+    await mediaCard(page, "E2E Red.png").waitFor();
+    expectEqual(await colourIn(mediaCard(page, "E2E Red.png")), BLUE, "the new file on its card");
+    await mediaCard(page, "E2E Red.png").dblclick();
+    await scheduleItem(page, "E2E Red.png").dblclick();
+    await output.waitForFunction(() => !document.querySelector(".leaving"));
+    expectEqual(await colourIn(output.locator(".track-background")), BLUE, "and on the output");
+    await scheduleItem(page, "Alleluia Alleluia").dblclick();
+    await tab(page, "Songs");
+  }],
+
+  ["account settings: who is signed in, signing out the others, changing the password", async () => {
+    // an account of its own, on two computers
+    const one = await browser.newContext();
+    const a = await open(one, undefined, { refusals: true });
+    const name = accounts.get(one);
+    const two = await browser.newContext();
+    const b = await open(two, name, { refusals: true });
+    await a.getByRole("button", { name: /^Sync:/ }).click();
+    await a.getByRole("button", { name: "Account…" }).click();
+    const dialog = a.getByRole("dialog", { name: "Settings" });
+    expectEqual(await dialog.getByTestId("account-user").innerText(), name, "the user name");
+    await dialog.getByTestId("account-devices").filter({ hasText: "2 computers and browsers" }).waitFor();
+    await a.screenshot({ path: `${out}/settings-account.png` });
+
+    await dialog.getByRole("button", { name: "Sign out of other computers" }).click();
+    await dialog.getByText("Signed out everywhere else.").waitFor();
+    await dialog.getByTestId("account-devices").filter({ hasText: "1 computer or browser" }).waitFor();
+    await b.reload();
+    await b.getByRole("form", { name: "Sign in" }).waitFor();
+    await signInIfAsked(b, name);
+
+    const form = dialog.getByRole("form", { name: "Change password" });
+    const fill = async (current, next, again = next) => {
+      await form.getByLabel("Current password").fill(current);
+      await form.getByLabel("New password", { exact: true }).fill(next);
+      await form.getByLabel("New password again").fill(again);
+      await form.getByRole("button", { name: "Change password" }).click();
+    };
+    await fill("not-the-password", "e2e-changed-1");
+    await form.getByRole("alert").filter({ hasText: "The current password is wrong." }).waitFor();
+    await fill(TEST_PASSWORD, "e2e-changed-1", "e2e-changed-2");
+    await form.getByRole("alert").filter({ hasText: "The new passwords are not the same." }).waitFor();
+    await fill(TEST_PASSWORD, "short");
+    await form.getByRole("alert").filter({ hasText: "at least 8 characters" }).waitFor();
+    await fill(TEST_PASSWORD, "e2e-changed-1");
+    await form.getByRole("status").filter({ hasText: "Password changed." }).waitFor();
+    await a.keyboard.press("Escape");
+    // this computer stays signed in; the other has to sign in again, with the new password
+    await syncNow(a);
+    await b.reload();
+    const signIn = b.getByRole("form", { name: "Sign in" });
+    await signIn.getByLabel("User name").fill(name);
+    await signIn.getByLabel("Password").fill(TEST_PASSWORD);
+    await signIn.getByRole("button", { name: "Sign in" }).click();
+    await signIn.getByRole("alert").filter({ hasText: "Wrong user name or password." }).waitFor();
+    await signIn.getByLabel("Password").fill("e2e-changed-1");
+    await signIn.getByRole("button", { name: "Sign in" }).click();
+    await b.getByTestId("topbar").waitFor();
+
+    // a library with no pictures yet: the Logo button leads to where a logo is chosen, and one is added there
+    await a.getByRole("button", { name: "Logo", exact: true }).click();
+    const logo = a.getByRole("dialog", { name: "Settings" }).getByRole("region", { name: "Logo" });
+    expectEqual(await logo.getByTestId("picked-file").innerText(), "No picture chosen", "no logo yet");
+    await logo.locator('input[aria-label="Add a logo"]').setInputFiles(picture("Church Logo.png", BLUE));
+    await logo.getByTestId("picked-file").filter({ hasText: "Church Logo.png" }).waitFor();
+    await a.screenshot({ path: `${out}/settings-logo.png` });
+    await a.keyboard.press("Escape");
+    expectEqual(await a.getByRole("button", { name: "Logo", exact: true }).getAttribute("title"), "Logo (L)", "the button has a logo to show");
+    await a.getByRole("button", { name: "Logo", exact: true }).click();
+    expectEqual(await a.getByRole("button", { name: "Logo", exact: true }).getAttribute("aria-pressed"), "true", "and shows it");
+    expectEqual(await colourIn(a.getByRole("region", { name: "Live", exact: true }).getByTestId("monitor")), BLUE, "the logo in Live");
+    // it is the account's: the other computer has it
+    await syncNow(a);
+    await syncNow(b);
+    await b.getByRole("button", { name: "Settings" }).click();
+    await b.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Logo", exact: true }).click();
+    await b.getByRole("region", { name: "Logo" }).getByTestId("picked-file").filter({ hasText: "Church Logo.png" }).waitFor();
+    await one.close();
+    await two.close();
+  }],
+
   ["Settings: screens need the browser's permission here (one screen, headless)", async () => {
     await page.getByRole("button", { name: "Settings" }).click();
     const dialog = page.getByRole("dialog", { name: "Settings" });
+    await dialog.getByRole("button", { name: "Screens", exact: true }).click();
     await dialog.getByRole("region", { name: "Screens" }).waitFor();
     // headless Chrome has the Window Management API but has not been allowed to use it
     await dialog.getByRole("button", { name: "Find my screens" }).waitFor();
@@ -1108,6 +1430,7 @@ const ok = await run("web e2e", [
     await popup.waitForFunction(() => document.fullscreenElement || document.querySelector(".fill-note"));
     // the settings name the screens, and automatic means the projector
     await p.getByRole("button", { name: "Settings" }).click();
+    await p.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Screens", exact: true }).click();
     expectEqual(await p.getByLabel("Output (the audience screen)").locator("option").first().innerText(), "Automatic: Projector (1920×1080)", "automatic, named");
     await two.close();
   }],

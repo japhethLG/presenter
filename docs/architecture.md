@@ -156,6 +156,15 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
 - Passwords are hashed with scrypt. Ten wrong passwords from one address lock
   it out for ten minutes.
 - There is no sign-up: accounts are made with `node server.js add-user`.
+- In the app, an account can change its password (`POST /api/password`, the
+  current one first; wrong ones count toward the lockout) and sign out its
+  other devices (`POST /api/logout-others`). Both keep the device that asked
+  signed in. `GET /api/me` gives the name, when it was made and how many
+  devices are signed in. User names can't be changed: a device's copy of the
+  library belongs to `name@server`.
+- Deleting a record never deletes a file on the server: an upload goes before
+  its record, so a sweep could take a file whose record is still on its way.
+  Devices free their own copy of a file once nothing names it.
 - It sends `Access-Control-Allow-Origin: *`, because the desktop app calls
   from `app://presenter`. That is safe because it uses tokens in a header,
   never cookies.

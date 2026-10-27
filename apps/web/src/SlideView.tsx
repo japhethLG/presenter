@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { DEFAULT_FONT_SIZE, type Fill, type SlideContent, type TextBox, type Theme } from "@ewport/core";
-import { mediaUrl, type OutputMode } from "./platform.ts";
+import { knownMediaUrl, mediaUrl, type OutputMode } from "./platform.ts";
 
 // Every view renders the same stage, 1920×1080 by default, and scales it, so
 // text is fitted once at stage size and wraps identically in thumbnails,
@@ -15,10 +15,10 @@ export interface StageSize {
 const StageSizeContext = createContext<StageSize>({ w: STAGE_W, h: STAGE_H });
 
 function useMediaUrl(path: string | undefined) {
-  const [url, setUrl] = useState<string>();
+  const [url, setUrl] = useState(() => (path ? knownMediaUrl(path) : undefined));
   useEffect(() => {
     let live = true;
-    setUrl(undefined);
+    setUrl(path ? knownMediaUrl(path) : undefined);
     if (path) void mediaUrl(path).then((u) => live && setUrl(u));
     return () => {
       live = false;

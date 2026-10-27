@@ -1,7 +1,8 @@
 import initSqlJs, { type SqlJsStatic } from "sql.js";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import type { SlideContent, Theme, Transition } from "@ewport/core";
-import { mediaFile } from "./sync.ts";
+import { get } from "./store.ts";
+import { getFile } from "./sync.ts";
 
 // sql.js can't find its .wasm inside a bundle; hand it the URL Vite emitted.
 let sql: Promise<SqlJsStatic> | undefined;
@@ -32,17 +33,26 @@ export const outputBus = () => new BroadcastChannel("presenter-output");
 
 // Media is read by each window itself, from this device's copy, or fetched
 // from the server the first time (a blob URL made in one window is not
-// something the other should depend on).
+// something the other should depend on). The URLs are kept by file, not by
+// path: a picture deleted and added again under its name is another file.
 const urls = new Map<string, Promise<string | undefined>>();
-export function mediaUrl(path: string): Promise<string | undefined> {
-  let url = urls.get(path);
+/** The URL each path had last time: shown at once, while mediaUrl checks it is still that file. */
+const lastUrl = new Map<string, string>();
+export const knownMediaUrl = (path: string) => lastUrl.get(path);
+export async function mediaUrl(path: string): Promise<string | undefined> {
+  const m = await get("media", path);
+  if (!m) return void lastUrl.delete(path);
+  let url = urls.get(m.hash);
   if (!url) {
-    url = mediaFile(path).then((blob) => (blob ? URL.createObjectURL(blob) : undefined));
+    // the type is the record's: a file fetched from the server comes as bytes
+    url = getFile(m.hash).then((blob) => (blob ? URL.createObjectURL(blob.type === m.type ? blob : new Blob([blob], { type: m.type })) : undefined));
     // not found: asked again next time (it may still be on its way from the server)
-    void url.then((u) => u || urls.delete(path));
-    urls.set(path, url);
+    void url.then((u) => u || urls.delete(m.hash));
+    urls.set(m.hash, url);
   }
-  return url;
+  const u = await url;
+  if (u) lastUrl.set(path, u);
+  return u;
 }
 
 // ---- the desktop app's extras (apps/desktop/preload.cjs); absent in a browser

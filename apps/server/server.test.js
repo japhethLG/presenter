@@ -37,7 +37,7 @@ describe("server", () => {
     expect((await call("/login", { method: "POST", body: { name: "alice", password: "wrong-password" } })).status).toBe(403);
     expect((await call("/me")).status).toBe(401);
     const token = await login("alice", "alice-password");
-    expect(await (await call("/me", { token })).json()).toEqual({ name: "alice" });
+    expect(await (await call("/me", { token })).json()).toMatchObject({ name: "alice", devices: 1 });
     expect((await call("/logout", { token, method: "POST" })).status).toBe(200);
     expect((await call("/me", { token })).status).toBe(401);
   });
@@ -83,6 +83,37 @@ describe("server", () => {
     setPassword(data, "bob", "new-bob-password");
     expect((await call("/me", { token })).status).toBe(401);
     expect(await login("bob", "new-bob-password")).toBeTruthy();
+  });
+
+  it("changes the password from the app: this device stays signed in, the others are signed out", async () => {
+    addUser(data, "frank", "frank-password");
+    const here = await login("frank", "frank-password");
+    const there = await login("frank", "frank-password");
+    const elsewhere = await login("frank", "frank-password");
+    const me = await (await call("/me", { token: here })).json();
+    expect(me).toMatchObject({ name: "frank", devices: 3 });
+    expect(me.created).toBeGreaterThan(0);
+    const change = (body, ip = "203.0.113.20") => call("/password", { token: here, method: "POST", body, headers: { "X-Forwarded-For": ip } });
+
+    expect((await change({ current: "frank-password", password: "short" })).status).toBe(400);
+    const wrong = await change({ current: "not-it", password: "frank-new-password" });
+    expect(wrong.status).toBe(403);
+    expect((await wrong.json()).error).toBe("the current password is wrong");
+    expect((await change({ current: "frank-password", password: "frank-new-password" })).status).toBe(200);
+    expect((await call("/me", { token: here })).status).toBe(200);
+    expect((await call("/me", { token: there })).status).toBe(401);
+    expect((await call("/me", { token: elsewhere })).status).toBe(401);
+    expect(await login("frank", "frank-new-password")).toBeTruthy();
+
+    // signing out the other devices keeps this one
+    const other = await login("frank", "frank-new-password");
+    expect((await call("/logout-others", { token: here, method: "POST" })).status).toBe(200);
+    expect((await call("/me", { token: other })).status).toBe(401);
+    expect(await (await call("/me", { token: here })).json()).toMatchObject({ devices: 1 });
+
+    // wrong current passwords count toward the lockout, as wrong sign-ins do
+    for (let i = 0; i < 10; i++) expect((await change({ current: "guess", password: "frank-third-password" }, "203.0.113.21")).status).toBe(403);
+    expect((await change({ current: "frank-new-password", password: "frank-third-password" }, "203.0.113.21")).status).toBe(429);
   });
 
   it("removing an account removes its records, and the files no one else has", async () => {

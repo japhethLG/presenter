@@ -1,5 +1,5 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { BookOpen, Download, Ellipsis, Film, FolderInput, FolderMinus, FolderPlus, ImageIcon, Library as LibraryIcon, ListMusic, Music, Pencil, Plus, Presentation as PresentationIcon, Tag, Trash2 } from "lucide-react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { BookOpen, Download, Ellipsis, Film, FolderInput, FolderMinus, FolderPlus, ImageIcon, Library as LibraryIcon, ListMusic, Music, Palette, Pencil, Plus, Presentation as PresentationIcon, Star, Tag, Trash2, Upload, X } from "lucide-react";
 import {
   defaultTheme, findBook, mediaSlide, parsePassage, presentationSlides,
   type BibleBook, type EwBible, type NewScheduleItem, type Presentation, type Song, type Theme,
@@ -7,7 +7,7 @@ import {
 import type { Collection, Settings } from "../store.ts";
 import { SlideView } from "../SlideView.tsx";
 import { accepts, dragged, startDrag } from "./drag.ts";
-import { Empty, ICON, IconButton, Menu } from "./ui.tsx";
+import { Empty, ICON, IconButton, Menu, type MenuEntry } from "./ui.tsx";
 
 type Tab = "songs" | "scripture" | "presentations" | "media" | "themes";
 type NewItem = NewScheduleItem;
@@ -33,6 +33,15 @@ export interface LibraryProps {
   /** Opens the theme editor on a theme, or on a new one of a kind. */
   onEditTheme(theme: Theme | "song" | "scripture"): void;
   onCopyTheme(theme: Theme): void;
+  onDeleteSongs(songs: Song[]): void;
+  onDeletePresentation(presentation: Presentation): void;
+  onDeleteBible(id: string): void;
+  onDeleteMedia(path: string): void;
+  onDeleteTheme(theme: Theme): void;
+  /** Adds pictures and videos to the library; resolves to their paths. */
+  onUploadMedia(files: File[]): Promise<string[]>;
+  /** Opens the theme editor on a new theme with this picture or video as its background. */
+  onNewThemeWith(kind: "song" | "scripture", path: string): void;
   /** Open the file pickers for EasyWorship files and profile folders. */
   onImport(): void;
   onImportFolder(): void;
@@ -122,9 +131,11 @@ export const tagsOf = (song: Song) => song.tags.split(/[,;]/).map((t) => t.trim(
 type Filter = { kind: "all" } | { kind: "collection"; id: string } | { kind: "tag"; tag: string };
 
 function Songs(props: LibraryProps) {
-  const { songs, collections, onPreview, onAdd, onEditSong, onSaveCollection, onImport, onImportFolder } = props;
+  const { songs, collections, onPreview, onAdd, onEditSong, onSaveCollection, onDeleteSongs, onImport, onImportFolder } = props;
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<string | null>(null);
+  // the selected songs; the last one clicked is where a shift-click range starts
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [anchor, setAnchor] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>({ kind: "all" });
   const collection = filter.kind === "collection" ? collections.find((c) => c.id === filter.id) : undefined;
   // a collection deleted (here or on another computer) falls back to all songs
@@ -147,6 +158,25 @@ function Songs(props: LibraryProps) {
   const sorted = [...collections].sort((a, b) => a.title.localeCompare(b.title));
   const toggleIn = (c: Collection, s: Song) =>
     onSaveCollection({ ...c, songIds: c.songIds.includes(s.id) ? c.songIds.filter((id) => id !== s.id) : [...c.songIds, s.id] });
+  /** A click picks one song and previews it; ⌘/Ctrl-click adds or drops one; shift-click takes the songs between. */
+  const pick = (e: React.MouseEvent, s: Song) => {
+    if (e.metaKey || e.ctrlKey) {
+      const next = new Set(selected);
+      next.has(s.id) ? next.delete(s.id) : next.add(s.id);
+      setSelected(next);
+      setAnchor(s.id);
+    } else if (e.shiftKey && anchor) {
+      const ids = shown.map((x) => x.song.id);
+      const [from, to] = [ids.indexOf(anchor), ids.indexOf(s.id)].sort((x, y) => x - y) as [number, number];
+      setSelected(new Set(from < 0 ? [s.id] : ids.slice(from, to + 1)));
+    } else {
+      setSelected(new Set([s.id]));
+      setAnchor(s.id);
+      onPreview(songItem(s));
+    }
+  };
+  // what is selected among the songs shown (a search or filter may hide some)
+  const chosen = shown.map((x) => x.song).filter((s) => selected.has(s.id));
   if (songs.length === 0)
     return (
       <Empty icon={Music} title="No songs yet">
@@ -167,6 +197,23 @@ function Songs(props: LibraryProps) {
           <span className="muted count">{q || pool !== songs ? `${shown.length} of ${songs.length}` : `${songs.length} songs`}</span>
           <button type="button" onClick={() => onEditSong(null)}><Plus {...ICON} aria-hidden /> New song</button>
         </div>
+        {chosen.length > 1 && (
+          <div className="selection-bar" role="toolbar" aria-label="Selected songs">
+            <span data-testid="selected-count">{chosen.length} selected</span>
+            <span className="spacer" />
+            <button type="button" onClick={() => chosen.forEach((s) => onAdd(songItem(s)))}><Plus {...ICON} aria-hidden /> Add to schedule</button>
+            <Menu
+              label="Add the selected songs to a collection"
+              align="end"
+              trigger={<><FolderPlus {...ICON} aria-hidden /> Add to collection</>}
+              entries={sorted.length
+                ? sorted.map((c) => ({ label: c.title, icon: ListMusic, onSelect: () => onSaveCollection({ ...c, songIds: [...new Set([...c.songIds, ...chosen.map((s) => s.id)])] }) }))
+                : [{ label: "No collections yet: make one on the left", disabled: true, onSelect: () => {} }]}
+            />
+            <button type="button" className="danger" onClick={() => onDeleteSongs(chosen)}><Trash2 {...ICON} aria-hidden /> Delete</button>
+            <IconButton icon={X} label="Clear the selection" onClick={() => setSelected(new Set())} />
+          </div>
+        )}
         <div className="library-body">
           <table className="list">
             <colgroup><col className="wide" /><col /><col /><col className="row-actions" /></colgroup>
@@ -178,10 +225,12 @@ function Songs(props: LibraryProps) {
                 <tr
                   key={s.id}
                   data-testid="song-row"
-                  aria-selected={selected === s.id}
+                  aria-selected={selected.has(s.id)}
                   draggable
                   onDragStart={(e) => startDrag(e, { kind: "new", item: songItem(s) })}
-                  onClick={() => (setSelected(s.id), onPreview(songItem(s)))}
+                  // shift-click selects rows, not their text
+                  onMouseDown={(e) => e.shiftKey && e.preventDefault()}
+                  onClick={(e) => pick(e, s)}
                   onDoubleClick={() => onAdd(songItem(s))}
                 >
                   <td>
@@ -195,15 +244,19 @@ function Songs(props: LibraryProps) {
                     <IconButton icon={Pencil} label="Edit song" onClick={(e) => (e.stopPropagation(), onEditSong(s))} />
                     <span onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
                       <Menu
-                        label={`Collections for ${s.title}`}
+                        label={`Actions for ${s.title}`}
                         align="end"
-                        trigger={<FolderPlus {...ICON} aria-hidden />}
-                        entries={sorted.length
-                          ? sorted.map((c) => {
-                              const inIt = c.songIds.includes(s.id);
-                              return { label: `${inIt ? "Remove from" : "Add to"} ${c.title}`, icon: inIt ? FolderMinus : FolderPlus, onSelect: () => toggleIn(c, s) };
-                            })
-                          : [{ label: "No collections yet: make one on the left", disabled: true, onSelect: () => {} }]}
+                        trigger={<Ellipsis {...ICON} aria-hidden />}
+                        entries={[
+                          ...(sorted.length
+                            ? sorted.map((c): MenuEntry => {
+                                const inIt = c.songIds.includes(s.id);
+                                return { label: `${inIt ? "Remove from" : "Add to"} ${c.title}`, icon: inIt ? FolderMinus : FolderPlus, onSelect: () => toggleIn(c, s) };
+                              })
+                            : [{ label: "No collections yet: make one on the left", disabled: true, onSelect: () => {} }]),
+                          "separator",
+                          { label: "Delete song", icon: Trash2, danger: true, onSelect: () => onDeleteSongs([s]) },
+                        ]}
                       />
                     </span>
                   </td>
@@ -336,7 +389,7 @@ function SongFilters({ songs, collections, onSaveCollection, onDeleteCollection,
 
 // ---- scripture: type a reference, or pick the book, chapter and verses
 
-function Scripture({ bibles, onPreview, onAdd, onImport }: LibraryProps) {
+function Scripture({ bibles, onPreview, onAdd, onImport, onDeleteBible }: LibraryProps) {
   const ids = [...bibles.keys()];
   const [bibleId, setBibleId] = useState(ids[0] ?? "");
   const [ref, setRef] = useState("");
@@ -376,6 +429,15 @@ function Scripture({ bibles, onPreview, onAdd, onImport }: LibraryProps) {
             <option key={id} value={id}>{bibles.get(id)!.name}</option>
           ))}
         </select>
+        <Menu
+          label="Bible actions"
+          trigger={<Ellipsis {...ICON} aria-hidden />}
+          entries={[
+            { label: "Import Bibles…", icon: Download, onSelect: onImport },
+            "separator",
+            { label: `Delete ${bible.name}`, icon: Trash2, danger: true, onSelect: () => onDeleteBible(bible.abbrev) },
+          ]}
+        />
         <input
           className="search"
           aria-label="Reference"
@@ -443,7 +505,7 @@ function Scripture({ bibles, onPreview, onAdd, onImport }: LibraryProps) {
 
 // ---- presentations
 
-function Presentations({ presentations, onPreview, onAdd, onImport }: LibraryProps) {
+function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePresentation }: LibraryProps) {
   if (!presentations.length)
     return (
       <Empty icon={PresentationIcon} title="No presentations yet">
@@ -463,7 +525,12 @@ function Presentations({ presentations, onPreview, onAdd, onImport }: LibraryPro
             title={p.title}
             meta={<span data-testid="slide-count">{p.slides.length} {p.slides.length === 1 ? "slide" : "slides"}</span>}
             thumb={<SlideView slide={presentationSlides(p)[0] ?? null} theme={null} width={CARD_W} still />}
-            actions={<IconButton icon={Plus} label="Add to schedule" onClick={(e) => (e.stopPropagation(), onAdd(presentationItem(p)))} />}
+            actions={
+              <>
+                <IconButton icon={Plus} label="Add to schedule" onClick={(e) => (e.stopPropagation(), onAdd(presentationItem(p)))} />
+                <CardMenu label={`Actions for ${p.title}`} entries={[{ label: "Delete", icon: Trash2, danger: true, onSelect: () => onDeletePresentation(p) }]} />
+              </>
+            }
             draggable
             onDragStart={(e) => startDrag(e, { kind: "new", item: presentationItem(p) })}
             onClick={() => onPreview(presentationItem(p))}
@@ -477,53 +544,105 @@ function Presentations({ presentations, onPreview, onAdd, onImport }: LibraryPro
 
 // ---- media
 
-function Media({ media, settings, onPreview, onAdd, onSetLogo }: LibraryProps) {
-  const [filter, setFilter] = useState<"all" | "pictures" | "videos">("all");
-  const shown = media.filter((m) => filter === "all" || (filter === "videos") === isVideo(m));
-  if (!media.length)
-    return (
-      <Empty icon={ImageIcon} title="No media yet">
-        Pictures and videos come with an EasyWorship package or profile.
-      </Empty>
-    );
+/** What the media tab and the theme editor's picker take: the pictures and videos browsers show. */
+export const MEDIA_ACCEPT = ".jpg,.jpeg,.png,.gif,.bmp,.svg,.webp,.avif,.mp4,.m4v,.mov,.webm";
+/** A drag carrying files from the computer (not something dragged inside the app). */
+export const hasFiles = (e: React.DragEvent) => e.dataTransfer.types.includes("Files");
+
+/** A card's menu, kept from starting the card's own click and double-click. */
+function CardMenu({ label, entries }: { label: string; entries: MenuEntry[] }) {
   return (
+    <span onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+      <Menu label={label} className="card-menu" align="end" trigger={<Ellipsis {...ICON} aria-hidden />} entries={entries} />
+    </span>
+  );
+}
+
+function Media({ media, settings, onPreview, onAdd, onSetLogo, onUploadMedia, onDeleteMedia, onNewThemeWith }: LibraryProps) {
+  const [filter, setFilter] = useState<"all" | "pictures" | "videos">("all");
+  const [dropping, setDropping] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const shown = media.filter((m) => filter === "all" || (filter === "videos") === isVideo(m));
+  const add = (
     <>
-      <div className="library-toolbar">
-        <div className="segmented" role="radiogroup" aria-label="Show">
-          {(["all", "pictures", "videos"] as const).map((f) => (
-            <button key={f} type="button" role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>
-              {f[0]!.toUpperCase() + f.slice(1)}
-            </button>
-          ))}
-        </div>
-        <span className="spacer" />
-        <span className="muted">Double-click to add to the schedule</span>
-      </div>
-      <div className="library-body">
-        <ul className="card-grid">
-          {shown.map((path) => (
-            <Card
-              key={path}
-              testId="media-item"
-              title={fileName(path)}
-              meta={isVideo(path) ? <><Film size={12} aria-hidden /> Video</> : <><ImageIcon size={12} aria-hidden /> Picture</>}
-              badge={settings.logo === path ? "Logo" : undefined}
-              thumb={<SlideView slide={mediaSlide(path)} theme={null} width={CARD_W} still />}
-              actions={
-                <>
-                  <IconButton icon={Plus} label="Add to schedule" onClick={(e) => (e.stopPropagation(), onAdd(mediaItem(path)))} />
-                  <button type="button" className="chip" disabled={settings.logo === path} onClick={(e) => (e.stopPropagation(), onSetLogo(path))}>Set as logo</button>
-                </>
-              }
-              draggable
-              onDragStart={(e) => startDrag(e, { kind: "new", item: mediaItem(path) })}
-              onClick={() => onPreview(mediaItem(path))}
-              onDoubleClick={() => onAdd(mediaItem(path))}
-            />
-          ))}
-        </ul>
-      </div>
+      <button type="button" className={media.length ? undefined : "primary"} onClick={() => input.current?.click()}>
+        <Upload {...ICON} aria-hidden /> Add pictures and videos…
+      </button>
+      <input ref={input} type="file" multiple hidden aria-label="Add pictures and videos" accept={MEDIA_ACCEPT} onChange={(e) => {
+        const files = [...(e.target.files ?? [])];
+        e.target.value = "";
+        if (files.length) void onUploadMedia(files);
+      }} />
     </>
+  );
+  return (
+    <div
+      className="media-tab"
+      data-dropping={dropping || undefined}
+      onDragOver={(e) => hasFiles(e) && (e.preventDefault(), setDropping(true))}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setDropping(false)}
+      onDrop={(e) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        setDropping(false);
+        void onUploadMedia([...e.dataTransfer.files]);
+      }}
+    >
+      {!media.length ? (
+        <Empty icon={ImageIcon} title="No pictures or videos yet">
+          Add pictures and videos to show them, or to use them as theme backgrounds. You can also drop files here.
+          <span className="empty-actions">{add}</span>
+        </Empty>
+      ) : (
+        <>
+          <div className="library-toolbar">
+            <div className="segmented" role="radiogroup" aria-label="Show">
+              {(["all", "pictures", "videos"] as const).map((f) => (
+                <button key={f} type="button" role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>
+                  {f[0]!.toUpperCase() + f.slice(1)}
+                </button>
+              ))}
+            </div>
+            <span className="spacer" />
+            <span className="muted">Double-click to add to the schedule, or drop files here</span>
+            {add}
+          </div>
+          <div className="library-body">
+            <ul className="card-grid">
+              {shown.map((path) => (
+                <Card
+                  key={path}
+                  testId="media-item"
+                  title={fileName(path)}
+                  meta={isVideo(path) ? <><Film size={12} aria-hidden /> Video</> : <><ImageIcon size={12} aria-hidden /> Picture</>}
+                  badge={settings.logo === path ? "Logo" : undefined}
+                  thumb={<SlideView slide={mediaSlide(path)} theme={null} width={CARD_W} still />}
+                  actions={
+                    <>
+                      <IconButton icon={Plus} label="Add to schedule" onClick={(e) => (e.stopPropagation(), onAdd(mediaItem(path)))} />
+                      <CardMenu
+                        label={`Actions for ${fileName(path)}`}
+                        entries={[
+                          { label: "Set as logo", icon: Star, disabled: settings.logo === path, onSelect: () => onSetLogo(path) },
+                          { label: "New song theme with it", icon: Palette, onSelect: () => onNewThemeWith("song", path) },
+                          { label: "New scripture theme with it", icon: Palette, onSelect: () => onNewThemeWith("scripture", path) },
+                          "separator",
+                          { label: "Delete", icon: Trash2, danger: true, onSelect: () => onDeleteMedia(path) },
+                        ]}
+                      />
+                    </>
+                  }
+                  draggable
+                  onDragStart={(e) => startDrag(e, { kind: "new", item: mediaItem(path) })}
+                  onClick={() => onPreview(mediaItem(path))}
+                  onDoubleClick={() => onAdd(mediaItem(path))}
+                />
+              ))}
+            </ul>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -531,7 +650,7 @@ function Media({ media, settings, onPreview, onAdd, onSetLogo }: LibraryProps) {
 
 const SAMPLE = { label: "", lines: ["Amazing grace, how sweet the sound", "That saved a wretch like me"], caption: "Amazing Grace - John Newton\nPublic Domain" };
 
-function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme, onEditTheme, onCopyTheme }: LibraryProps) {
+function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme, onEditTheme, onCopyTheme, onDeleteTheme }: LibraryProps) {
   return (
     <div className="library-body">
       {(["song", "scripture"] as const).map((kind) => {
@@ -570,6 +689,8 @@ function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme, onEditTheme
                           // the built-in defaults can be copied, not changed
                           { label: "Edit", disabled: builtIn, onSelect: () => onEditTheme(t) },
                           { label: "Duplicate", onSelect: () => onCopyTheme(t) },
+                          "separator",
+                          { label: "Delete", icon: Trash2, danger: true, disabled: builtIn, onSelect: () => onDeleteTheme(t) },
                         ]}
                       />
                     }

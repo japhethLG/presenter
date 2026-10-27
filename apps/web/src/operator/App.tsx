@@ -7,7 +7,7 @@ import { copyTheme, defaultTheme, newTheme, TRANSITIONS, type ScheduleItem, type
 import { desktop, type OutputMode } from "../platform.ts";
 import { SyncButton } from "./Account.tsx";
 import { Settings } from "./Settings.tsx";
-import { Library } from "./Library.tsx";
+import { Library, MEDIA_ACCEPT } from "./Library.tsx";
 import { SongEditor } from "./SongEditor.tsx";
 import { ThemeEditor } from "./ThemeEditor.tsx";
 import { SlidePanel } from "./SlidePanel.tsx";
@@ -96,7 +96,7 @@ export function App() {
         onOpenSchedule={() => scheduleInput.current?.click()}
         onSchedules={() => setPickerOpen(true)}
       />
-      <input ref={fileInput} aria-label="Import files" type="file" multiple accept=".ewpck,.ewb,.pptx,.xml" hidden onChange={(e) => {
+      <input ref={fileInput} aria-label="Import files" type="file" multiple accept={`.ewpck,.ewb,.pptx,.xml,${MEDIA_ACCEPT}`} hidden onChange={(e) => {
         // reset, so choosing the same file again (a re-import) still triggers this
         const files = e.target.files;
         if (files?.length) void op.importFiles(files).finally(() => (e.target.value = ""));
@@ -183,6 +183,7 @@ export function App() {
               theme={op.editingTheme.theme}
               isNew={op.editingTheme.isNew}
               media={op.media}
+              onUpload={op.uploadMedia}
               onSave={(t) => void op.saveTheme(t)}
               onDelete={(t) => void op.deleteTheme(t)}
               onClose={() => op.setEditingTheme(null)}
@@ -199,6 +200,18 @@ export function App() {
             collections={op.collections}
             onSaveCollection={op.saveCollection}
             onDeleteCollection={op.deleteCollection}
+            onDeleteSongs={(list) => void op.deleteSongs(list)}
+            onDeletePresentation={(p) => void op.deletePresentation(p)}
+            onDeleteBible={(id) => void op.deleteBible(id)}
+            onDeleteMedia={(path) => void op.deleteMedia(path)}
+            onDeleteTheme={(t) => confirm(`Delete the theme "${t.title}"?`) && void op.deleteTheme(t)}
+            onUploadMedia={op.uploadMedia}
+            onNewThemeWith={(kind, path) =>
+              op.setEditingTheme({
+                theme: { ...newTheme(kind, path.split("/").pop()!.replace(/\.[^.]+$/, "")), background: path.startsWith("Videos/") ? { kind: "video", file: path, loop: true } : { kind: "image", file: path } },
+                isNew: true,
+              })
+            }
             onPreview={(item) => op.setPreview({ item: { ...item, id: "library" } as ScheduleItem, index: 0 })}
             onAdd={op.addToSchedule}
             onSetDefaultTheme={(t) => op.saveSettings(t.kind === "scripture" ? { ...op.settings, scriptureThemeId: t.id } : { ...op.settings, songThemeId: t.id })}
@@ -217,7 +230,16 @@ export function App() {
       </main>
 
       {op.helpOpen && <Shortcuts onClose={() => op.setHelpOpen(false)} />}
-      {op.settingsOpen && <Settings onClose={() => op.setSettingsOpen(false)} />}
+      {op.settingsOpen && (
+        <Settings
+          section={op.settingsOpen === true ? undefined : op.settingsOpen}
+          logo={op.settings.logo}
+          media={op.media}
+          onLogo={(logo) => op.saveSettings({ ...op.settings, logo })}
+          onUpload={op.uploadMedia}
+          onClose={() => op.setSettingsOpen(false)}
+        />
+      )}
       <Toast text={op.toast.text} tone={op.toast.tone} onDone={() => op.setToast({ text: "", tone: "info" })} />
     </div>
   );
@@ -267,7 +289,7 @@ function TopBar({ op, onImport, onImportFolder, onOpenSchedule, onSchedules }: {
         </button>
       )}
       <span className="topbar-sep" />
-      <SyncButton />
+      <SyncButton onAccountSettings={() => op.setSettingsOpen("account")} />
       <button type="button" ref={alertsButton} className={`bar-btn ${alertsOn ? "attention" : ""}`} aria-label="Alerts" aria-expanded={op.alertsOpen} onClick={() => op.setAlertsOpen((o) => !o)}>
         <Megaphone {...ICON} aria-hidden /> Alerts {alertsOn && <span className="badge">On</span>}
       </button>
@@ -500,7 +522,17 @@ function LiveControls({ op }: { op: Operator }) {
       </div>
       <div className="button-group modes">
         {MODES.map(({ mode, label, key }) => (
-          <button key={mode} type="button" className="mode-btn" aria-label={label} aria-pressed={op.mode === mode} aria-keyshortcuts={key} title={`${label} (${key})`} onClick={() => op.toggle(mode)}>
+          <button
+            key={mode}
+            type="button"
+            className="mode-btn"
+            aria-label={label}
+            aria-pressed={op.mode === mode}
+            aria-keyshortcuts={key}
+            title={mode === "logo" && !op.settings.logo ? `${label} (${key}): no logo chosen yet; click to choose one` : `${label} (${key})`}
+            // with no logo to show, the button leads to where one is chosen
+            onClick={() => (mode === "logo" && !op.settings.logo && op.mode !== "logo" ? op.setSettingsOpen("logo") : op.toggle(mode))}
+          >
             {label} <Kbd>{key}</Kbd>
           </button>
         ))}

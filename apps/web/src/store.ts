@@ -176,6 +176,15 @@ export async function keepFile(hash: string, blob: Blob): Promise<void> {
   await done((await db()).transaction("files", "readwrite").objectStore("files").put({ hash, blob }));
 }
 
+/** Frees the space of files no media or Bible here names any more (after a delete). The server keeps its copies. */
+export async function dropUnusedFiles(hashes: string[]): Promise<void> {
+  if (!hashes.length) return;
+  const named = new Set([...(await getAll("media")), ...(await getAll("bibles"))].map((r) => r.hash));
+  const tx = (await db()).transaction("files", "readwrite");
+  for (const hash of new Set(hashes)) if (!named.has(hash)) tx.objectStore("files").delete(hash);
+  await committed(tx);
+}
+
 // ---- small records, in localStorage
 
 function read<T>(key: string, fallback: T): T {
@@ -264,10 +273,17 @@ export async function receive(changes: Change[]): Promise<void> {
   const fresh = changes.filter((c) => !waiting.has(outboxKey(c.store, c.id)));
   const big = fresh.filter((c): c is Change & { store: BigStore } => (BIG as Store[]).includes(c.store));
   if (big.length) {
+    // the files of media and Bibles deleted elsewhere, to free here too
+    const gone: string[] = [];
+    for (const c of big) if (c.data === null && (c.store === "media" || c.store === "bibles")) {
+      const old = await get(c.store, c.id);
+      if (old) gone.push(old.hash);
+    }
     const stores = [...new Set(big.map((c) => c.store))];
     const tx = (await db()).transaction(stores, "readwrite");
     for (const c of big) c.data === null ? tx.objectStore(c.store).delete(c.id) : tx.objectStore(c.store).put(c.data);
     await committed(tx);
+    await dropUnusedFiles(gone);
   }
   for (const store of SMALL) {
     const mine = fresh.filter((c) => c.store === store);

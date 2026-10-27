@@ -128,9 +128,30 @@ Phone remote (desktop app):
 - The port is 7700; `PRESENTER_REMOTE_PORT` changes it.
 
 Themes: in the Themes tab, use **New song theme** or **New scripture
-theme**, or a theme's menu (⋯): **Edit** or **Duplicate**. Set its background, where the
+theme**, or a theme's menu (⋯): **Edit**, **Duplicate** or **Delete**. Set its background, where the
 text goes and how it looks, and the credit strip; the preview updates as you
-go. The built-in Default themes can be copied but not changed.
+go. A picture or video background is chosen from the library, or added from
+the computer right there. The built-in Default themes can be copied but not changed.
+
+Pictures and videos: the Media tab's **Add pictures and videos…**, files
+dropped on the tab, or **Import files…** add them (JPEG, PNG, GIF, WebP, SVG,
+MP4, WebM, MOV; up to 1 GB each). A name already used by another file gets a
+number. A card's menu (⋯) sets it as the logo, starts a song or scripture
+theme with it as the background, or deletes it.
+
+Logo: **Settings → Logo** chooses or adds the picture the **Logo** button (L)
+shows. It is the account's, so every computer has it. With none chosen, the
+Logo button opens that page.
+
+Deleting: a song's row menu (⋯), several songs at once (click, then shift- or
+⌘/Ctrl-click, and **Delete** in the bar that appears), a presentation's or a
+picture's card menu, the menu beside the Bible list, a theme's menu. The app
+asks first, saying which schedules, themes or the logo use it; what is live
+can't be deleted until it is taken off the output.
+
+Account: **Settings → Account** (or **Account…** in the sync button's
+popover) shows who is signed in and on how many computers, changes the
+password, signs out the other computers, and signs out.
 
 Drag schedule items to reorder them, drag songs or media from the library
 into the schedule, or drop a theme on a schedule item to use it there.

@@ -6,7 +6,7 @@
 //
 // The web version always has an account on its own server. The desktop app
 // keeps its library to itself until it is signed in to one.
-import { cursor, forgetLibrary, get, getAll, keepFile, localFile, outbox, queueEverything, receive, sent, setCursor, smallOutbox, whenChanged, type Change, type Store } from "./store.ts";
+import { cursor, forgetLibrary, getAll, keepFile, localFile, outbox, queueEverything, receive, sent, setCursor, smallOutbox, whenChanged, type Change, type Store } from "./store.ts";
 
 export interface Account {
   /** The server's address, ending in "/": the site the web version is served from. */
@@ -119,6 +119,50 @@ export async function signOut(): Promise<void> {
     localStorage.removeItem(OWNER);
   }
   setStatus({ state: isDesktop ? "off" : "signed-out" });
+}
+
+// ---- the account
+
+export interface AccountInfo {
+  name: string;
+  /** When the account was made, in ms since 1970. */
+  created: number;
+  /** How many computers and browsers are signed in to it. */
+  devices: number;
+}
+
+/** The account as the server knows it; null when it can't be reached. */
+export async function accountInfo(): Promise<AccountInfo | null> {
+  try {
+    return (await (await api("me")).json()) as AccountInfo;
+  } catch {
+    return null;
+  }
+}
+
+/** Changes the password; returns an error message, or null. This device stays signed in, the others are signed out. */
+export async function changePassword(current: string, password: string): Promise<string | null> {
+  try {
+    await api("password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ current, password }) });
+    return null;
+  } catch (e) {
+    if (e instanceof SignedOut) return "Signed out: sign in again first.";
+    const message = (e as Error).message;
+    if (/ 403 /.test(message)) return "The current password is wrong.";
+    if (/ 429 /.test(message)) return "Too many wrong passwords. Try again in a few minutes.";
+    if (/ 400 /.test(message)) return "The new password needs at least 8 characters.";
+    return "Can't reach the server. Try again when the connection is back.";
+  }
+}
+
+/** Signs out every other computer and browser; returns false when the server can't be reached. */
+export async function signOutOthers(): Promise<boolean> {
+  try {
+    await api("logout-others", { method: "POST" });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // ---- the sync itself
@@ -239,15 +283,6 @@ export function getFile(hash: string): Promise<Blob | undefined> {
 async function prefetch() {
   const hashes = [...(await getAll("bibles")).map((b) => b.hash), ...(await getAll("media")).map((m) => m.hash)];
   for (const hash of hashes) if (!(await localFile(hash))) await getFile(hash);
-}
-
-/** The media item at a path, with its file. */
-export async function mediaFile(path: string): Promise<Blob | undefined> {
-  const m = await get("media", path);
-  if (!m) return undefined;
-  const blob = await getFile(m.hash);
-  // the type is the record's: a fetched file comes as bytes
-  return blob && blob.type !== m.type ? new Blob([blob], { type: m.type }) : blob;
 }
 
 // ---- when to sync

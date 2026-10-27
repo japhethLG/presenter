@@ -172,6 +172,7 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .bar-btn:hover:not(:disabled) { color: var(--text-1); }
 .bar-btn[aria-expanded="true"] { background: var(--surface-3); color: var(--text-1); }
 .bar-btn.attention { color: var(--warn); }
+.bar-btn.update-btn { color: var(--accent); }
 .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--surface-4); box-shadow: inset 0 0 0 1px var(--dot-ring); }
 .status-dot.on { background: var(--ok); box-shadow: 0 0 0 2px rgb(52 195 122 / 0.18); }
 .badge { font-size: var(--fs-xs); font-weight: 600; padding: 1px 6px; border-radius: 10px; background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }

@@ -94,6 +94,16 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     their presentation when it is deleted.
   - Every change also goes into an outbox: the `outbox` store for the large
     records, `presenter.pending` for the small ones.
+- **Offline copy** (`sw.js`, `offline.ts`): a service worker keeps every page
+  and file of one build together, written by a small plugin in
+  `vite.config.ts` with the build's file list and a version.
+  - Pages and files come from the copy, so a version's pages and scripts
+    always match, online or not.
+  - `/api/` is never kept.
+  - A newer build is fetched beside it and waits. **Update ready** (the
+    operator asked) or the last window closing lets it take over; it never
+    happens by itself during a service.
+  - The desktop app doesn't use it: it carries its own pages.
 - **Sync** (`sync.ts`), in the operator window only:
   - It sends the outbox, then asks for the changes since the last sequence
     number it saw. It runs soon after a change, every 10 seconds, and when

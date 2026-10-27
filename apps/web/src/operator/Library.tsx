@@ -182,10 +182,11 @@ function Songs(props: LibraryProps) {
   if (songs.length === 0)
     return (
       <Empty icon={Music} title="No songs yet">
-        Bring in your EasyWorship songs, themes and media: a package (.ewpck) or a whole profile folder.
+        Bring in your EasyWorship songs, themes and media (a package or a whole profile folder), or write one.
         <span className="empty-actions">
           <button type="button" className="primary" onClick={onImport}><Download {...ICON} aria-hidden /> Import files…</button>
           <button type="button" onClick={onImportFolder}><FolderInput {...ICON} aria-hidden /> Import profile folder…</button>
+          <button type="button" onClick={() => onEditSong(null)}><Plus {...ICON} aria-hidden /> New song</button>
         </span>
       </Empty>
     );

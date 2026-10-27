@@ -1464,6 +1464,61 @@ const ok = await run("web e2e", [
     await openSaved(page, "Sunday Service");
   }],
 
+  ["offline: after the tab is closed, the app opens without internet, and so do the output and stage windows", async () => {
+    const computer = await browser.newContext();
+    const p = await open(computer);
+    await p.getByRole("button", { name: "New song" }).click();
+    const editor = p.getByRole("form", { name: "Song editor" });
+    await editor.getByLabel("Title").fill("Offline Song");
+    await editor.getByLabel(/^Lyrics/).fill("Verse 1\nSung without the internet");
+    await editor.getByRole("button", { name: /^Save/ }).click();
+    await syncNow(p);
+    // the offline copy is in place once it is in charge of the page
+    await p.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 30_000 });
+    await p.close();
+
+    await computer.setOffline(true);
+    const q = await computer.newPage();
+    watchErrors(q, errors);
+    await q.goto(URL);
+    await q.getByTestId("topbar").waitFor();
+    await songRows(q).filter({ hasText: "Offline Song" }).waitFor();
+    await q.getByRole("button", { name: "Sync: Offline" }).waitFor({ timeout: 15_000 });
+    await songRows(q).first().dblclick();
+    await scheduleItem(q, "Offline Song").dblclick();
+    for (const [button, page] of [["Open output", "output"], ["Open stage display", "stage"]]) {
+      const [popup] = await Promise.all([q.waitForEvent("popup"), q.getByRole("button", { name: button }).click()]);
+      await popup.getByText("Sung without the internet").first().waitFor();
+      expect(popup.url().includes(`${page}.html`), `the ${page} window: ${popup.url()}`);
+      await popup.screenshot({ path: `${out}/offline-${page}.png` });
+      await popup.close();
+    }
+    expectEqual(await q.getByRole("button", { name: "Update ready" }).count(), 0, "no update offered: this is the newest");
+    await computer.setOffline(false);
+    await q.getByRole("button", { name: "Sync: Synced" }).waitFor({ timeout: 30_000 });
+
+    // a new build: offered, never forced; pressed, it asks first (a song is live), then loads it
+    if (!process.env.E2E_URL) {
+      const sw = `${root}apps/web/dist/sw.js`;
+      const original = readFileSync(sw, "utf8");
+      try {
+        writeFileSync(sw, original.replace(/^const VERSION = "(\w+)";/, 'const VERSION = "$1-next";'));
+        await q.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()));
+        await q.getByRole("button", { name: "Update ready" }).waitFor({ timeout: 30_000 });
+        expect((await q.evaluate(() => caches.keys())).some((k) => k.endsWith("-next")), "the new build is fetched beside the old one");
+        const asked = confirmed(q);
+        await Promise.all([q.waitForEvent("load"), q.getByRole("button", { name: "Update ready" }).click()]);
+        expect((await asked).includes("takes what is live off the output"), `it asks first: ${await asked}`);
+        await q.getByTestId("topbar").waitFor();
+        expectEqual(await q.getByRole("button", { name: "Update ready" }).count(), 0, "the new build is in charge");
+        expectEqual((await q.evaluate(() => caches.keys())).filter((k) => k.startsWith("presenter-")).length, 1, "the old copy is gone");
+      } finally {
+        writeFileSync(sw, original);
+      }
+    }
+    await computer.close();
+  }],
+
   ["Settings: screens need the browser's permission here (one screen, headless)", async () => {
     await page.getByRole("button", { name: "Settings" }).click();
     const dialog = page.getByRole("dialog", { name: "Settings" });

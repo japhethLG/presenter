@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
 import {
-  ArrowDown, ArrowUp, BookOpen, CircleHelp, History as HistoryIcon, ChevronLeft, ChevronRight, Copy, Download, FileDown, FilePlus, FileUp, Film, FolderOpen, FolderInput, ImageIcon, Keyboard, ListMusic, Megaphone,
+  ArrowDown, ArrowUp, BookOpen, CircleHelp, ExternalLink, History as HistoryIcon, Link2, ChevronLeft, ChevronRight, Copy, Download, FileDown, FilePlus, FileUp, Film, FolderOpen, FolderInput, ImageIcon, Keyboard, ListMusic, Megaphone,
   Menu as MenuIcon, Monitor, MonitorUp, MoreHorizontal, Music, Pencil, Plus, Presentation, Settings as SettingsIcon, Smartphone, Trash2, TriangleAlert, X,
 } from "lucide-react";
-import { copyTheme, defaultTheme, isKnownItem, newTheme, TRANSITIONS, type ScheduleItem, type TransitionKind } from "@ewport/core";
-import { desktop, type OutputMode } from "../platform.ts";
+import { copyTheme, defaultTheme, isKnownItem, linkName, linkSite, newTheme, TRANSITIONS, type ScheduleItem, type TransitionKind } from "@ewport/core";
+import { desktop, openLink, type OutputMode } from "../platform.ts";
 import { SyncButton } from "./Account.tsx";
 import { applyUpdate, useUpdateReady } from "../offline.ts";
 import { Settings } from "./Settings.tsx";
@@ -134,6 +134,14 @@ export function App() {
                       <Pencil {...ICON} aria-hidden /> Edit song
                     </button>
                   )}
+                  {op.previewSong?.links?.length ? (
+                    <Menu
+                      label="Links"
+                      className="labelled-menu"
+                      trigger={<><Link2 {...ICON} aria-hidden /> Links</>}
+                      entries={op.previewSong.links.map((l) => ({ label: linkName(l), hint: l.label.trim() ? linkSite(l.url) : undefined, icon: ExternalLink, onSelect: () => openLink(l.url) }))}
+                    />
+                  ) : null}
                   {preview?.item.id === "library" && (
                     <button type="button" onClick={() => op.addToSchedule(stripId(preview.item))}>
                       <Plus {...ICON} aria-hidden /> Add to schedule

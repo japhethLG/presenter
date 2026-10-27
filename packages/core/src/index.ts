@@ -18,3 +18,4 @@ export { readPptx, type PptxImport } from "./pptx.ts";
 export { parseXml, type XmlElement } from "./xml.ts";
 export { readZefania, openBible, BOOK_NAMES, type OpenBible } from "./openBible.ts";
 export * from "./history.ts";
+export * from "./links.ts";

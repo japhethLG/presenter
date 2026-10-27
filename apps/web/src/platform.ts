@@ -57,6 +57,11 @@ export async function mediaUrl(path: string): Promise<string | undefined> {
   return u;
 }
 
+/** Opens a web page (a song's link) in the browser; the desktop app hands it to the system's browser. */
+export function openLink(url: string) {
+  window.open(url, "_blank", "noopener,noreferrer");
+}
+
 // ---- the desktop app's extras (apps/desktop/preload.cjs); absent in a browser
 
 export type RemoteStatus = { on: false } | { on: true; pin: string; port: number; urls: string[] };

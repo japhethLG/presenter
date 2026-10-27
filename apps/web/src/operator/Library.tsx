@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { BookOpen, Download, Ellipsis, Film, FolderInput, FolderMinus, FolderPlus, ImageIcon, Library as LibraryIcon, ListMusic, Music, Palette, Pencil, Plus, Presentation as PresentationIcon, Star, Tag, Trash2, Upload, X } from "lucide-react";
+import { BookOpen, Download, Ellipsis, Link2, Film, FolderInput, FolderMinus, FolderPlus, ImageIcon, Library as LibraryIcon, ListMusic, Music, Palette, Pencil, Plus, Presentation as PresentationIcon, Star, Tag, Trash2, Upload, X } from "lucide-react";
 import {
   defaultTheme, findBook, mediaSlide, parsePassage, presentationSlides,
   type BibleBook, type EwBible, type NewScheduleItem, type Presentation, type Song, type Theme,
@@ -238,6 +238,7 @@ function Songs(props: LibraryProps) {
                 >
                   <td>
                     <span data-testid="song-title">{s.title}</span>
+                    {s.links?.length ? <Link2 size={12} strokeWidth={1.75} className="row-mark" aria-label="Has links" /> : null}
                     {line && <span className="match"> · {line}</span>}
                   </td>
                   <td>{s.author}</td>

@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { X } from "lucide-react";
-import { sectionsToText, songSlides, textToSections, type Song, type Theme } from "@ewport/core";
+import { Plus, X } from "lucide-react";
+import { cleanLinks, sectionsToText, songSlides, textToSections, type Song, type SongLink, type Theme } from "@ewport/core";
 import { SlideView } from "../SlideView.tsx";
-import { IconButton, Kbd, MOD } from "./ui.tsx";
+import { ICON, IconButton, Kbd, MOD } from "./ui.tsx";
 
 export function newSong(): Song {
   return { id: `song-${crypto.randomUUID()}`, title: "", author: "", copyright: "", administrator: "", ccli: "", tags: "", sections: [] };
@@ -35,10 +35,13 @@ export function SongEditor({ song, isNew, theme, onSave, onDelete, onClose }: Pr
   const initial = useMemo(() => ({ fields: Object.fromEntries(FIELDS.map(([k]) => [k, song[k]])) as Record<(typeof FIELDS)[number][0], string>, lyrics: sectionsToText(song.sections) }), [song]);
   const [fields, setFields] = useState(initial.fields);
   const [lyrics, setLyrics] = useState(initial.lyrics);
-  const edited: Song = useMemo(() => ({ ...song, ...fields, sections: textToSections(lyrics), edited: true }), [song, fields, lyrics]);
+  const [links, setLinks] = useState<SongLink[]>(() => song.links ?? []);
+  const linkCheck = useMemo(() => cleanLinks(links), [links]);
+  const edited: Song = useMemo(() => ({ ...song, ...fields, sections: textToSections(lyrics), links: linkCheck.links, edited: true }), [song, fields, lyrics, linkCheck]);
   const slides = useMemo(() => songSlides(edited), [edited]);
-  const valid = fields.title.trim() !== "" && edited.sections.length > 0;
-  const dirty = lyrics !== initial.lyrics || FIELDS.some(([k]) => fields[k] !== initial.fields[k]);
+  const valid = fields.title.trim() !== "" && edited.sections.length > 0 && !linkCheck.problem;
+  const dirty = lyrics !== initial.lyrics || FIELDS.some(([k]) => fields[k] !== initial.fields[k]) || JSON.stringify(links) !== JSON.stringify(song.links ?? []);
+  const setLink = (i: number, patch: Partial<SongLink>) => setLinks(links.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const close = () => (!dirty || confirm("Discard the changes to this song?")) && onClose();
 
   return (
@@ -67,6 +70,19 @@ export function SongEditor({ song, isNew, theme, onSave, onDelete, onClose }: Pr
               <input value={fields[key]} autoFocus={key === "title" && isNew} onChange={(e) => setFields({ ...fields, [key]: e.target.value })} />
             </label>
           ))}
+          <div className="field full links-field" role="group" aria-label="Links">
+            <span>Links <em>· recordings, rehearsal tracks, chord charts</em></span>
+            {links.map((l, i) => (
+              <div key={i} className="link-row">
+                <input aria-label={`Link ${i + 1} label`} placeholder="Label" value={l.label} onChange={(e) => setLink(i, { label: e.target.value })} />
+                <input aria-label={`Link ${i + 1} address`} placeholder="youtube.com/…" value={l.url} onChange={(e) => setLink(i, { url: e.target.value })} />
+                <IconButton icon={X} label={`Remove link ${i + 1}`} onClick={() => setLinks(links.filter((_, j) => j !== i))} />
+              </div>
+            ))}
+            <button type="button" className="link-add" onClick={() => setLinks([...links, { label: "", url: "" }])}>
+              <Plus {...ICON} aria-hidden /> Add link
+            </button>
+          </div>
         </div>
         <label className="field lyrics">
           <span>Lyrics <em>· a label line (Verse 1, Chorus…), then its lines; a blank line starts the next slide</em></span>
@@ -94,7 +110,7 @@ export function SongEditor({ song, isNew, theme, onSave, onDelete, onClose }: Pr
           </button>
         )}
         <span className="spacer" />
-        {!valid && <span className="muted">A song needs a title and some lyrics.</span>}
+        {!valid && <span className={linkCheck.problem ? "form-error" : "muted"}>{linkCheck.problem ? `${linkCheck.problem}.` : "A song needs a title and some lyrics."}</span>}
         <button type="button" onClick={close}>Cancel</button>
         <button type="submit" className="primary" disabled={!valid}>Save <Kbd>{MOD}S</Kbd></button>
       </footer>

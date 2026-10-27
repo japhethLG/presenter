@@ -1594,6 +1594,39 @@ const ok = await run("web e2e", [
     expectEqual(onServer, 1, "its entry on the server");
   }],
 
+  ["links on a song: typed in the editor, checked, marked in the list, opened from Preview", async () => {
+    // the pages stand in for the real sites: nothing is fetched from them
+    await context.route(/^https:\/\/(www\.youtube\.com|example\.org)\//, (r) => r.fulfill({ contentType: "text/html", body: "<title>stand-in</title>" }));
+    await tab(page, "Songs");
+    const search = page.getByPlaceholder("Search titles and lyrics");
+    await search.fill("Amazing Grace");
+    await songRows(page).first().getByRole("button", { name: "Edit song" }).click();
+    const editor = page.getByRole("form", { name: "Song editor" });
+    const links = editor.getByRole("group", { name: "Links" });
+    await links.getByRole("button", { name: "Add link" }).click();
+    await links.getByLabel("Link 1 label").fill("Recording");
+    await links.getByLabel("Link 1 address").fill("javascript:alert(1)");
+    await editor.getByText('"javascript:alert(1)" is not a web address (http or https).').waitFor();
+    expect(await editor.getByRole("button", { name: /^Save/ }).isDisabled(), "not saved with a bad address");
+    await links.getByLabel("Link 1 address").fill("www.youtube.com/watch?v=e2e");
+    await links.getByRole("button", { name: "Add link" }).click();
+    await links.getByLabel("Link 2 address").fill("https://example.org/choir-part.mp3");
+    await page.screenshot({ path: `${out}/song-editor-links.png` });
+    await editor.getByRole("button", { name: /^Save/ }).click();
+    await editor.waitFor({ state: "detached" });
+    expectEqual(await songRows(page).first().getByLabel("Has links").count(), 1, "marked in the list");
+
+    await songRows(page).first().click();
+    await panel(page, "Preview").getByRole("button", { name: "Links" }).click();
+    expectEqual(await page.getByRole("menu", { name: "Links" }).getByRole("menuitem").allInnerTexts(), ["Recording\nYouTube", "example.org"], "named by label, else by site");
+    const [tabOpened] = await Promise.all([context.waitForEvent("page"), page.getByRole("menuitem", { name: /^Recording/ }).click()]);
+    await tabOpened.waitForLoadState();
+    expectEqual(tabOpened.url(), "https://www.youtube.com/watch?v=e2e", "opened in a new tab");
+    await tabOpened.close();
+    await search.fill("");
+    await context.unroute(/^https:\/\/(www\.youtube\.com|example\.org)\//);
+  }],
+
   ["Settings: screens need the browser's permission here (one screen, headless)", async () => {
     await page.getByRole("button", { name: "Settings" }).click();
     const dialog = page.getByRole("dialog", { name: "Settings" });

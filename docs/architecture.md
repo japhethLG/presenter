@@ -68,6 +68,10 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     that, a background layer's z-index covered the whole text track. The e2e
     `textOnTop` check catches that kind of bug: it looks at what is actually
     on top, not just at what is in the DOM.
+  - Cube turns two faces about an axis half a slide behind the screen,
+    backing off mid-turn. Hex Tile is one `clip-path` of about 140 hexagon
+    subpaths, each growing from its own moment. Page Flip turns the old slide
+    over about its far edge.
   - The kinds, UIDs and directions come from EasyWorship's shader headers, so
     `transitionFromEw` can read a slide's `TransitionIn` properties as they
     are stored.

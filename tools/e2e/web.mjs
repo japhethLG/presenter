@@ -262,8 +262,17 @@ const ok = await run("web e2e", [
   ["transition sweep: every kind, across a change of background", async () => {
     // Amazing Grace (the default video theme) → A Heart Like Thine (its own gradient theme):
     // both tracks change. The old background must stay until the new one has arrived.
-    const kinds = ["blend:", "push:left", "cover:left", "reveal:left", "wipe:left", "iris:out", "iris:in", "drop:"];
-    await page.getByLabel("Transition duration (ms)").fill("800");
+    const kinds = ["blend:", "push:left", "cover:left", "reveal:left", "wipe:left", "iris:out", "iris:in", "drop:", "cube:left", "cube:up", "hextile:", "pageflip:left", "pageflip:right"];
+    // the 3D and clip-path effects, checked partway through: the layer that moves and what moves it
+    const midway = {
+      "cube:left": [".track-text .track-layer:not(.leaving)", "transform", /^matrix3d/],
+      "cube:up": [".track-text .track-layer:not(.leaving)", "transform", /^matrix3d/],
+      "hextile:": [".track-text .track-layer:not(.leaving)", "clipPath", /^path\("M/],
+      "pageflip:left": [".track-text .track-layer.leaving", "transform", /^matrix3d/],
+      "pageflip:right": [".track-text .track-layer.leaving", "transform", /^matrix3d/],
+    };
+    // long enough that a busy machine still samples them mid-way
+    await page.getByLabel("Transition duration (ms)").fill("1200");
     for (const kind of kinds) {
       await page.getByLabel("Transition", { exact: true }).selectOption("none:");
       await page.locator(".schedule li", { hasText: "Amazing Grace" }).dblclick();
@@ -274,6 +283,31 @@ const ok = await run("web e2e", [
         await output.locator(".track-background .track-layer.leaving").waitFor({ timeout: 300 });
       } catch {
         throw new Failure(`${kind}: the old background vanished at once instead of staying during the transition`);
+      }
+      if (midway[kind]) {
+        const [selector, property, pattern] = midway[kind];
+        await output.waitForTimeout(350);
+        const value = await output.evaluate(([sel, prop]) => {
+          const el = document.querySelector(sel);
+          return el ? getComputedStyle(el)[prop] : "(no layer)";
+        }, [selector, property]);
+        const debug = pattern.test(value) ? "" : await output.evaluate((sel) => [...document.querySelectorAll(".track-text .track-layer")].map((el) => `${el.className}: ${el.getAnimations().map((a) => `${a.playState} ${a.currentTime?.toFixed?.(0)} ${JSON.stringify(a.effect.getKeyframes().map((k) => k.transform))}`).join(" | ")}`).join(" || "), selector);
+        expect(pattern.test(value), `${kind}: ${property} partway through is ${value.slice(0, 40)} ${debug}`);
+        if (kind.startsWith("cube:")) {
+          // both faces turn away from the viewer: neither grows past the screen across the turn
+          // (a face turning toward the viewer, as a sign error once made them, does)
+          const sideways = kind === "cube:left";
+          const faces = await output.evaluate((horizontal) => {
+            const stage = document.querySelector(".stage-frame").getBoundingClientRect();
+            return [...document.querySelectorAll(".track-text .track-layer")].map((el) => {
+              const r = el.getBoundingClientRect();
+              return horizontal ? r.top >= stage.top - 2 && r.bottom <= stage.bottom + 2 : r.left >= stage.left - 2 && r.right <= stage.right + 2;
+            });
+          }, sideways);
+          expectEqual(faces, [true, true], `${kind}: both cube faces turned away from the viewer`);
+        }
+        if (kind === "hextile:") await output.screenshot({ path: `${out}/transition-hextile.png` });
+        if (kind === "cube:left") await output.screenshot({ path: `${out}/transition-cube.png` });
       }
       await output.waitForFunction(() => document.querySelectorAll(".track-background .track-layer, .track-text .track-layer").length === 2, null, { timeout: 3000 });
       const s = await outputState(output);

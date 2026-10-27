@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { directionVector, type Fill, type Transition } from "@ewport/core";
 import type { LiveState } from "./platform.ts";
-import { backgroundOf, SlideBackground, SlideText, Stage } from "./SlideView.tsx";
+import { backgroundOf, SlideBackground, SlideText, Stage, STAGE_H, STAGE_W } from "./SlideView.tsx";
 
 // The animated stage used by the output window and the Live view (never by
 // thumbnails or Preview). It has two tracks, the background and the text, so
@@ -18,6 +18,37 @@ interface Layer<T> {
 }
 
 type Frames = { in?: Keyframe[]; out?: Keyframe[]; outOnTop?: boolean; easing?: string };
+
+/**
+ * Hex Tile: the incoming slide shows through hexagons that each start growing
+ * at their own (seeded random) moment until they meet. One clip-path of many
+ * hexagon subpaths, sampled at 12 points in time; every frame has the same
+ * path commands, so the browser interpolates between them.
+ */
+function hexTileFrames(): Keyframe[] {
+  const r = 90, w = Math.sqrt(3) * r, rows = Math.ceil(STAGE_H / (1.5 * r)) + 2, cols = Math.ceil(STAGE_W / w) + 2;
+  let seed = 7;
+  const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const cells: { x: number; y: number; start: number }[] = [];
+  for (let row = -1; row < rows; row++)
+    for (let col = -1; col < cols; col++) cells.push({ x: col * w + (row % 2 ? w / 2 : 0), y: row * 1.5 * r, start: random() * 0.55 });
+  const steps = 12;
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps;
+    const path = cells
+      .map(({ x, y, start }) => {
+        const k = Math.min(1, Math.max(0, (t - start) / 0.45)) * 1.08; // a little overlap, so no seams remain
+        const pts = Array.from({ length: 6 }, (_, j) => {
+          const a = (Math.PI / 3) * j + Math.PI / 6;
+          return `${(x + Math.cos(a) * r * k).toFixed(1)} ${(y + Math.sin(a) * r * k).toFixed(1)}`;
+        });
+        return `M${pts.join("L")}Z`;
+      })
+      .join("");
+    return { clipPath: `path("${path}")`, offset: t };
+  });
+}
+let hexFrames: Keyframe[] | undefined;
 
 /** Keyframes for the incoming and outgoing layer. Opaque tracks (backgrounds) can stay put under a cover; text must fade. */
 function frames(t: Transition, opaque: boolean): Frames {
@@ -47,6 +78,43 @@ function frames(t: Transition, opaque: boolean): Frames {
         : { in: [{ clipPath: "circle(0% at 50% 50%)" }, { clipPath: "circle(75% at 50% 50%)" }], out: fadeOut };
     case "drop":
       return { in: [{ transform: "translateY(-100%)" }, { transform: "none" }], out: fadeOut, easing: "cubic-bezier(0.3, 1.25, 0.6, 1)" };
+    case "cube": {
+      // The slides are two faces of a cube turning about its centre, half a
+      // slide behind the screen, in the direction given. Mid-turn the cube
+      // backs away (as EasyWorship's cube "unzooms"), so the edge where the
+      // faces meet never comes past the screen. rotateY(−) turns a face's
+      // centre to the left; rotateX(+) turns it up.
+      const horizontal = v.x !== 0;
+      const axis = horizontal ? "rotateY" : "rotateX";
+      const depth = horizontal ? STAGE_W / 2 : STAGE_H / 2;
+      const outAngle = horizontal ? v.x * 90 : -v.y * 90;
+      const frame = (angle: number, offset: number, z: number): Keyframe => ({
+        transformOrigin: `50% 50% ${-depth}px`,
+        transform: `translateZ(${z}px) ${axis}(${angle}deg)`,
+        offset,
+      });
+      const back = -depth * 0.9;
+      return {
+        in: [frame(-outAngle, 0, 0), frame(-outAngle / 2, 0.5, back), frame(0, 1, 0)],
+        out: [frame(0, 0, 0), frame(outAngle / 2, 0.5, back), frame(outAngle, 1, 0)],
+      };
+    }
+    case "hextile":
+      return { in: (hexFrames ??= hexTileFrames()), out: fadeOut, easing: "linear" };
+    case "pageflip": {
+      // the old slide turns over like a page about its far edge, half see-through (pageTransparency 50)
+      const fromRight = t.direction !== "right";
+      const origin = fromRight ? "left center" : "right center";
+      return {
+        in: fadeIn,
+        out: [
+          { transformOrigin: origin, transform: "rotateY(0deg)", opacity: 1 },
+          { transformOrigin: origin, transform: `rotateY(${fromRight ? -90 : 90}deg)`, opacity: 0.5 },
+        ],
+        outOnTop: true,
+        easing: "ease-in",
+      };
+    }
   }
 }
 

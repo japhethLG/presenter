@@ -3,7 +3,7 @@
 // slide's TransitionIn properties can be imported without remapping. The
 // effects themselves are this app's own.
 
-export type TransitionKind = "none" | "blend" | "push" | "cover" | "reveal" | "wipe" | "iris" | "drop";
+export type TransitionKind = "none" | "blend" | "push" | "cover" | "reveal" | "wipe" | "iris" | "drop" | "cube" | "hextile" | "pageflip";
 
 export interface Transition {
   kind: TransitionKind;
@@ -24,6 +24,9 @@ export const TRANSITIONS: Record<TransitionKind, { uid: string; title: string; d
   wipe: { uid: "sdDXWipe", title: "Wipe", directions: EIGHT },
   iris: { uid: "sdDXIris", title: "Iris", directions: ["out", "in"] },
   drop: { uid: "sdDXDrop", title: "Drop", directions: [] },
+  cube: { uid: "sdCube", title: "Cube", directions: FOUR },
+  hextile: { uid: "sdHexTile", title: "Hex Tile", directions: [] },
+  pageflip: { uid: "sdPageFlip", title: "Page Flip", directions: ["left", "right"] },
 };
 
 export const DEFAULT_TRANSITION: Transition = { kind: "blend", direction: "", durationMs: 500 };
@@ -31,7 +34,7 @@ export const DEFAULT_TRANSITION: Transition = { kind: "blend", direction: "", du
 /**
  * From a slide's TransitionIn properties as EasyWorship stores them
  * (`UID`, `Duration` in ms, `Value-Direction` as an index into the directions).
- * Unknown UIDs (Cube, Hex Tile, Page Flip for now) fall back to Blend.
+ * Unknown UIDs fall back to Blend.
  */
 export function transitionFromEw(props: Record<string, string>): Transition {
   const kind = (Object.keys(TRANSITIONS) as TransitionKind[]).find((k) => TRANSITIONS[k].uid && TRANSITIONS[k].uid === props.UID) ?? "blend";

@@ -123,7 +123,9 @@ describe("transitions", () => {
     // the demo package's slide: UID sdDXCover, Duration 750, Value-Direction 3
     expect(transitionFromEw({ UID: "sdDXCover", Duration: "750", "Value-Direction": "3" })).toEqual({ kind: "cover", direction: "up", durationMs: 750 });
     expect(transitionFromEw({ UID: "sdDXBlend", Duration: "1000" })).toEqual({ kind: "blend", direction: "", durationMs: 1000 });
-    expect(transitionFromEw({ UID: "sdCube" }).kind).toBe("blend");
+    expect(transitionFromEw({ UID: "sdCube", "Value-Direction": "2" })).toEqual({ kind: "cube", direction: "down", durationMs: 500 });
+    expect(transitionFromEw({ UID: "sdPageFlip", "Value-Direction": "1" }).direction).toBe("right");
+    expect(transitionFromEw({ UID: "sdSomethingNew" }).kind).toBe("blend");
   });
   it("maps directions to motion", () => {
     expect(directionVector("left")).toEqual({ x: -1, y: 0 });

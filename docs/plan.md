@@ -105,8 +105,11 @@ and as an Electron desktop app. Started 27 October 2026.
    - an installable Mac app (`npm run release`: an ad-hoc-signed
      `Presenter.app` in a `.dmg`), tested end to end as packaged.
 
-   Not yet built: Cube, Hex Tile and Page Flip, and EasyWorship schedule
-   (`.ewsx`) import.
+   - Cube, Hex Tile and Page Flip, so all of EasyWorship's ten transitions
+     are present.
+
+   Not yet built: EasyWorship schedule (`.ewsx`) import, which needs a
+   schedule file saved by EasyWorship to work from.
 2. **Renderer and output.**
    - Renders a slide from its elements, with positions as fractions of the
      slide:

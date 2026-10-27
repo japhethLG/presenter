@@ -94,6 +94,12 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     their presentation when it is deleted.
   - Every change also goes into an outbox: the `outbox` store for the large
     records, `presenter.pending` for the small ones.
+- **Documents** (`core/document.ts`, `documents.ts`, `DocumentImport.tsx`):
+  the browser reads a `.docx` (mammoth.js) or a PDF (pdf.js) into paragraphs
+  marked heading, bold or text. Core turns them into songs, slides, or the
+  references they name. The readers load only when a document is imported.
+  PDF pages drawn as pictures are kept under `PDF/`, and go with their
+  presentation when it is deleted.
 - **History** (`core/history.ts`, `History.tsx`): an entry is written when an
   item goes live, with every slide's words, and again when it leaves Live,
   with the slides that were shown. The history then compares those words with

@@ -406,6 +406,20 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .modal h2 { font-size: var(--fs-lg); font-weight: 600; }
 .modal.shortcuts { width: 420px; }
 
+/* importing a Word or PDF document */
+.modal.document-import { width: min(760px, 94vw); max-height: min(720px, 92vh); }
+.document-choice { display: flex; align-items: center; gap: 10px; padding: 12px 16px 0; }
+.document-choice .segmented button { height: 26px; font-size: var(--fs-md); }
+.document-body { flex: 1; min-height: 0; overflow: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+.document-note { padding: 16px; }
+.document-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--r-2); }
+.document-list li + li { border-top: 1px solid var(--border); }
+.document-list .check { display: flex; align-items: center; gap: 8px; padding: 6px 10px; min-width: 0; }
+.document-list .check .muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
+.document-item-title { flex: none; color: var(--text-1); }
+.document-slides { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, 168px); gap: 10px; }
+.document-slides li { border-radius: var(--r-1); overflow: hidden; box-shadow: 0 0 0 1px var(--border-strong); }
+
 /* the history of what went live */
 .modal.history { width: min(820px, 94vw); height: min(680px, 92vh); }
 .history-toolbar { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--border); }

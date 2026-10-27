@@ -9,6 +9,7 @@ import { SyncButton } from "./Account.tsx";
 import { applyUpdate, useUpdateReady } from "../offline.ts";
 import { Settings } from "./Settings.tsx";
 import { History } from "./History.tsx";
+import { DocumentImport } from "./DocumentImport.tsx";
 import { Library, MEDIA_ACCEPT } from "./Library.tsx";
 import { SongEditor } from "./SongEditor.tsx";
 import { ThemeEditor } from "./ThemeEditor.tsx";
@@ -98,7 +99,7 @@ export function App() {
         onOpenSchedule={() => scheduleInput.current?.click()}
         onSchedules={() => setPickerOpen(true)}
       />
-      <input ref={fileInput} aria-label="Import files" type="file" multiple accept={`.ewpck,.ewb,.pptx,.xml,${MEDIA_ACCEPT}`} hidden onChange={(e) => {
+      <input ref={fileInput} aria-label="Import files" type="file" multiple accept={`.ewpck,.ewb,.pptx,.xml,.docx,.pdf,${MEDIA_ACCEPT}`} hidden onChange={(e) => {
         // reset, so choosing the same file again (a re-import) still triggers this
         const files = e.target.files;
         if (files?.length) void op.importFiles(files).finally(() => (e.target.value = ""));
@@ -243,6 +244,7 @@ export function App() {
 
       {op.helpOpen && <Shortcuts onClose={() => op.setHelpOpen(false)} />}
       {op.historyOpen && <History op={op} onClose={() => op.setHistoryOpen(false)} />}
+      {op.documents[0] && <DocumentImport key={op.documents[0].name} op={op} doc={op.documents[0]} onDone={() => op.setDocuments((q) => q.slice(1))} />}
       {op.settingsOpen && (
         <Settings
           section={op.settingsOpen === true ? undefined : op.settingsOpen}
@@ -288,7 +290,7 @@ function TopBar({ op, onImport, onImportFolder, onOpenSchedule, onSchedules }: {
         label="Main menu"
         trigger={<MenuIcon {...ICON} aria-hidden />}
         entries={[
-          { label: "Import files…", icon: Download, hint: ".ewpck .ewb .pptx .xml", onSelect: onImport },
+          { label: "Import files…", icon: Download, hint: ".ewpck .pptx .docx .pdf", onSelect: onImport },
           { label: "Import profile folder…", icon: FolderInput, onSelect: onImportFolder },
           "separator",
           { label: "New schedule", icon: FilePlus, onSelect: op.newSchedule },

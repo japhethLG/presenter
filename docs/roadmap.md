@@ -161,6 +161,8 @@ videos today.
 
 ## 4. Documents: .docx and PDF
 
+**Done** (28 October, `feature/documents`).
+
 **What it means.** Three uses, all without AI:
 
 1. **Lyric sheets into songs.** Choirs often keep lyrics in Word. Headings or

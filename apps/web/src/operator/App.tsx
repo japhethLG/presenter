@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import {
-  ArrowDown, ArrowUp, BookOpen, CircleHelp, ChevronLeft, ChevronRight, Copy, Download, FileDown, FilePlus, FileUp, Film, FolderOpen, FolderInput, ImageIcon, Keyboard, ListMusic, Megaphone,
+  ArrowDown, ArrowUp, BookOpen, CircleHelp, History as HistoryIcon, ChevronLeft, ChevronRight, Copy, Download, FileDown, FilePlus, FileUp, Film, FolderOpen, FolderInput, ImageIcon, Keyboard, ListMusic, Megaphone,
   Menu as MenuIcon, Monitor, MonitorUp, MoreHorizontal, Music, Pencil, Plus, Presentation, Settings as SettingsIcon, Smartphone, Trash2, TriangleAlert, X,
 } from "lucide-react";
 import { copyTheme, defaultTheme, isKnownItem, newTheme, TRANSITIONS, type ScheduleItem, type TransitionKind } from "@ewport/core";
@@ -8,6 +8,7 @@ import { desktop, type OutputMode } from "../platform.ts";
 import { SyncButton } from "./Account.tsx";
 import { applyUpdate, useUpdateReady } from "../offline.ts";
 import { Settings } from "./Settings.tsx";
+import { History } from "./History.tsx";
 import { Library, MEDIA_ACCEPT } from "./Library.tsx";
 import { SongEditor } from "./SongEditor.tsx";
 import { ThemeEditor } from "./ThemeEditor.tsx";
@@ -233,6 +234,7 @@ export function App() {
       </main>
 
       {op.helpOpen && <Shortcuts onClose={() => op.setHelpOpen(false)} />}
+      {op.historyOpen && <History op={op} onClose={() => op.setHistoryOpen(false)} />}
       {op.settingsOpen && (
         <Settings
           section={op.settingsOpen === true ? undefined : op.settingsOpen}
@@ -289,6 +291,7 @@ function TopBar({ op, onImport, onImportFolder, onOpenSchedule, onSchedules }: {
           { label: "Open output window", icon: Monitor, onSelect: () => void op.openWindow("output") },
           { label: "Open stage display", icon: MonitorUp, onSelect: () => void op.openWindow("stage") },
           "separator",
+          { label: "History…", icon: HistoryIcon, onSelect: () => op.setHistoryOpen(true) },
           { label: "Settings…", icon: SettingsIcon, onSelect: () => op.setSettingsOpen(true) },
           { label: "Keyboard shortcuts", icon: Keyboard, hint: "?", onSelect: () => op.setHelpOpen(true) },
         ]}

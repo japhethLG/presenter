@@ -4,11 +4,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gunzipSync, gzipSync } from "fflate";
 import {
-  DEFAULT_TRANSITION, defaultTheme, mediaSlide, openBible, presentationSlides, readEwScheduleFile, readPptx, readZefania, packSchedule, unpackSchedule, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
-  type EwBible, type EwImport, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
+  DEFAULT_TRANSITION, defaultTheme, mediaSlide, snapshotSlides, openBible, presentationSlides, readEwScheduleFile, readPptx, readZefania, packSchedule, unpackSchedule, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
+  type EwBible, type EwImport, type HistoryEntry, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
 } from "@ewport/core";
 import { desktop, forgetMediaUrl, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
-import { device, doc, docs, dropUnusedFiles, getAll, putAll, putDoc, putFile, remove, saveDevice, saveSettings as storeSettings, settings as loadSettings, upgraded, type Collection, type SavedSchedule, type Settings, type StoredMedia } from "../store.ts";
+import { device, doc, docs, dropUnusedFiles, get, getAll, putAll, putDoc, putFile, remove, saveDevice, saveSettings as storeSettings, settings as loadSettings, upgraded, type Collection, type SavedSchedule, type Settings, type StoredMedia } from "../store.ts";
 import { getFile, onRemoteChange, startSync } from "../sync.ts";
 import { canPlace, getScreens, placementOf, severalScreens } from "../screens.ts";
 import type { SettingsSection } from "./Settings.tsx";
@@ -84,6 +84,7 @@ export function useOperator() {
   const [helpOpen, setHelpOpen] = useState(false);
   // the Settings dialog, open at a section, or at the one shown last
   const [settingsOpen, setSettingsOpen] = useState<false | true | SettingsSection>(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   // ---- loading and importing
 
@@ -625,6 +626,39 @@ export function useOperator() {
     return () => clearTimeout(timer);
   }, [live, liveIndex, advanceMs, mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ---- history: what went live, with what it showed then (core/history.ts)
+
+  /** One entry per item while it is live: written when it goes live, and again with the slides shown when it leaves. */
+  const showing = useRef<{ key: string; entry: HistoryEntry; shown: Set<number>; written: Promise<void> } | null>(null);
+  useEffect(() => {
+    // an item from the library carries the placeholder id "library": what it is tells two apart
+    const key = live && JSON.stringify({ ...live.item, themeId: undefined });
+    const now = showing.current;
+    if (now && now.key !== key) {
+      const done = { ...now.entry, until: Date.now(), shown: [...now.shown].sort((a, b) => a - b) };
+      // after the first write, which may still be on its way
+      void now.written.then(() => putAll("history", [done]));
+      showing.current = null;
+    }
+    // nothing on screen (a missing song, a type from a newer version): nothing to record
+    if (!live || !key || liveSlides.length === 0) return;
+    if (!showing.current) {
+      const item = live.item;
+      const entry: HistoryEntry = { id: crypto.randomUUID(), at: Date.now(), scheduleId: schedule.id, scheduleTitle: schedule.title, item, slides: snapshotSlides(liveSlides), shown: [live.index] };
+      const song = songOf(item);
+      if (song) entry.song = { title: song.title, author: song.author, copyright: song.copyright, ccli: song.ccli };
+      const bible = item.type === "scripture" ? bibles.get(item.bibleId) : undefined;
+      if (bible) entry.bible = { name: bible.name, abbrev: bible.abbrev };
+      const written = (async () => {
+        const m = item.type === "media" ? await get("media", item.path) : undefined;
+        if (m) entry.file = { path: m.path, hash: m.hash };
+        await putAll("history", [entry]);
+      })();
+      showing.current = { key, entry, shown: new Set([live.index]), written };
+    }
+    showing.current.shown.add(live.index);
+  }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const liveState: LiveState = {
     // clamped: the live song may have lost slides in the editor
     slide: liveSlides[Math.min(live?.index ?? -1, liveSlides.length - 1)] ?? null,
@@ -770,7 +804,7 @@ export function useOperator() {
     songs, themes, presentations, media, bibles, schedule, schedules, collections, saveCollection, deleteCollection, settings, toast, setToast,
     preview, setPreview, live, setLive, mode, toggle, editing, setEditing, editingTheme, setEditingTheme,
     alerts, setAlerts, alertsOpen, setAlertsOpen, drafts, setDrafts, stageMessage, setStageMessage, timerEndsAt, setTimerEndsAt,
-    remote, remoteOpen, setRemoteOpen, switchRemote, helpOpen, setHelpOpen, settingsOpen, setSettingsOpen, openWindows, openWindow,
+    remote, remoteOpen, setRemoteOpen, switchRemote, helpOpen, setHelpOpen, settingsOpen, setSettingsOpen, historyOpen, setHistoryOpen, openWindows, openWindow,
     importFiles, importProfile, saveSong, saveTheme, deleteTheme,
     uploadMedia, deleteSongs, deletePresentation, deleteBible, deleteMedia,
     slidesOf, themeOf, previewSong, previewSlides, liveSlides, liveState,

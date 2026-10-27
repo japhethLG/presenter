@@ -101,6 +101,8 @@ web app manifest):
 
 ## 2. History of what was shown
 
+**Done** (28 October, `feature/history`).
+
 **What it means.** A log of what went live, in which service, and when, kept
 on the server for the whole account. It's useful for:
 - "What did we sing last Sunday?";

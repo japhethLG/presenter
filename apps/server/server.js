@@ -23,7 +23,7 @@ import { DatabaseSync } from "node:sqlite";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 
-export const STORES = ["songs", "themes", "presentations", "bibles", "media", "schedules", "collections", "settings"];
+export const STORES = ["songs", "themes", "presentations", "bibles", "media", "history", "schedules", "collections", "settings"];
 const MAX_JSON = 64 * 1024 * 1024;
 const MAX_FILE = 4 * 1024 * 1024 * 1024;
 const PAGE = 500;

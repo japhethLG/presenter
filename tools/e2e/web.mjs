@@ -1519,6 +1519,81 @@ const ok = await run("web e2e", [
     await computer.close();
   }],
 
+  ["history: what went live with the words it showed; a song changed or deleted since keeps them; the song report", async () => {
+    await tab(page, "Songs");
+    await page.getByRole("button", { name: "New song" }).click();
+    const editor = page.getByRole("form", { name: "Song editor" });
+    await editor.getByLabel("Title").fill("History Song");
+    await editor.getByLabel("Author").fill("E2E Author");
+    await editor.getByLabel("CCLI number").fill("7654321");
+    await editor.getByLabel(/^Lyrics/).fill("Verse 1\nFirst words\n\nVerse 2\nSecond words\n\nVerse 3\nThird words");
+    await editor.getByRole("button", { name: /^Save/ }).click();
+    const search = page.getByPlaceholder("Search titles and lyrics");
+    await search.fill("History Song");
+    await songRows(page).first().dblclick();
+    await scheduleItem(page, "History Song").dblclick();
+    await output.getByText("First words").waitFor();
+    await press(page, "ArrowRight");
+    await output.getByText("Second words").waitFor();
+    // something else goes live: the entry is complete
+    await scheduleItem(page, "Amazing Grace").dblclick();
+    await output.getByText("Amazing grace", { exact: false }).first().waitFor();
+
+    // the song changes afterwards
+    await songRows(page).first().getByRole("button", { name: "Edit song" }).click();
+    await editor.getByLabel(/^Lyrics/).fill("Verse 1\nChanged words\n\nVerse 2\nSecond words\n\nVerse 3\nThird words");
+    await editor.getByRole("button", { name: /^Save/ }).click();
+    await page.getByText('Saved "History Song"').waitFor();
+
+    const openHistory = async () => {
+      await page.getByRole("button", { name: "Main menu" }).click();
+      await page.getByRole("menuitem", { name: "History…" }).click();
+      return page.getByRole("dialog", { name: "History" });
+    };
+    let dialog = await openHistory();
+    let entry = dialog.getByTestId("history-entry").filter({ has: page.getByTestId("history-title").getByText("History Song", { exact: true }) }).first();
+    expectEqual(await entry.getAttribute("data-status"), "changed", "changed since");
+    expect((await entry.innerText()).includes("2 of 3 slides"), `two of its three slides were shown: ${await entry.innerText()}`);
+    await entry.getByRole("button", { expanded: false }).click();
+    const words = await entry.getByRole("list", { name: "What History Song showed" }).innerText();
+    expect(words.includes("First words") && !words.includes("Changed words"), `the words as they were shown: ${words}`);
+    expect((await dialog.getByTestId("history-entry").filter({ hasText: "Amazing Grace" }).count()) > 0, "Amazing Grace is there too");
+    await page.screenshot({ path: `${out}/history.png` });
+
+    // the song report, for CCLI
+    const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "Song report (CSV)" }).click()]);
+    const csv = readFileSync(await download.path(), "utf8");
+    expect(csv.startsWith("Title,Author,Copyright,CCLI song number,Times shown,Last shown"), `the report's columns: ${csv.slice(0, 80)}`);
+    expect(csv.includes("History Song,E2E Author,,7654321,1,"), `the song in it: ${csv}`);
+    await page.keyboard.press("Escape");
+
+    // deleted: still listed, with its words, but not to be added again
+    await songRows(page).first().getByRole("button", { name: /^Actions for/ }).click();
+    const asked = confirmed(page);
+    await page.getByRole("menuitem", { name: "Delete song" }).click();
+    await asked;
+    await search.fill("");
+    dialog = await openHistory();
+    entry = dialog.getByTestId("history-entry").filter({ has: page.getByTestId("history-title").getByText("History Song", { exact: true }) }).first();
+    expectEqual(await entry.getAttribute("data-status"), "deleted", "deleted since");
+    expect(await entry.getByRole("button", { name: "Add to schedule" }).isDisabled(), "can't be added again");
+    await page.keyboard.press("Escape");
+
+    // kept on the server, for the other computers
+    await syncNow(page);
+    const onServer = await page.evaluate(async () => {
+      const a = JSON.parse(localStorage.getItem("presenter.account"));
+      let n = 0;
+      for (let since = 0, more = true; more; ) {
+        const res = await (await fetch(new URL(`api/changes?since=${since}`, a.server), { headers: { Authorization: `Bearer ${a.token}` } })).json();
+        n += res.docs.filter((d) => d.store === "history" && d.data?.item.title === "History Song").length;
+        ({ seq: since, more } = res);
+      }
+      return n;
+    });
+    expectEqual(onServer, 1, "its entry on the server");
+  }],
+
   ["Settings: screens need the browser's permission here (one screen, headless)", async () => {
     await page.getByRole("button", { name: "Settings" }).click();
     const dialog = page.getByRole("dialog", { name: "Settings" });

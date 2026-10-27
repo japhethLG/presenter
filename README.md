@@ -48,8 +48,8 @@ If npm's install-script policy skipped Electron's binary download,
 Import EasyWorship data from the main menu (☰, top left), or from the
 buttons an empty library shows:
 
-- **Import EasyWorship files…** takes an `.ewpck` package (its songs, themes
-  and media) or `.ewb` files (Bibles).
+- **Import files…** takes an `.ewpck` package (its songs, themes and media),
+  `.ewb` files (Bibles), or PowerPoint `.pptx` files (as presentations).
 - **Import profile folder…** takes a whole EasyWorship profile. On a Mac it is
   `/Users/Shared/Softouch/Easyworship/Default`.
 

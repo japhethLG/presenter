@@ -14,3 +14,5 @@ export { readEwThemes, mediaPath } from "./ew/themes.ts";
 export { rtfParagraphs } from "./ew/rtf.ts";
 export { tcolor } from "./ew/sql.ts";
 export * from "./screens.ts";
+export { readPptx, type PptxImport } from "./pptx.ts";
+export { parseXml, type XmlElement } from "./xml.ts";

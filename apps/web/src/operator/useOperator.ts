@@ -3,7 +3,7 @@
 // phone remote. The components only lay it out.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  DEFAULT_TRANSITION, defaultTheme, mediaSlide, presentationSlides, readEwScheduleFile, packSchedule, unpackSchedule, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
+  DEFAULT_TRANSITION, defaultTheme, mediaSlide, presentationSlides, readEwScheduleFile, readPptx, packSchedule, unpackSchedule, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
   type EwBible, type EwImport, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
 } from "@ewport/core";
 import { desktop, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
@@ -14,7 +14,10 @@ import { newSong } from "./SongEditor.tsx";
 import { dragged } from "./drag.ts";
 import type { Tone } from "./ui.tsx";
 
-const MIME: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm", mp3: "audio/mpeg" };
+const MIME: Record<string, string> = {
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", bmp: "image/bmp", svg: "image/svg+xml", webp: "image/webp",
+  mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm", mp3: "audio/mpeg",
+};
 const mimeOf = (path: string) => MIME[path.split(".").pop()!.toLowerCase()] ?? "application/octet-stream";
 
 /** The schedule this device has open: the last one it had, else the latest, else a new one. */
@@ -128,11 +131,21 @@ export function useOperator() {
         const bible = readEwb(new SQL.Database(bytes));
         await putAll("bibles", [{ id: bible.abbrev, name: bible.name, abbrev: bible.abbrev, hash: await putFile(bytes, "application/octet-stream") }]);
         done.push(`${file.name}: ${bible.name}`);
-      } else done.push(`${file.name}: not an EasyWorship package (.ewpck) or Bible (.ewb)`);
+      } else if (/\.pptx$/i.test(file.name)) {
+        try {
+          // the same file imported again replaces its earlier copy
+          const { presentation, media, skipped } = readPptx(bytes, `pptx:${file.name}`, file.name.replace(/\.pptx$/i, ""));
+          await putAll("media", await storeMedia(media));
+          await putAll("presentations", [presentation]);
+          done.push(`${file.name}: ${presentation.slides.length} slides${skipped.length ? ` (left out: ${skipped.join(", ")})` : ""}`);
+        } catch (e) {
+          done.push(`${file.name}: ${(e as Error).message}`);
+        }
+      } else done.push(`${file.name}: not a PowerPoint file (.pptx), EasyWorship package (.ewpck) or Bible (.ewb)`);
     }
     // the result is shown once the library has reloaded, so it never runs ahead of the lists
     await reload();
-    setStatus(done.join("; "), done.some((d) => d.includes(": not an")) ? "error" : "info");
+    setStatus(done.join("; "), done.some((d) => /: not an? /.test(d)) ? "error" : "info");
   }
 
   /** Stores an import; returns the line that reports it. */

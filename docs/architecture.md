@@ -25,6 +25,18 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
 
   The readers take sql.js `Database` objects, so the same code runs in Node
   tests, the browser and Electron.
+- `pptx.ts` reads PowerPoint files as presentations, with `xml.ts`, a small
+  XML reader (core has no DOM).
+  - A slide's shapes take what they leave out from their placeholder in the
+    layout, then the master, then the master's text styles, as in
+    PowerPoint. Colours resolve through the theme's scheme and the master's
+    colour map.
+  - Kept: backgrounds (solid, gradient, picture), text boxes (one font, size,
+    colour, weight and alignment each; bullets as "• "), filled shapes,
+    pictures, groups, the transition and the automatic advance. A 4:3 deck
+    keeps its shape, centred on the 16:9 stage.
+  - Left out, and reported: charts, tables, SmartArt, video, and pictures
+    browsers can't show (EMF, WMF, TIFF).
 - `scheduleFile.ts` packs and unpacks the app's schedule files. Unpacking
   validates the file and says what is wrong with it. A file carries copies
   of the songs and themes its items use; when it is opened, the library's

@@ -440,11 +440,14 @@ function Scripture({ bibles, onPreview, onAdd, onImport }: LibraryProps) {
 
 // ---- presentations
 
-function Presentations({ presentations, onPreview, onAdd }: LibraryProps) {
+function Presentations({ presentations, onPreview, onAdd, onImport }: LibraryProps) {
   if (!presentations.length)
     return (
       <Empty icon={PresentationIcon} title="No presentations yet">
-        They come with an EasyWorship package or profile.
+        Import PowerPoint files (.pptx), or an EasyWorship package or profile.
+        <span className="empty-actions">
+          <button type="button" className="primary" onClick={onImport}><Download {...ICON} aria-hidden /> Import files…</button>
+        </span>
       </Empty>
     );
   return (

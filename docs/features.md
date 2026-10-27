@@ -22,7 +22,7 @@ From the unit and splitter names:
 | **Songs**               | `ResourceSongAdd/Edit/Delete`, `ResourceSongAddWeb` (SongSelect, `EW.SongSelectParser`), `EW.AdvEditRTFSong` (lyrics editor), `EW.SongLabels` (Verse/Chorus labels), `ResetSongsTheme`                                                                                                                          | done: import, search, editor; SongSelect no |
 | **Scripture**           | `EWctrl.ScriptureLibrary`, `ScriptureSelector` (type a reference), `AddBibles`, `InstallBiblesFromDisk`, `EW.BibleDownloadHelper`, `HideBible`                                                                                                                                                                  | done: .ewb, references; Bible download no |
 | **Media**               | `ResourceImageAdd`, `ResourceVideoAdd`, `ResourceAudioAdd`, `ResourceFeedAdd` (camera/capture), `ResourceDVDAdd`, `ResourceMediaSetAs{Song,Scripture,Presentation,Logo}BK`                                                                                                                                      | done: pictures, video, logo; audio, feeds and DVD no |
-| **Presentations**       | `ResourcePresentationNew/Edit/Import/Export`, `ResourcePowerPointImport` (`EW.PPTXReader`), `EWform.PresentationEditor`, `NewSlide`, `DuplicateSlide`, `DeleteSlide`                                                                                                                                          | done: import and show; PowerPoint and a slide editor no |
+| **Presentations**       | `ResourcePresentationNew/Edit/Import/Export`, `ResourcePowerPointImport` (`EW.PPTXReader`), `EWform.PresentationEditor`, `NewSlide`, `DuplicateSlide`, `DeleteSlide`                                                                                                                                          | done: import and show, PowerPoint (.pptx) import; a slide editor no |
 | **Themes**              | Song, scripture and presentation themes, plus an "alternate" theme of each kind: `ResourceThemeSetAs{,Alt}{Song,Scripture,Presentation}Theme`, `ResourceThemeImport/Export`, `CopyToTheme`, `EditSlideLayout`, `ReApplyLayoutTo{Slide,Element}`                                                                 | done: import, editor, defaults, per item |
 | **Schedule**            | `ScheduleNew/Open/Save/SaveAs/Close`, `ScheduleAdd{Media,Presentation,PowerPoint}`, `ScheduleMoveUp/Down`, `ScheduleDelete/Duplicate`, `ScheduleNoteEdit`, `ScheduleTitleEdit`, `ScheduleImportFile`, `ExportPackedSchedule` (`.ewpck`), `CheckScheduleForChanges`, `PrintScheduleSummary/Details` | done: saved schedules (synced), own files, .ewsx (untried on a real one); printing no |
 | **Live output**         | `GoLive`, `ShowLiveOutput`, `BackoutLiveOutput` (Black), `ClearTextOnLiveOutput` (Clear), `LogoOnLiveOutput` (Logo), `ViewLivePreview`, `ShowHidePreview`, `EWform.AlphaOutput` (key/fill output), NDI                                                                                                     | done: output, Black, Clear, Logo; key/fill and NDI no |
@@ -42,6 +42,6 @@ From the unit and splitter names:
 
 - Licensing, product keys, telemetry, the EasyWorship web store, and the
   bundled content: the Bibles, demo songs and media.
-- PowerPoint automation through AppleScript. The port may import `.pptx`
-  itself later.
+- PowerPoint automation through AppleScript. The port imports `.pptx` files
+  itself instead.
 - DVD playback.

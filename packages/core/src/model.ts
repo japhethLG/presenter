@@ -76,6 +76,11 @@ export interface TextBox {
   color?: string;
   /** A font family; the app's default (bold Tahoma, as EasyWorship) when absent. */
   font?: string;
+  /** Where the lines sit in the box; the middle when absent. */
+  valign?: "top" | "middle" | "bottom";
+  /** Bold unless false (EasyWorship's text is bold); italic when true. */
+  bold?: boolean;
+  italic?: boolean;
   /** A box's own background (presentation text boxes), and its opacity 0–1. */
   fill?: Fill;
   fillOpacity?: number;

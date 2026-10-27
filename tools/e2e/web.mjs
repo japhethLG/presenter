@@ -9,6 +9,7 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { unzipSync, zipSync } from "fflate";
 import { chromium } from "playwright-core";
+import { deck } from "../../packages/core/test/pptxDeck.ts";
 import { expect, expectEqual, Failure, out, outputState, overflowingText, ref, root, run, signInIfAsked, startApi, watchErrors } from "./lib.mjs";
 
 const PORT = 4317;
@@ -144,7 +145,7 @@ const ok = await run("web e2e", [
 
   ["rejects files it can't import", async () => {
     await page.setInputFiles('input[aria-label="Import files"]', { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hi") });
-    await page.getByText("notes.txt: not an EasyWorship package").waitFor();
+    await page.getByText("notes.txt: not a PowerPoint file (.pptx), EasyWorship package (.ewpck) or Bible (.ewb)").waitFor();
   }],
 
   ["searches song titles, then lyrics", async () => {
@@ -414,6 +415,37 @@ const ok = await run("web e2e", [
     await scheduleItem(page, "Vivid Gradient Still.jpg").dblclick();
     await output.waitForFunction(() => !document.querySelector(".text-box") && [...document.querySelectorAll(".layer")].some((l) => getComputedStyle(l).backgroundImage.startsWith("url(")));
     await output.screenshot({ path: `${out}/output-media.png` });
+  }],
+
+  ["imports a PowerPoint file and shows its slides live", async () => {
+    await page.setInputFiles('input[aria-label="Import files"]', { name: "Sunday.pptx", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", buffer: Buffer.from(deck()) });
+    await page.getByText("Sunday.pptx: 2 slides (left out: 1 EMF picture, 1 chart)").waitFor();
+    await tab(page, "Presentations");
+    await page.getByTestId("presentation-item").filter({ hasText: "Sunday" }).click();
+    expectEqual(await thumbLabels(page, "Preview"), ["Slide 1", "Slide 3"], "its slides");
+    await page.getByRole("button", { name: "Go live", exact: true }).click();
+    await output.getByText("Welcome & Worship").waitFor();
+    const look = await output.evaluate(() => {
+      const title = [...document.querySelectorAll(".track-layer:not(.leaving) .text-fit")].find((e) => e.innerText === "Welcome & Worship");
+      const s = getComputedStyle(title);
+      return { color: s.color, font: s.fontFamily, weight: s.fontWeight, pictures: document.querySelectorAll(".track-layer:not(.leaving) .slide-image").length };
+    });
+    expectEqual(look, { color: "rgb(31, 42, 68)", font: "Georgia, sans-serif", weight: "400", pictures: 1 }, "the title as the deck styles it, and its picture");
+    expect(await output.getByText("• First point").isVisible(), "the bulleted body");
+    await output.waitForFunction(() => !document.querySelector(".leaving"));
+    await output.screenshot({ path: `${out}/output-pptx.png` });
+    // what is actually on top in the middle of the title (the DOM can hold text that is covered)
+    const onTop = await output.evaluate(() => {
+      const title = [...document.querySelectorAll(".track-layer:not(.leaving) .text-fit > div")].find((e) => e.innerText === "Welcome & Worship");
+      const r = title.getBoundingClientRect();
+      return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.innerText;
+    });
+    expectEqual(onTop, "Welcome & Worship", "the title is visible, not covered");
+    // importing the same file again replaces it
+    await page.setInputFiles('input[aria-label="Import files"]', { name: "Sunday.pptx", mimeType: "application/octet-stream", buffer: Buffer.from(deck()) });
+    await page.getByText("Sunday.pptx: 2 slides", { exact: false }).waitFor();
+    expectEqual(await page.getByTestId("presentation-item").filter({ hasText: "Sunday" }).count(), 1, "one copy");
+    await tab(page, "Songs");
   }],
 
   ["an output window opened later shows what is live", async () => {

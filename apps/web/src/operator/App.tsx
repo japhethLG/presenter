@@ -7,6 +7,7 @@ import { outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode } fr
 import { getAll, loadSchedule, loadSettings, putAll, remove, saveSchedule as storeSchedule, saveSettings as storeSettings, type Settings } from "../store.ts";
 import { Library } from "./Library.tsx";
 import { newSong, SongEditor } from "./SongEditor.tsx";
+import { accepts, dragged, startDrag } from "./drag.ts";
 import { SlidePanel } from "./SlidePanel.tsx";
 
 const MIME: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm", mp3: "audio/mpeg" };
@@ -30,6 +31,7 @@ export function App() {
   const [live, setLive] = useState<Shown | null>(null);
   const [mode, setMode] = useState<OutputMode>("normal");
   const [editing, setEditing] = useState<{ song: Song; isNew: boolean } | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
 
   // ---- loading and importing
 
@@ -162,6 +164,35 @@ export function App() {
     saveSchedule({ ...schedule, items });
   };
   const removeItem = (id: string) => saveSchedule({ ...schedule, items: schedule.items.filter((x) => x.id !== id) });
+
+  /** A drop on the schedule: before item `beforeId`, or at the end when it is undefined. */
+  const dropOnSchedule = (e: React.DragEvent, beforeId?: string) => {
+    const what = dragged(e);
+    if (!what) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setDropTarget(null);
+    if (what.kind === "theme") {
+      if (!beforeId) return;
+      const theme = themes.find((t) => t.id === what.id) ?? [defaultTheme("song"), defaultTheme("scripture")].find((t) => t.id === what.id);
+      return applyTheme(beforeId, theme?.id);
+    }
+    const moving = what.kind === "schedule" ? schedule.items.find((x) => x.id === what.id) : ({ ...what.item, id: crypto.randomUUID() } as ScheduleItem);
+    if (!moving || moving.id === beforeId) return;
+    const rest = schedule.items.filter((x) => x.id !== moving.id);
+    const at = beforeId ? rest.findIndex((x) => x.id === beforeId) : rest.length;
+    saveSchedule({ ...schedule, items: [...rest.slice(0, at), moving, ...rest.slice(at)] });
+    if (what.kind === "new") setPreview({ item: moving, index: 0 });
+  };
+
+  /** Gives one schedule item its own theme. */
+  const applyTheme = (itemId: string, themeId: string | undefined) => {
+    const items = schedule.items.map((x) => (x.id === itemId ? { ...x, themeId } : x));
+    saveSchedule({ ...schedule, items });
+    const item = items.find((x) => x.id === itemId)!;
+    if (preview?.item.id === itemId) setPreview({ ...preview, item });
+    if (live?.item.id === itemId) setLive({ ...live, item });
+  };
 
   // ---- schedule files (*.schedule.json, with copies of the songs and themes they use)
 
@@ -337,9 +368,24 @@ export function App() {
             if (f) void openSchedule(f);
           }} />
         </div>
-        <ol>
+        <ol
+          onDragOver={(e) => accepts(e) && (e.preventDefault(), setDropTarget("end"))}
+          onDragLeave={(e) => e.currentTarget === e.target && setDropTarget(null)}
+          onDrop={(e) => dropOnSchedule(e)}
+          className={dropTarget === "end" ? "drop-end" : undefined}
+        >
           {schedule.items.map((item) => (
             <li
+              draggable
+              onDragStart={(e) => startDrag(e, { kind: "schedule", id: item.id })}
+              onDragOver={(e) => {
+                if (!accepts(e)) return;
+                e.preventDefault();
+                e.stopPropagation();
+                setDropTarget(item.id);
+              }}
+              onDrop={(e) => dropOnSchedule(e, item.id)}
+              data-drop={dropTarget === item.id || undefined}
               key={item.id}
               className={[preview?.item.id === item.id && "selected", live?.item.id === item.id && "live", slidesOf(item).length === 0 && "missing"].filter(Boolean).join(" ")}
               title={slidesOf(item).length === 0 ? "Missing: its song, Bible or file is no longer in the library" : undefined}
@@ -404,10 +450,7 @@ export function App() {
         onSetDefaultTheme={(t) => saveSettings(t.kind === "scripture" ? { ...settings, scriptureThemeId: t.id } : { ...settings, songThemeId: t.id })}
         onApplyTheme={(t) => {
           if (!preview || preview.item.id === "library") return setStatus("Select a schedule item first.");
-          const item = { ...preview.item, themeId: t.id };
-          saveSchedule({ ...schedule, items: schedule.items.map((x) => (x.id === item.id ? item : x)) });
-          setPreview({ ...preview, item });
-          if (live?.item.id === item.id) setLive({ ...live, item });
+          applyTheme(preview.item.id, t.id);
         }}
         onSetLogo={(path) => saveSettings({ ...settings, logo: path })}
         onEditSong={(song) => setEditing(song ? { song, isNew: false } : { song: newSong(), isNew: true })}

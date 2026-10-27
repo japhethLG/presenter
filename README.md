@@ -44,6 +44,9 @@ Keyboard in the operator window:
 | Enter                | take the preview live          |
 | B / C / L            | Black / Clear (text) / Logo    |
 
+Drag schedule items to reorder them, drag songs or media from the library
+into the schedule, or drop a theme on a schedule item to use it there.
+
 Schedules: rename one by clicking its title. **Save…** writes a
 `*.schedule.json` with copies of the songs and themes it uses, so it opens on
 another computer too. **Open…** reads one back, and **New** starts an empty

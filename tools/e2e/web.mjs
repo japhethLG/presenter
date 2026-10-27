@@ -411,6 +411,33 @@ const ok = await run("web e2e", [
     await elsewhere.close();
   }],
 
+  ["drag and drop: reorder, add from the library, apply a theme", async () => {
+    const item = (title) => page.locator(".schedule li", { hasText: title });
+    const first = (await scheduleTitles(page))[0];
+    await item("Vivid Gradient Still.jpg").dragTo(item(first));
+    expectEqual((await scheduleTitles(page)).slice(0, 2), ["Vivid Gradient Still.jpg", first], "dragged item now first");
+
+    await tab(page, "Songs");
+    await page.getByPlaceholder("Search titles and lyrics").fill("Alleluia");
+    const second = (await scheduleTitles(page))[1];
+    await songRows(page).first().dragTo(item(second));
+    expectEqual((await scheduleTitles(page)).slice(1, 3), ["Alleluia Alleluia", second], "song dropped before the second item");
+    await page.getByText("Alleluia Alleluia").first().waitFor();
+
+    // a song theme dragged onto Amazing Grace: its preview turns to Deep Ocean's gradient
+    await tab(page, "Themes");
+    await page.locator(".theme-grid li", { hasText: "Deep Ocean" }).first().dragTo(item("Amazing Grace"));
+    await item("Amazing Grace").click();
+    await page.waitForFunction(() => [...document.querySelectorAll(".preview .slide-main .layer")].some((l) => l.style.background.includes("linear-gradient")));
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("presenter.schedule")).items.find((i) => i.title === "Amazing Grace").themeId);
+    expect(typeof saved === "string" && saved.length > 0, "the theme is saved with the item");
+
+    // things that are not ours (a text drag) are ignored
+    const before = await scheduleTitles(page);
+    await page.locator(".schedule ol").dispatchEvent("drop", { dataTransfer: await page.evaluateHandle(() => { const d = new DataTransfer(); d.setData("text/plain", "hello"); return d; }) });
+    expectEqual(await scheduleTitles(page), before, "a foreign drop changes nothing");
+  }],
+
   ["scripture: other Bibles, one-chapter books, bad references", async () => {
     await tab(page, "Scripture");
     const input = page.getByPlaceholder("Reference, e.g. Jn 3:16-18");

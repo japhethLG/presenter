@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { defaultTheme, parsePassage, type EwBible, type NewScheduleItem, type Song, type Theme } from "@ewport/core";
 import type { Settings } from "../store.ts";
 import { SlideView } from "../SlideView.tsx";
+import { startDrag } from "./drag.ts";
 
 type Tab = "songs" | "scripture" | "media" | "themes";
 type NewItem = NewScheduleItem;
@@ -68,7 +69,7 @@ function Songs({ songs, onPreview, onAdd, onEditSong }: LibraryProps) {
         </thead>
         <tbody>
           {shown.map((s) => (
-            <tr key={s.id} onClick={() => onPreview(songItem(s))} onDoubleClick={() => onAdd(songItem(s))}>
+            <tr key={s.id} draggable onDragStart={(e) => startDrag(e, { kind: "new", item: songItem(s) })} onClick={() => onPreview(songItem(s))} onDoubleClick={() => onAdd(songItem(s))}>
               <td>{s.title}</td>
               <td>{s.author}</td>
               <td>{s.copyright}</td>
@@ -129,7 +130,7 @@ function Media({ media, onPreview, onAdd, onSetLogo }: LibraryProps) {
     <div className="library-body">
       <ul className="media-list">
         {media.map((path) => (
-          <li key={path} onClick={() => onPreview(mediaItem(path))} onDoubleClick={() => onAdd(mediaItem(path))}>
+          <li key={path} draggable onDragStart={(e) => startDrag(e, { kind: "new", item: mediaItem(path) })} onClick={() => onPreview(mediaItem(path))} onDoubleClick={() => onAdd(mediaItem(path))}>
             <span>{path}</span>
             <button onClick={(e) => (e.stopPropagation(), onSetLogo(path))}>Use as logo</button>
           </li>
@@ -153,7 +154,7 @@ function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme }: LibraryPr
             <h3>{kind === "song" ? "Song themes" : "Scripture themes"}</h3>
             <ul>
               {list.map((t) => (
-                <li key={t.id} className={t.id === (current ?? `default-${kind}`) ? "selected" : undefined}>
+                <li key={t.id} draggable title="Drag onto a schedule item to use this theme for it" onDragStart={(e) => startDrag(e, { kind: "theme", id: t.id })} className={t.id === (current ?? `default-${kind}`) ? "selected" : undefined}>
                   <SlideView slide={sample} theme={t} width={160} still />
                   <span>{t.title}</span>
                   <div className="row">

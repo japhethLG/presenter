@@ -86,9 +86,11 @@ and as an Electron desktop app. Started 27 October 2026.
    - the render check against EasyWorship's own renders, and the text
      defaults it led to: font, size, wrapping, margins, outline and credit;
    - schedule files (`*.schedule.json`) carrying the songs and themes they
-     use.
+     use;
+   - drag and drop: reorder the schedule, drag songs or media into it, and
+     drop a theme on an item.
 
-   Not yet built: the theme editor, drag and drop, Cube, Hex Tile and Page
+   Not yet built: the theme editor, Cube, Hex Tile and Page
    Flip, per-slide transitions, and EasyWorship schedule (`.ewsx`) import.
 2. **Renderer and output.**
    - Renders a slide from its elements, with positions as fractions of the

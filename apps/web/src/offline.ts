@@ -2,7 +2,9 @@
 // so a closed tab, a reload or a new output window works without internet.
 // This registers it and says when a newer build has been fetched and waits.
 import { useEffect, useState } from "react";
-import { isDesktop } from "./sync.ts";
+
+// (not from sync.ts: the choir's page uses this too, and needs none of the sync)
+const isDesktop = Boolean((globalThis as { presenterDesktop?: unknown }).presenterDesktop);
 
 let waiting: ServiceWorker | null = null;
 let asked = false;
@@ -12,7 +14,7 @@ const announce = (w: ServiceWorker | null) => {
   for (const l of listeners) l(Boolean(w));
 };
 
-/** In the operator window of the web build only (the desktop app carries its own pages). */
+/** In the web build's operator window and choir page (the desktop app carries its own pages). */
 export function startOffline() {
   if (isDesktop || !("serviceWorker" in navigator) || !import.meta.env.PROD) return;
   // ask the browser not to clear the library when space is short (an installed app gets this more readily)

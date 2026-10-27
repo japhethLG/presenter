@@ -192,6 +192,9 @@ or a preview to check before saving.
 
 ## 5. Songs page for the choir (public)
 
+**Done** (28 October, `feature/choir-page`). Sharing songs with another church
+(OpenLyrics or ChordPro) is still to do.
+
 **Decided:** public for now, so no sign-in and no share links.
 
 **What it means.**

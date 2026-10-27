@@ -1696,6 +1696,65 @@ const ok = await run("web e2e", [
     await tab(page, "Songs");
   }],
 
+  ["the choir page: a public collection's songs on a phone, no sign-in, offline too; private again, gone", async () => {
+    await tab(page, "Songs");
+    const advent = page.getByTestId("collection").filter({ hasText: "Advent" });
+    const adventAction = async (name) => {
+      await advent.hover();
+      await advent.getByRole("button", { name: "Actions for Advent" }).click();
+      await page.getByRole("menuitem", { name }).click();
+    };
+    await adventAction("Make public (choir page)");
+    await advent.getByLabel("Public: on the choir page").waitFor();
+    await syncNow(page);
+    // its address, from the account settings
+    await page.getByRole("button", { name: "Settings" }).click();
+    const settings = page.getByRole("dialog", { name: "Settings" });
+    await settings.getByRole("button", { name: "Account", exact: true }).click();
+    const url = await settings.getByTestId("choir-link").innerText();
+    expect(url.endsWith(`songs.html?u=${accounts.get(context)}`), `the choir page's address: ${url}`);
+    await page.keyboard.press("Escape");
+
+    // a phone that has never signed in
+    const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const p = await phone.newPage();
+    watchErrors(p, errors);
+    await p.goto(url);
+    await p.getByTestId("choir-song").first().waitFor();
+    const titles = await p.getByTestId("choir-song").locator("span:first-child").allInnerTexts();
+    expectEqual(titles, ["A Mighty Fortress (edited)", "Amazing Grace"], "only the public collection's songs");
+    expectEqual(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "no sideways scrolling on a phone");
+    await p.screenshot({ path: `${out}/choir-list.png` });
+    await p.getByTestId("choir-song").filter({ hasText: "Amazing Grace" }).click();
+    await p.getByRole("heading", { name: "Amazing Grace", level: 1 }).waitFor();
+    await p.getByText("Amazing grace how sweet the sound", { exact: false }).first().waitFor();
+    expectEqual(await p.getByRole("navigation", { name: "Links" }).getByRole("link").count(), 2, "its links");
+    const size = () => p.locator(".song-part p").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    const before = await size();
+    await p.getByRole("button", { name: "Larger text" }).click();
+    await p.getByRole("button", { name: "Larger text" }).click();
+    expect((await size()) > before, "larger text");
+    expectEqual(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "no sideways scrolling on a song");
+    await p.screenshot({ path: `${out}/choir-song.png` });
+    await p.getByRole("button", { name: "‹ Songs" }).click();
+    await p.getByTestId("choir-song").first().waitFor();
+
+    // offline: the songs as last fetched
+    await p.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 30_000 });
+    await phone.setOffline(true);
+    await p.reload();
+    await p.getByText("Offline: the songs as of", { exact: false }).waitFor();
+    expectEqual(await p.getByTestId("choir-song").count(), 2, "still there offline");
+    await phone.setOffline(false);
+
+    // made private again: gone from the page
+    await adventAction("Make private");
+    await syncNow(page);
+    await p.reload();
+    await p.getByText("No songs are shared here yet.").waitFor();
+    await phone.close();
+  }],
+
   ["Settings: screens need the browser's permission here (one screen, headless)", async () => {
     await page.getByRole("button", { name: "Settings" }).click();
     const dialog = page.getByRole("dialog", { name: "Settings" });

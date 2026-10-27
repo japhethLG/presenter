@@ -123,6 +123,12 @@ export async function signOut(): Promise<void> {
 
 // ---- the account
 
+/** The address of the account's choir page: the songs of its public collections. */
+export function choirPageUrl(): string | null {
+  const a = account();
+  return a ? new URL(`songs.html?u=${encodeURIComponent(a.name)}`, a.server).href : null;
+}
+
 export interface AccountInfo {
   name: string;
   /** When the account was made, in ms since 1970. */

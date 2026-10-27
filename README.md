@@ -222,6 +222,12 @@ collections and the tags; click one to show only its songs.
   collection button (it adds or removes the song).
 - A collection's menu (⋯) renames or deletes it. Deleting it leaves its songs
   in the library.
+- **Make public (choir page)** in that menu puts its songs on the account's
+  choir page: `songs.html?u=<account>` on the server, for phones, with no
+  sign-in. It shows search, the public collections, each song's words in large
+  type, and its links, and works offline once opened. **Copy the choir page
+  link** in the same menu, or Settings → Account, gives the address. **Make
+  private** takes them off it.
 - Tags come from the songs: type them in the song editor, separated by
   commas.
 

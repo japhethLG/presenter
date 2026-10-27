@@ -15,6 +15,10 @@
 //
 // Files (media, Bibles) are stored once, named by their SHA-256, and an
 // account can read only the files it has uploaded.
+//
+// One thing is public: the songs of the collections an account has made
+// public, for its choir page (GET /api/public/songs?u=<name>), with only
+// their words, credits and links.
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -137,6 +141,7 @@ export function createApi(data) {
     put: db.prepare(`INSERT INTO docs (user_id, store, id, data, updated, seq) VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT (user_id, store, id) DO UPDATE SET data = excluded.data, updated = excluded.updated, seq = excluded.seq`),
     hasFile: db.prepare("SELECT 1 FROM files WHERE user_id = ? AND hash = ?"),
+    choirDocs: db.prepare("SELECT store, id, data FROM docs WHERE user_id = ? AND store IN ('collections', 'songs') AND data IS NOT NULL"),
     addFile: db.prepare("INSERT OR IGNORE INTO files (user_id, hash) VALUES (?, ?)"),
   };
   const filePath = (hash) => join(dir, "files", hash);
@@ -184,6 +189,23 @@ export function createApi(data) {
     }
     setPassword(data, user.name, password, tokenHash(user.token));
     send(res, 200, { ok: true });
+  }
+
+  /** The choir page's songs: those of the account's public collections, and only what a singer needs. */
+  function publicSongs(url, res) {
+    const user = q.user.get((url.searchParams.get("u") ?? "").trim());
+    if (!user) throw new HttpError(404, "no such account");
+    const rows = q.choirDocs.all(user.id).map((r) => ({ store: r.store, id: r.id, data: JSON.parse(r.data) }));
+    const songs = new Map(rows.filter((r) => r.store === "songs").map((r) => [r.id, r.data]));
+    const collections = rows
+      .filter((r) => r.store === "collections" && r.data.public === true)
+      .map((r) => ({ id: r.id, title: String(r.data.title ?? ""), songIds: (r.data.songIds ?? []).filter((id) => songs.has(id)) }))
+      .sort((a, b) => a.title.localeCompare(b.title));
+    const shared = [...new Set(collections.flatMap((c) => c.songIds))].map((id) => {
+      const s = songs.get(id);
+      return { id, title: s.title ?? "", author: s.author ?? "", copyright: s.copyright ?? "", ccli: s.ccli ?? "", sections: s.sections ?? [], links: s.links ?? [] };
+    });
+    send(res, 200, { account: user.name, collections, songs: shared.sort((a, b) => a.title.localeCompare(b.title)) });
   }
 
   function changes(user, url, res) {
@@ -281,6 +303,7 @@ export function createApi(data) {
       const url = new URL(req.url, "http://x");
       const path = url.pathname.replace(/^.*?\/api\//, "/api/");
       if (path === "/api/login" && req.method === "POST") return await login(req, res);
+      if (path === "/api/public/songs" && req.method === "GET") return publicSongs(url, res);
       const user = signedIn(req);
       if (path === "/api/me" && req.method === "GET") return send(res, 200, { name: user.name, created: q.user.get(user.name).created, devices: q.devices.get(user.id).n });
       if (path === "/api/password" && req.method === "POST") return await changePassword(user, req, res);

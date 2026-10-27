@@ -94,6 +94,11 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     their presentation when it is deleted.
   - Every change also goes into an outbox: the `outbox` store for the large
     records, `presenter.pending` for the small ones.
+- **The choir page** (`songs.html`, `src/songs/`): the only page with no
+  sign-in. It reads `GET /api/public/songs?u=<account>`, which returns the
+  songs of the account's public collections (`public: true`) with only their
+  words, credits and links. It keeps the last answer in localStorage, and the
+  offline copy, so it opens without internet.
 - **Documents** (`core/document.ts`, `documents.ts`, `DocumentImport.tsx`):
   the browser reads a `.docx` (mammoth.js) or a PDF (pdf.js) into paragraphs
   marked heading, bold or text. Core turns them into songs, slides, or the

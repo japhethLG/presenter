@@ -77,9 +77,11 @@ What changes is the balance between the parts, and how clean they look.
 
 (▪ is a type icon: song, scripture, presentation or media.)
 
-- **Monitor sizes:** each preview and live screen gets a monitor of fixed
-  size, and the rest of the panel goes to the slide grid. At 1366×768,
-  at least two rows of thumbnails must be visible.
+- **Monitor sizes:** the monitor is as large as the panel allows while still
+  leaving one whole row of thumbnails below it, at every screen size.
+  - When there is room for less than two rows, the thumbnails become one
+    strip that scrolls sideways.
+  - The selected slide always scrolls into view.
 - **Live controls together:** Black, Clear, Logo, ◀ ▶ and the transition sit
   together in the Live panel.
   - Each button lights up when it is on, the way the output already
@@ -140,6 +142,11 @@ Resolve, Figma and Linear. That means:
 
 ## Phases
 
+Progress:
+- **Phase 0:** done, `73a5e81`.
+- **Phase 1:** done. `tools/e2e/layout.mjs` checks the window at 1280×720,
+  1366×768, 1600×1000 and 1920×1080, and is part of `npm run check`.
+
 Each phase lands with `npm run check` passing, and with before and after
 screenshots taken from `tools/e2e/out`.
 
@@ -165,7 +172,7 @@ screenshots taken from `tools/e2e/out`.
 - **Add an e2e scenario at 1366×768 and 1280×720.** It fails if:
   - any operator control is clipped, overlaps another or is pushed off
     screen;
-  - fewer than two rows of thumbnails are visible.
+  - the selected slide's thumbnail is not wholly visible.
 
   This is the operator-view counterpart of `overflowingText`. It is expected
   to fail until phase 1, so it lands at the end of phase 1. Phase 0 only

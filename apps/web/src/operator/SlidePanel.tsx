@@ -1,26 +1,42 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { SlideContent, Theme, Transition } from "@ewport/core";
 import type { OutputMode } from "../platform.ts";
 import { SlideView } from "../SlideView.tsx";
 import { TransitionStage } from "../TransitionStage.tsx";
 
-function useWidth<T extends HTMLElement>() {
+function useSize<T extends HTMLElement>() {
   const ref = useRef<T>(null);
-  const [width, setWidth] = useState(0);
+  const [size, setSize] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  return [ref, width] as const;
+  return [ref, size] as const;
+}
+
+export const THUMB_W = 144;
+// one row of thumbnails: the slide, its label strip, the padding around them
+const ROW = Math.round((THUMB_W * 9) / 16) + 22 + 16;
+const BAR = 40;
+const MONITOR_PAD = 12;
+
+/**
+ * How big the monitor can be: as large as fits, but always leaving at least
+ * one full row of thumbnails, since picking the next slide is the operator's main job.
+ */
+export function monitorWidth(w: number, h: number) {
+  const byHeight = h - BAR - ROW - 2 * MONITOR_PAD;
+  const height = Math.max(72, Math.min(byHeight, ((w - 2 * MONITOR_PAD) * 9) / 16, 405));
+  return Math.floor((height * 16) / 9);
 }
 
 export interface SlidePanelProps {
-  /** The panel's accessible name: Preview or Live. */
-  name: string;
-  title: string;
+  kind: "preview" | "live";
+  /** The item's title, if there is one. */
+  title?: string;
   slides: SlideContent[];
   theme: Theme | null;
   index: number;
@@ -28,45 +44,74 @@ export interface SlidePanelProps {
   logo?: string;
   onSelect(index: number): void;
   onActivate?(index: number): void;
-  actions?: ReactNode;
-  className?: string;
-  /** Animate the large view (Live only). */
+  /** The controls under the monitor. */
+  bar: ReactNode;
+  /** What the slide list says when there are no slides. */
+  empty: string;
+  /** Animate the monitor (Live only). */
   transition?: Transition;
 }
 
-/** A large view of one slide above thumbnails of all of them: the Preview and Live panes. */
-export function SlidePanel({ name, title, slides, theme, index, mode, logo, onSelect, onActivate, actions, className, transition }: SlidePanelProps) {
-  const [mainRef, mainWidth] = useWidth<HTMLDivElement>();
+/** A monitor showing one slide, a bar of controls, and thumbnails of all the slides: the Preview and Live panels. */
+export function SlidePanel({ kind, title, slides, theme, index, mode, logo, onSelect, onActivate, bar, empty, transition }: SlidePanelProps) {
+  const [bodyRef, body] = useSize<HTMLDivElement>();
+  const list = useRef<HTMLOListElement>(null);
   const current = slides[index] ?? null;
+  const width = body.w ? monitorWidth(body.w, body.h) : 0;
+  // with room for less than two rows the thumbnails become one strip that scrolls sideways
+  const thumbsHeight = body.h - BAR - (width * 9) / 16 - 2 * MONITOR_PAD;
+  const strip = thumbsHeight < 2 * ROW;
+
+  // keep the selected slide in view as it moves (arrow keys, auto-advance)
+  useEffect(() => {
+    list.current?.children[index]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [index, slides]);
+
+  const name = kind === "live" ? "Live" : "Preview";
   return (
-    <section className={`panel slide-panel ${className ?? ""}`} aria-label={name}>
-      <header>
-        <h2>{title}</h2>
-        <div className="actions">{actions}</div>
+    <section className={`panel slide-panel ${kind}`} aria-label={name}>
+      <header className="panel-head">
+        <span className="eyebrow">{name}</span>
+        <span className="panel-title">{title ?? ""}</span>
+        {kind === "live" && mode && mode !== "normal" && <span className="mode-tag">{mode}</span>}
       </header>
-      <div className="slide-main" ref={mainRef} data-testid="monitor">
-        {mainWidth > 0 &&
-          (transition ? (
-            <TransitionStage state={{ slide: current, theme, mode: mode ?? "normal", logo, transition }} transition={transition} width={Math.min(mainWidth, 720)} />
-          ) : (
-            <SlideView slide={current} theme={theme} mode={mode} logo={logo} width={Math.min(mainWidth, 720)} />
-          ))}
+      <div className="slide-body" ref={bodyRef}>
+        <div className="monitor-wrap">
+          <div className={`monitor ${title ? "on-air" : ""}`} data-testid="monitor" style={{ width, height: (width * 9) / 16 }}>
+            {width > 0 &&
+              (transition ? (
+                <TransitionStage state={{ slide: current, theme, mode: mode ?? "normal", logo, transition }} transition={transition} width={width} />
+              ) : (
+                <SlideView slide={current} theme={theme} mode={mode} logo={logo} width={width} />
+              ))}
+          </div>
+        </div>
+        <div className="slide-bar">{bar}</div>
+        {slides.length === 0 ? (
+          <p className="thumbs-empty">{empty}</p>
+        ) : (
+          <ol className={`thumbs ${strip ? "strip" : "grid"}`} ref={list}>
+            {slides.map((s, i) => (
+              <li
+                key={i}
+                className="thumb"
+                data-testid="slide-thumb"
+                aria-current={i === index}
+                onClick={() => onSelect(i)}
+                onDoubleClick={() => onActivate?.(i)}
+              >
+                <div className="thumb-frame">
+                  <SlideView slide={s} theme={theme} width={THUMB_W} still />
+                </div>
+                <div className="thumb-meta">
+                  <span className="thumb-label" data-testid="slide-label">{s.label || i + 1}</span>
+                  {s.label && <span className="thumb-num">{i + 1}</span>}
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
       </div>
-      <ol className="thumbs">
-        {slides.map((s, i) => (
-          <li
-            key={i}
-            className={i === index ? "selected" : undefined}
-            data-testid="slide-thumb"
-            aria-current={i === index}
-            onClick={() => onSelect(i)}
-            onDoubleClick={() => onActivate?.(i)}
-          >
-            <SlideView slide={s} theme={theme} width={152} still />
-            <span className="thumb-label" data-testid="slide-label">{s.label || i + 1}</span>
-          </li>
-        ))}
-      </ol>
     </section>
   );
 }

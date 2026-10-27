@@ -3,6 +3,8 @@ import { defaultTheme, parsePassage, type EwBible, type NewScheduleItem, type Pr
 import type { Settings } from "../store.ts";
 import { SlideView } from "../SlideView.tsx";
 import { startDrag } from "./drag.ts";
+import { BookOpen, Download, FolderInput, Music } from "lucide-react";
+import { Empty, ICON } from "./ui.tsx";
 
 type Tab = "songs" | "scripture" | "presentations" | "media" | "themes";
 type NewItem = NewScheduleItem;
@@ -25,6 +27,9 @@ export interface LibraryProps {
   /** Opens the theme editor on a theme, or on a new one of a kind. */
   onEditTheme(theme: Theme | "song" | "scripture"): void;
   onCopyTheme(theme: Theme): void;
+  /** Open the file pickers for EasyWorship files and profile folders. */
+  onImport(): void;
+  onImportFolder(): void;
 }
 
 const songItem = (s: Song): NewItem => ({ type: "song", songId: s.id, title: s.title });
@@ -35,25 +40,27 @@ export function Library(props: LibraryProps) {
   const [tab, setTab] = useState<Tab>("songs");
   return (
     <section className="panel library">
-      <header>
+      <header className="panel-head library-head">
         <nav className="tabs" role="tablist" aria-label="Library">
           {(["songs", "scripture", "presentations", "media", "themes"] as const).map((t) => (
-            <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "active" : undefined} onClick={() => setTab(t)}>
+            <button key={t} type="button" role="tab" aria-selected={tab === t} className="tab" onClick={() => setTab(t)}>
               {t[0]!.toUpperCase() + t.slice(1)}
             </button>
           ))}
         </nav>
       </header>
-      {tab === "songs" && <Songs {...props} />}
-      {tab === "scripture" && <Scripture {...props} />}
-      {tab === "presentations" && <Presentations {...props} />}
-      {tab === "media" && <Media {...props} />}
-      {tab === "themes" && <Themes {...props} />}
+      <div className="library-content" role="tabpanel">
+        {tab === "songs" && <Songs {...props} />}
+        {tab === "scripture" && <Scripture {...props} />}
+        {tab === "presentations" && <Presentations {...props} />}
+        {tab === "media" && <Media {...props} />}
+        {tab === "themes" && <Themes {...props} />}
+      </div>
     </section>
   );
 }
 
-function Songs({ songs, onPreview, onAdd, onEditSong }: LibraryProps) {
+function Songs({ songs, onPreview, onAdd, onEditSong, onImport, onImportFolder }: LibraryProps) {
   const [query, setQuery] = useState("");
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -64,12 +71,14 @@ function Songs({ songs, onPreview, onAdd, onEditSong }: LibraryProps) {
     return [...byTitle, ...byWords];
   }, [songs, query]);
   return (
-    <div className="library-body">
-      <div className="row">
-        <input className="search" placeholder="Search titles and lyrics" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <button onClick={() => onEditSong(null)}>New song</button>
+    <>
+      <div className="library-toolbar">
+        <input className="search" type="search" aria-label="Search songs" placeholder="Search titles and lyrics" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <button type="button" onClick={() => onEditSong(null)}>New song</button>
       </div>
-      <table className="list">
+      <div className="library-body">
+      {songs.length > 0 && <table className="list">
+        <colgroup><col className="wide" /><col /><col /><col className="row-actions" /></colgroup>
         <thead>
           <tr><th>Title</th><th>Author</th><th>Copyright</th><th /></tr>
         </thead>
@@ -85,13 +94,23 @@ function Songs({ songs, onPreview, onAdd, onEditSong }: LibraryProps) {
             </tr>
           ))}
         </tbody>
-      </table>
-      {songs.length === 0 && <p className="empty">No songs yet. Import an EasyWorship package (.ewpck).</p>}
-    </div>
+      </table>}
+      {songs.length === 0 && (
+        <Empty icon={Music} title="No songs yet">
+          Bring in your EasyWorship songs, themes and media: a package (.ewpck) or a whole profile folder.
+          <span className="empty-actions">
+            <button type="button" className="primary" onClick={onImport}><Download {...ICON} aria-hidden /> Import files…</button>
+            <button type="button" onClick={onImportFolder}><FolderInput {...ICON} aria-hidden /> Import profile folder…</button>
+          </span>
+        </Empty>
+      )}
+      {songs.length > 0 && shown.length === 0 && <p className="empty">No song has “{query.trim()}” in its title or words.</p>}
+      </div>
+    </>
   );
 }
 
-function Scripture({ bibles, onPreview, onAdd }: LibraryProps) {
+function Scripture({ bibles, onPreview, onAdd, onImport }: LibraryProps) {
   const ids = [...bibles.keys()];
   const [bibleId, setBibleId] = useState(ids[0] ?? "");
   const [ref, setRef] = useState("");
@@ -99,10 +118,18 @@ function Scripture({ bibles, onPreview, onAdd }: LibraryProps) {
   const passage = bible ? parsePassage(ref, bible.books) : undefined;
   const item = (): NewItem | undefined =>
     bible && passage ? { type: "scripture", bibleId: bible.abbrev, passage: ref.trim(), title: `${ref.trim()} (${bible.abbrev})` } : undefined;
-  if (!bible) return <p className="empty">No Bibles yet. Import an EasyWorship Bible (.ewb).</p>;
+  if (!bible)
+    return (
+      <Empty icon={BookOpen} title="No Bibles yet">
+        Import EasyWorship Bibles (.ewb files).
+        <span className="empty-actions">
+          <button type="button" className="primary" onClick={onImport}><Download {...ICON} aria-hidden /> Import files…</button>
+        </span>
+      </Empty>
+    );
   return (
     <div className="library-body">
-      <div className="row">
+      <div className="library-toolbar">
         <select aria-label="Bible" value={bible.abbrev} onChange={(e) => setBibleId(e.target.value)}>
           {ids.map((id) => (
             <option key={id} value={id}>{bibles.get(id)!.name}</option>

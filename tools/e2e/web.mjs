@@ -630,6 +630,8 @@ const ok = await run("web e2e", [
     // the stage display: the live slide, the next one, a clock, and its own messages
     const [stage] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Open stage" }).click()]);
     watchErrors(stage, errors);
+    // the click elsewhere closed the alerts popover, as popovers do; open it again
+    await page.getByRole("button", { name: "Alerts" }).click();
     await stage.setViewportSize({ width: 960, height: 540 });
     const current = stage.getByRole("region", { name: "Current slide" });
     const next = stage.getByRole("region", { name: "Next slide" });
@@ -669,7 +671,7 @@ const ok = await run("web e2e", [
     expectEqual(await thumbLabels(page, "Preview"), ["Jude 1:3"], "Jude 3 means verse 3");
     await input.fill("John 99:1");
     await page.getByText("Not a passage in this Bible.").waitFor();
-    expect(await page.getByRole("button", { name: "Add to schedule" }).isDisabled(), "can't add a bad reference");
+    expect(await page.getByRole("tabpanel").getByRole("button", { name: "Add to schedule" }).isDisabled(), "can't add a bad reference");
   }],
 
   ["fit sweep: every demo song's slides fit their text boxes", async () => {

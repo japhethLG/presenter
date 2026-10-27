@@ -36,13 +36,26 @@ async function open(context) {
       await page.waitForTimeout(250);
     }
   }
-  await page.locator(".toolbar").waitFor();
+  await page.getByTestId("topbar").waitFor();
   return page;
 }
 
-const tab = (page, name) => page.locator(".tabs").getByRole("button", { name }).click();
-const songRows = (page) => page.locator(".list tbody tr");
-const scheduleTitles = (page) => page.locator(".schedule li .title").allInnerTexts();
+const tab = (page, name) => page.getByRole("tab", { name, exact: true }).click();
+const songRows = (page) => page.getByTestId("song-row");
+const songTitles = (page) => songRows(page).getByTestId("song-title").allInnerTexts();
+const scheduleItems = (page) => page.getByTestId("schedule-item");
+const scheduleItem = (page, title) => scheduleItems(page).filter({ hasText: title });
+const scheduleTitles = (page) => scheduleItems(page).getByTestId("item-title").allInnerTexts();
+const panel = (page, name) => page.getByRole("region", { name, exact: true });
+const thumbs = (page, name) => panel(page, name).getByTestId("slide-thumb");
+const thumbLabels = (page, name) => thumbs(page, name).getByTestId("slide-label").allInnerTexts();
+/** The selected slide's label in Preview or Live. */
+const currentLabel = (page, name) => thumbs(page, name).and(page.locator("[aria-current=true]")).getByTestId("slide-label").innerText();
+const pressedModes = (page) => page.getByRole("button", { name: /^(Black|Clear|Logo)/, pressed: true });
+const themeCard = (page, title) => page.getByTestId("theme-card").filter({ hasText: title }).first();
+/** A theme card's action: Set as default, Apply to selected item, Edit, Duplicate. */
+const themeAction = (page, title, action) => themeCard(page, title).getByRole("button", { name: action, exact: true }).click();
+const bibleSelect = (page) => page.getByLabel("Bible", { exact: true });
 const press = (page, key) => page.locator("body").press(key);
 
 let context, page, output;
@@ -65,9 +78,9 @@ const ok = await run("web e2e", [
     await p.getByText(/^Default: 223 songs/).waitFor({ timeout: 90_000 });
     expectEqual(await songRows(p).count(), 223, "songs listed");
     await tab(p, "Media");
-    expectEqual(await p.locator(".media-list li").count(), PROFILE_MEDIA, "images and videos listed");
+    expectEqual(await p.getByTestId("media-item").count(), PROFILE_MEDIA, "images and videos listed");
     await tab(p, "Themes");
-    expectEqual(await p.locator(".theme-grid li").count(), PROFILE_THEMES + 2, "song and scripture themes, plus the two defaults");
+    expectEqual(await p.getByTestId("theme-card").count(), PROFILE_THEMES + 2, "song and scripture themes, plus the two defaults");
     await fresh.close();
   }],
 
@@ -81,12 +94,12 @@ const ok = await run("web e2e", [
     // the flow below checks content, so it runs without transitions; one scenario tests them
     await page.getByLabel("Transition", { exact: true }).selectOption("none:");
     await tab(page, "Media");
-    expectEqual(await page.locator(".media-list li").count(), 9, "images and videos listed");
+    expectEqual(await page.getByTestId("media-item").count(), 9, "images and videos listed");
     await tab(page, "Themes");
     // 25 song + 25 scripture themes from the package, plus the built-in default of each
-    expectEqual(await page.locator(".theme-grid li").count(), 52, "song and scripture themes listed");
+    expectEqual(await page.getByTestId("theme-card").count(), 52, "song and scripture themes listed");
     await tab(page, "Scripture");
-    const bibles = await page.locator(".library select option").allInnerTexts();
+    const bibles = await bibleSelect(page).locator("option").allInnerTexts();
     expectEqual(bibles.length, 3, "Bible count");
     expect(bibles.includes("King James Version") && bibles.includes("Reina-Valera Antigua"), `Bibles offered: ${bibles}`);
   }],
@@ -100,9 +113,9 @@ const ok = await run("web e2e", [
     await tab(page, "Songs");
     const search = page.getByPlaceholder("Search titles and lyrics");
     await search.fill("mighty fortress");
-    expectEqual(await songRows(page).locator("td:first-child").allInnerTexts(), ["A Mighty Fortress Is Our God"], "title search");
+    expectEqual(await songTitles(page), ["A Mighty Fortress Is Our God"], "title search");
     await search.fill("blessed jesus");
-    expect((await songRows(page).locator("td:first-child").allInnerTexts()).includes("A Heart Like Thine"), "lyrics search finds A Heart Like Thine");
+    expect((await songTitles(page)).includes("A Heart Like Thine"), "lyrics search finds A Heart Like Thine");
     await search.fill("zzzz no such song");
     expectEqual(await songRows(page).count(), 0, "no match");
   }],
@@ -114,14 +127,14 @@ const ok = await run("web e2e", [
       await songRows(page).filter({ hasText: title }).first().dblclick();
     }
     await tab(page, "Scripture");
-    await page.locator(".library select").selectOption({ label: "King James Version" });
+    await bibleSelect(page).selectOption({ label: "King James Version" });
     await page.getByPlaceholder("Reference, e.g. Jn 3:16-18").fill("Jn 3:16-18");
     await page.keyboard.press("Enter");
     await tab(page, "Media");
-    await page.locator(".media-list li", { hasText: "Images/Vivid Gradient Still.jpg" }).dblclick();
+    await page.getByTestId("media-item").filter({ hasText: "Vivid Gradient Still.jpg" }).dblclick();
     expectEqual(await scheduleTitles(page), ["Amazing Grace", "A Mighty Fortress Is Our God", "A Heart Like Thine", "Jn 3:16-18 (KJV)", "Vivid Gradient Still.jpg"], "schedule");
 
-    const item = (title) => page.locator(".schedule li", { hasText: title });
+    const item = (title) => scheduleItem(page, title);
     await item("A Heart Like Thine").hover();
     await item("A Heart Like Thine").getByTitle("Move up").click();
     await item("A Mighty Fortress").hover();
@@ -129,34 +142,34 @@ const ok = await run("web e2e", [
     expectEqual(await scheduleTitles(page), ["Amazing Grace", "A Heart Like Thine", "Jn 3:16-18 (KJV)", "Vivid Gradient Still.jpg"], "after move and remove");
 
     await page.reload();
-    await page.locator(".schedule li").first().waitFor();
+    await scheduleItems(page).first().waitFor();
     expectEqual(await scheduleTitles(page), ["Amazing Grace", "A Heart Like Thine", "Jn 3:16-18 (KJV)", "Vivid Gradient Still.jpg"], "after reload");
   }],
 
   ["previews an item's slides with labels", async () => {
-    await page.locator(".schedule li", { hasText: "A Heart Like Thine" }).click();
-    expectEqual(await page.locator(".preview .thumb-label").allInnerTexts(), ["Chorus 1", "Verse 1", "Verse 2", "Verse 3", "Verse 4"], "slide labels");
-    await page.locator(".schedule li", { hasText: "Jn 3:16-18" }).click();
-    expectEqual(await page.locator(".preview .thumb-label").allInnerTexts(), ["John 3:16", "John 3:17", "John 3:18"], "verse labels");
+    await scheduleItem(page, "A Heart Like Thine").click();
+    expectEqual(await thumbLabels(page, "Preview"), ["Chorus 1", "Verse 1", "Verse 2", "Verse 3", "Verse 4"], "slide labels");
+    await scheduleItem(page, "Jn 3:16-18").click();
+    expectEqual(await thumbLabels(page, "Preview"), ["John 3:16", "John 3:17", "John 3:18"], "verse labels");
   }],
 
   ["sets a default song theme and applies another to one item", async () => {
     await tab(page, "Themes");
-    await page.locator(".theme-grid li", { hasText: "Fall Skies 1" }).first().getByRole("button", { name: "Default" }).click();
-    await page.locator(".schedule li", { hasText: "A Heart Like Thine" }).click();
-    await page.locator(".theme-grid li", { hasText: "Cobalt Abyss" }).first().getByRole("button", { name: "Apply to item" }).click();
+    await themeAction(page, "Fall Skies 1", "Set as default");
+    await scheduleItem(page, "A Heart Like Thine").click();
+    await themeAction(page, "Cobalt Abyss", "Apply to selected item");
     await page.reload();
-    await page.locator(".schedule li").first().waitFor();
+    await scheduleItems(page).first().waitFor();
     await tab(page, "Themes");
-    expect(await page.locator(".theme-grid li.selected", { hasText: "Fall Skies 1" }).count() === 1, "default song theme survives a reload");
+    expect(await page.getByTestId("theme-card").and(page.locator("[data-default]")).filter({ hasText: "Fall Skies 1" }).count() === 1, "default song theme survives a reload");
   }],
 
   ["takes a song live in the output window, on a video background", async () => {
     [output] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Open output" }).click()]);
     watchErrors(output, errors);
     await output.setViewportSize({ width: 960, height: 540 });
-    await page.locator(".schedule li", { hasText: "Amazing Grace" }).click();
-    await page.getByRole("button", { name: "Go live ⏎" }).click();
+    await scheduleItem(page, "Amazing Grace").click();
+    await page.getByRole("button", { name: "Go live", exact: true }).click();
     await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
     await output.waitForFunction(() => {
       const v = document.querySelector("video");
@@ -174,20 +187,20 @@ const ok = await run("web e2e", [
   ["steps with the keyboard, across schedule items", async () => {
     await press(page, "ArrowRight");
     await output.getByText("T'was grace that taught").waitFor();
-    const slides = await page.locator(".live .thumbs li").count();
-    const lastSlide = await page.locator(".live .thumbs li .thumb-label").last().innerText();
+    const slides = await thumbs(page, "Live").count();
+    const lastSlide = await thumbs(page, "Live").last().getByTestId("slide-label").innerText();
     // from slide 2 to the last slide, then once more: into the next item, A Heart Like Thine
     for (let i = 2; i < slides; i++) await press(page, "ArrowRight");
-    await page.locator(".live .thumbs li").last().and(page.locator(".selected")).waitFor();
+    await thumbs(page, "Live").last().and(page.locator("[aria-current=true]")).waitFor();
     await press(page, "ArrowRight");
     await output.getByText("Come to my soul, blessed Jesus.").waitFor();
-    expectEqual(await page.locator(".live .thumbs li.selected .thumb-label").innerText(), "Chorus 1", "first slide of the next item");
+    expectEqual(await currentLabel(page, "Live"), "Chorus 1", "first slide of the next item");
     expect(!(await outputState(output)).video, "the item's own theme (a gradient) replaced the default video theme");
-    expectEqual(await page.locator(".schedule li.live .title").innerText(), "A Heart Like Thine", "live item marked in the schedule");
+    expectEqual(await scheduleItems(page).and(page.locator("[data-live]")).getByTestId("item-title").innerText(), "A Heart Like Thine", "live item marked in the schedule");
     // and back: the previous item's last slide
     await press(page, "ArrowLeft");
-    await page.locator(".schedule li.live", { hasText: "Amazing Grace" }).waitFor();
-    expectEqual(await page.locator(".live .thumbs li.selected .thumb-label").innerText(), lastSlide, "back on the last slide of Amazing Grace");
+    await scheduleItem(page, "Amazing Grace").and(page.locator("[data-live]")).waitFor();
+    expectEqual(await currentLabel(page, "Live"), lastSlide, "back on the last slide of Amazing Grace");
   }],
 
   ["Black, Clear and Logo toggle, and survive slide changes", async () => {
@@ -206,7 +219,7 @@ const ok = await run("web e2e", [
     await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
 
     await tab(page, "Media");
-    await page.locator(".media-list li", { hasText: "Images/Echo Morph Still.jpg" }).getByRole("button", { name: "Use as logo" }).click();
+    await page.getByTestId("media-item").filter({ hasText: "Echo Morph Still.jpg" }).getByRole("button", { name: "Set as logo" }).click();
     await press(page, "l");
     await output.waitForFunction(() => [...document.querySelectorAll(".layer")].some((l) => getComputedStyle(l).backgroundImage.startsWith("url(")));
     expectEqual((await outputState(output)).text, null, "Logo hides the text");
@@ -218,7 +231,7 @@ const ok = await run("web e2e", [
   ["transitions: two layers while animating, one after; the video background keeps playing", async () => {
     await page.getByLabel("Transition", { exact: true }).selectOption("push:left");
     await page.getByLabel("Transition duration (ms)").fill("1500");
-    await page.locator(".schedule li", { hasText: "Amazing Grace" }).dblclick();
+    await scheduleItem(page, "Amazing Grace").dblclick();
     await output.getByText("Amazing grace how sweet the sound").waitFor();
     await output.waitForTimeout(1600);
     // mark the background video: it must be the same element after the slide changes
@@ -276,10 +289,10 @@ const ok = await run("web e2e", [
     await page.getByLabel("Transition duration (ms)").fill("1200");
     for (const kind of kinds) {
       await page.getByLabel("Transition", { exact: true }).selectOption("none:");
-      await page.locator(".schedule li", { hasText: "Amazing Grace" }).dblclick();
+      await scheduleItem(page, "Amazing Grace").dblclick();
       await output.getByText("Amazing grace how sweet the sound").waitFor();
       await page.getByLabel("Transition", { exact: true }).selectOption(kind);
-      await page.locator(".schedule li", { hasText: "A Heart Like Thine" }).dblclick();
+      await scheduleItem(page, "A Heart Like Thine").dblclick();
       try {
         await output.locator(".track-background .track-layer.leaving").waitFor({ timeout: 300 });
       } catch {
@@ -319,20 +332,20 @@ const ok = await run("web e2e", [
   }],
 
   ["shows scripture with its reference, and media full screen", async () => {
-    await page.locator(".schedule li", { hasText: "Jn 3:16-18" }).dblclick();
+    await scheduleItem(page, "Jn 3:16-18").dblclick();
     await output.getByText("16 For God so loved the world").waitFor();
     expectEqual((await outputState(output)).caption, "John 3:16 (KJV)", "scripture caption");
     await output.screenshot({ path: `${out}/output-scripture.png` });
     await press(page, "End"); // not bound: nothing should happen
     await press(page, "ArrowRight");
     await output.getByText("17 For God sent not his Son").waitFor();
-    await page.locator(".schedule li", { hasText: "Vivid Gradient Still.jpg" }).dblclick();
+    await scheduleItem(page, "Vivid Gradient Still.jpg").dblclick();
     await output.waitForFunction(() => !document.querySelector(".text-box") && [...document.querySelectorAll(".layer")].some((l) => getComputedStyle(l).backgroundImage.startsWith("url(")));
     await output.screenshot({ path: `${out}/output-media.png` });
   }],
 
   ["an output window opened later shows what is live", async () => {
-    await page.locator(".schedule li", { hasText: "Amazing Grace" }).dblclick();
+    await scheduleItem(page, "Amazing Grace").dblclick();
     await output.close();
     const [late] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Open output" }).click()]);
     watchErrors(late, errors);
@@ -356,15 +369,15 @@ const ok = await run("web e2e", [
     // b, c, l, space and Enter are live-output shortcuts everywhere else
     await lyrics.pressSequentially("Verse 1\nbe clear, let it be\nline two\n\nChorus\nsing it loud\n\nsecond chorus slide");
     expectEqual(await shown(), before, "output after typing in the lyrics box");
-    expectEqual(await page.locator(".toolbar .mode.active").count(), 0, "no Black/Clear/Logo toggled");
-    expectEqual(await editor.locator(".thumb-label").allInnerTexts(), ["Verse 1", "Chorus", "Chorus"], "editor preview slides");
+    expectEqual(await pressedModes(page).count(), 0, "no Black/Clear/Logo toggled");
+    expectEqual(await editor.getByTestId("slide-label").allInnerTexts(), ["Verse 1", "Chorus", "Chorus"], "editor preview slides");
     await page.screenshot({ path: `${out}/song-editor.png` });
     await editor.getByRole("button", { name: "Save" }).click();
     await editor.waitFor({ state: "detached" });
 
     await page.getByPlaceholder("Search titles and lyrics").fill("sing it loud");
     await songRows(page).filter({ hasText: "E2E Test Song" }).dblclick();
-    await page.getByRole("button", { name: "Go live ⏎" }).click();
+    await page.getByRole("button", { name: "Go live", exact: true }).click();
     await output.getByText("be clear, let it be").waitFor();
     expect((await outputState(output)).caption.includes("Test Author"), "credit from the editor");
   }],
@@ -380,31 +393,31 @@ const ok = await run("web e2e", [
     // "Saved" appears once IndexedDB has the song (a reload before that would abort the write)
     await page.getByText('Saved "A Mighty Fortress (edited)"').waitFor();
     await page.reload();
-    await page.locator(".toolbar").waitFor();
+    await page.getByTestId("topbar").waitFor();
     await page.getByPlaceholder("Search titles and lyrics").fill("Mighty Fortress");
     await page.getByText("A Mighty Fortress (edited)").waitFor();
     await page.setInputFiles('input[aria-label="Import files"]', [ref.pkg]);
     await page.getByText("demo.v5.ewpck: 223 songs (1 edited here kept)").waitFor({ timeout: 60_000 });
     await page.getByPlaceholder("Search titles and lyrics").fill("Mighty Fortress");
-    expectEqual(await songRows(page).locator("td:first-child").allInnerTexts(), ["A Mighty Fortress (edited)"], "the edit survived the re-import");
+    expectEqual(await songTitles(page), ["A Mighty Fortress (edited)"], "the edit survived the re-import");
   }],
 
   ["deleting a scheduled, live song marks its item missing", async () => {
     // the live window was reloaded above: reopen the output and take the new song live again
-    await page.locator(".schedule li", { hasText: "E2E Test Song" }).dblclick();
+    await scheduleItem(page, "E2E Test Song").dblclick();
     await output.getByText("be clear, let it be").waitFor();
-    await page.locator(".schedule li", { hasText: "E2E Test Song" }).click();
+    await scheduleItem(page, "E2E Test Song").click();
     page.once("dialog", (d) => d.accept());
     await page.getByRole("button", { name: "Edit song" }).click();
     await page.getByRole("button", { name: "Delete song" }).click();
-    await page.locator(".schedule li.missing", { hasText: "E2E Test Song" }).waitFor();
+    await scheduleItem(page, "E2E Test Song").and(page.locator("[data-missing]")).waitFor();
     await output.waitForFunction(() => !document.querySelector(".text-box"));
   }],
 
   ["saves the schedule to a file, starts a new one, and opens the file again", async () => {
     await page.getByLabel("Schedule title").fill("Sunday Service");
     const before = await scheduleTitles(page);
-    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save…" }).click()]);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save schedule" }).click()]);
     expectEqual(download.suggestedFilename(), "Sunday Service.schedule.json", "file name");
     const file = `${out}/Sunday Service.schedule.json`;
     await download.saveAs(file);
@@ -441,8 +454,8 @@ const ok = await run("web e2e", [
     await page.getByText('Opened EasyWorship schedule "From EasyWorship.ewsx": 1 items').waitFor();
     expectEqual(await scheduleTitles(page), ["Introduction"], "items");
     expectEqual(await page.getByLabel("Schedule title").inputValue(), "From EasyWorship", "title from the file name");
-    await page.locator(".schedule li", { hasText: "Introduction" }).click();
-    expectEqual(await page.locator(".preview .thumb-label").allInnerTexts(), ["Slide 1", "Slide 2"], "its slides");
+    await scheduleItem(page, "Introduction").click();
+    expectEqual(await thumbLabels(page, "Preview"), ["Slide 1", "Slide 2"], "its slides");
     // a file that isn't one is refused, and the schedule is left as it was
     const bad = `${out}/not-a-schedule.ewsx`;
     writeFileSync(bad, "hello");
@@ -452,7 +465,7 @@ const ok = await run("web e2e", [
     // back to the schedule the rest of the run uses
     await page.evaluate((s) => localStorage.setItem("presenter.schedule", s), saved);
     await page.reload();
-    await page.locator(".toolbar").waitFor();
+    await page.getByTestId("topbar").waitFor();
     expectEqual(await page.getByLabel("Schedule title").inputValue(), before, "schedule restored");
   }],
 
@@ -466,14 +479,14 @@ const ok = await run("web e2e", [
     const carried = new Set(file.songs.map((s) => s.id));
     const expected = file.schedule.items.filter((i) => i.type === "scripture" || (i.type === "song" && !carried.has(i.songId))).map((i) => i.title);
     expect(expected.length > 0 && expected.length < file.schedule.items.length, "the file has both kinds of item");
-    expectEqual(await p.locator(".schedule li.missing .title").allInnerTexts(), expected, "missing items");
-    await p.locator(".schedule li", { hasText: "Amazing Grace" }).click();
-    expect((await p.locator(".preview .thumbs li").count()) > 0, "Amazing Grace has its slides here");
+    expectEqual(await scheduleItems(p).and(p.locator("[data-missing]")).getByTestId("item-title").allInnerTexts(), expected, "missing items");
+    await scheduleItem(p, "Amazing Grace").click();
+    expect((await thumbs(p, "Preview").count()) > 0, "Amazing Grace has its slides here");
     await elsewhere.close();
   }],
 
   ["drag and drop: reorder, add from the library, apply a theme", async () => {
-    const item = (title) => page.locator(".schedule li", { hasText: title });
+    const item = (title) => scheduleItem(page, title);
     const first = (await scheduleTitles(page))[0];
     await item("Vivid Gradient Still.jpg").dragTo(item(first));
     expectEqual((await scheduleTitles(page)).slice(0, 2), ["Vivid Gradient Still.jpg", first], "dragged item now first");
@@ -487,15 +500,15 @@ const ok = await run("web e2e", [
 
     // a song theme dragged onto Amazing Grace: its preview turns to Deep Ocean's gradient
     await tab(page, "Themes");
-    await page.locator(".theme-grid li", { hasText: "Deep Ocean" }).first().dragTo(item("Amazing Grace"));
+    await themeCard(page, "Deep Ocean").dragTo(item("Amazing Grace"));
     await item("Amazing Grace").click();
-    await page.waitForFunction(() => [...document.querySelectorAll(".preview .slide-main .layer")].some((l) => l.style.background.includes("linear-gradient")));
+    await page.waitForFunction(() => [...document.querySelectorAll("[aria-label=Preview] [data-testid=monitor] .layer")].some((l) => l.style.background.includes("linear-gradient")));
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("presenter.schedule")).items.find((i) => i.title === "Amazing Grace").themeId);
     expect(typeof saved === "string" && saved.length > 0, "the theme is saved with the item");
 
     // things that are not ours (a text drag) are ignored
     const before = await scheduleTitles(page);
-    await page.locator(".schedule ol").dispatchEvent("drop", { dataTransfer: await page.evaluateHandle(() => { const d = new DataTransfer(); d.setData("text/plain", "hello"); return d; }) });
+    await page.getByTestId("schedule-list").dispatchEvent("drop", { dataTransfer: await page.evaluateHandle(() => { const d = new DataTransfer(); d.setData("text/plain", "hello"); return d; }) });
     expectEqual(await scheduleTitles(page), before, "a foreign drop changes nothing");
   }],
 
@@ -512,10 +525,10 @@ const ok = await run("web e2e", [
     await page.screenshot({ path: `${out}/theme-editor.png` });
     await editor.getByRole("button", { name: "Save" }).click();
     await page.getByText('Saved theme "E2E Theme"').waitFor();
-    await page.locator(".theme-grid li", { hasText: "E2E Theme" }).getByRole("button", { name: "Default" }).click();
+    await themeAction(page, "E2E Theme", "Set as default");
 
     // Alleluia Alleluia (dragged in above) has no theme of its own: it uses the default
-    await page.locator(".schedule li", { hasText: "Alleluia Alleluia" }).dblclick();
+    await scheduleItem(page, "Alleluia Alleluia").dblclick();
     await output.getByText("Alleluia", { exact: false }).first().waitFor();
     const look = await output.evaluate(() => {
       const text = document.querySelector(".track-layer:not(.leaving) .text-box.main");
@@ -535,7 +548,7 @@ const ok = await run("web e2e", [
   }],
 
   ["edits an imported theme (kept on re-import); deleting a theme falls back to the default", async () => {
-    await page.locator(".theme-grid li", { hasText: "Deep Ocean" }).first().getByRole("button", { name: "Edit" }).click();
+    await themeAction(page, "Deep Ocean", "Edit");
     const editor = page.getByRole("form", { name: "Theme editor" });
     await editor.getByLabel("Theme name").fill("Deep Ocean (edited)");
     await editor.getByRole("button", { name: "Save" }).click();
@@ -544,10 +557,10 @@ const ok = await run("web e2e", [
     await page.getByText(/^demo.v5.ewpck: 223 songs/).waitFor({ timeout: 60_000 });
     await tab(page, "Songs");
     await tab(page, "Themes");
-    expect(await page.locator(".theme-grid li", { hasText: "Deep Ocean (edited)" }).count() === 1, "the edited theme survived the re-import");
+    expect(await page.getByTestId("theme-card").filter({ hasText: "Deep Ocean (edited)" }).count() === 1, "the edited theme survived the re-import");
 
     page.once("dialog", (d) => d.accept());
-    await page.locator(".theme-grid li", { hasText: "E2E Theme" }).getByRole("button", { name: "Edit" }).click();
+    await themeAction(page, "E2E Theme", "Edit");
     await page.getByRole("button", { name: "Delete theme" }).click();
     await page.getByText('Deleted theme "E2E Theme"').waitFor();
     // the live song had it as the default: it falls back to the built-in black theme
@@ -556,14 +569,14 @@ const ok = await run("web e2e", [
 
   ["presentations: the demo's Introduction with its own transitions and auto-advance", async () => {
     await tab(page, "Presentations");
-    const row = page.locator(".library .list tbody tr", { hasText: "Introduction" });
-    expectEqual(await row.locator("td").allInnerTexts(), ["Introduction", "2"], "listed with its slide count");
+    const row = page.getByTestId("presentation-item").filter({ hasText: "Introduction" });
+    expectEqual(await row.getByTestId("slide-count").innerText(), "2 slides", "listed with its slide count");
     await page.getByLabel("Transition", { exact: true }).selectOption("none:");
     await row.dblclick();
-    await page.locator(".schedule li", { hasText: "Introduction" }).waitFor();
-    expectEqual(await page.locator(".preview .thumb-label").allInnerTexts(), ["Slide 1", "Slide 2"], "slides");
+    await scheduleItem(page, "Introduction").waitFor();
+    expectEqual(await thumbLabels(page, "Preview"), ["Slide 1", "Slide 2"], "slides");
 
-    await page.getByRole("button", { name: "Go live ⏎" }).click();
+    await page.getByRole("button", { name: "Go live", exact: true }).click();
     // the slide's own transition (Cover, 750 ms) runs although the chosen one is None
     await output.locator(".track-text .track-layer.leaving").waitFor({ timeout: 1000 });
     await output.getByText("Speakers Name").waitFor();
@@ -575,11 +588,11 @@ const ok = await run("web e2e", [
     await output.waitForFunction(() => !document.querySelector(".track-layer:not(.leaving) .text-box"), null, { timeout: 8000 });
     const waited = Date.now() - shown;
     expect(waited > 3000, `advanced after its 5 s delay, not at once (${waited} ms)`);
-    expectEqual(await page.locator(".live .thumbs li.selected .thumb-label").innerText(), "Slide 2", "Live is on slide 2");
+    expectEqual(await currentLabel(page, "Live"), "Slide 2", "Live is on slide 2");
   }],
 
   ["alerts on the output (over Black too), and the stage display", async () => {
-    await page.locator(".schedule li", { hasText: "A Heart Like Thine" }).dblclick();
+    await scheduleItem(page, "A Heart Like Thine").dblclick();
     await output.getByText("Come to my soul, blessed Jesus.").waitFor();
     await page.getByRole("button", { name: "Alerts" }).click();
     const panel = page.getByRole("dialog", { name: "Alerts" });
@@ -646,14 +659,14 @@ const ok = await run("web e2e", [
   ["scripture: other Bibles, one-chapter books, bad references", async () => {
     await tab(page, "Scripture");
     const input = page.getByPlaceholder("Reference, e.g. Jn 3:16-18");
-    await page.locator(".library select").selectOption({ label: "Reina-Valera Antigua" });
+    await bibleSelect(page).selectOption({ label: "Reina-Valera Antigua" });
     await input.fill("Juan 3:16");
     await page.keyboard.press("Enter");
-    await page.locator(".schedule li", { hasText: "Juan 3:16 (RVA)" }).dblclick();
+    await scheduleItem(page, "Juan 3:16 (RVA)").dblclick();
     await output.getByText("Porque de tal manera amó Dios al mundo").waitFor();
-    await page.locator(".library select").selectOption({ label: "King James Version" });
+    await bibleSelect(page).selectOption({ label: "King James Version" });
     await input.fill("Jude 3");
-    expectEqual(await page.locator(".preview .thumb-label").allInnerTexts(), ["Jude 1:3"], "Jude 3 means verse 3");
+    expectEqual(await thumbLabels(page, "Preview"), ["Jude 1:3"], "Jude 3 means verse 3");
     await input.fill("John 99:1");
     await page.getByText("Not a passage in this Bible.").waitFor();
     expect(await page.getByRole("button", { name: "Add to schedule" }).isDisabled(), "can't add a bad reference");
@@ -671,11 +684,11 @@ const ok = await run("web e2e", [
       await rows.nth(i).click();
       await page.waitForTimeout(30);
       // not vacuous: the preview and each slide's thumbnail render text boxes
-      const boxes = await page.locator(".preview .text-fit").count();
-      const thumbs = await page.locator(".preview .thumbs li").count();
-      expect(thumbs > 0 && boxes > thumbs, `song ${i}: ${thumbs} thumbnails, ${boxes} text boxes`);
+      const boxes = await panel(page, "Preview").locator(".text-fit").count();
+      const shown = await thumbs(page, "Preview").count();
+      expect(shown > 0 && boxes > shown, `song ${i}: ${shown} thumbnails, ${boxes} text boxes`);
       const over = await overflowingText(page);
-      if (over.length) bad.push(`${await rows.nth(i).locator("td").first().innerText()}: ${over[0]}`);
+      if (over.length) bad.push(`${await rows.nth(i).getByTestId("song-title").innerText()}: ${over[0]}`);
     }
     expectEqual(bad, [], "songs with overflowing text");
   }],
@@ -685,7 +698,7 @@ const ok = await run("web e2e", [
     const input = page.getByPlaceholder("Reference, e.g. Jn 3:16-18");
     for (const r of ["Esther 8:9", "Psalm 119", "Rev 22"]) {
       await input.fill(r);
-      await page.locator(".preview .thumbs li").first().waitFor();
+      await thumbs(page, "Preview").first().waitFor();
       expectEqual(await overflowingText(page), [], `${r}: overflowing text`);
     }
     await page.screenshot({ path: `${out}/operator.png` });

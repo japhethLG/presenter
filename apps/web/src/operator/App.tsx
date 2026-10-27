@@ -432,7 +432,7 @@ export function App() {
   const scheduleInput = useRef<HTMLInputElement>(null);
   return (
     <div className="app">
-      <header className="toolbar">
+      <header className="toolbar" data-testid="topbar">
         <h1>Presenter</h1>
         <button onClick={() => fileInput.current?.click()}>Import…</button>
         <input ref={fileInput} aria-label="Import files" type="file" multiple accept=".ewpck,.ewb" hidden onChange={(e) => {
@@ -485,7 +485,7 @@ export function App() {
           </button>
         )}
         {(["black", "clear", "logo"] as const).map((m) => (
-          <button key={m} className={`mode ${mode === m ? "active" : ""}`} onClick={() => toggle(m)} title={`${m} (${m[0]!.toUpperCase()})`}>
+          <button key={m} className={`mode ${mode === m ? "active" : ""}`} aria-pressed={mode === m} onClick={() => toggle(m)} title={`${m} (${m[0]!.toUpperCase()})`}>
             {m[0]!.toUpperCase() + m.slice(1)}
           </button>
         ))}
@@ -496,11 +496,11 @@ export function App() {
           <h3>Phone remote</h3>
           {remote.on ? (
             <>
-              <p className="remote-pin">PIN <strong>{remote.pin}</strong></p>
+              <p className="remote-pin">PIN <strong data-testid="remote-pin">{remote.pin}</strong></p>
               <p className="hint">On a phone on the same network, open:</p>
               <ul className="remote-urls">
                 {remote.urls.map((u) => (
-                  <li key={u}><code>{u}</code></li>
+                  <li key={u}><code data-testid="remote-url">{u}</code></li>
                 ))}
               </ul>
               <button onClick={() => void switchRemote(false)}>Turn off</button>
@@ -548,8 +548,8 @@ export function App() {
         </header>
         <div className="schedule-actions">
           <button onClick={newSchedule} aria-label="New schedule" title="New schedule">New</button>
-          <button onClick={() => scheduleInput.current?.click()}>Open…</button>
-          <button onClick={downloadSchedule} disabled={schedule.items.length === 0}>Save…</button>
+          <button onClick={() => scheduleInput.current?.click()} aria-label="Open schedule…">Open…</button>
+          <button onClick={downloadSchedule} disabled={schedule.items.length === 0} aria-label="Save schedule…">Save…</button>
           <input ref={scheduleInput} aria-label="Open schedule file" type="file" accept=".json,application/json,.ewsx" hidden onChange={(e) => {
             const f = e.target.files?.[0];
             e.target.value = "";
@@ -557,6 +557,8 @@ export function App() {
           }} />
         </div>
         <ol
+          data-testid="schedule-list"
+          aria-label="Schedule"
           onDragOver={(e) => accepts(e) && (e.preventDefault(), setDropTarget("end"))}
           onDragLeave={(e) => e.currentTarget === e.target && setDropTarget(null)}
           onDrop={(e) => dropOnSchedule(e)}
@@ -565,6 +567,9 @@ export function App() {
           {schedule.items.map((item) => (
             <li
               draggable
+              data-testid="schedule-item"
+              data-live={live?.item.id === item.id || undefined}
+              data-missing={slidesOf(item).length === 0 || undefined}
               onDragStart={(e) => startDrag(e, { kind: "schedule", id: item.id })}
               onDragOver={(e) => {
                 if (!accepts(e)) return;
@@ -581,7 +586,7 @@ export function App() {
               onDoubleClick={() => goLive(item, 0)}
             >
               <span className={`kind ${item.type}`}>{item.type}</span>
-              <span className="title">{item.title}</span>
+              <span className="title" data-testid="item-title">{item.title}</span>
               <span className="item-actions">
                 <button onClick={(e) => (e.stopPropagation(), moveItem(item.id, -1))} title="Move up">↑</button>
                 <button onClick={(e) => (e.stopPropagation(), moveItem(item.id, 1))} title="Move down">↓</button>
@@ -595,6 +600,7 @@ export function App() {
 
       <SlidePanel
         className="preview"
+        name="Preview"
         title={`Preview${preview ? ` · ${preview.item.title}` : ""}`}
         slides={previewSlides}
         theme={themeOf(preview?.item)}
@@ -604,13 +610,14 @@ export function App() {
         actions={
           <>
             {previewSong && <button onClick={() => setEditing({ song: previewSong, isNew: false })}>Edit song</button>}
-            <button disabled={!preview} onClick={() => preview && goLive(preview.item, preview.index)}>Go live ⏎</button>
+            <button disabled={!preview} aria-label="Go live" onClick={() => preview && goLive(preview.item, preview.index)}>Go live ⏎</button>
           </>
         }
       />
 
       <SlidePanel
         className="live"
+        name="Live"
         title={`Live${live ? ` · ${live.item.title}` : ""}`}
         slides={liveSlides}
         theme={liveState.theme}

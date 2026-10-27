@@ -63,7 +63,7 @@ export function SongEditor({ song, isNew, theme, onSave, onDelete, onClose }: Pr
             {slides.map((s, i) => (
               <li key={i}>
                 <SlideView slide={s} theme={theme} width={200} still />
-                <span className="thumb-label">{s.label || i + 1}</span>
+                <span className="thumb-label" data-testid="slide-label">{s.label || i + 1}</span>
               </li>
             ))}
           </ol>

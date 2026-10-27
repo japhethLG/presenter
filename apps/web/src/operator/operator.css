@@ -1,3 +1,4 @@
+/* The operator window. The slides' own styles are in slides.css. */
 :root {
   --bg: #1d1f23;
   --panel: #26292e;
@@ -24,28 +25,6 @@ input, select {
   border-radius: 4px; padding: 4px 8px; font: inherit;
 }
 
-/* ---- the stage: always 1920×1080, scaled by SlideView */
-.stage-frame { position: relative; overflow: hidden; background: #000; flex: none; }
-.stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.layer { position: absolute; inset: 0; }
-.layer.cover { width: 100%; height: 100%; object-fit: cover; }
-.text-box { position: absolute; display: flex; }
-.text-fit {
-  flex: 1; overflow: hidden; color: #fff; font-family: var(--slide-font, Tahoma, Verdana, "DejaVu Sans", sans-serif); font-weight: 700;
-  line-height: 1.2; display: flex; flex-direction: column; justify-content: center; overflow-wrap: break-word;
-}
-/* EasyWorship splits a line too long for the box into balanced halves rather than filling greedily */
-.text-fit > div { text-wrap: balance; }
-/* The outline is a ring of hard shadows, not -webkit-text-stroke: a stroke this
-   thick leaves spikes at sharp corners (Chrome has no round line joins for it). */
-.text-fit { --outline: 0 0 transparent; --drop: 0 0 transparent; text-shadow: var(--outline), var(--drop); }
-.text-fit.outline { --outline: 0.055em 0.000em 0 #000, 0.051em 0.021em 0 #000, 0.039em 0.039em 0 #000, 0.021em 0.051em 0 #000, 0.000em 0.055em 0 #000, -0.021em 0.051em 0 #000, -0.039em 0.039em 0 #000, -0.051em 0.021em 0 #000, -0.055em 0.000em 0 #000, -0.051em -0.021em 0 #000, -0.039em -0.039em 0 #000, -0.021em -0.051em 0 #000, -0.000em -0.055em 0 #000, 0.021em -0.051em 0 #000, 0.039em -0.039em 0 #000, 0.051em -0.021em 0 #000; }
-.text-fit.shadow { --drop: 0.08em 0.08em 0.06em rgba(0, 0, 0, 0.9); }
-.caption .text-fit { line-height: 1.3; }
-
-/* ---- output window */
-body.output { background: #000; overflow: hidden; }
-.output-root { width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; cursor: none; }
 
 /* ---- operator layout: schedule | preview | live, library below */
 .app {
@@ -133,17 +112,8 @@ button.danger { border-color: var(--live); color: #ffb4b6; }
 .list tr:hover .row-actions button { visibility: visible; }
 .schedule li.missing .title { color: var(--muted); text-decoration: line-through; }
 
-/* ---- transitions (TransitionStage) */
-.track, .track-layer { position: absolute; inset: 0; }
-/* each track is its own stacking context: its layers' z-index orders them within it only */
-.track { isolation: isolate; perspective: 2600px; }
-.track-background { z-index: 0; }
-.track-text { z-index: 1; }
 .transition-picker { display: flex; align-items: center; gap: 4px; color: var(--muted); }
 .transition-picker input { width: 64px; }
-
-/* ---- the render-check page: transparent, nothing but the stage */
-body.render-check, body.render-check .stage-frame { background: transparent; margin: 0; }
 
 .schedule-title { flex: 1; min-width: 0; background: transparent; border-color: transparent; font-weight: 600; padding: 2px 4px; }
 .schedule-title:hover, .schedule-title:focus { border-color: var(--line); background: #17191c; }
@@ -169,20 +139,6 @@ body.render-check, body.render-check .stage-frame { background: transparent; mar
 .theme-grid h3 { display: flex; align-items: center; gap: 10px; }
 .theme-grid h3 button { font-size: 11px; padding: 0 6px; }
 
-/* presentation slides: a text box's own background, and placed pictures */
-.box-fill { position: absolute; inset: 0; }
-.slide-image { position: absolute; }
-.text-box > .text-fit { position: relative; }
-
-/* ---- alerts over the output (scaled with the output's height) */
-.output-frame { position: relative; container-type: size; }
-.stage-frame { isolation: isolate; }
-.alerts { position: absolute; inset: 0; z-index: 10; pointer-events: none; font-family: Tahoma, Verdana, sans-serif; font-weight: 700; color: #fff; }
-.alert { position: absolute; animation: alert-in 0.4s ease-out; }
-.alert.message { left: 0; right: 0; bottom: 0; padding: 1.2cqh 3cqw; background: rgba(0, 0, 0, 0.78); font-size: 5cqh; text-align: center; }
-.alert.nursery { top: 3cqh; right: 2cqw; padding: 1cqh 2cqw; background: #b3261e; border-radius: 1cqh; font-size: 3cqh; display: flex; align-items: baseline; gap: 1.2cqw; }
-.alert.nursery strong { font-size: 6cqh; }
-@keyframes alert-in { from { opacity: 0; } }
 
 /* ---- the operator's alerts panel */
 .alerts-panel { position: absolute; top: 40px; right: 6px; z-index: 5; width: 340px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
@@ -190,17 +146,6 @@ body.render-check, body.render-check .stage-frame { background: transparent; mar
 .alerts-panel h3 { margin: 0; font-size: 12px; color: var(--muted); }
 .toolbar button.on { background: var(--accent); border-color: var(--accent); }
 
-/* ---- stage display */
-body.stage-body { background: #000; color: #fff; margin: 0; overflow: hidden; }
-.stage-display { height: 100vh; display: grid; grid-template-rows: auto auto 1fr auto; font-family: Tahoma, Verdana, sans-serif; }
-.stage-display header { display: flex; align-items: center; gap: 2vw; padding: 1vh 2vw; background: #111; font-size: 3vh; }
-.stage-item { flex: 1; color: #bbb; }
-.stage-clock { font-size: 5vh; font-variant-numeric: tabular-nums; }
-.stage-mode { background: #b3261e; padding: 0.2vh 1vw; border-radius: 4px; font-size: 2.4vh; }
-.stage-message { background: #b3261e; padding: 1vh 2vw; font-size: 5vh; font-weight: 700; text-align: center; }
-.stage-current { display: flex; flex-direction: column; justify-content: center; text-align: center; font-size: 6.5vh; font-weight: 700; line-height: 1.25; padding: 2vh 3vw; }
-.stage-next { border-top: 2px solid #333; padding: 1.5vh 3vw 2vh; color: #9a9a9a; font-size: 3.6vh; text-align: center; }
-.stage-next h2 { margin: 0 0 0.6vh; font-size: 2.2vh; color: #e6b800; text-transform: uppercase; letter-spacing: 0.08em; }
 
 .remote-pin { margin: 0; font-size: 14px; }
 .remote-pin strong { font-size: 22px; letter-spacing: 0.15em; margin-left: 6px; }

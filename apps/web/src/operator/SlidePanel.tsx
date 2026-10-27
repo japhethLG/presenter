@@ -18,6 +18,8 @@ function useWidth<T extends HTMLElement>() {
 }
 
 export interface SlidePanelProps {
+  /** The panel's accessible name: Preview or Live. */
+  name: string;
   title: string;
   slides: SlideContent[];
   theme: Theme | null;
@@ -33,16 +35,16 @@ export interface SlidePanelProps {
 }
 
 /** A large view of one slide above thumbnails of all of them: the Preview and Live panes. */
-export function SlidePanel({ title, slides, theme, index, mode, logo, onSelect, onActivate, actions, className, transition }: SlidePanelProps) {
+export function SlidePanel({ name, title, slides, theme, index, mode, logo, onSelect, onActivate, actions, className, transition }: SlidePanelProps) {
   const [mainRef, mainWidth] = useWidth<HTMLDivElement>();
   const current = slides[index] ?? null;
   return (
-    <section className={`panel slide-panel ${className ?? ""}`}>
+    <section className={`panel slide-panel ${className ?? ""}`} aria-label={name}>
       <header>
         <h2>{title}</h2>
         <div className="actions">{actions}</div>
       </header>
-      <div className="slide-main" ref={mainRef}>
+      <div className="slide-main" ref={mainRef} data-testid="monitor">
         {mainWidth > 0 &&
           (transition ? (
             <TransitionStage state={{ slide: current, theme, mode: mode ?? "normal", logo, transition }} transition={transition} width={Math.min(mainWidth, 720)} />
@@ -55,11 +57,13 @@ export function SlidePanel({ title, slides, theme, index, mode, logo, onSelect, 
           <li
             key={i}
             className={i === index ? "selected" : undefined}
+            data-testid="slide-thumb"
+            aria-current={i === index}
             onClick={() => onSelect(i)}
             onDoubleClick={() => onActivate?.(i)}
           >
             <SlideView slide={s} theme={theme} width={152} still />
-            <span className="thumb-label">{s.label || i + 1}</span>
+            <span className="thumb-label" data-testid="slide-label">{s.label || i + 1}</span>
           </li>
         ))}
       </ol>

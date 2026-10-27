@@ -61,19 +61,21 @@ What changes is the balance between the parts, and how clean they look.
 
 ```
 ┌───────────────────────────────────────────────────────────────────────────┐
-│ ☰ Presenter   Sunday Service ▾        [output ● on]  [stage ○]  ⚠ alerts  ? │
+│ ≡ Presenter   Sunday Service ▾        [output ● on]  [stage ○]  ! alerts  ? │
 ├────────────┬───────────────────────────────┬──────────────────────────────┤
 │ SCHEDULE   │ PREVIEW · Amazing Grace  ✎ ⏎ │ LIVE · A Heart Like Thine     │
 │ + ▾        │ ┌──────────┐                  │ ┌──────────┐  ◀  ▶          │
-│ ♪ Amazing  │ │  small   │  V1 V2 C  V3 ... │ │  small   │  BLACK CLEAR  │
-│ ♪ Heart  ● │ │ monitor  │  (slide grid,    │ │ monitor  │  LOGO         │
-│ 📖 Jn 3:16 │ └──────────┘   wraps, scrolls)│ └──────────┘  transition ▾ │
-│ 🖼 Intro   │                               │  V1 V2 [C] V3 (grid)          │
+│ ▪ Amazing  │ │  small   │  V1 V2 C  V3 ... │ │  small   │  BLACK CLEAR  │
+│ ▪ Heart  ● │ │ monitor  │  (slide grid,    │ │ monitor  │  LOGO         │
+│ ▪ Jn 3:16  │ └──────────┘   wraps, scrolls)│ └──────────┘  transition ▾ │
+│ ▪ Intro    │                               │  V1 V2 [C] V3 (grid)          │
 ├────────────┴───────────────────────────────┴──────────────────────────────┤
 │ Songs │ Scripture │ Presentations │ Media │ Themes        🔍 search         │
 │ list or thumbnail grid                     │ detail / lyrics preview        │
 └───────────────────────────────────────────────────────────────────────────┘
 ```
+
+(▪ is a type icon: song, scripture, presentation or media.)
 
 - **Monitor sizes:** each preview and live screen gets a monitor of fixed
   size, and the rest of the panel goes to the slide grid. At 1366×768,
@@ -83,7 +85,7 @@ What changes is the balance between the parts, and how clean they look.
   - Each button lights up when it is on, the way the output already
     shows it.
   - The top bar keeps only output and stage status, alerts and help.
-- **One File menu (☰):**
+- **One File menu (≡):**
   - Import package or Bibles…
   - Import profile folder…
   - New, Open and Save schedule
@@ -103,6 +105,38 @@ What changes is the balance between the parts, and how clean they look.
   - Every action in a menu also has a shortcut where EasyWorship has one.
 - **Dark theme by default.** It is what booths use, and it matches the
   current colours.
+
+## Look and feel
+
+The user's aim is a professional, modern app that doesn't look AI-generated.
+The models are tools operators already trust: ProPresenter 7, DaVinci
+Resolve, Figma and Linear. That means:
+
+- **Dense and calm, not airy.** A booth operator wants many items on one
+  screen. Use compact rows (28 to 32 px), small type (12 to 13 px for chrome,
+  with a clear scale), and few borders. Separate areas by surface colour, not
+  outlines.
+- **One accent colour, used for meaning only.** Red means live, the accent
+  means selection or focus, and amber means a warning. Avoid:
+  - gradients, glows and glassy blur;
+  - emoji;
+  - rounded "cards" everywhere;
+  - big hero headings;
+  - purple-to-blue accents.
+- **Tight, consistent geometry:**
+  - a 4 px spacing grid;
+  - two corner radii (4 and 6 px);
+  - one icon size per context;
+  - text, numbers and icons aligned to a baseline.
+- **The content is the colour.** The chrome stays neutral grey so that slides
+  and thumbnails stand out, the way video tools do it.
+- **Design tokens first.** Colours, spacing, type and radii are CSS variables
+  defined in one file, so no panel improvises its own values.
+- **Subtle, quick motion only:** at most 120 ms on hover and menus, and none
+  on anything the operator watches during a service.
+- **A visual target before code.** The phase 1 layout is mocked up first
+  (as a static page in the app's own stack, or in Figma), and agreed before
+  the panels are rebuilt.
 
 ## Phases
 

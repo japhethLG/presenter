@@ -36,9 +36,9 @@ export function Library(props: LibraryProps) {
   return (
     <section className="panel library">
       <header>
-        <nav className="tabs">
+        <nav className="tabs" role="tablist" aria-label="Library">
           {(["songs", "scripture", "presentations", "media", "themes"] as const).map((t) => (
-            <button key={t} className={tab === t ? "active" : undefined} onClick={() => setTab(t)}>
+            <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "active" : undefined} onClick={() => setTab(t)}>
               {t[0]!.toUpperCase() + t.slice(1)}
             </button>
           ))}
@@ -75,8 +75,8 @@ function Songs({ songs, onPreview, onAdd, onEditSong }: LibraryProps) {
         </thead>
         <tbody>
           {shown.map((s) => (
-            <tr key={s.id} draggable onDragStart={(e) => startDrag(e, { kind: "new", item: songItem(s) })} onClick={() => onPreview(songItem(s))} onDoubleClick={() => onAdd(songItem(s))}>
-              <td>{s.title}</td>
+            <tr key={s.id} data-testid="song-row" draggable onDragStart={(e) => startDrag(e, { kind: "new", item: songItem(s) })} onClick={() => onPreview(songItem(s))} onDoubleClick={() => onAdd(songItem(s))}>
+              <td data-testid="song-title">{s.title}</td>
               <td>{s.author}</td>
               <td>{s.copyright}</td>
               <td className="row-actions">
@@ -103,7 +103,7 @@ function Scripture({ bibles, onPreview, onAdd }: LibraryProps) {
   return (
     <div className="library-body">
       <div className="row">
-        <select value={bible.abbrev} onChange={(e) => setBibleId(e.target.value)}>
+        <select aria-label="Bible" value={bible.abbrev} onChange={(e) => setBibleId(e.target.value)}>
           {ids.map((id) => (
             <option key={id} value={id}>{bibles.get(id)!.name}</option>
           ))}
@@ -140,9 +140,9 @@ function Presentations({ presentations, onPreview, onAdd }: LibraryProps) {
         </thead>
         <tbody>
           {presentations.map((p) => (
-            <tr key={p.id} draggable onDragStart={(e) => startDrag(e, { kind: "new", item: presentationItem(p) })} onClick={() => onPreview(presentationItem(p))} onDoubleClick={() => onAdd(presentationItem(p))}>
+            <tr key={p.id} data-testid="presentation-item" draggable onDragStart={(e) => startDrag(e, { kind: "new", item: presentationItem(p) })} onClick={() => onPreview(presentationItem(p))} onDoubleClick={() => onAdd(presentationItem(p))}>
               <td>{p.title}</td>
-              <td>{p.slides.length}</td>
+              <td data-testid="slide-count">{p.slides.length} slides</td>
             </tr>
           ))}
         </tbody>
@@ -157,9 +157,9 @@ function Media({ media, onPreview, onAdd, onSetLogo }: LibraryProps) {
     <div className="library-body">
       <ul className="media-list">
         {media.map((path) => (
-          <li key={path} draggable onDragStart={(e) => startDrag(e, { kind: "new", item: mediaItem(path) })} onClick={() => onPreview(mediaItem(path))} onDoubleClick={() => onAdd(mediaItem(path))}>
+          <li key={path} data-testid="media-item" draggable onDragStart={(e) => startDrag(e, { kind: "new", item: mediaItem(path) })} onClick={() => onPreview(mediaItem(path))} onDoubleClick={() => onAdd(mediaItem(path))}>
             <span>{path}</span>
-            <button onClick={(e) => (e.stopPropagation(), onSetLogo(path))}>Use as logo</button>
+            <button onClick={(e) => (e.stopPropagation(), onSetLogo(path))}>Set as logo</button>
           </li>
         ))}
       </ul>
@@ -184,17 +184,17 @@ function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme, onEditTheme
             </h3>
             <ul>
               {list.map((t) => (
-                <li key={t.id} draggable title="Drag onto a schedule item to use this theme for it" onDragStart={(e) => startDrag(e, { kind: "theme", id: t.id })} className={t.id === (current ?? `default-${kind}`) ? "selected" : undefined}>
+                <li key={t.id} data-testid="theme-card" data-default={t.id === (current ?? `default-${kind}`) || undefined} draggable title="Drag onto a schedule item to use this theme for it" onDragStart={(e) => startDrag(e, { kind: "theme", id: t.id })} className={t.id === (current ?? `default-${kind}`) ? "selected" : undefined}>
                   <SlideView slide={sample} theme={t} width={160} still />
                   <span>{t.title}</span>
                   <div className="row">
-                    <button onClick={() => onSetDefaultTheme(t)}>Default</button>
-                    <button onClick={() => onApplyTheme(t)}>Apply to item</button>
+                    <button onClick={() => onSetDefaultTheme(t)}>Set as default</button>
+                    <button onClick={() => onApplyTheme(t)}>Apply to selected item</button>
                   </div>
                   <div className="row">
                     {/* the built-in defaults can be copied, not changed */}
                     {!t.id.startsWith("default-") && <button onClick={() => onEditTheme(t)}>Edit</button>}
-                    <button onClick={() => onCopyTheme(t)}>Copy</button>
+                    <button onClick={() => onCopyTheme(t)}>Duplicate</button>
                   </div>
                 </li>
               ))}

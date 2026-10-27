@@ -5,7 +5,7 @@ import { STAGE_H, STAGE_W } from "../SlideView.tsx";
 import { TransitionStage } from "../TransitionStage.tsx";
 import { AlertsOverlay } from "../Alerts.tsx";
 import { DEFAULT_TRANSITION } from "@ewport/core";
-import "../styles.css";
+import "../slides.css";
 
 // The audience screen: shows whatever the operator window broadcasts.
 function Output() {

@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { SlideContent, Theme } from "@ewport/core";
 import { SlideText, Stage, type StageSize } from "../SlideView.tsx";
-import "../styles.css";
+import "../slides.css";
 
 interface RenderRequest {
   slide: SlideContent;

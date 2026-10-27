@@ -24,7 +24,7 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
     app = await _electron.launch(launch);
     main = await app.firstWindow();
     watchErrors(main, errors);
-    await main.locator(".toolbar").waitFor();
+    await main.getByTestId("topbar").waitFor();
     expectEqual(main.url(), "app://presenter/index.html", "main window URL");
   }],
 
@@ -38,13 +38,13 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
     await main.setInputFiles('input[aria-label="Import files"]', [ref.pkg, ref.bibles[0]]);
     await main.getByText("KJV.ewb:").waitFor({ timeout: 90_000 });
     await main.getByPlaceholder("Search titles and lyrics").fill("amazing grace");
-    await main.locator(".list tbody tr").first().dblclick();
+    await main.getByTestId("song-row").first().dblclick();
 
     [output] = await Promise.all([app.waitForEvent("window"), main.getByRole("button", { name: "Open output" }).click()]);
     watchErrors(output, errors);
     await output.waitForLoadState();
     expectEqual(output.url(), "app://presenter/output.html", "output window URL");
-    await main.getByRole("button", { name: "Go live ⏎" }).click();
+    await main.getByRole("button", { name: "Go live", exact: true }).click();
     await output.getByText("Amazing grace how sweet the sound").waitFor();
     await main.locator("body").press("ArrowRight");
     await output.getByText("T'was grace that taught").waitFor();
@@ -75,9 +75,9 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
     await main.getByRole("button", { name: "Remote" }).click();
     const panel = main.getByRole("dialog", { name: "Phone remote" });
     await panel.getByRole("button", { name: "Turn on" }).click();
-    const pin = await panel.locator(".remote-pin strong").innerText();
+    const pin = await panel.getByTestId("remote-pin").innerText();
     expect(/^\d{4}$/.test(pin), `a 4-digit PIN, got ${pin}`);
-    const url = new URL(await panel.locator(".remote-urls code").first().innerText());
+    const url = new URL(await panel.getByTestId("remote-url").first().innerText());
     const local = `http://127.0.0.1:${url.port}`;
 
     const wrong = await fetch(`${local}/events?pin=0000${pin === "0000" ? "1" : ""}`);

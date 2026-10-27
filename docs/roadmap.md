@@ -1,25 +1,25 @@
 # Roadmap: features to explore
 
-Researched 28 October 2026. Nothing here is built yet. Each feature says what
-it would mean in this app, where it fits the code, its size, its risks and what
-it depends on. Sizes are rough: **S** is about a day, **M** a few days, **L** a
-week or more.
+Researched 28 October 2026, and updated the same day with the decisions taken
+so far. Nothing here is built yet. Each feature says what it would mean in this
+app, where it fits the code, its size, its risks and what it depends on. Sizes
+are rough: **S** is about a day, **M** a few days, **L** a week or more.
 
 ## The ranking
 
 | #  | Feature | Size | Why it sits here | Depends on |
 | -- | ------- | ---- | ---------------- | ---------- |
 | 0  | [Old versions tolerate new content](#0-old-versions-tolerate-new-content) | S | Every feature below adds data an older app must not crash on | nothing |
-| 1  | [History of what was shown](#1-history-of-what-was-shown) | M | High value every Sunday, no outside services, and the CCLI usage report comes with it | 0 |
-| 2  | [Links on songs](#2-links-on-songs) | S | Small, and the choir page and playing links build on it | 0 |
-| 3  | [Documents: .docx and PDF](#3-documents-docx-and-pdf) | M | Lyric sheets into songs, notes into slides, sermon references into scripture, all without AI | nothing |
-| 4  | [Limited access](#4-limited-access-the-foundation-for-other-pages) | M | The choir and planner pages need it, and it must be enforced by the server | nothing |
-| 5  | [Songs page for the choir](#5-songs-page-for-the-choir) | M | The first page a non-operator uses | 2, 4 |
-| 6  | [Planner page for pastors](#6-planner-page-for-pastors) | M | Lets others prepare schedules without touching the live controls | 4 |
-| 7  | [Picture and video links, played in a service](#7-picture-and-video-links-played-in-a-service) | M–L | Useful, but needs internet at church, and licensing is unclear | 0, 2 |
-| 8  | [AI: a schedule and slides from a sermon](#8-ai-a-schedule-and-slides-from-a-sermon) | M | Smaller than it looks once document import finds the verses | 3 (and 6 to use it from the planner) |
+| 1  | [Offline: the page opens without internet](#1-offline-the-page-opens-without-internet) | S–M | Today a closed tab, a reload or a newly opened output window fails without internet: a real risk on a Sunday | nothing |
+| 2  | [History of what was shown](#2-history-of-what-was-shown) | M | High value every Sunday, no outside services, and the CCLI usage report comes with it | 0 |
+| 3  | [Links on songs](#3-links-on-songs) | S | Small, and the choir page and playing links build on it | 0 |
+| 4  | [Documents: .docx and PDF](#4-documents-docx-and-pdf) | M | Lyric sheets into songs, notes into slides, sermon references into scripture, all without AI | nothing |
+| 5  | [Songs page for the choir (public)](#5-songs-page-for-the-choir-public) | M | The first page for people who aren't operators | 3 |
+| 6  | [Planner page for pastors](#6-planner-page-for-pastors) | M | Lets others prepare schedules without touching the live controls | nothing |
+| 7  | [Picture and video links, played in a service](#7-picture-and-video-links-played-in-a-service) | M–L | Useful; needs internet at church; each site's player behaves differently | 0, 3 |
+| 8  | [AI: a schedule and slides from a sermon](#8-ai-a-schedule-and-slides-from-a-sermon) | M | Smaller than it looks once document import finds the verses | 4 (and 6 to use it from the planner) |
 | 9  | [Listening for verses](#9-listening-for-verses-an-experiment) | L | Nice to have; speech recognition for Bisaya is the open question | an experiment first |
-| —  | [A new name](#a-new-name-decide-now) | S | Independent of the rest; cheap only if decided before more people install the app | a decision |
+| —  | [A new name](#a-new-name-choices) | S | Independent of the rest; cheap only if decided before more people install the app | your choice |
 
 "Multi domain" is read here as separate pages on the same server: the operator
 (today), a choir songs page (5), a planner page (6), and the phone remote. The
@@ -45,7 +45,57 @@ without a check.
 Ship this release first, and give people time to update before any new type is
 written.
 
-## 1. History of what was shown
+## 1. Offline: the page opens without internet
+
+**What happens today** (checked in the code: there is no service worker and no
+web app manifest):
+
+| Situation | Today |
+| --------- | ----- |
+| The tab stays open and the internet goes | Everything keeps working: the library, Bibles and media are on the computer (IndexedDB), and changes wait to be sent. |
+| The tab is closed, or reloaded, without internet | The browser can't load the page: its own "no internet" error. The library is still on the computer, but nothing can open it. |
+| The Output or Stage window is opened without internet | It fails the same way, even with the operator tab open: `output.html` and `stage.html` come from the server. |
+| The desktop app without internet | Works: it carries its own copy of the pages. |
+
+**The fix: an offline-capable web app.**
+- A service worker keeps a copy of the app's pages and files:
+  - `index.html`, `output.html` and `stage.html`;
+  - the hashed files under `assets/`, and sql.js's `.wasm`.
+
+  When the network is down, it serves them from that copy.
+  [vite-plugin-pwa](https://vite-pwa-org.netlify.app/) (MIT, built on Workbox)
+  generates this from the Vite build.
+- A web app manifest lets Chrome and Edge **install** it: it then opens in its
+  own window from the dock or Start menu, like the desktop app.
+- **New versions.** A new version is fetched in the background, and the app
+  offers "A new version is ready. Reload". It never reloads by itself in the
+  middle of a service.
+- **Sign-in.** It already works offline: the token is kept on the computer.
+  Only the very first sign-in needs the internet, and sync shows "Offline" until
+  the network is back.
+- **Ask the browser to keep the data** with `navigator.storage.persist()`.
+  Chrome grants it more readily to an installed app.
+- **Test.** A browser test reloads the page and opens the output with the
+  network off (Playwright's `setOffline`).
+
+**Safari needs care.**
+- Safari deletes a site's stored data, including the service worker and
+  IndexedDB, after seven days without a visit. A church that meets weekly sits
+  right at that edge.
+- An app added to the Dock or Home Screen is exempt
+  ([web.dev on storage](https://web.dev/storage-for-the-web), [Search Engine
+  Land on the 7-day cap](https://searchengineland.com/what-safaris-7-day-cap-on-script-writeable-storage-means-for-pwa-developers-332519)).
+- There are reports of eviction even then
+  ([WebKit bug 232302](https://bugs.webkit.org/show_bug.cgi?id=232302)).
+- So on Macs: the desktop app, or Safari's "Add to Dock". For laptops in
+  general: Chrome or Edge with the app installed.
+
+**Risks.**
+- An old copy served while the server has changed. The API stays compatible
+  within a version (as now), and the app offers the update.
+- The output must not reload itself during a service.
+
+## 2. History of what was shown
 
 **What it means.** A log of what went live, in which service, and when, kept
 on the server for the whole account. It's useful for:
@@ -80,17 +130,17 @@ The history then shows "changed since" (the song's lines differ now) or
 
 **Risks.** Few. A device's clock decides the time. Entries are small.
 
-## 2. Links on songs
+## 3. Links on songs
 
 **What it means.** A song can carry links: a YouTube recording, a rehearsal
 track, a chord chart, the choir's own upload. The choir page (5) shows them;
-the operator can open them.
+the operator can open them, or play them (7).
 
 **Where it fits.**
 - `Song` in `packages/core/src/model.ts` gets `links?: { label: string; url: string }[]`.
 - The song editor gets a Links field.
 - In Preview, "Open link" opens it in the browser.
-- YouTube links show the video's thumbnail.
+- A video link shows its site's thumbnail.
 - EasyWorship imports don't have links; a re-import keeps them, as it keeps
   other edits (`edited`).
 
@@ -100,7 +150,7 @@ videos today.
 
 **Risks.** Old clients dropping the field when they save (0 fixes it).
 
-## 3. Documents: .docx and PDF
+## 4. Documents: .docx and PDF
 
 **What it means.** Three uses, all without AI:
 
@@ -123,63 +173,32 @@ videos today.
 - **PDF:** [pdf.js](https://mozilla.github.io/pdf.js/) (Apache-2.0) reads its
   text, and can also draw each page as a picture. A PDF exported from Canva or
   PowerPoint could then be shown page by page, like a presentation.
-- **Old .doc files:** no reliable reader works in the browser.
-  [word-extractor](https://www.npmjs.com/package/word-extractor) is Node-only
-  and last updated in 2021. The options are to convert on the server with
-  LibreOffice (a container of several hundred MB), or to ask people to save as
-  .docx. Google Docs can be downloaded as .docx.
+- **Old .doc files: not supported** (decided). The app asks for the file to be
+  saved as .docx. Google Docs can be downloaded as .docx.
 
 **Risks.** Word documents vary a lot. Imports should open in the song editor
 or a preview to check before saving.
 
-## 4. Limited access: the foundation for other pages
+## 5. Songs page for the choir (public)
 
-**Problem.** Today a sign-in can do everything. Any token can write every
-store, read every change (`/api/changes`) and every file of the account. A
-choir member or a visiting pastor would need the account's password and could
-change or delete anything. Hiding buttons in a page is not protection; the
-server has to enforce the limits.
+**Decided:** public for now, so no sign-in and no share links.
 
-**Two ways** (a decision for later):
-- **Share links.** The account owner makes a link, such as "Choir: songs, read
-  only" or "Pastor Mark: schedules". Each link holds a token with a scope, can
-  be revoked, and needs no password. This is simple, and fits a small church.
-- **Members with roles.** Each person gets their own account in the church's
-  organization, with a role. This is better for many people and shows who
-  changed what. It's bigger: invitations, roles, and a shared library in place
-  of one account's library.
+**What it means.**
+- A page made for phones, at an address per church, for example
+  `/presenter/songs/<account>`.
+- It has search, the collections, a song's words in large type, and its links
+  (3).
+- It works offline once opened, through the same service worker as (1).
 
-The recommendation is share links first.
-
-**Where it fits.**
-- `apps/server/server.js`:
-  - tokens gain a `scope`: the stores the token can read, and the stores it can
-    write;
-  - `putDocs` refuses writes outside the scope;
-  - `/changes` returns only the stores in scope;
-  - `/files` serves only files that a readable record names.
-- The account page in Settings lists the links, makes new ones and revokes
-  them.
-- The phone remote could later work for the web version too, as a scope that
-  sends commands through the server. Today it is desktop-only and works only on
-  the local network.
-
-**Risks.** The `/files` check needs an index from file to the records that name
-it. A mistake here leaks the library, so the server tests must cover every
-scope.
-
-## 5. Songs page for the choir
-
-**What it means.** A separate page, for example `/presenter/songs`, made for
-phones:
-- search;
-- the collections;
-- a song's words in large type;
-- its links (2).
-
-It works offline once opened: an installable web app with a service worker. It
-is opened from a share link with a read-only scope for songs. The link can be
-limited to chosen collections ("Choir"), not the whole library.
+**What "public" covers.**
+- The account chooses which collections are public ("Choir"). Anyone with the
+  address can read those songs and nothing else.
+- Publishing a collection is a setting on it, so the page has nothing to show
+  until a church turns one on.
+- The server needs one read-only endpoint. It returns only the songs of public
+  collections, and only their words, credits and links: no schedules, Bibles,
+  media or settings.
+- The full access model (who may change what) can wait until there is a need.
 
 **Sharing song data with another church** is a separate need: export and
 import a standard format. Two options:
@@ -189,10 +208,7 @@ import a standard format. Two options:
 The schedule file (`*.schedule.json`) already carries songs and could be the
 first step.
 
-**Licensing.** CCLI's Church Copyright License covers printing lyrics for the
-congregation. The sources found don't say directly whether digital copies for
-choir members are covered. Check the CCLI licence terms for the country. The
-page should show each song's copyright and CCLI line.
+**Licensing:** not a concern for now (decided).
 
 ## 6. Planner page for pastors
 
@@ -201,10 +217,24 @@ page should show each song's copyright and CCLI line.
 - write notes;
 - reorder.
 
-It has no Live, output or alerts. A share link scoped to "read the library,
-write schedules" opens it. The operator sees the changes through sync, as
-another computer's changes arrive now. It's also where the AI planner (8) would
-live.
+It has no Live, output or alerts. The operator sees the changes through sync,
+as another computer's changes arrive now. It's also where the AI planner (8)
+would live.
+
+**Access.** Anyone could read a public page, but editing schedules can't be
+open to anyone with the address, or anyone could change Sunday's schedule. Two
+ways, for when it is built:
+- **The church's account.** The pastor signs in to the same account, on a page
+  that only shows planning. This needs no new work on the server, and is the
+  way to start.
+- **A planner link.** It gives access that can only change schedules, so the
+  pastor doesn't need the account's password. The server then has to:
+  - give the token a scope;
+  - refuse writes outside it;
+  - send only the stores in scope from `/changes`;
+  - serve from `/files` only files a readable record names.
+
+  Build this later, if the account's password shouldn't be shared.
 
 **Risks.** A schedule is synced as one record, and the newer change wins. If a
 pastor and the operator edit the same schedule at once, one person's change is
@@ -217,6 +247,8 @@ The last is the simplest.
 
 ## 7. Picture and video links, played in a service
 
+**Licensing:** not a concern for now (decided). Any link can be used.
+
 **Pictures from a link.** Download a copy into the library when the link is
 added, so it works offline and doesn't change under you. Browsers often can't
 fetch another site's picture (CORS), so the server would fetch it. That server
@@ -226,16 +258,32 @@ fetch must:
 - refuse local and private addresses, so it can't be used to reach other
   services on the server.
 
-**Video files from a link** (an .mp4): the same, downloaded into the library.
+**Video files from a link** (an .mp4, .webm): the same, downloaded into the
+library, so they play offline.
 
-**YouTube and Vimeo** can't be downloaded (it's against their terms), so they
-are embedded:
-- **A new kind of media item.** It holds the link. The output plays it through
-  YouTube's IFrame Player API. Preview, Live and the thumbnails show the video's
-  still picture, not more players: three players would play the sound out of
-  step.
-- **Controls.** The operator plays and pauses it over the output channel,
-  which carries the live state today.
+**Videos on other sites are embedded.** Their sites don't allow downloading
+them, so each site's own player plays them, and each player behaves differently:
+
+| Site | How it would play | Control from the operator | Notes |
+| ---- | ----------------- | ------------------------- | ----- |
+| YouTube | IFrame Player API | play, pause, seek, volume, events | Needs a `Referer` (error 153), below |
+| Facebook (public videos; many churches post there) | [Embedded Video Player](https://developers.facebook.com/docs/plugins/embedded-video-player/) with the JavaScript SDK | play, pause, mute, events | Only public videos; autoplay starts muted; reported to be inconsistent |
+| Vimeo | Vimeo's Player SDK (player.js) | play, pause, seek, volume, events | Private videos need the owner to allow embedding |
+| Dailymotion | [Player](https://developers.dailymotion.com/player/) with its API | play, pause, mute | |
+| TikTok | The [v1 embed player](https://developers.tiktok.com/docs/en/embed-player) | little (an autoplay setting) | Vertical video: shown in the middle with black bars |
+| Instagram Reels | oEmbed embed only | none (no autoplay found) | Better as a link to open, or ask the owner for the file |
+| Google Drive | The file's preview page in a frame | none | The church's own files are better downloaded into the library (a public share link) |
+| Anything else | The page in a frame, if the site allows framing | none | Many sites forbid framing. The desktop app could show them in its own window. |
+
+- **How it fits.**
+  - A new kind of media item holds the link and the site.
+  - On the output, the site's player plays it.
+  - Preview, Live and the thumbnails show the video's still picture (from the
+    site's oEmbed data), not more players: several players would play the sound
+    out of step.
+  - The operator plays and pauses it over the output channel, which carries the
+    live state today.
+  - A site without a control API only gets "show" and "take off".
 - **Sound.** Browsers block autoplay with sound in a window nobody has clicked;
   the output already asks for a click to fill its screen. The desktop app can
   turn the block off (Electron's `autoplayPolicy`).
@@ -243,28 +291,22 @@ are embedded:
   web version sends one. The desktop app serves its pages from `app://presenter`,
   which may send none, so it may have to set one itself
   ([Simon Willison on error 153](https://til.simonwillison.net/youtube/fixing-153-embed)).
-- **Limits.** It needs internet at church. Ads can appear. Videos whose owners
-  turned off embedding won't play.
-- **Licensing.** CCLI's guidance is to show YouTube videos only from official
-  channels, with the owner's permission
-  ([CCLI's blog, via MediaShout](https://mediashout.com/?p=13870)). Courts
-  disagree on whether embedding is a public display
-  ([Copyright Lately](https://copyrightlately.com/sdny-social-media-embedding/)).
-  The app should say so where a link is added.
-
-**Where it fits.**
-- `Fill` and `ScheduleItem` in `model.ts`;
-- `SlideView.tsx` and `TransitionStage.tsx` for the output;
-- a picture-link input next to "Add pictures and videos…";
-- step 0 must be out first.
+- **Limits.** Embeds need internet at church. Ads can appear. Videos whose
+  owners turned off embedding won't play. A downloaded file has none of these
+  problems.
+- **Where it fits in the code.**
+  - `Fill` and `ScheduleItem` in `model.ts`;
+  - `SlideView.tsx` and `TransitionStage.tsx` for the output;
+  - a link input next to "Add pictures and videos…";
+  - step 0 must be out first.
 
 ## 8. AI: a schedule and slides from a sermon
 
 **What it means.**
 1. The pastor uploads a sermon (.docx, PDF or text), in the planner or the
    operator.
-2. The references are found with no AI (3).
-3. Claude adds what a parser can't:
+2. The references are found with no AI (4).
+3. An AI model adds what a parser can't:
    - slides for the main points and key quotes;
    - songs from the library that fit the theme (it gets their titles, tags and
      first lines, not whole lyrics);
@@ -272,27 +314,32 @@ are embedded:
 4. The result is a proposed schedule and presentation for review. Nothing is
    added until someone accepts it.
 
-**How.**
-- The server calls the Claude API; the API key never reaches a browser.
-- A limit per account per month keeps the cost bounded.
-- Claude reads PDFs directly as documents, so the server doesn't have to
-  extract text.
-- Structured outputs return the proposal as JSON matching the app's types.
+The server makes the call, so no key or login reaches a browser. A limit per
+account per month keeps it bounded.
 
-**Cost.** These are estimates of tokens; the prices are the list prices on
-28 October 2026.
+**Which AI.** You suggested the Claude CLI on clawd, OpenCode, or Antigravity
+or Gemini, which are free or part of a plan. What their terms and docs say:
 
-| Model | Price per million tokens (in / out) | A long sermon (about 10,000 tokens in, 3,000 out) |
-| ----- | ----------------------------------- | ------------------------------------------------- |
-| Claude Opus 5.5 | $4 / $20 | about $0.10, plus its thinking |
-| Claude Haiku 5.5 | $0.10 / $0.50 | well under a cent |
+| Option | Allowed for this? | Cost | Notes |
+| ------ | ----------------- | ---- | ----- |
+| Claude CLI (`claude -p`) on clawd, signed in with a Pro or Max plan | **No.** Anthropic's terms don't allow routing requests "through Free, Pro, or Max plan credentials on behalf of their users"; products should use API keys ([Claude Code legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)). The plans' limits also assume "ordinary, individual usage". | Part of the plan | Anthropic says it may enforce this without notice, which could cut off your own Claude Code use too. |
+| **Claude API key** | Yes: the route the terms describe for products | Pay per use. At the 28 October 2026 list prices, a long sermon (about 10,000 tokens in, 3,000 out) is about **$0.10 on Claude Opus 5.5** ($4 / $20 per million tokens, plus its thinking) and **well under a cent on Claude Haiku 5.5** ($0.10 / $0.50). A sermon every week for a year: about $5 on Opus 5.5. | Reads PDFs directly; structured outputs return JSON in the app's shapes. |
+| Gemini API key (Google AI Studio), free tier | Yes, programmatic use is what it's for | Free, within daily limits. Reports in 2026 disagree on how much the free tier was cut ([Gemini CLI quotas](https://geminicli.com/docs/resources/quota-and-pricing/), [Tembo](https://www.tembo.io/blog/gemini-cli-pricing)). | Free-tier prompts and answers are used to improve Google's products, and people at Google may read them. Sermons are preached in public, so this may be acceptable. |
+| Gemini CLI, headless, signed in with a Google account | Unclear for a service used by others. A community answer says scripted use of your own account is fine; there is no official ruling ([Google AI forum](https://discuss.ai.google.dev/t/headless-agy-runs-launched-by-a-script-from-another-ai-coding-tool-within-the-additional-terms/185494)). | Free or part of a Google AI plan | Same data use as above on the free tier. |
+| Antigravity | Not for this: it's a coding IDE. Its programmatic access is a paid Google Cloud API ([pricing](https://antigravity.google/pricing)). | — | — |
+| OpenCode (`opencode run`) with its free Zen models | Works headless on a server ([OpenCode CLI](https://opencode.ai/docs/en/cli)) | Free models | Free models may be trained on your data; the list of free models changes often; quality varies. OpenCode itself is just a tool, so its terms are its model's. |
 
-Which model to use is a decision. Opus 5.5 is the default choice for quality.
+**Recommendation.**
+- Build the server feature so the provider can be switched, and treat the AI
+  as optional: the references (4) work without it.
+- For quality with clear terms, use a Claude API key. It costs a few dollars a
+  year at one sermon a week.
+- For no cost, use a Gemini API key on the free tier, accepting Google's use of
+  the text.
+- Avoid the Claude subscription route; the terms rule it out.
 
 **Risks.**
-- The sermon text goes to Anthropic: a decision for the church.
-- Claude's handling of Cebuano sermons should be tested on real ones before
-  relying on it.
+- How well each model handles Cebuano sermons needs testing on real ones.
 - Song suggestions are only as good as the library's tags.
 
 ## 9. Listening for verses: an experiment
@@ -344,12 +391,33 @@ unverified.
 
 Build only if the numbers are good on Bisaya sermons.
 
-## A new name: decide now
+## A new name: choices
 
 "Presenter" is a working title, and the product can't use "EasyWorship" (a
-trademark). The name a person sees is cheap to change. The identifiers below
-are not: changing them loses data or breaks sign-ins, so they stay
-"presenter" whatever the name.
+trademark). Pick one of these, or another:
+
+| Name | Meaning | For it | Against it |
+| ---- | ------- | ------ | ---------- |
+| **Suga** | "Light, lamp" in Bisaya | Short, local, easy to say; no software of this kind found using it | Unfamiliar outside the Visayas; also a Japanese surname |
+| **Lampstand** | It gives light; "a lamp unto my feet" (Psalm 119:105); the lampstands of Revelation | Clear in English, memorable; none found | Longer |
+| **Kahayag** | "Light" in Bisaya | Local, meaningful; none found | Harder to spell for non-Bisaya speakers |
+| **Ambo** | The stand Scripture is read from | Very short; none found | A church word not everyone knows |
+| **Lectern** | The reading stand | Clear | A common word, hard to protect as a mark |
+| **Antiphon** | Sung responses | Fits songs | Obscure |
+| **Awit** | "Song" in Filipino and Cebuano | Local, short | The Awit Awards (Philippine music awards) use it |
+| **Selah** | The pause word of the Psalms | Well known | Likely used by many unrelated apps |
+
+"Tanglaw" ("beacon" in Tagalog) is already a Filipino devotional app by CBN
+Asia ([CBN Asia](https://www.cbnasia.org/blog/2023/03/30/download-tanglaw-the-first-filipino-devotional-app-in-audio-and-text-format/)),
+so it is left out.
+
+The searches found no church presentation software using the names above. That
+is thin evidence: check trademarks (IPOPHL in the Philippines), domains and app
+stores before choosing.
+
+**What a rename changes, and what it must not.** The name a person sees is
+cheap to change. The identifiers below are not: changing them loses data or
+breaks sign-ins, so they stay "presenter" whatever the name.
 
 | Identifier | Where | What changing it would do |
 | ---------- | ----- | ------------------------- |
@@ -359,32 +427,21 @@ are not: changing them loses data or breaks sign-ins, so they stay
 | The server address `…/presenter/` | stored by every signed-in app; the library's owner key is `name@server` | A new address would sign everyone out, and the web version would download the library again. Keep `/presenter/` working for good, even if a new address is added. |
 | IndexedDB `presenter`, localStorage `presenter.*`, the channel `presenter-output` | `store.ts`, `sync.ts`, `platform.ts` | These can simply stay as they are. |
 
-**Suggestions.** The searches found no church presentation software using
-these names. That is thin evidence: check trademarks (IPOPHL in the
-Philippines), domains and app stores before choosing.
+## Decisions
 
-- **Lampstand.** It gives light; "a lamp unto my feet" (Psalm 119:105); the
-  lampstands of Revelation. Clear and memorable. The first suggestion.
-- **Ambo.** The stand Scripture is read from. Short, but a church word not
-  everyone knows.
-- **Lectern.** Clear, but a common word that is hard to protect as a mark.
-- **Antiphon.** Sung responses. Fitting for songs, but obscure.
-- **Awit.** "Song" in Filipino and Cebuano. Local and short, but the Awit
-  Awards (Philippine music awards) already use it.
-- **Selah.** Well known from the Psalms, and so likely used by many unrelated
-  apps.
+Taken on 28 October 2026:
 
-## Decisions needed
-
-1. **The name.** Before more people install the app.
-2. **Share links or member accounts** for the choir and planner pages (4).
-3. **AI.** Whether sermons may be sent to Anthropic, which model to use, and
-   who holds and pays for the API key (8).
-4. **YouTube in services.** Whether to support it given the licensing, and
-   whether to show official channels only (7).
-5. **Old .doc files.** Convert them on the server with LibreOffice, or ask for
-   .docx (3).
-6. **Choir copies of lyrics.** Confirm with the church's CCLI licence (5).
+1. **The name:** choices above; still to pick.
+2. **Access:** public for now. The choir songs page is public and read-only,
+   for the collections a church publishes (5). The planner starts behind the
+   church's account (6), since editing can't be open to anyone.
+3. **AI:** use free or plan-included tools where possible. The research
+   (8) rules out the Claude subscription route. It points to a Claude API key
+   (a few dollars a year) or a Gemini API key on the free tier.
+4. **Licensing (YouTube, other videos):** not a concern; the app is for local
+   churches. Any link is supported (7).
+5. **Old .doc files:** not supported (4).
+6. **Lyrics for the choir:** no licence checks for now (5).
 
 ## Not verified
 
@@ -393,19 +450,41 @@ Philippines), domains and app stores before choosing.
 - Which languages Chrome recognises on the device, and how fast Whisper or
   Moonshine run on a low-end laptop.
 - Whether the desktop app's `app://` pages send a `Referer` YouTube accepts.
-- Whether Claude handles Cebuano sermons well.
+- How each AI model handles Cebuano sermons.
+- Gemini's current free limits (reports disagree after mid-2026).
+- How Facebook, TikTok and Instagram embeds behave in a full-screen output
+  window: their docs are thin, and reports conflict.
+- Whether an installed web app on Safari still loses its data after seven
+  days.
 - The name searches, which can't rule out a trademark.
 
 ## Sources
 
+- Offline web apps:
+  [vite-plugin-pwa](https://vite-pwa-org.netlify.app/),
+  [web.dev on storage](https://web.dev/storage-for-the-web),
+  [Search Engine Land on Safari's 7-day cap](https://searchengineland.com/what-safaris-7-day-cap-on-script-writeable-storage-means-for-pwa-developers-332519),
+  [WebKit bug 232302](https://bugs.webkit.org/show_bug.cgi?id=232302)
 - YouTube error 153 and the Referer:
   [Simon Willison](https://til.simonwillison.net/youtube/fixing-153-embed),
   [University of Michigan](https://teamdynamix.umich.edu/TDClient/30/Portal/KB/Article/14491/Fixing-YouTube-Player-Error-153-with-Referrer-Policy-Settings)
-- Showing videos and lyrics in church:
+- Other video sites:
+  [Facebook Embedded Video Player](https://developers.facebook.com/docs/plugins/embedded-video-player/),
+  [TikTok embed player](https://developers.tiktok.com/docs/en/embed-player),
+  [Dailymotion player](https://developers.dailymotion.com/player/),
+  [Instagram oEmbed](https://developers.facebook.com/documentation/instagram-platform/oembed)
+- AI providers:
+  [Claude Code legal and compliance](https://code.claude.com/docs/en/legal-and-compliance),
+  [Gemini CLI quotas](https://geminicli.com/docs/resources/quota-and-pricing/),
+  [Tembo on Gemini CLI pricing](https://www.tembo.io/blog/gemini-cli-pricing),
+  [Google AI forum on headless use](https://discuss.ai.google.dev/t/headless-agy-runs-launched-by-a-script-from-another-ai-coding-tool-within-the-additional-terms/185494),
+  [Antigravity pricing](https://antigravity.google/pricing),
+  [OpenCode CLI](https://opencode.ai/docs/en/cli),
+  [Simon Willison on Gemini's terms](https://simonwillison.net/2024/Oct/17/gemini-terms-of-service)
+- Showing videos and lyrics in church (kept for reference; decided not a
+  concern):
   [CCLI's blog, via MediaShout](https://mediashout.com/?p=13870),
-  [UCC copyright basics](https://www.ucc.org/copyright-compliance-basics-for-churches/),
-  [Copyright Lately on embedding](https://copyrightlately.com/sdny-social-media-embedding/),
-  [FIEC on streaming and copyright](https://fiec.org.uk/resources/sung-worship-and-copyright-in-online-services)
+  [Copyright Lately on embedding](https://copyrightlately.com/sdny-social-media-embedding/)
 - Speech recognition:
   [Whisper's languages](https://www.mintlify.com/openai/whisper/concepts/languages),
   [ElevenLabs on Cebuano](https://elevenlabs.io/speech-to-text/cebuano),
@@ -419,4 +498,6 @@ Philippines), domains and app stores before choosing.
   [CiteVerse](https://peerpush.com/p/citeverse)
 - Documents:
   [mammoth.js](https://github.com/mwilliamson/mammoth.js),
-  [word-extractor](https://www.npmjs.com/package/word-extractor)
+  [pdf.js](https://mozilla.github.io/pdf.js/)
+- Names:
+  [CBN Asia's Tanglaw](https://www.cbnasia.org/blog/2023/03/30/download-tanglaw-the-first-filipino-devotional-app-in-audio-and-text-format/)

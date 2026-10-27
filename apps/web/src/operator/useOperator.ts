@@ -416,6 +416,9 @@ export function useOperator() {
           const p = presentations.find((x) => x.id === item.presentationId);
           return p ? presentationSlides(p) : [];
         }
+        // a type from a newer version: nothing this one can show
+        default:
+          return [];
       }
     },
     [songs, bibles, presentations],

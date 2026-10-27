@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
 import {
-  ArrowDown, ArrowUp, BookOpen, ChevronLeft, ChevronRight, Copy, Download, FileDown, FilePlus, FileUp, Film, FolderOpen, FolderInput, ImageIcon, Keyboard, ListMusic, Megaphone,
+  ArrowDown, ArrowUp, BookOpen, CircleHelp, ChevronLeft, ChevronRight, Copy, Download, FileDown, FilePlus, FileUp, Film, FolderOpen, FolderInput, ImageIcon, Keyboard, ListMusic, Megaphone,
   Menu as MenuIcon, Monitor, MonitorUp, MoreHorizontal, Music, Pencil, Plus, Presentation, Settings as SettingsIcon, Smartphone, Trash2, TriangleAlert, X,
 } from "lucide-react";
-import { copyTheme, defaultTheme, newTheme, TRANSITIONS, type ScheduleItem, type TransitionKind } from "@ewport/core";
+import { copyTheme, defaultTheme, isKnownItem, newTheme, TRANSITIONS, type ScheduleItem, type TransitionKind } from "@ewport/core";
 import { desktop, type OutputMode } from "../platform.ts";
 import { SyncButton } from "./Account.tsx";
 import { Settings } from "./Settings.tsx";
@@ -388,7 +388,7 @@ function RemoteForm({ op }: { op: Operator }) {
 
 const TYPE_ICON = { song: Music, scripture: BookOpen, presentation: Presentation } as const;
 const typeIcon = (item: ScheduleItem) =>
-  item.type === "media" ? (/\.(mp4|mov|webm|m4v)$/i.test(item.path) ? Film : ImageIcon) : TYPE_ICON[item.type];
+  item.type === "media" ? (/\.(mp4|mov|webm|m4v)$/i.test(item.path) ? Film : ImageIcon) : (TYPE_ICON[item.type as keyof typeof TYPE_ICON] ?? CircleHelp);
 
 function SchedulePanel({ op, onImportFile, pickerOpen, setPickerOpen }: { op: Operator; onImportFile(): void; pickerOpen: boolean; setPickerOpen(open: boolean): void }) {
   const { schedule, preview, live } = op;
@@ -417,7 +417,8 @@ function SchedulePanel({ op, onImportFile, pickerOpen, setPickerOpen }: { op: Op
         onDrop={(e) => drop(e)}
       >
         {schedule.items.map((item) => {
-          const missing = op.slidesOf(item).length === 0;
+          const newer = !isKnownItem(item);
+          const missing = !newer && op.slidesOf(item).length === 0;
           const isLive = live?.item.id === item.id;
           const Icon = missing ? TriangleAlert : typeIcon(item);
           return (
@@ -427,10 +428,15 @@ function SchedulePanel({ op, onImportFile, pickerOpen, setPickerOpen }: { op: Op
               data-testid="schedule-item"
               data-live={isLive || undefined}
               data-missing={missing || undefined}
+              data-newer={newer || undefined}
               data-drop={dropTarget === item.id || undefined}
               aria-selected={preview?.item.id === item.id}
               className="schedule-item"
-              title={missing ? "Missing: its song, Bible or file is not in this library. Import it, or remove this item." : undefined}
+              title={
+                newer ? "Made with a newer version of Presenter: update this one to show it."
+                : missing ? "Missing: its song, Bible or file is not in this library. Import it, or remove this item."
+                : undefined
+              }
               onDragStart={(e) => startDrag(e, { kind: "schedule", id: item.id })}
               onDragOver={(e) => {
                 if (!accepts(e)) return;

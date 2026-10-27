@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Cloud, CloudOff, LogOut, RefreshCw, UserRound } from "lucide-react";
-import { account, accountInfo, changePassword, isDesktop, onStatus, ownServer, signIn, signOut, signOutOthers, syncNow, syncStatus, type AccountInfo, type SyncStatus } from "../sync.ts";
+import { account, accountInfo, changePassword, choirPageUrl, isDesktop, onStatus, ownServer, signIn, signOut, signOutOthers, syncNow, syncStatus, type AccountInfo, type SyncStatus } from "../sync.ts";
+import { docs } from "../store.ts";
 import { ICON, Popover } from "./ui.tsx";
 
 /** The server the desktop app offers first: where the web version lives. */
@@ -160,6 +161,7 @@ export function AccountSettings() {
         {info === null && <p className="muted">Can't reach the server just now; the details above are this computer's.</p>}
         <p className="muted">The user name can't be changed here. Ask whoever runs the server for a new account.</p>
       </section>
+      <ChoirPage />
       <PasswordForm name={a.name} onChanged={() => void accountInfo().then(setInfo)} />
       <section className="settings-section" aria-label="Signing out">
         <h3>Signing out</h3>
@@ -242,5 +244,30 @@ function OtherDevices({ count, onDone }: { count: number | undefined; onDone(): 
       </button>
       <span className="muted" role="status">{note || (others < 1 ? "This is the only one signed in." : `${plural(others, "other is", "others are")} signed in.`)}</span>
     </div>
+  );
+}
+
+/** Where the choir finds the songs of the public collections. */
+function ChoirPage() {
+  const url = choirPageUrl();
+  const shared = docs("collections").filter((c) => c.public);
+  const [copied, setCopied] = useState(false);
+  return (
+    <section className="settings-section" aria-label="Choir page">
+      <h3>Choir page</h3>
+      {shared.length && url ? (
+        <>
+          <p className="muted">
+            Anyone with this address can read the songs of {shared.length === 1 ? "the public collection" : "the public collections"} {shared.map((c) => `"${c.title}"`).join(", ")}, on a phone, without signing in.
+          </p>
+          <div className="settings-actions">
+            <a className="choir-link" href={url} target="_blank" rel="noopener noreferrer" data-testid="choir-link">{url}</a>
+            <button type="button" onClick={() => void navigator.clipboard.writeText(url).then(() => setCopied(true))}>{copied ? "Copied" : "Copy"}</button>
+          </div>
+        </>
+      ) : (
+        <p className="muted">Share songs with the choir: make a collection public from its menu (⋯) in the Songs tab. Its songs then appear on a page anyone with its address can open.</p>
+      )}
+    </section>
   );
 }

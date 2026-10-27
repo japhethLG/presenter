@@ -7,6 +7,7 @@ import { copyTheme, defaultTheme, isKnownItem, linkName, linkSite, newTheme, TRA
 import { desktop, openLink, type OutputMode } from "../platform.ts";
 import { SyncButton } from "./Account.tsx";
 import { applyUpdate, useUpdateReady } from "../offline.ts";
+import { choirPageUrl } from "../sync.ts";
 import { Settings } from "./Settings.tsx";
 import { History } from "./History.tsx";
 import { DocumentImport } from "./DocumentImport.tsx";
@@ -212,6 +213,15 @@ export function App() {
             collections={op.collections}
             onSaveCollection={op.saveCollection}
             onDeleteCollection={op.deleteCollection}
+            onChoirPage={(action) => {
+              const url = choirPageUrl();
+              if (!url) return op.setStatus("Sign in to an account to share songs on a choir page.", "error");
+              if (action === "open") return openLink(url);
+              void navigator.clipboard.writeText(url).then(
+                () => op.setStatus(`Copied the choir page's address: ${url}`),
+                () => op.setStatus(`The choir page: ${url}`),
+              );
+            }}
             onDeleteSongs={(list) => void op.deleteSongs(list)}
             onDeletePresentation={(p) => void op.deletePresentation(p)}
             onDeleteBible={(id) => void op.deleteBible(id)}

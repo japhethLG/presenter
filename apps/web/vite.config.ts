@@ -11,7 +11,7 @@ const api = { "/api": `http://127.0.0.1:${process.env.PRESENTER_API_PORT ?? 8790
  * Writes sw.js, the offline copy (sw.js beside this file), with the list of
  * this build's files and a version that changes whenever any of them does.
  */
-const PAGES = ["index", "output", "stage"];
+const PAGES = ["index", "output", "stage", "songs"];
 
 function offlineCopy(): Plugin {
   return {
@@ -53,6 +53,8 @@ export default defineConfig({
         main: resolve(import.meta.dirname, "index.html"),
         output: resolve(import.meta.dirname, "output.html"),
         stage: resolve(import.meta.dirname, "stage.html"),
+        // the choir's songs page (no sign-in)
+        songs: resolve(import.meta.dirname, "songs.html"),
         // test-only: tools/e2e/render.mjs compares it with EasyWorship's renders
         render: resolve(import.meta.dirname, "render.html"),
       },

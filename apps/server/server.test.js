@@ -116,6 +116,35 @@ describe("server", () => {
     expect((await change({ current: "frank-new-password", password: "frank-third-password" }, "203.0.113.21")).status).toBe(429);
   });
 
+  it("the choir page: the songs of public collections only, with only their words, credits and links, without signing in", async () => {
+    addUser(data, "grace", "grace-password");
+    const token = await login("grace", "grace-password");
+    const song = (id, title, extra = {}) => ({ id, title, author: "A", copyright: "PD", administrator: "secret admin", ccli: "1", tags: "x", sections: [{ label: "Verse 1", lines: [title] }], ...extra });
+    const docs = [
+      ["songs", "s1", song("s1", "Shared", { links: [{ label: "Recording", url: "https://example.org/r" }] })],
+      ["songs", "s2", song("s2", "Also shared")],
+      ["songs", "s3", song("s3", "Private")],
+      ["collections", "choir", { id: "choir", title: "Choir", songIds: ["s1", "s2", "gone"], public: true }],
+      ["collections", "youth", { id: "youth", title: "Youth", songIds: ["s2"], public: true }],
+      ["collections", "staff", { id: "staff", title: "Staff", songIds: ["s3"] }],
+      ["schedules", "x", { id: "x", title: "Sunday", items: [] }],
+    ].map(([store, id, d]) => ({ store, id, updated: 1, data: d }));
+    await call("/docs", { token, method: "POST", body: { docs } });
+    const res = await call("/public/songs?u=grace");
+    expect(res.status).toBe(200);
+    const page = await res.json();
+    expect(page.account).toBe("grace");
+    expect(page.collections).toEqual([{ id: "choir", title: "Choir", songIds: ["s1", "s2"] }, { id: "youth", title: "Youth", songIds: ["s2"] }]);
+    expect(page.songs.map((s) => s.title)).toEqual(["Also shared", "Shared"]);
+    expect(page.songs[1]).toEqual({ id: "s1", title: "Shared", author: "A", copyright: "PD", ccli: "1", sections: [{ label: "Verse 1", lines: ["Shared"] }], links: [{ label: "Recording", url: "https://example.org/r" }] });
+    expect(JSON.stringify(page)).not.toContain("Private");
+    expect(JSON.stringify(page)).not.toContain("secret admin");
+    expect((await call("/public/songs?u=nobody")).status).toBe(404);
+    // made private again: gone from the page
+    await call("/docs", { token, method: "POST", body: { docs: [{ store: "collections", id: "choir", updated: 2, data: { id: "choir", title: "Choir", songIds: ["s1"] } }] } });
+    expect((await (await call("/public/songs?u=grace")).json()).songs.map((s) => s.title)).toEqual(["Also shared"]);
+  });
+
   it("removing an account removes its records, and the files no one else has", async () => {
     addUser(data, "carol", "carol-password");
     addUser(data, "dave", "dave-password");

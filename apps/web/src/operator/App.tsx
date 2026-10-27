@@ -1,13 +1,13 @@
 import { useRef, useState } from "react";
 import {
-  ArrowDown, ArrowUp, BookOpen, CircleHelp, ExternalLink, History as HistoryIcon, Link2, ChevronLeft, ChevronRight, Copy, Download, FileDown, FilePlus, FileUp, Film, FolderOpen, FolderInput, ImageIcon, Keyboard, ListMusic, Megaphone,
+  ArrowDown, ArrowUp, BookOpen, CalendarRange, CircleHelp, StickyNote, ExternalLink, History as HistoryIcon, Link2, ChevronLeft, ChevronRight, Copy, Download, FileDown, FilePlus, FileUp, Film, FolderOpen, FolderInput, ImageIcon, Keyboard, ListMusic, Megaphone,
   Menu as MenuIcon, Monitor, MonitorUp, MoreHorizontal, Music, Pencil, Plus, Presentation, Settings as SettingsIcon, Smartphone, Trash2, TriangleAlert, X,
 } from "lucide-react";
 import { copyTheme, defaultTheme, isKnownItem, linkName, linkSite, newTheme, TRANSITIONS, type ScheduleItem, type TransitionKind } from "@ewport/core";
 import { desktop, openLink, type OutputMode } from "../platform.ts";
 import { SyncButton } from "./Account.tsx";
 import { applyUpdate, useUpdateReady } from "../offline.ts";
-import { choirPageUrl } from "../sync.ts";
+import { account, choirPageUrl, isDesktop, plannerUrl } from "../sync.ts";
 import { Settings } from "./Settings.tsx";
 import { History } from "./History.tsx";
 import { DocumentImport } from "./DocumentImport.tsx";
@@ -16,7 +16,7 @@ import { SongEditor } from "./SongEditor.tsx";
 import { ThemeEditor } from "./ThemeEditor.tsx";
 import { SlidePanel } from "./SlidePanel.tsx";
 import { accepts, startDrag } from "./drag.ts";
-import { Empty, ICON, IconButton, Kbd, Menu, Popover, Toast } from "./ui.tsx";
+import { Empty, ICON, IconButton, Kbd, Menu, Popover, Toast, type MenuEntry } from "./ui.tsx";
 import { useOperator, type Operator } from "./useOperator.ts";
 
 // ---- panel sizes the operator can drag, remembered between sessions
@@ -69,8 +69,9 @@ const MODES: { mode: Exclude<OutputMode, "normal">; label: string; key: string }
   { mode: "logo", label: "Logo", key: "L" },
 ];
 
-export function App() {
-  const op = useOperator();
+/** The operator window, or with `planner` the planner page: the schedule, the library and Preview, with no Live. */
+export function App({ planner = false }: { planner?: boolean }) {
+  const op = useOperator({ planner });
   const [layout, setLayout] = useState(loadLayout);
   const saveLayout = (next: Layout) => {
     setLayout(next);
@@ -119,7 +120,7 @@ export function App() {
         <SchedulePanel op={op} onImportFile={() => scheduleInput.current?.click()} pickerOpen={pickerOpen} setPickerOpen={setPickerOpen} />
         <Splitter axis="x" label="Resize the schedule" onMove={(e) => saveLayout({ ...layout, schedule: Math.round(Math.min(440, Math.max(180, e.clientX))) })} />
         <div className="stage-area" ref={stageArea} style={{ gridTemplateRows: `minmax(0, ${top}fr) 1px minmax(0, ${1 - top}fr)` }}>
-          <div className="monitors">
+          <div className={`monitors ${planner ? "single" : ""}`}>
             <SlidePanel
               kind="preview"
               title={preview?.item.title}
@@ -150,13 +151,15 @@ export function App() {
                     </button>
                   )}
                   <span className="spacer" />
-                  <button type="button" className="primary" disabled={!preview} aria-label="Go live" aria-keyshortcuts="Enter" onClick={() => preview && op.goLive(preview.item, preview.index)}>
-                    Go live <Kbd>⏎</Kbd>
-                  </button>
+                  {!planner && (
+                    <button type="button" className="primary" disabled={!preview} aria-label="Go live" aria-keyshortcuts="Enter" onClick={() => preview && op.goLive(preview.item, preview.index)}>
+                      Go live <Kbd>⏎</Kbd>
+                    </button>
+                  )}
                 </>
               }
             />
-            <SlidePanel
+            {!planner && <SlidePanel
               kind="live"
               title={live?.item.title}
               slides={op.liveSlides}
@@ -168,7 +171,7 @@ export function App() {
               onSelect={(i) => live && op.setLive({ ...live, index: i })}
               empty="Nothing is live. Press Go live, or double-click an item."
               bar={<LiveControls op={op} />}
-            />
+            />}
           </div>
           <Splitter
             axis="y"
@@ -270,6 +273,29 @@ export function App() {
   );
 }
 
+/** A schedule item's note, typed in place: Enter or leaving keeps it, Escape drops the change. */
+function NoteInput({ initial, onDone }: { initial: string; onDone(note: string | null): void }) {
+  const [value, setValue] = useState(initial);
+  return (
+    <input
+      className="item-note-input"
+      aria-label="Note"
+      placeholder="A note for whoever runs the service"
+      autoFocus
+      value={value}
+      onChange={(e) => setValue(e.target.value)}
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onBlur={() => onDone(value)}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Escape") onDone(null);
+      }}
+    />
+  );
+}
+
 /** Shown once a newer version of the web app has been fetched; it loads when pressed, never by itself. */
 function UpdateButton({ live }: { live: boolean }) {
   if (!useUpdateReady()) return null;
@@ -308,16 +334,24 @@ function TopBar({ op, onImport, onImportFolder, onOpenSchedule, onSchedules }: {
           { label: "Import schedule file…", icon: FileUp, hint: ".json .ewsx", onSelect: onOpenSchedule },
           { label: "Export schedule file…", icon: FileDown, disabled: op.schedule.items.length === 0, onSelect: op.downloadSchedule },
           "separator",
-          { label: "Open output window", icon: Monitor, onSelect: () => void op.openWindow("output") },
-          { label: "Open stage display", icon: MonitorUp, onSelect: () => void op.openWindow("stage") },
-          "separator",
+          ...(op.planner
+            ? []
+            : ([
+                { label: "Open output window", icon: Monitor, onSelect: () => void op.openWindow("output") },
+                { label: "Open stage display", icon: MonitorUp, onSelect: () => void op.openWindow("stage") },
+                // the desktop app's own pages can't open in a browser: the planner is the server's
+                { label: "Open the planner", icon: CalendarRange, hint: isDesktop && !account() ? "sign in first" : "for pastors", disabled: isDesktop && !account(), onSelect: () => openLink(plannerUrl()) },
+                "separator",
+              ] satisfies MenuEntry[])),
           { label: "History…", icon: HistoryIcon, onSelect: () => op.setHistoryOpen(true) },
           { label: "Settings…", icon: SettingsIcon, onSelect: () => op.setSettingsOpen(true) },
           { label: "Keyboard shortcuts", icon: Keyboard, hint: "?", onSelect: () => op.setHelpOpen(true) },
         ]}
       />
       <span className="wordmark">Presenter</span>
+      {op.planner && <span className="mode-label">Planner</span>}
       <span className="spacer" />
+      {!op.planner && <>
       <button type="button" className="bar-btn" aria-label="Open output" data-open={op.openWindows.output || undefined} title="Open the output window (the audience screen)" onClick={() => void op.openWindow("output")}>
         <Monitor {...ICON} aria-hidden /> Output <StatusDot on={op.openWindows.output} />
       </button>
@@ -329,12 +363,15 @@ function TopBar({ op, onImport, onImportFolder, onOpenSchedule, onSchedules }: {
           <Smartphone {...ICON} aria-hidden /> Remote <StatusDot on={op.remote.on} />
         </button>
       )}
+      </>}
       <UpdateButton live={Boolean(op.live)} />
       <span className="topbar-sep" />
       <SyncButton onAccountSettings={() => op.setSettingsOpen("account")} />
-      <button type="button" ref={alertsButton} className={`bar-btn ${alertsOn ? "attention" : ""}`} aria-label="Alerts" aria-expanded={op.alertsOpen} onClick={() => op.setAlertsOpen((o) => !o)}>
-        <Megaphone {...ICON} aria-hidden /> Alerts {alertsOn && <span className="badge">On</span>}
-      </button>
+      {!op.planner && (
+        <button type="button" ref={alertsButton} className={`bar-btn ${alertsOn ? "attention" : ""}`} aria-label="Alerts" aria-expanded={op.alertsOpen} onClick={() => op.setAlertsOpen((o) => !o)}>
+          <Megaphone {...ICON} aria-hidden /> Alerts {alertsOn && <span className="badge">On</span>}
+        </button>
+      )}
       <IconButton icon={Keyboard} label="Keyboard shortcuts" onClick={() => op.setHelpOpen((o) => !o)} />
       <IconButton icon={SettingsIcon} label="Settings" onClick={() => op.setSettingsOpen(true)} />
 
@@ -433,6 +470,7 @@ const typeIcon = (item: ScheduleItem) =>
 function SchedulePanel({ op, onImportFile, pickerOpen, setPickerOpen }: { op: Operator; onImportFile(): void; pickerOpen: boolean; setPickerOpen(open: boolean): void }) {
   const { schedule, preview, live } = op;
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const [noting, setNoting] = useState<string | null>(null);
   const pickerButton = useRef<HTMLButtonElement>(null);
   const drop = (e: React.DragEvent, beforeId?: string) => {
     setDropTarget(null);
@@ -464,7 +502,7 @@ function SchedulePanel({ op, onImportFile, pickerOpen, setPickerOpen }: { op: Op
           return (
             <li
               key={item.id}
-              draggable
+              draggable={noting !== item.id}
               data-testid="schedule-item"
               data-live={isLive || undefined}
               data-missing={missing || undefined}
@@ -486,12 +524,20 @@ function SchedulePanel({ op, onImportFile, pickerOpen, setPickerOpen }: { op: Op
               }}
               onDrop={(e) => drop(e, item.id)}
               onClick={() => op.setPreview({ item, index: 0 })}
-              onDoubleClick={() => op.goLive(item, 0)}
+              onDoubleClick={() => (op.planner ? op.setPreview({ item, index: 0 }) : op.goLive(item, 0))}
             >
               <Icon className="item-icon" size={15} strokeWidth={1.75} aria-hidden />
-              <span className="item-title" data-testid="item-title">{item.title}</span>
+              <span className="item-text">
+                <span className="item-title" data-testid="item-title">{item.title}</span>
+                {noting === item.id ? (
+                  <NoteInput initial={item.note ?? ""} onDone={(note) => (setNoting(null), note !== null && op.setNote(item.id, note))} />
+                ) : (
+                  item.note && <span className="item-note" data-testid="item-note">{item.note}</span>
+                )}
+              </span>
               {isLive && <span className="live-tag">Live</span>}
               <span className="item-actions">
+                <IconButton icon={StickyNote} label={item.note ? "Edit the note" : "Add a note"} onClick={(e) => (e.stopPropagation(), setNoting(item.id))} />
                 <IconButton icon={ArrowUp} label="Move up" onClick={(e) => (e.stopPropagation(), op.moveItem(item.id, -1))} />
                 <IconButton icon={ArrowDown} label="Move down" onClick={(e) => (e.stopPropagation(), op.moveItem(item.id, 1))} />
                 <IconButton icon={X} label="Remove" onClick={(e) => (e.stopPropagation(), op.removeItem(item.id))} />

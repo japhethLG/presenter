@@ -11,7 +11,7 @@ const api = { "/api": `http://127.0.0.1:${process.env.PRESENTER_API_PORT ?? 8790
  * Writes sw.js, the offline copy (sw.js beside this file), with the list of
  * this build's files and a version that changes whenever any of them does.
  */
-const PAGES = ["index", "output", "stage", "songs"];
+const PAGES = ["index", "plan", "output", "stage", "songs"];
 
 function offlineCopy(): Plugin {
   return {
@@ -51,6 +51,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(import.meta.dirname, "index.html"),
+        // the planner: the same window without Live
+        plan: resolve(import.meta.dirname, "plan.html"),
         output: resolve(import.meta.dirname, "output.html"),
         stage: resolve(import.meta.dirname, "stage.html"),
         // the choir's songs page (no sign-in)

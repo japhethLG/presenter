@@ -56,12 +56,16 @@ function SignInForm({ withServer, onDone }: { withServer: boolean; onDone(): voi
 }
 
 /** The web version's first page: its library is on the server, under an account. */
-export function SignInPage({ onDone }: { onDone(): void }) {
+export function SignInPage({ planner = false, onDone }: { planner?: boolean; onDone(): void }) {
   return (
     <main className="sign-in-page">
       <div className="sign-in-card">
-        <h1 className="wordmark">Presenter</h1>
-        <p className="muted">Sign in to your church's library. Your songs, schedules and media are kept on the server and on this computer.</p>
+        <h1 className="wordmark">{planner ? "Presenter · Planner" : "Presenter"}</h1>
+        <p className="muted">
+          {planner
+            ? "Sign in with your church's account to prepare services: its songs, Bibles and schedules. Whoever runs the service sees your changes."
+            : "Sign in to your church's library. Your songs, schedules and media are kept on the server and on this computer."}
+        </p>
         <SignInForm withServer={false} onDone={onDone} />
       </div>
     </main>

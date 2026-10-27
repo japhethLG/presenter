@@ -1,0 +1,115 @@
+# EasyWorship port
+
+A worship presentation app with EasyWorship 8's core features: songs,
+scripture, media, a service schedule, and preview, live and output screens.
+It runs in the browser and as an Electron desktop app, and it imports
+EasyWorship's own data.
+
+- [docs/plan.md](docs/plan.md): decisions and phases.
+- [docs/features.md](docs/features.md): what EasyWorship does, and which
+  phase ports each feature.
+- [docs/formats.md](docs/formats.md): EasyWorship 8's file and database
+  formats, with how each fact was established.
+
+- [docs/architecture.md](docs/architecture.md): how the code is laid out.
+
+## Running it
+
+```bash
+npm install
+npm run dev          # the web app at http://localhost:5173 (open the output window from the toolbar)
+npm run desktop      # the Electron app; output goes full screen on a second display
+```
+
+If npm's install-script policy skipped Electron's binary download,
+`npm run desktop` fails with Electron missing. Fetch the binary with
+`node node_modules/electron/install.js`.
+
+Import EasyWorship data with **Import…** in the toolbar:
+
+- an `.ewpck` package brings its songs, themes and media;
+- `.ewb` files are Bibles.
+
+The demo package and three Bibles are in `reference/extract/plugins/` after
+running `tools/re/extract.sh`.
+
+Keyboard in the operator window:
+
+| Keys                 | Action                         |
+| -------------------- | ------------------------------ |
+| → ↓ Space PageDown   | next slide                     |
+| ← ↑ PageUp           | previous slide                 |
+| Enter                | take the preview live          |
+| B / C / L            | Black / Clear (text) / Logo    |
+
+## Checks
+
+Run `npm run check` before every commit. It runs the typecheck, the unit
+tests, and the end-to-end tests of the real built app.
+
+```bash
+npm run check        # all of the below
+npm run typecheck
+npm test             # unit tests, plus tests on EasyWorship's own files if reference/extract exists
+npm run e2e          # build, then the browser and desktop end-to-end tests
+E2E_DEV=1 node tools/e2e/web.mjs   # the browser tests against the dev server instead
+```
+
+The end-to-end tests need `reference/extract` (from `tools/re/extract.sh`)
+and Google Chrome. They are muted, and the Electron windows stay hidden.
+
+- **`tools/e2e/web.mjs`** drives headless Chrome through these scenarios:
+  - an empty start;
+  - importing the demo package and three Bibles, and rejecting other files;
+  - song search;
+  - building a schedule, reordering it, and finding it again after a reload;
+  - themes;
+  - going live in the output window over a playing video background;
+  - keyboard stepping across items;
+  - Black, Clear and Logo;
+  - scripture in several Bibles;
+  - media;
+  - an output window opened late;
+  - a fit sweep: every one of the 223 demo songs, and the longest passages,
+    must fit their text boxes.
+
+  It also fails on any page error or failed request.
+- **`tools/e2e/desktop.mjs`** runs the Electron app the same way:
+  - `app://` serving;
+  - import;
+  - the output window and where it is placed;
+  - Black.
+
+Screenshots go to `tools/e2e/out/`.
+
+`packages/core` holds the data model and the EasyWorship importers:
+
+- songs, with the lyrics RTF split into labelled slides;
+- `.ewb` Bibles;
+- themes;
+- `.ewpck` packages;
+- scripture references such as "Jn 3:16-18".
+
+## Reverse-engineering tools
+
+`reference/` is git-ignored. It holds the EasyWorship DMG
+(`reference/EasyWorship-8.0.49.dmg`) and what is extracted from it.
+
+```bash
+tools/re/extract.sh                          # DMG -> reference/extract/
+python3 -I tools/re/ewb_dump.py reference/extract/plugins/Bibles/KJV.ewb 43 3 16
+python3 -I tools/re/ewb_dump.py reference/extract/plugins/Bibles/KJV.ewb --check
+python3 -I tools/re/shaderdata.py reference/extract/plugins/Transitions/hlsl
+python3 -I tools/re/rtti_enum.py reference/extract/app/EasyWorship.arm64 ptSong etText   # Delphi enum values
+```
+
+Use `sqlite3 -readonly` for the profile databases in
+`reference/extract/demo/Data/`.
+
+The [rea](https://github.com/morluto/rea) toolkit is installed globally as
+`rea`, with npm, and registered as an MCP server for Claude Code. Its
+`inspect-sqlite-database` command needs `--worker-timeout-ms 120000` or more
+on these databases.
+
+Native decompilation of the main binary would need Ghidra and a JDK. Neither
+is installed, and the formats did not need it.

@@ -1,0 +1,101 @@
+// The port's own data model. EasyWorship's tables map onto it in src/ew/.
+
+/** A colour as CSS hex, `#rrggbb`. */
+export type Color = string;
+
+export interface SongSection {
+  /** "Verse 1", "Chorus", …; empty when the lyrics have no label line. */
+  label: string;
+  lines: string[];
+}
+
+export interface Song {
+  id: string;
+  title: string;
+  author: string;
+  copyright: string;
+  administrator: string;
+  /** CCLI song number. */
+  ccli: string;
+  tags: string;
+  sections: SongSection[];
+}
+
+export interface BibleBook {
+  number: number;
+  name: string;
+  abbrev: string;
+  /** Verse count of each chapter, chapter 1 first. */
+  chapters: number[];
+}
+
+export interface VerseRef {
+  book: number;
+  chapter: number;
+  verse: number;
+}
+
+export interface Verse extends VerseRef {
+  text: string;
+}
+
+export type Fill =
+  | { kind: "color"; color: Color }
+  | { kind: "gradient"; angle: number; stops: { color: Color; at: number }[] }
+  | { kind: "image"; file: string }
+  | { kind: "video"; file: string; loop: boolean };
+
+/** Positions and sizes are fractions of the slide (0–1), as in EasyWorship. */
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface TextBox {
+  rect: Rect;
+  /** Fractions of the slide. */
+  margins: { left: number; right: number; top: number; bottom: number };
+  align: "left" | "center" | "right";
+  fontSize: number | null;
+  autoFit: boolean;
+  shadow: boolean;
+  outline: boolean;
+}
+
+export type ThemeKind = "song" | "scripture" | "presentation";
+
+export interface Theme {
+  id: string;
+  kind: ThemeKind;
+  title: string;
+  background: Fill | null;
+  text: TextBox | null;
+  /** The small line under the text: a song's copyright, a passage's reference. */
+  caption: TextBox | null;
+}
+
+/** What one slide says; the theme decides how it looks. */
+export interface SlideContent {
+  /** "Verse 1", "John 3:16", "Sky.jpg": shown on thumbnails, not on screen. */
+  label: string;
+  lines: string[];
+  caption: string;
+  /** A media item fills the slide instead of the theme's background. */
+  media?: Fill;
+}
+
+export type ScheduleItem = { id: string; title: string; themeId?: string } & (
+  | { type: "song"; songId: string }
+  | { type: "scripture"; bibleId: string; passage: string }
+  | { type: "media"; path: string }
+);
+
+/** A schedule item before it is added (no id yet). */
+export type NewScheduleItem = ScheduleItem extends infer T ? (T extends ScheduleItem ? Omit<T, "id"> : never) : never;
+
+export interface Schedule {
+  title: string;
+  items: ScheduleItem[];
+}

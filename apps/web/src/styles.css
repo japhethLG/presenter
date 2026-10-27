@@ -1,0 +1,105 @@
+:root {
+  --bg: #1d1f23;
+  --panel: #26292e;
+  --panel-2: #2e3238;
+  --line: #3a3f46;
+  --text: #e6e8eb;
+  --muted: #9aa1ab;
+  --accent: #4f8cff;
+  --live: #e5484d;
+  color-scheme: dark;
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+button {
+  background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+  border-radius: 4px; padding: 3px 9px; font: inherit; cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: var(--muted); }
+button:disabled { opacity: 0.4; cursor: default; }
+input, select {
+  background: #17191c; color: var(--text); border: 1px solid var(--line);
+  border-radius: 4px; padding: 4px 8px; font: inherit;
+}
+
+/* ---- the stage: always 1920×1080, scaled by SlideView */
+.stage-frame { position: relative; overflow: hidden; background: #000; flex: none; }
+.stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+.layer { position: absolute; inset: 0; }
+.layer.cover { width: 100%; height: 100%; object-fit: cover; }
+.text-box { position: absolute; display: flex; }
+.text-fit {
+  flex: 1; overflow: hidden; color: #fff; font-family: Arial, Helvetica, sans-serif; font-weight: 600;
+  line-height: 1.2; display: flex; flex-direction: column; justify-content: center; overflow-wrap: break-word;
+}
+.text-fit.shadow { text-shadow: 0.05em 0.05em 0.08em rgba(0, 0, 0, 0.85); }
+.text-fit.outline { -webkit-text-stroke: 0.02em #000; paint-order: stroke fill; }
+.caption .text-fit { font-weight: 400; opacity: 0.9; }
+
+/* ---- output window */
+body.output { background: #000; overflow: hidden; }
+.output-root { width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; cursor: none; }
+
+/* ---- operator layout: schedule | preview | live, library below */
+.app {
+  height: 100vh; display: grid; gap: 6px; padding: 6px;
+  grid-template-columns: 260px 1fr 1fr;
+  grid-template-rows: auto minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-areas: "bar bar bar" "schedule preview live" "schedule library library";
+}
+.toolbar { grid-area: bar; display: flex; align-items: center; gap: 6px; }
+.toolbar h1 { font-size: 15px; margin: 0 10px 0 4px; }
+.toolbar .status { color: var(--muted); }
+.toolbar .spacer { flex: 1; }
+.toolbar .mode.active { background: var(--live); border-color: var(--live); }
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.panel > header { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-bottom: 1px solid var(--line); min-height: 34px; }
+.panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; margin: 0; flex: 1; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.panel .actions { display: flex; gap: 4px; }
+.empty, .hint { color: var(--muted); padding: 8px; margin: 0; }
+
+.schedule { grid-area: schedule; }
+.schedule ol { list-style: none; margin: 0; padding: 4px; overflow: auto; }
+.schedule li { display: flex; align-items: center; gap: 6px; padding: 5px 6px; border-radius: 4px; cursor: default; }
+.schedule li:hover { background: var(--panel-2); }
+.schedule li.selected { background: #2f4a77; }
+.schedule li.live { box-shadow: inset 3px 0 0 var(--live); }
+.schedule .title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.schedule .kind { font-size: 10px; text-transform: uppercase; color: var(--muted); width: 58px; }
+.schedule .item-actions { display: none; gap: 2px; }
+.schedule li:hover .item-actions { display: flex; }
+.schedule .item-actions button { padding: 0 5px; }
+
+.preview { grid-area: preview; }
+.live { grid-area: live; }
+.live > header h2 { color: var(--live); }
+.slide-main { padding: 8px; display: flex; justify-content: center; }
+.thumbs { list-style: none; margin: 0; padding: 4px 8px 8px; display: flex; flex-wrap: wrap; gap: 8px; overflow: auto; align-content: flex-start; }
+.thumbs li { position: relative; outline: 2px solid transparent; border-radius: 2px; cursor: pointer; }
+.thumbs li.selected { outline-color: var(--accent); }
+.live .thumbs li.selected { outline-color: var(--live); }
+.thumb-label { position: absolute; left: 0; bottom: 0; font-size: 10px; background: rgba(0, 0, 0, 0.65); padding: 0 4px; }
+
+.library { grid-area: library; }
+.tabs { display: flex; gap: 4px; }
+.tabs .active { background: var(--accent); border-color: var(--accent); }
+.library-body { padding: 8px; overflow: auto; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.row { display: flex; gap: 6px; align-items: center; }
+.search { flex: 1; min-width: 200px; }
+.list { border-collapse: collapse; width: 100%; }
+.list th { text-align: left; color: var(--muted); font-weight: 500; position: sticky; top: -8px; background: var(--panel); }
+.list td, .list th { padding: 3px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px; }
+.list tbody tr:hover { background: var(--panel-2); cursor: default; }
+.books { display: flex; flex-wrap: wrap; gap: 3px; }
+.books button { padding: 1px 6px; font-size: 11px; }
+.media-list { list-style: none; margin: 0; padding: 0; }
+.media-list li { display: flex; justify-content: space-between; padding: 3px 6px; border-bottom: 1px solid var(--line); }
+.media-list li:hover { background: var(--panel-2); }
+.theme-grid h3 { font-size: 12px; color: var(--muted); margin: 4px 0; }
+.theme-grid ul { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.theme-grid li { display: flex; flex-direction: column; gap: 3px; width: 160px; font-size: 11px; }
+.theme-grid li.selected .stage-frame { outline: 2px solid var(--accent); }
+.theme-grid .row button { padding: 1px 5px; font-size: 11px; }

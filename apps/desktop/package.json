@@ -1,0 +1,13 @@
+{
+  "name": "@ewport/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "start": "npm run build -w @ewport/web && env -u ELECTRON_RUN_AS_NODE electron ."
+  },
+  "devDependencies": {
+    "electron": "^45.0.0"
+  }
+}

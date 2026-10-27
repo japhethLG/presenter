@@ -1,0 +1,163 @@
+import { useMemo, useState } from "react";
+import { defaultTheme, parsePassage, type EwBible, type NewScheduleItem, type Song, type Theme } from "@ewport/core";
+import type { Settings } from "../store.ts";
+import { SlideView } from "../SlideView.tsx";
+
+type Tab = "songs" | "scripture" | "media" | "themes";
+type NewItem = NewScheduleItem;
+
+export interface LibraryProps {
+  songs: Song[];
+  bibles: Map<string, EwBible>;
+  media: string[];
+  themes: Theme[];
+  settings: Settings;
+  /** Show in Preview. */
+  onPreview(item: NewItem): void;
+  onAdd(item: NewItem): void;
+  onSetDefaultTheme(theme: Theme): void;
+  onApplyTheme(theme: Theme): void;
+  onSetLogo(path: string): void;
+}
+
+const songItem = (s: Song): NewItem => ({ type: "song", songId: s.id, title: s.title });
+const mediaItem = (path: string): NewItem => ({ type: "media", path, title: path.split("/").pop() ?? path });
+
+export function Library(props: LibraryProps) {
+  const [tab, setTab] = useState<Tab>("songs");
+  return (
+    <section className="panel library">
+      <header>
+        <nav className="tabs">
+          {(["songs", "scripture", "media", "themes"] as const).map((t) => (
+            <button key={t} className={tab === t ? "active" : undefined} onClick={() => setTab(t)}>
+              {t[0]!.toUpperCase() + t.slice(1)}
+            </button>
+          ))}
+        </nav>
+      </header>
+      {tab === "songs" && <Songs {...props} />}
+      {tab === "scripture" && <Scripture {...props} />}
+      {tab === "media" && <Media {...props} />}
+      {tab === "themes" && <Themes {...props} />}
+    </section>
+  );
+}
+
+function Songs({ songs, onPreview, onAdd }: LibraryProps) {
+  const [query, setQuery] = useState("");
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return songs;
+    // titles first, then songs whose lyrics contain the words
+    const byTitle = songs.filter((s) => s.title.toLowerCase().includes(q));
+    const byWords = songs.filter((s) => !byTitle.includes(s) && s.sections.some((x) => x.lines.some((l) => l.toLowerCase().includes(q))));
+    return [...byTitle, ...byWords];
+  }, [songs, query]);
+  return (
+    <div className="library-body">
+      <input className="search" placeholder="Search titles and lyrics" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <table className="list">
+        <thead>
+          <tr><th>Title</th><th>Author</th><th>Copyright</th></tr>
+        </thead>
+        <tbody>
+          {shown.map((s) => (
+            <tr key={s.id} onClick={() => onPreview(songItem(s))} onDoubleClick={() => onAdd(songItem(s))}>
+              <td>{s.title}</td>
+              <td>{s.author}</td>
+              <td>{s.copyright}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {songs.length === 0 && <p className="empty">No songs yet. Import an EasyWorship package (.ewpck).</p>}
+    </div>
+  );
+}
+
+function Scripture({ bibles, onPreview, onAdd }: LibraryProps) {
+  const ids = [...bibles.keys()];
+  const [bibleId, setBibleId] = useState(ids[0] ?? "");
+  const [ref, setRef] = useState("");
+  const bible = bibles.get(bibleId) ?? bibles.get(ids[0] ?? "");
+  const passage = bible ? parsePassage(ref, bible.books) : undefined;
+  const item = (): NewItem | undefined =>
+    bible && passage ? { type: "scripture", bibleId: bible.abbrev, passage: ref.trim(), title: `${ref.trim()} (${bible.abbrev})` } : undefined;
+  if (!bible) return <p className="empty">No Bibles yet. Import an EasyWorship Bible (.ewb).</p>;
+  return (
+    <div className="library-body">
+      <div className="row">
+        <select value={bible.abbrev} onChange={(e) => setBibleId(e.target.value)}>
+          {ids.map((id) => (
+            <option key={id} value={id}>{bibles.get(id)!.name}</option>
+          ))}
+        </select>
+        <input
+          className="search"
+          placeholder="Reference, e.g. Jn 3:16-18"
+          value={ref}
+          onChange={(e) => {
+            setRef(e.target.value);
+            const p = bible && parsePassage(e.target.value, bible.books);
+            if (p) onPreview({ type: "scripture", bibleId: bible.abbrev, passage: e.target.value.trim(), title: e.target.value.trim() });
+          }}
+          onKeyDown={(e) => e.key === "Enter" && item() && onAdd(item()!)}
+        />
+        <button disabled={!passage} onClick={() => item() && onAdd(item()!)}>Add to schedule</button>
+      </div>
+      <p className="hint">{passage ? "Enter adds it to the schedule." : ref ? "Not a passage in this Bible." : "Type a reference to preview it."}</p>
+      <div className="books">
+        {bible.books.map((b) => (
+          <button key={b.number} onClick={() => setRef(`${b.name} `)}>{b.name}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Media({ media, onPreview, onAdd, onSetLogo }: LibraryProps) {
+  return (
+    <div className="library-body">
+      <ul className="media-list">
+        {media.map((path) => (
+          <li key={path} onClick={() => onPreview(mediaItem(path))} onDoubleClick={() => onAdd(mediaItem(path))}>
+            <span>{path}</span>
+            <button onClick={(e) => (e.stopPropagation(), onSetLogo(path))}>Use as logo</button>
+          </li>
+        ))}
+      </ul>
+      {media.length === 0 && <p className="empty">No media yet.</p>}
+    </div>
+  );
+}
+
+function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme }: LibraryProps) {
+  const sample = { label: "", lines: ["Amazing grace, how sweet the sound", "That saved a wretch like me"], caption: "John Newton · Public Domain" };
+  const kinds = ["song", "scripture"] as const;
+  return (
+    <div className="library-body theme-grid">
+      {kinds.map((kind) => {
+        const list = [defaultTheme(kind), ...themes.filter((t) => t.kind === kind)];
+        const current = kind === "song" ? settings.songThemeId : settings.scriptureThemeId;
+        return (
+          <div key={kind}>
+            <h3>{kind === "song" ? "Song themes" : "Scripture themes"}</h3>
+            <ul>
+              {list.map((t) => (
+                <li key={t.id} className={t.id === (current ?? `default-${kind}`) ? "selected" : undefined}>
+                  <SlideView slide={sample} theme={t} width={160} still />
+                  <span>{t.title}</span>
+                  <div className="row">
+                    <button onClick={() => onSetDefaultTheme(t)}>Default</button>
+                    <button onClick={() => onApplyTheme(t)}>Apply to item</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

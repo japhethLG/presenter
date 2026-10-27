@@ -1,0 +1,23 @@
+{
+  "name": "easyworship-port",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @ewport/web",
+    "build": "npm run build -w @ewport/web",
+    "test": "vitest run",
+    "typecheck": "tsc -p packages/core --noEmit && tsc -p apps/web --noEmit",
+    "desktop": "npm start -w @ewport/desktop",
+    "e2e": "npm run build && node tools/e2e/web.mjs && node tools/e2e/desktop.mjs",
+    "check": "npm run typecheck && npm test && npm run e2e"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.64.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.5"
+  }
+}

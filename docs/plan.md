@@ -1,0 +1,119 @@
+# Plan
+
+A worship presentation app with EasyWorship 8's core features, in the browser
+and as an Electron desktop app. Started 27 October 2026.
+
+## Decisions (27 October 2026)
+
+- **A clean reimplementation.** EasyWorship is studied from the outside:
+  - its data files (the formats are in [formats.md](formats.md));
+  - its unit and handler names (the features are in [features.md](features.md));
+  - its shader parameter headers;
+  - later, the running app.
+
+  No EasyWorship code, shaders, artwork or bundled content (Bibles, demo
+  songs, media) is copied or shipped. The DMG and everything extracted from
+  it stay in the git-ignored `reference/`.
+- **Imports EasyWorship data.** Users can bring their existing EW profile:
+  - songs from `Songs.db` and `SongWords.db`;
+  - Bibles in `.ewb` format;
+  - themes from `PresentationLayouts.db`;
+  - media;
+  - later, schedules and `.ewpck` packages.
+
+  This is what makes the port useful to EasyWorship users.
+- **One codebase, two targets.** TypeScript throughout:
+  - A shared `core` (data model, importers, slide layout).
+  - A web UI built with Vite.
+  - An Electron shell that loads the same UI and adds:
+    - real files;
+    - a fullscreen output window on each chosen display;
+    - storage in a profile folder.
+
+  In the browser:
+  - output goes to a second window, driven over `BroadcastChannel`;
+  - the Window Management API places that window fullscreen on a chosen
+    display in Chromium;
+  - data lives in IndexedDB.
+- **Reads SQLite in both targets with sql.js** (SQLite compiled to
+  WebAssembly), so the EW importers are the same code in the browser and in
+  Electron.
+- **Proposed and in use until the user says otherwise:**
+  - React for the UI.
+  - "Presenter" as the working title. The product needs a name that does not
+    use "EasyWorship", which is a trademark.
+  - The phase order below.
+
+## Phases
+
+0. **Reverse engineering and tooling.** Done 27 October.
+   - rea is installed and registered with Claude Code.
+   - `tools/re/` holds the extractor and the decoders.
+   - [formats.md](formats.md) and [features.md](features.md) are written.
+1. **Core model and EW import.** Started 27 October in `packages/core`.
+   - Done: songs, Bibles, theme backgrounds and text boxes, and passage
+     parsing, with 34 tests.
+   - Left: media and full text styles.
+   - The data model: song, slide, element, theme, Bible, media item and
+     schedule.
+   - Readers for:
+     - songs, with the lyrics RTF split into labelled slides;
+     - `.ewb` Bibles, including verse lookup and reference parsing
+       ("Jn 3:16-18");
+     - themes, gradients, colours and text styles;
+     - media.
+   - Tests run against `reference/extract/` when it is present.
+   **27 October:** the first slice of phases 2 and 3 works end to end in the
+   browser and in Electron:
+   - import an `.ewpck` package and `.ewb` Bibles;
+   - song search (titles, then lyrics) and scripture by typed reference;
+   - a schedule;
+   - preview and live with thumbnails;
+   - the output window;
+   - Black, Clear and Logo;
+   - arrow keys and space.
+
+   `npm run check` tests it end to end in Chrome and Electron. Not yet
+   built: editors, drag and
+   drop, transitions, and a schedule file.
+2. **Renderer and output.**
+   - Renders a slide from its elements, with positions as fractions of the
+     slide:
+     - text with auto-fit;
+     - colour, gradient, image and video backgrounds;
+     - shadows and outlines.
+   - The output window, plus Black, Clear and Logo.
+   - The same renderer draws thumbnails, preview and live.
+3. **Operator UI.** The first usable release.
+   - Libraries with search: songs, scripture by typed reference, media,
+     themes.
+   - The schedule.
+   - Preview and Live.
+   - Keyboard control: arrows, space, slide labels such as V1 and C.
+   - Default themes for each kind of item.
+4. **Editors and transitions.**
+   - The song editor: lyrics text with labels.
+   - The theme and slide editor: elements, the inspector, undo.
+   - Transitions in WebGL, following the parameter table in
+     [formats.md](formats.md#transitions).
+5. **Desktop and files.**
+   - Electron builds for macOS and Windows.
+   - Choosing the output display.
+   - The app's own schedule file.
+   - Importing EW schedules and packages, once a real `.ewsx` has been
+     examined.
+6. **Extras**, in this order:
+   - alerts and nursery messages;
+   - the stage display;
+   - clocks and countdowns;
+   - a phone remote served over the local network;
+   - song usage reports.
+
+## Checking against the original
+
+- **Formats:** the importers are tested on the demo package and the three
+  bundled Bibles.
+- **Rendering:** compare screenshots against EasyWorship running on this Mac.
+  rea's `capture-native-ui-scenario` can drive it. This needs the app
+  installed, and only the trial mode if there is no licence.
+- **Open questions** are listed at the end of [formats.md](formats.md).

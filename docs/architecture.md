@@ -1,0 +1,73 @@
+# Architecture
+
+```
+packages/core     the data model and EasyWorship importers (no DOM, tested in Node)
+apps/web          the operator console and the output window (React, Vite)
+apps/desktop      Electron: the web build plus output on the second display
+tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2e/)
+```
+
+## core
+
+- `model.ts` holds the types:
+  - songs (labelled sections);
+  - Bible books and verses;
+  - themes: a background `Fill`, plus a text box and a caption box as
+    fractions of the slide, as in EasyWorship;
+  - `SlideContent`: what a slide says;
+  - schedule items.
+- `ew/` holds the EasyWorship readers:
+  - `songs.ts`: `Songs.db` and `SongWords.db` (RTF lyrics → sections);
+  - `bible.ts`: `.ewb`;
+  - `themes.ts`: `PresentationLayouts.db`;
+  - `package.ts`: `.ewpck`, which is a ZIP of all of these plus media.
+
+  The readers take sql.js `Database` objects, so the same code runs in Node
+  tests, the browser and Electron.
+- `scripture.ts` parses references such as "Jn 3:16-18", "1 Cor 13" and
+  "Jude 3".
+- `slides.ts` turns an item into slides:
+  - songs: one slide per section, with the credit on the first;
+  - scripture: one slide per verse, with the reference as the caption;
+  - media: the file full screen.
+
+## web
+
+- **Storage of the schedule and settings.** These are kept in
+  `localStorage`, not IndexedDB. Chrome aborts IndexedDB writes still in
+  flight when a window closes or reloads, which lost the last schedule edit.
+  The e2e test caught it.
+- **Two pages.** `index.html` is the operator console and `output.html` is
+  the audience screen. The operator opens the output window.
+- **Storage.** Both pages share one IndexedDB database, `presenter`, with
+  these stores:
+  - `songs`, `themes` and `bibles` (the raw `.ewb` bytes, opened with sql.js
+    at start-up);
+  - `media` (blobs, keyed by paths like `Videos/x.mp4`).
+- **The output window.** It follows the operator over the BroadcastChannel
+  `presenter-output`. The operator sends the whole live state on every change:
+  slide content, theme and Black/Clear/Logo mode. The output says `hello`
+  when it opens so it gets the current state.
+  - Media never crosses the channel; the output window loads it from
+    IndexedDB itself.
+- **Rendering.** `SlideView` draws every slide on a 1920×1080 stage and scales
+  it with a CSS transform, so text is auto-fitted once at stage size and wraps
+  the same in thumbnails, preview, live and output. Video backgrounds are
+  always muted.
+- **sql.js under Vite.** The `.wasm` URL is imported with `?url` and passed to
+  `locateFile`.
+
+## desktop
+
+`apps/desktop/main.js`:
+
+- It serves `apps/web/dist` from `app://presenter/`, so both windows share one
+  origin. Under `file://` they would not reliably share IndexedDB and
+  BroadcastChannel.
+- It catches the operator's `window.open("output.html")` and places that
+  window:
+  - full screen on the first non-primary display;
+  - in a 960×540 window when there is only one display.
+
+Shells started from VS Code inherit `ELECTRON_RUN_AS_NODE`, which turns
+Electron into plain Node; `npm run desktop` unsets it.

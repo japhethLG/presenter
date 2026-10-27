@@ -1,0 +1,273 @@
+// End-to-end tests of the web app in headless, muted Chrome.
+//
+//   npm run build && node tools/e2e/web.mjs      against the production build (vite preview)
+//   E2E_DEV=1 node tools/e2e/web.mjs             against the dev server
+//
+// Needs reference/extract (tools/re/extract.sh) and Google Chrome.
+import { spawn } from "node:child_process";
+import { chromium } from "playwright-core";
+import { expect, expectEqual, out, outputState, overflowingText, ref, root, run, watchErrors } from "./lib.mjs";
+
+const PORT = 4317;
+const URL = `http://localhost:${PORT}/`;
+const server = spawn("npx", ["vite", ...(process.env.E2E_DEV ? [] : ["preview"]), "--port", String(PORT), "--strictPort"], {
+  cwd: `${root}apps/web`,
+  stdio: "ignore",
+});
+// Muted: these runs must never play sound. Chrome's default autoplay policy is
+// kept on purpose; the output window has to work under it.
+const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--mute-audio"] });
+const errors = [];
+
+async function open(context) {
+  const page = await context.newPage();
+  watchErrors(page, errors);
+  for (let i = 0; ; i++) {
+    try {
+      await page.goto(URL);
+      break;
+    } catch (e) {
+      if (i > 60) throw e;
+      await page.waitForTimeout(250);
+    }
+  }
+  await page.locator(".toolbar").waitFor();
+  return page;
+}
+
+const tab = (page, name) => page.locator(".tabs").getByRole("button", { name }).click();
+const songRows = (page) => page.locator(".list tbody tr");
+const scheduleTitles = (page) => page.locator(".schedule li .title").allInnerTexts();
+const press = (page, key) => page.locator("body").press(key);
+
+let context, page, output;
+
+const ok = await run("web e2e", [
+  ["starts empty without errors", async () => {
+    const empty = await browser.newContext();
+    const p = await open(empty);
+    expect(await p.getByText("No songs yet").isVisible(), "the empty song library explains how to import");
+    await tab(p, "Scripture");
+    expect(await p.getByText("No Bibles yet").isVisible(), "the empty scripture tab explains how to import");
+    await empty.close();
+  }],
+
+  ["imports the demo package and three Bibles", async () => {
+    context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+    page = await open(context);
+    await page.setInputFiles('input[type="file"]', [ref.pkg, ...ref.bibles]);
+    await page.getByText("RVA.ewb:").waitFor({ timeout: 90_000 });
+    await songRows(page).first().waitFor();
+    expectEqual(await songRows(page).count(), 223, "songs listed");
+    await tab(page, "Media");
+    expectEqual(await page.locator(".media-list li").count(), 9, "images and videos listed");
+    await tab(page, "Themes");
+    // 25 song + 25 scripture themes from the package, plus the built-in default of each
+    expectEqual(await page.locator(".theme-grid li").count(), 52, "song and scripture themes listed");
+    await tab(page, "Scripture");
+    const bibles = await page.locator(".library select option").allInnerTexts();
+    expectEqual(bibles.length, 3, "Bible count");
+    expect(bibles.includes("King James Version") && bibles.includes("Reina-Valera Antigua"), `Bibles offered: ${bibles}`);
+  }],
+
+  ["rejects files it can't import", async () => {
+    await page.setInputFiles('input[type="file"]', { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hi") });
+    await page.getByText("notes.txt: not an EasyWorship package").waitFor();
+  }],
+
+  ["searches song titles, then lyrics", async () => {
+    await tab(page, "Songs");
+    const search = page.getByPlaceholder("Search titles and lyrics");
+    await search.fill("mighty fortress");
+    expectEqual(await songRows(page).locator("td:first-child").allInnerTexts(), ["A Mighty Fortress Is Our God"], "title search");
+    await search.fill("blessed jesus");
+    expect((await songRows(page).locator("td:first-child").allInnerTexts()).includes("A Heart Like Thine"), "lyrics search finds A Heart Like Thine");
+    await search.fill("zzzz no such song");
+    expectEqual(await songRows(page).count(), 0, "no match");
+  }],
+
+  ["builds a schedule, reorders it and keeps it after a reload", async () => {
+    const search = page.getByPlaceholder("Search titles and lyrics");
+    for (const title of ["Amazing Grace", "A Mighty Fortress Is Our God", "A Heart Like Thine"]) {
+      await search.fill(title);
+      await songRows(page).filter({ hasText: title }).first().dblclick();
+    }
+    await tab(page, "Scripture");
+    await page.locator(".library select").selectOption({ label: "King James Version" });
+    await page.getByPlaceholder("Reference, e.g. Jn 3:16-18").fill("Jn 3:16-18");
+    await page.keyboard.press("Enter");
+    await tab(page, "Media");
+    await page.locator(".media-list li", { hasText: "Images/Vivid Gradient Still.jpg" }).dblclick();
+    expectEqual(await scheduleTitles(page), ["Amazing Grace", "A Mighty Fortress Is Our God", "A Heart Like Thine", "Jn 3:16-18 (KJV)", "Vivid Gradient Still.jpg"], "schedule");
+
+    const item = (title) => page.locator(".schedule li", { hasText: title });
+    await item("A Heart Like Thine").hover();
+    await item("A Heart Like Thine").getByTitle("Move up").click();
+    await item("A Mighty Fortress").hover();
+    await item("A Mighty Fortress").getByTitle("Remove").click();
+    expectEqual(await scheduleTitles(page), ["Amazing Grace", "A Heart Like Thine", "Jn 3:16-18 (KJV)", "Vivid Gradient Still.jpg"], "after move and remove");
+
+    await page.reload();
+    await page.locator(".schedule li").first().waitFor();
+    expectEqual(await scheduleTitles(page), ["Amazing Grace", "A Heart Like Thine", "Jn 3:16-18 (KJV)", "Vivid Gradient Still.jpg"], "after reload");
+  }],
+
+  ["previews an item's slides with labels", async () => {
+    await page.locator(".schedule li", { hasText: "A Heart Like Thine" }).click();
+    expectEqual(await page.locator(".preview .thumb-label").allInnerTexts(), ["Chorus 1", "Verse 1", "Verse 2", "Verse 3", "Verse 4"], "slide labels");
+    await page.locator(".schedule li", { hasText: "Jn 3:16-18" }).click();
+    expectEqual(await page.locator(".preview .thumb-label").allInnerTexts(), ["John 3:16", "John 3:17", "John 3:18"], "verse labels");
+  }],
+
+  ["sets a default song theme and applies another to one item", async () => {
+    await tab(page, "Themes");
+    await page.locator(".theme-grid li", { hasText: "Fall Skies 1" }).first().getByRole("button", { name: "Default" }).click();
+    await page.locator(".schedule li", { hasText: "A Heart Like Thine" }).click();
+    await page.locator(".theme-grid li", { hasText: "Cobalt Abyss" }).first().getByRole("button", { name: "Apply to item" }).click();
+    await page.reload();
+    await page.locator(".schedule li").first().waitFor();
+    await tab(page, "Themes");
+    expect(await page.locator(".theme-grid li.selected", { hasText: "Fall Skies 1" }).count() === 1, "default song theme survives a reload");
+  }],
+
+  ["takes a song live in the output window, on a video background", async () => {
+    [output] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Open output" }).click()]);
+    watchErrors(output, errors);
+    await output.setViewportSize({ width: 960, height: 540 });
+    await page.locator(".schedule li", { hasText: "Amazing Grace" }).click();
+    await page.getByRole("button", { name: "Go live ⏎" }).click();
+    await output.locator(".text-box.main").waitFor();
+    await output.waitForFunction(() => {
+      const v = document.querySelector("video");
+      return v && !v.paused && v.readyState >= 2;
+    }, null, { timeout: 30_000 });
+    const s = await outputState(output);
+    expect(s.text.startsWith("Amazing grace how sweet the sound"), `first slide shown, got ${JSON.stringify(s.text)}`);
+    expect(s.caption.includes("John Newton"), "credit caption on the first slide");
+    expect(s.videoPlaying, "theme video plays (muted) under the default autoplay policy");
+    expectEqual(await overflowingText(output), [], "output text that overflows");
+    await output.screenshot({ path: `${out}/output-song.png` });
+  }],
+
+  ["steps with the keyboard, across schedule items", async () => {
+    await press(page, "ArrowRight");
+    await output.getByText("T'was grace that taught").waitFor();
+    const slides = await page.locator(".live .thumbs li").count();
+    const lastSlide = await page.locator(".live .thumbs li .thumb-label").last().innerText();
+    // from slide 2 to the last slide, then once more: into the next item, A Heart Like Thine
+    for (let i = 2; i < slides; i++) await press(page, "ArrowRight");
+    await page.locator(".live .thumbs li").last().and(page.locator(".selected")).waitFor();
+    await press(page, "ArrowRight");
+    await output.getByText("Come to my soul, blessed Jesus.").waitFor();
+    expectEqual(await page.locator(".live .thumbs li.selected .thumb-label").innerText(), "Chorus 1", "first slide of the next item");
+    expect(!(await outputState(output)).video, "the item's own theme (a gradient) replaced the default video theme");
+    expectEqual(await page.locator(".schedule li.live .title").innerText(), "A Heart Like Thine", "live item marked in the schedule");
+    // and back: the previous item's last slide
+    await press(page, "ArrowLeft");
+    await page.locator(".schedule li.live", { hasText: "Amazing Grace" }).waitFor();
+    expectEqual(await page.locator(".live .thumbs li.selected .thumb-label").innerText(), lastSlide, "back on the last slide of Amazing Grace");
+  }],
+
+  ["Black, Clear and Logo toggle, and survive slide changes", async () => {
+    await press(page, "c");
+    await output.waitForFunction(() => !document.querySelector(".text-box"));
+    expect((await outputState(output)).video, "Clear keeps the background");
+    await press(page, "ArrowLeft");
+    expectEqual((await outputState(output)).text, null, "Clear stays on when the slide changes");
+    await press(page, "c");
+    await output.locator(".text-box.main").waitFor();
+
+    await press(page, "b");
+    await output.waitForFunction(() => document.querySelectorAll(".stage > *").length === 0);
+    await output.screenshot({ path: `${out}/output-black.png` });
+    await press(page, "b");
+    await output.locator(".text-box.main").waitFor();
+
+    await tab(page, "Media");
+    await page.locator(".media-list li", { hasText: "Images/Echo Morph Still.jpg" }).getByRole("button", { name: "Use as logo" }).click();
+    await press(page, "l");
+    await output.waitForFunction(() => [...document.querySelectorAll(".layer")].some((l) => getComputedStyle(l).backgroundImage.startsWith("url(")));
+    expectEqual((await outputState(output)).text, null, "Logo hides the text");
+    await output.screenshot({ path: `${out}/output-logo.png` });
+    await press(page, "l");
+    await output.locator(".text-box.main").waitFor();
+  }],
+
+  ["shows scripture with its reference, and media full screen", async () => {
+    await page.locator(".schedule li", { hasText: "Jn 3:16-18" }).dblclick();
+    await output.getByText("16 For God so loved the world").waitFor();
+    expectEqual((await outputState(output)).caption, "John 3:16 (KJV)", "scripture caption");
+    await output.screenshot({ path: `${out}/output-scripture.png` });
+    await press(page, "End"); // not bound: nothing should happen
+    await press(page, "ArrowRight");
+    await output.getByText("17 For God sent not his Son").waitFor();
+    await page.locator(".schedule li", { hasText: "Vivid Gradient Still.jpg" }).dblclick();
+    await output.waitForFunction(() => !document.querySelector(".text-box") && [...document.querySelectorAll(".layer")].some((l) => getComputedStyle(l).backgroundImage.startsWith("url(")));
+    await output.screenshot({ path: `${out}/output-media.png` });
+  }],
+
+  ["an output window opened later shows what is live", async () => {
+    await page.locator(".schedule li", { hasText: "Amazing Grace" }).dblclick();
+    await output.close();
+    const [late] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Open output" }).click()]);
+    watchErrors(late, errors);
+    await late.getByText("Amazing grace how sweet the sound").waitFor();
+    output = late;
+  }],
+
+  ["scripture: other Bibles, one-chapter books, bad references", async () => {
+    await tab(page, "Scripture");
+    const input = page.getByPlaceholder("Reference, e.g. Jn 3:16-18");
+    await page.locator(".library select").selectOption({ label: "Reina-Valera Antigua" });
+    await input.fill("Juan 3:16");
+    await page.keyboard.press("Enter");
+    await page.locator(".schedule li", { hasText: "Juan 3:16 (RVA)" }).dblclick();
+    await output.getByText("Porque de tal manera amó Dios al mundo").waitFor();
+    await page.locator(".library select").selectOption({ label: "King James Version" });
+    await input.fill("Jude 3");
+    expectEqual(await page.locator(".preview .thumb-label").allInnerTexts(), ["Jude 1:3"], "Jude 3 means verse 3");
+    await input.fill("John 99:1");
+    await page.getByText("Not a passage in this Bible.").waitFor();
+    expect(await page.getByRole("button", { name: "Add to schedule" }).isDisabled(), "can't add a bad reference");
+  }],
+
+  ["fit sweep: every demo song's slides fit their text boxes", async () => {
+    // Preview every song in the library (with the default video theme) and check
+    // each thumbnail and the large preview: no text may overflow its box.
+    await tab(page, "Songs");
+    await page.getByPlaceholder("Search titles and lyrics").fill("");
+    const rows = songRows(page);
+    const count = await rows.count();
+    const bad = [];
+    for (let i = 0; i < count; i++) {
+      await rows.nth(i).click();
+      await page.waitForTimeout(30);
+      // not vacuous: the preview and each slide's thumbnail render text boxes
+      const boxes = await page.locator(".preview .text-fit").count();
+      const thumbs = await page.locator(".preview .thumbs li").count();
+      expect(thumbs > 0 && boxes > thumbs, `song ${i}: ${thumbs} thumbnails, ${boxes} text boxes`);
+      const over = await overflowingText(page);
+      if (over.length) bad.push(`${await rows.nth(i).locator("td").first().innerText()}: ${over[0]}`);
+    }
+    expectEqual(bad, [], "songs with overflowing text");
+  }],
+
+  ["fit sweep: long passages fit (Esther 8:9, Psalm 119)", async () => {
+    await tab(page, "Scripture");
+    const input = page.getByPlaceholder("Reference, e.g. Jn 3:16-18");
+    for (const r of ["Esther 8:9", "Psalm 119", "Rev 22"]) {
+      await input.fill(r);
+      await page.locator(".preview .thumbs li").first().waitFor();
+      expectEqual(await overflowingText(page), [], `${r}: overflowing text`);
+    }
+    await page.screenshot({ path: `${out}/operator.png` });
+  }],
+
+  ["no page errors in either window", async () => {
+    expectEqual(errors, [], "page errors");
+  }],
+]);
+
+await browser.close();
+server.kill();
+process.exit(ok ? 0 : 1);

@@ -1,0 +1,15 @@
+# The original app and anything extracted from it stay local (see docs/plan.md).
+reference/
+*.dmg
+*.ewb
+*.ewpck
+*.ewsx
+*.ews
+
+node_modules/
+dist/
+out/
+release/
+.DS_Store
+*.log
+tools/e2e/out/

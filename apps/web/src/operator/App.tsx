@@ -1,0 +1,280 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  defaultTheme, mediaSlide, parsePassage, passageVerses, readEwb, readEwPackage, scriptureSlides, songSlides,
+  type EwBible, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
+} from "@ewport/core";
+import { outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode } from "../platform.ts";
+import { getAll, loadSchedule, loadSettings, putAll, saveSchedule as storeSchedule, saveSettings as storeSettings, type Settings } from "../store.ts";
+import { Library } from "./Library.tsx";
+import { SlidePanel } from "./SlidePanel.tsx";
+
+const MIME: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm", mp3: "audio/mpeg" };
+const mimeOf = (path: string) => MIME[path.split(".").pop()!.toLowerCase()] ?? "application/octet-stream";
+
+interface Shown {
+  item: ScheduleItem;
+  index: number;
+}
+
+export function App() {
+  const [songs, setSongs] = useState<Song[]>([]);
+  const [themes, setThemes] = useState<Theme[]>([]);
+  const [media, setMedia] = useState<string[]>([]);
+  const [bibles, setBibles] = useState(new Map<string, EwBible>());
+  const [schedule, setSchedule] = useState<Schedule>(loadSchedule);
+  const [settings, setSettings] = useState<Settings>(loadSettings);
+  const [status, setStatus] = useState("");
+
+  const [preview, setPreview] = useState<Shown | null>(null);
+  const [live, setLive] = useState<Shown | null>(null);
+  const [mode, setMode] = useState<OutputMode>("normal");
+
+  // ---- loading and importing
+
+  const reload = useCallback(async () => {
+    const SQL = await sqlJs();
+    const [s, t, b, m] = await Promise.all([getAll("songs"), getAll("themes"), getAll("bibles"), getAll("media")]);
+    setSongs(s.sort((a, b) => a.title.localeCompare(b.title)));
+    setThemes(t);
+    setMedia(m.map((x) => x.path).filter((p) => /^(Images|Videos)\//.test(p)).sort());
+    setBibles(new Map(b.map((x) => [x.id, readEwb(new SQL.Database(x.bytes))])));
+  }, []);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  async function importFiles(files: FileList) {
+    const SQL = await sqlJs();
+    for (const file of Array.from(files)) {
+      setStatus(`Importing ${file.name}…`);
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (/\.ewpck$/i.test(file.name)) {
+        const pkg = readEwPackage(bytes, SQL);
+        await putAll("songs", pkg.songs);
+        await putAll("themes", pkg.themes);
+        await putAll("media", pkg.media.map((m) => ({ path: m.path, blob: new Blob([m.bytes as BlobPart], { type: mimeOf(m.path) }) })));
+        setStatus(`${file.name}: ${pkg.songs.length} songs, ${pkg.themes.length} themes, ${pkg.media.length} media files`);
+      } else if (/\.ewb$/i.test(file.name)) {
+        const bible = readEwb(new SQL.Database(bytes));
+        await putAll("bibles", [{ id: bible.abbrev, name: bible.name, abbrev: bible.abbrev, bytes }]);
+        setStatus(`${file.name}: ${bible.name}`);
+      } else setStatus(`${file.name}: not an EasyWorship package (.ewpck) or Bible (.ewb)`);
+    }
+    await reload();
+  }
+
+  // ---- slides and themes for an item
+
+  const slidesOf = useCallback(
+    (item: ScheduleItem | undefined): SlideContent[] => {
+      if (!item) return [];
+      switch (item.type) {
+        case "song": {
+          const song = songs.find((s) => s.id === item.songId);
+          return song ? songSlides(song) : [];
+        }
+        case "scripture": {
+          const bible = bibles.get(item.bibleId);
+          const passage = bible && parsePassage(item.passage, bible.books);
+          return bible && passage ? scriptureSlides(passageVerses(passage, bible.bookVerses), bible.books, bible.abbrev) : [];
+        }
+        case "media":
+          return [mediaSlide(item.path)];
+      }
+    },
+    [songs, bibles],
+  );
+
+  const themeOf = useCallback(
+    (item: ScheduleItem | undefined): Theme | null => {
+      if (!item) return null;
+      const kind = item.type === "scripture" ? "scripture" : "song";
+      const id = item.themeId ?? (kind === "song" ? settings.songThemeId : settings.scriptureThemeId);
+      return themes.find((t) => t.id === id) ?? defaultTheme(kind);
+    },
+    [themes, settings],
+  );
+
+  const previewSlides = useMemo(() => slidesOf(preview?.item), [preview, slidesOf]);
+  const liveSlides = useMemo(() => slidesOf(live?.item), [live, slidesOf]);
+
+  // ---- schedule
+
+  const saveSchedule = (next: Schedule) => {
+    setSchedule(next);
+    storeSchedule(next);
+  };
+  const addToSchedule = (item: NewScheduleItem) => {
+    const full = { ...item, id: crypto.randomUUID() } as ScheduleItem;
+    saveSchedule({ ...schedule, items: [...schedule.items, full] });
+    setPreview({ item: full, index: 0 });
+  };
+  const moveItem = (id: string, by: number) => {
+    const items = [...schedule.items];
+    const i = items.findIndex((x) => x.id === id);
+    const j = i + by;
+    if (i < 0 || j < 0 || j >= items.length) return;
+    [items[i], items[j]] = [items[j]!, items[i]!];
+    saveSchedule({ ...schedule, items });
+  };
+  const removeItem = (id: string) => saveSchedule({ ...schedule, items: schedule.items.filter((x) => x.id !== id) });
+  const saveSettings = (next: Settings) => {
+    setSettings(next);
+    storeSettings(next);
+  };
+
+  // ---- live output
+
+  // Black, Clear and Logo are toggles: they stay on while slides change underneath.
+  const goLive = (item: ScheduleItem, index: number) => setLive({ item, index });
+
+  const step = useCallback(
+    (by: number) => {
+      if (!live) return;
+      const index = live.index + by;
+      if (index >= 0 && index < liveSlides.length) return setLive({ ...live, index });
+      // past the end of an item: continue into the next or previous schedule item
+      const at = schedule.items.findIndex((x) => x.id === live.item.id);
+      const next = schedule.items[at + by];
+      if (at >= 0 && next) {
+        const count = slidesOf(next).length;
+        setLive({ item: next, index: by > 0 ? 0 : Math.max(0, count - 1) });
+        setPreview({ item: schedule.items[at + 2 * by] ?? next, index: 0 });
+      }
+    },
+    [live, liveSlides.length, schedule.items, slidesOf],
+  );
+
+  const toggle = (m: OutputMode) => setMode((current) => (current === m ? "normal" : m));
+
+  const liveState: LiveState = {
+    slide: liveSlides[live?.index ?? -1] ?? null,
+    theme: themeOf(live?.item),
+    mode,
+    logo: settings.logo,
+  };
+  const liveRef = useRef(liveState);
+  liveRef.current = liveState;
+  const bus = useMemo(outputBus, []);
+
+  useEffect(() => {
+    bus.postMessage({ type: "live", state: liveState } satisfies BusMessage);
+  }, [bus, JSON.stringify(liveState)]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    bus.onmessage = (e: MessageEvent<BusMessage>) => {
+      if (e.data.type === "hello") bus.postMessage({ type: "live", state: liveRef.current } satisfies BusMessage);
+    };
+  }, [bus]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.metaKey || e.ctrlKey) return;
+      const key = e.key.toLowerCase();
+      if (["arrowright", "arrowdown", "pagedown", " "].includes(key)) step(1);
+      else if (["arrowleft", "arrowup", "pageup"].includes(key)) step(-1);
+      else if (key === "b") toggle("black");
+      else if (key === "c") toggle("clear");
+      else if (key === "l") toggle("logo");
+      else if (key === "enter" && preview) goLive(preview.item, preview.index);
+      else return;
+      e.preventDefault();
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  });
+
+  // ---- layout
+
+  const fileInput = useRef<HTMLInputElement>(null);
+  return (
+    <div className="app">
+      <header className="toolbar">
+        <h1>Presenter</h1>
+        <button onClick={() => fileInput.current?.click()}>Import…</button>
+        <input ref={fileInput} type="file" multiple accept=".ewpck,.ewb" hidden onChange={(e) => e.target.files && void importFiles(e.target.files)} />
+        <span className="status">{status}</span>
+        <span className="spacer" />
+        <button onClick={() => open("output.html", "presenter-output", "popup,width=960,height=540")}>Open output</button>
+        {(["black", "clear", "logo"] as const).map((m) => (
+          <button key={m} className={`mode ${mode === m ? "active" : ""}`} onClick={() => toggle(m)} title={`${m} (${m[0]!.toUpperCase()})`}>
+            {m[0]!.toUpperCase() + m.slice(1)}
+          </button>
+        ))}
+      </header>
+
+      <section className="panel schedule">
+        <header>
+          <h2>Schedule</h2>
+        </header>
+        <ol>
+          {schedule.items.map((item) => (
+            <li
+              key={item.id}
+              className={[preview?.item.id === item.id && "selected", live?.item.id === item.id && "live"].filter(Boolean).join(" ")}
+              onClick={() => setPreview({ item, index: 0 })}
+              onDoubleClick={() => goLive(item, 0)}
+            >
+              <span className={`kind ${item.type}`}>{item.type}</span>
+              <span className="title">{item.title}</span>
+              <span className="item-actions">
+                <button onClick={(e) => (e.stopPropagation(), moveItem(item.id, -1))} title="Move up">↑</button>
+                <button onClick={(e) => (e.stopPropagation(), moveItem(item.id, 1))} title="Move down">↓</button>
+                <button onClick={(e) => (e.stopPropagation(), removeItem(item.id))} title="Remove">×</button>
+              </span>
+            </li>
+          ))}
+        </ol>
+        {schedule.items.length === 0 && <p className="empty">Double-click a song, or press Enter on a reference, to add it.</p>}
+      </section>
+
+      <SlidePanel
+        className="preview"
+        title={`Preview${preview ? ` · ${preview.item.title}` : ""}`}
+        slides={previewSlides}
+        theme={themeOf(preview?.item)}
+        index={preview?.index ?? 0}
+        onSelect={(i) => preview && setPreview({ ...preview, index: i })}
+        onActivate={(i) => preview && goLive(preview.item, i)}
+        actions={<button disabled={!preview} onClick={() => preview && goLive(preview.item, preview.index)}>Go live ⏎</button>}
+      />
+
+      <SlidePanel
+        className="live"
+        title={`Live${live ? ` · ${live.item.title}` : ""}`}
+        slides={liveSlides}
+        theme={liveState.theme}
+        index={live?.index ?? 0}
+        mode={mode}
+        logo={settings.logo}
+        onSelect={(i) => live && setLive({ ...live, index: i })}
+        actions={
+          <>
+            <button disabled={!live} onClick={() => step(-1)}>◀</button>
+            <button disabled={!live} onClick={() => step(1)}>▶</button>
+          </>
+        }
+      />
+
+      <Library
+        songs={songs}
+        bibles={bibles}
+        media={media}
+        themes={themes}
+        settings={settings}
+        onPreview={(item) => setPreview({ item: { ...item, id: "library" } as ScheduleItem, index: 0 })}
+        onAdd={addToSchedule}
+        onSetDefaultTheme={(t) => saveSettings(t.kind === "scripture" ? { ...settings, scriptureThemeId: t.id } : { ...settings, songThemeId: t.id })}
+        onApplyTheme={(t) => {
+          if (!preview || preview.item.id === "library") return setStatus("Select a schedule item first.");
+          const item = { ...preview.item, themeId: t.id };
+          saveSchedule({ ...schedule, items: schedule.items.map((x) => (x.id === item.id ? item : x)) });
+          setPreview({ ...preview, item });
+          if (live?.item.id === item.id) setLive({ ...live, item });
+        }}
+        onSetLogo={(path) => saveSettings({ ...settings, logo: path })}
+      />
+    </div>
+  );
+}

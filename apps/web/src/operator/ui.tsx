@@ -5,6 +5,9 @@ import type { LucideIcon } from "lucide-react";
 
 export const ICON = { size: 16, strokeWidth: 1.75 } as const;
 
+/** How the platform writes the command key in a shortcut: ⌘S on a Mac, Ctrl+S elsewhere. */
+export const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
+
 /** A square button showing only an icon; `label` is its accessible name and tooltip. */
 export function IconButton({ icon: Icon, label, className, ...rest }: { icon: LucideIcon; label: string } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (

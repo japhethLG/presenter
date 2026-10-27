@@ -150,6 +150,10 @@ Progress:
   - Songs show the matching lyric line beside the title instead of a separate
     lyrics pane, because Preview already shows the words.
   - Recent passages are left out.
+- **Phase 3:** done.
+  - The editors take the library's place, which gets more of the height
+    while one is open.
+  - Leaving an editor with unsaved changes asks first. ⌘S (Ctrl+S) saves.
 
 Each phase lands with `npm run check` passing, and with before and after
 screenshots taken from `tools/e2e/out`.

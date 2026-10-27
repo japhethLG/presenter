@@ -413,8 +413,11 @@ export function useOperator() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target;
-      if (editing || editingTheme || t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable) || e.metaKey || e.ctrlKey) return;
+      // they work while an editor is open too, except while typing in one of its fields
+      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable) || e.metaKey || e.ctrlKey) return;
       const key = e.key.toLowerCase();
+      // Enter and Space on a focused button press that button
+      if ((key === "enter" || key === " ") && t instanceof HTMLButtonElement) return;
       if (["arrowright", "arrowdown", "pagedown", " "].includes(key)) step(1);
       else if (["arrowleft", "arrowup", "pageup"].includes(key)) step(-1);
       else if (key === "b") toggle("black");

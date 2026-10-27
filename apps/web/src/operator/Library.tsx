@@ -33,6 +33,8 @@ export interface LibraryProps {
   /** Open the file pickers for EasyWorship files and profile folders. */
   onImport(): void;
   onImportFolder(): void;
+  /** Kept mounted but out of sight while an editor has its place, so its tab and search survive. */
+  hidden?: boolean;
 }
 
 const songItem = (s: Song): NewItem => ({ type: "song", songId: s.id, title: s.title });
@@ -53,7 +55,7 @@ export function Library(props: LibraryProps) {
     themes: props.themes.length + 2,
   };
   return (
-    <section className="panel library">
+    <section className="panel library" hidden={props.hidden}>
       <header className="panel-head library-head">
         <nav className="tabs" role="tablist" aria-label="Library">
           {(["songs", "scripture", "presentations", "media", "themes"] as const).map((t) => (

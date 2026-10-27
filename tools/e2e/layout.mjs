@@ -43,7 +43,7 @@ const chromeProblems = (page) =>
       const r = el.getBoundingClientRect();
       return s.visibility !== "hidden" && s.display !== "none" && r.width > 0 && r.height > 0;
     };
-    for (const bar of document.querySelectorAll(".topbar, .panel-head, .slide-bar, .library-toolbar")) {
+    for (const bar of document.querySelectorAll(".topbar, .panel-head, .slide-bar, .library-toolbar, .editor-foot")) {
       const b = bar.getBoundingClientRect();
       const controls = [...bar.querySelectorAll("button, input, select, .wordmark, .eyebrow")].filter(visible).filter((el) => !el.closest(".item-actions, .popover, .menu"));
       for (const el of controls) {
@@ -126,6 +126,26 @@ const ok = await run("layout", [
     for (let i = 1; i < count; i++) await page.locator("body").press("ArrowRight");
     await page.waitForTimeout(400); // the smooth scroll
     expectEqual(await thumbVisible(page, "Live"), true, "the last slide's thumbnail");
+  }],
+
+  ["the song and theme editors fit at the smallest size, under Preview and Live", async () => {
+    await page.getByRole("region", { name: "Preview", exact: true }).getByRole("button", { name: "Edit song" }).click();
+    const editor = page.getByRole("form", { name: "Song editor" });
+    await editor.waitFor();
+    expectEqual(await chromeProblems(page), [], "chrome problems with the song editor open");
+    const lyrics = await editor.locator("textarea").boundingBox();
+    expect(lyrics && lyrics.height >= 120 && lyrics.y + lyrics.height <= 720, `the lyrics box has room: ${JSON.stringify(lyrics)}`);
+    expect(await page.getByRole("region", { name: "Live", exact: true }).getByTestId("monitor").isVisible(), "Live in view");
+    await page.screenshot({ path: `${out}/layout-song-editor.png` });
+    await editor.getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("tab", { name: "Themes", exact: true }).click();
+    await page.getByRole("button", { name: "New song theme" }).click();
+    const themeEditor = page.getByRole("form", { name: "Theme editor" });
+    expectEqual(await chromeProblems(page), [], "chrome problems with the theme editor open");
+    expect((await themeEditor.locator(".theme-preview .stage-frame").boundingBox()).width >= 240, "the theme preview is a usable size");
+    await page.screenshot({ path: `${out}/layout-theme-editor.png` });
+    await themeEditor.getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("tab", { name: "Songs", exact: true }).click();
   }],
 
   ["the alerts popover and the menu fit on screen", async () => {

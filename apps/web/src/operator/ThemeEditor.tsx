@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
 import { clampRect, defaultTheme, presetOf, TEXT_PRESETS, type Fill, type SlideContent, type TextBox, type Theme } from "@ewport/core";
 import { SlideView } from "../SlideView.tsx";
+import { IconButton, Kbd, MOD } from "./ui.tsx";
 
 interface Props {
   theme: Theme;
@@ -102,9 +104,29 @@ function TextControls({ box, onChange, withPosition }: { box: TextBox; onChange(
   );
 }
 
-/** Edits a song or scripture theme: background, the text box and the credit strip, with a live preview. */
+/** The preview's width: as large as its column allows, at 16:9. */
+function usePreviewWidth() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWidth(Math.floor(Math.min(el.clientWidth, ((el.clientHeight - 24) * 16) / 9, 720))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
+
+/**
+ * Edits a song or scripture theme: background, the text box and the credit
+ * strip, with a live preview. Like the song editor, it takes the library's place.
+ */
 export function ThemeEditor({ theme, isNew, media, onSave, onDelete, onClose }: Props) {
   const [draft, setDraft] = useState<Theme>(theme);
+  const [previewRef, previewWidth] = usePreviewWidth();
+  const dirty = draft !== theme;
+  const close = () => (!dirty || confirm("Discard the changes to this theme?")) && onClose();
   const update = (patch: Partial<Theme>) => setDraft((t) => ({ ...t, ...patch, edited: true }));
   const bg = draft.background;
   const bgKind: BackgroundKind = bg?.kind ?? "none";
@@ -124,90 +146,93 @@ export function ThemeEditor({ theme, isNew, media, onSave, onDelete, onClose }: 
 
   const fallback = defaultTheme(draft.kind);
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <form
-        className="modal theme-editor"
-        aria-label="Theme editor"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (draft.title.trim()) onSave({ ...draft, title: draft.title.trim(), edited: true });
-        }}
-        onKeyDown={(e) => e.key === "Escape" && onClose()}
-      >
-        <header>
-          <h2>{isNew ? `New ${draft.kind} theme` : `Edit theme · ${theme.title}`}</h2>
-        </header>
-        <div className="theme-editor-body">
-          <div className="theme-preview">
-            <SlideView slide={SAMPLES[draft.kind] ?? SAMPLES.song!} theme={draft} width={560} />
-          </div>
-          <div className="theme-controls">
-            <label className="field">
-              <span>Name</span>
-              <input aria-label="Theme name" value={draft.title} autoFocus onChange={(e) => update({ title: e.target.value })} />
-            </label>
-
-            <fieldset>
-              <legend>Background</legend>
-              <div className="row">
-                <select aria-label="Background" value={bgKind} onChange={(e) => setBackgroundKind(e.target.value as BackgroundKind)}>
-                  <option value="none">None (transparent)</option>
-                  <option value="color">Colour</option>
-                  <option value="gradient">Gradient</option>
-                  <option value="image" disabled={!files("Images").length}>Picture</option>
-                  <option value="video" disabled={!files("Videos").length}>Video</option>
-                </select>
-                {bg?.kind === "color" && (
-                  <input aria-label="Background colour" type="color" value={hex(bg.color, "#000000")} onChange={(e) => update({ background: { kind: "color", color: e.target.value } })} />
-                )}
-                {bg?.kind === "gradient" && (
-                  <>
-                    <input aria-label="Gradient from" type="color" value={hex(bg.stops[0]?.color, "#000000")} onChange={(e) => update({ background: { ...bg, stops: [{ color: e.target.value, at: 0 }, { color: bg.stops.at(-1)?.color ?? "#000000", at: 1 }] } })} />
-                    <input aria-label="Gradient to" type="color" value={hex(bg.stops.at(-1)?.color, "#000000")} onChange={(e) => update({ background: { ...bg, stops: [{ color: bg.stops[0]?.color ?? "#000000", at: 0 }, { color: e.target.value, at: 1 }] } })} />
-                    <label className="field small">
-                      <span>Angle</span>
-                      <input aria-label="Gradient angle" type="number" step={15} value={bg.angle} onChange={(e) => update({ background: { ...bg, angle: Number(e.target.value) } })} />
-                    </label>
-                  </>
-                )}
-                {(bg?.kind === "image" || bg?.kind === "video") && (
-                  <select aria-label="Background file" value={bg.file} onChange={(e) => update({ background: { ...bg, file: e.target.value } })}>
-                    {files(bg.kind === "image" ? "Images" : "Videos").map((f) => (
-                      <option key={f} value={f}>{f.split("/").pop()}</option>
-                    ))}
-                  </select>
-                )}
-              </div>
-            </fieldset>
-
-            <fieldset>
-              <legend>{draft.kind === "scripture" ? "Verse text" : "Lyrics"}</legend>
-              <TextControls box={draft.text ?? fallback.text!} withPosition onChange={(text) => update({ text })} />
-            </fieldset>
-
-            {draft.kind === "song" && (
-              <fieldset>
-                <legend>
-                  <label className="check">
-                    <input type="checkbox" aria-label="Show credit" checked={Boolean(draft.caption)} onChange={(e) => update({ caption: e.target.checked ? fallback.caption : null })} /> Credit (title, author, copyright)
-                  </label>
-                </legend>
-                {draft.caption && <TextControls box={draft.caption} withPosition={false} onChange={(caption) => update({ caption })} />}
-              </fieldset>
-            )}
-          </div>
+    <form
+      className="panel editor theme-editor"
+      aria-label="Theme editor"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (draft.title.trim()) onSave({ ...draft, title: draft.title.trim(), edited: true });
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") close();
+        if (e.key === "s" && (e.metaKey || e.ctrlKey)) (e.preventDefault(), e.currentTarget.requestSubmit());
+      }}
+    >
+      <header className="panel-head">
+        <span className="eyebrow">{isNew ? `New ${draft.kind} theme` : `Edit ${draft.kind} theme`}</span>
+        <span className="panel-title">{draft.title || "Untitled"}</span>
+        <IconButton icon={X} label="Close the editor" onClick={close} />
+      </header>
+      <div className="editor-body theme-editor-body">
+        <div className="theme-preview" ref={previewRef}>
+          {previewWidth > 0 && <SlideView slide={SAMPLES[draft.kind] ?? SAMPLES.song!} theme={draft} width={previewWidth} />}
         </div>
-        <footer>
-          {!isNew && (
-            <button type="button" className="danger" onClick={() => confirm(`Delete the theme "${theme.title}"?`) && onDelete(theme)}>
-              Delete theme
-            </button>
+        <div className="theme-controls">
+          <label className="field">
+            <span>Name</span>
+            <input aria-label="Theme name" value={draft.title} autoFocus onChange={(e) => update({ title: e.target.value })} />
+          </label>
+
+          <fieldset>
+            <legend>Background</legend>
+            <div className="row">
+              <select aria-label="Background" value={bgKind} onChange={(e) => setBackgroundKind(e.target.value as BackgroundKind)}>
+                <option value="none">None (transparent)</option>
+                <option value="color">Colour</option>
+                <option value="gradient">Gradient</option>
+                <option value="image" disabled={!files("Images").length}>Picture</option>
+                <option value="video" disabled={!files("Videos").length}>Video</option>
+              </select>
+              {bg?.kind === "color" && (
+                <input aria-label="Background colour" type="color" value={hex(bg.color, "#000000")} onChange={(e) => update({ background: { kind: "color", color: e.target.value } })} />
+              )}
+              {bg?.kind === "gradient" && (
+                <>
+                  <input aria-label="Gradient from" type="color" value={hex(bg.stops[0]?.color, "#000000")} onChange={(e) => update({ background: { ...bg, stops: [{ color: e.target.value, at: 0 }, { color: bg.stops.at(-1)?.color ?? "#000000", at: 1 }] } })} />
+                  <input aria-label="Gradient to" type="color" value={hex(bg.stops.at(-1)?.color, "#000000")} onChange={(e) => update({ background: { ...bg, stops: [{ color: bg.stops[0]?.color ?? "#000000", at: 0 }, { color: e.target.value, at: 1 }] } })} />
+                  <label className="field small">
+                    <span>Angle</span>
+                    <input aria-label="Gradient angle" type="number" step={15} value={bg.angle} onChange={(e) => update({ background: { ...bg, angle: Number(e.target.value) } })} />
+                  </label>
+                </>
+              )}
+              {(bg?.kind === "image" || bg?.kind === "video") && (
+                <select aria-label="Background file" value={bg.file} onChange={(e) => update({ background: { ...bg, file: e.target.value } })}>
+                  {files(bg.kind === "image" ? "Images" : "Videos").map((f) => (
+                    <option key={f} value={f}>{f.split("/").pop()}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>{draft.kind === "scripture" ? "Verse text" : "Lyrics"}</legend>
+            <TextControls box={draft.text ?? fallback.text!} withPosition onChange={(text) => update({ text })} />
+          </fieldset>
+
+          {draft.kind === "song" && (
+            <fieldset>
+              <legend>
+                <label className="check">
+                  <input type="checkbox" aria-label="Show credit" checked={Boolean(draft.caption)} onChange={(e) => update({ caption: e.target.checked ? fallback.caption : null })} /> Credit (title, author, copyright)
+                </label>
+              </legend>
+              {draft.caption && <TextControls box={draft.caption} withPosition={false} onChange={(caption) => update({ caption })} />}
+            </fieldset>
           )}
-          <span className="spacer" />
-          <button type="button" onClick={onClose}>Cancel</button>
-          <button type="submit" className="primary" disabled={!draft.title.trim()}>Save</button>
-        </footer>
-      </form>
-    </div>
+        </div>
+      </div>
+      <footer className="editor-foot">
+        {!isNew && (
+          <button type="button" className="danger" onClick={() => confirm(`Delete the theme "${theme.title}"?`) && onDelete(theme)}>
+            Delete theme
+          </button>
+        )}
+        <span className="spacer" />
+        <button type="button" onClick={close}>Cancel</button>
+        <button type="submit" className="primary" disabled={!draft.title.trim()}>Save <Kbd>{MOD}S</Kbd></button>
+      </footer>
+    </form>
   );
 }

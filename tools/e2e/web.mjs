@@ -374,6 +374,14 @@ const ok = await run("web e2e", [
     expectEqual(await shown(), before, "output after typing in the lyrics box");
     expectEqual(await pressedModes(page).count(), 0, "no Black/Clear/Logo toggled");
     expectEqual(await editor.getByTestId("slide-label").allInnerTexts(), ["Verse 1", "Chorus", "Chorus"], "editor preview slides");
+    // the editor takes the library's place: Live stays in view, and the shortcuts
+    // work there too once the focus is out of the fields
+    expect(await panel(page, "Live").isVisible() && await page.getByTestId("schedule-list").isVisible(), "Live and the schedule in view while editing");
+    await page.evaluate(() => document.activeElement?.blur());
+    await press(page, "b");
+    await output.waitForFunction(() => !document.querySelector(".stage .layer, .stage .text-box"));
+    await press(page, "b");
+    await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
     await page.screenshot({ path: `${out}/song-editor.png` });
     await editor.getByRole("button", { name: "Save" }).click();
     await editor.waitFor({ state: "detached" });

@@ -80,6 +80,9 @@ export function App() {
   const folderInput = useRef<HTMLInputElement>(null);
   const scheduleInput = useRef<HTMLInputElement>(null);
   const { preview, live } = op;
+  // an editor takes the library's place, with more of the height
+  const editorOpen = Boolean(op.editing || op.editingTheme);
+  const top = editorOpen ? Math.min(layout.top, 0.45) : layout.top;
 
   return (
     <div className="app">
@@ -107,7 +110,7 @@ export function App() {
       <main className="workspace" style={{ gridTemplateColumns: `${layout.schedule}px 1px minmax(0, 1fr)` }}>
         <SchedulePanel op={op} onOpen={() => scheduleInput.current?.click()} />
         <Splitter axis="x" label="Resize the schedule" onMove={(e) => saveLayout({ ...layout, schedule: Math.round(Math.min(440, Math.max(180, e.clientX))) })} />
-        <div className="stage-area" ref={stageArea} style={{ gridTemplateRows: `minmax(0, ${layout.top}fr) 1px minmax(0, ${1 - layout.top}fr)` }}>
+        <div className="stage-area" ref={stageArea} style={{ gridTemplateRows: `minmax(0, ${top}fr) 1px minmax(0, ${1 - top}fr)` }}>
           <div className="monitors">
             <SlidePanel
               kind="preview"
@@ -159,7 +162,30 @@ export function App() {
               saveLayout({ ...layout, top: Math.min(0.8, Math.max(0.3, (e.clientY - r.top) / r.height)) });
             }}
           />
+          {op.editing && (
+            <SongEditor
+              key={op.editing.song.id}
+              song={op.editing.song}
+              isNew={op.editing.isNew}
+              theme={op.themes.find((t) => t.id === op.settings.songThemeId) ?? defaultTheme("song")}
+              onSave={(s) => void op.saveSong(s)}
+              onDelete={(s) => void op.deleteSong(s)}
+              onClose={() => op.setEditing(null)}
+            />
+          )}
+          {op.editingTheme && !op.editing && (
+            <ThemeEditor
+              key={op.editingTheme.theme.id}
+              theme={op.editingTheme.theme}
+              isNew={op.editingTheme.isNew}
+              media={op.media}
+              onSave={(t) => void op.saveTheme(t)}
+              onDelete={(t) => void op.deleteTheme(t)}
+              onClose={() => op.setEditingTheme(null)}
+            />
+          )}
           <Library
+            hidden={editorOpen}
             songs={op.songs}
             bibles={op.bibles}
             media={op.media}
@@ -183,26 +209,6 @@ export function App() {
         </div>
       </main>
 
-      {op.editingTheme && (
-        <ThemeEditor
-          theme={op.editingTheme.theme}
-          isNew={op.editingTheme.isNew}
-          media={op.media}
-          onSave={(t) => void op.saveTheme(t)}
-          onDelete={(t) => void op.deleteTheme(t)}
-          onClose={() => op.setEditingTheme(null)}
-        />
-      )}
-      {op.editing && (
-        <SongEditor
-          song={op.editing.song}
-          isNew={op.editing.isNew}
-          theme={op.themes.find((t) => t.id === op.settings.songThemeId) ?? defaultTheme("song")}
-          onSave={(s) => void op.saveSong(s)}
-          onDelete={(s) => void op.deleteSong(s)}
-          onClose={() => op.setEditing(null)}
-        />
-      )}
       {op.helpOpen && <Shortcuts onClose={() => op.setHelpOpen(false)} />}
       <Toast text={op.toast.text} tone={op.toast.tone} onDone={() => op.setToast({ text: "", tone: "info" })} />
     </div>

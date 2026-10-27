@@ -9,7 +9,7 @@ import {
 import { desktop, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
 import { device, doc, docs, getAll, putAll, putDoc, putFile, remove, saveDevice, saveSettings as storeSettings, settings as loadSettings, upgraded, type Collection, type SavedSchedule, type Settings, type StoredMedia } from "../store.ts";
 import { getFile, onRemoteChange, startSync } from "../sync.ts";
-import { getScreens, placementOf, severalScreens } from "../screens.ts";
+import { canPlace, getScreens, placementOf, severalScreens } from "../screens.ts";
 import { newSong } from "./SongEditor.tsx";
 import { dragged } from "./drag.ts";
 import type { Tone } from "./ui.tsx";
@@ -585,9 +585,13 @@ export function useOperator() {
     if (desktop) {
       // the desktop app places it (apps/desktop/main.js), told the choice in the address
       w = open(`${kind}.html${choice ? `?screen=${encodeURIComponent(choice)}` : ""}`, `presenter-${kind}`, "popup,width=960,height=540");
+    } else if (!canPlace() || !severalScreens()) {
+      // nowhere else to put it: opened at once, while the click still counts (Safari and
+      // Firefox block a pop-up opened after an await)
+      w = open(`${kind}.html`, `presenter-${kind}`, "popup,width=960,height=540");
     } else {
       // the browser asks the operator once, and only when there is another screen to use
-      const target = placementOf(kind, await getScreens(severalScreens()));
+      const target = placementOf(kind, await getScreens(true));
       w = target
         ? open(`${kind}.html#fill`, `presenter-${kind}`, `popup,fullscreen,left=${target.left},top=${target.top},width=${target.width},height=${target.height}`)
         : open(`${kind}.html`, `presenter-${kind}`, "popup,width=960,height=540");

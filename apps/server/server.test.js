@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addUser, createApi, openData, setPassword } from "./server.js";
+import { addUser, createApi, openData, removeUser, setPassword } from "./server.js";
 
 let dir, data, server, base;
 
@@ -83,6 +83,23 @@ describe("server", () => {
     setPassword(data, "bob", "new-bob-password");
     expect((await call("/me", { token })).status).toBe(401);
     expect(await login("bob", "new-bob-password")).toBeTruthy();
+  });
+
+  it("removing an account removes its records, and the files no one else has", async () => {
+    addUser(data, "carol", "carol-password");
+    addUser(data, "dave", "dave-password");
+    const carol = await login("carol", "carol-password");
+    const dave = await login("dave", "dave-password");
+    const only = new TextEncoder().encode("carol's only");
+    const shared = new TextEncoder().encode("both have this");
+    for (const [token, bytes] of [[carol, only], [carol, shared], [dave, shared]]) await call(`/files/${sha(bytes)}`, { token, method: "PUT", body: bytes });
+    await call("/docs", { token: carol, method: "POST", body: { docs: [{ store: "songs", id: "c1", updated: 1, data: { id: "c1" } }] } });
+    expect(removeUser(data, "carol")).toBe(true);
+    expect(existsSync(join(dir, "files", sha(only)))).toBe(false);
+    expect(existsSync(join(dir, "files", sha(shared)))).toBe(true);
+    expect(data.db.prepare("SELECT count(*) AS n FROM docs WHERE id = 'c1'").get().n).toBe(0);
+    expect((await call("/me", { token: carol })).status).toBe(401);
+    expect(removeUser(data, "carol")).toBe(false);
   });
 
   it("locks an address out after ten wrong passwords", async () => {

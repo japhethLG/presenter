@@ -77,6 +77,17 @@ export function setPassword({ db }, name, password) {
   db.prepare("DELETE FROM tokens WHERE user_id = ?").run(user.id);
 }
 
+/** Removes an account, its library, and the files no other account has. Returns false if there is none. */
+export function removeUser({ db, dir }, name) {
+  const user = db.prepare("SELECT id FROM users WHERE name = ?").get(name);
+  if (!user) return false;
+  const hashes = db.prepare("SELECT hash FROM files WHERE user_id = ?").all(user.id).map((f) => f.hash);
+  db.prepare("DELETE FROM users WHERE id = ?").run(user.id);
+  const owned = db.prepare("SELECT 1 FROM files WHERE hash = ?");
+  for (const hash of hashes) if (!owned.get(hash)) rmSync(join(dir, "files", hash), { force: true });
+  return true;
+}
+
 // ---- the HTTP API
 
 class HttpError extends Error {
@@ -282,8 +293,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       setPassword(data, name, password);
       console.log(given ? `changed ${name}'s password` : `${name}'s new password: ${password}`);
     } else if (command === "remove-user" && name) {
-      const { changes } = data.db.prepare("DELETE FROM users WHERE name = ?").run(name);
-      console.log(changes ? `removed ${name} and their library` : `no user ${name}`);
+      console.log(removeUser(data, name) ? `removed ${name}, their library, and files no one else has` : `no user ${name}`);
     } else if (command === "users") {
       for (const u of data.db.prepare("SELECT name, created FROM users ORDER BY name").all()) console.log(`${u.name}\t${new Date(u.created).toISOString().slice(0, 10)}`);
     } else {

@@ -10,7 +10,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { unzipSync, zipSync } from "fflate";
 import { chromium } from "playwright-core";
 import { deck } from "../../packages/core/test/pptxDeck.ts";
-import { expect, expectEqual, Failure, out, outputState, overflowingText, ref, root, run, signInIfAsked, startApi, watchErrors } from "./lib.mjs";
+import { expect, expectEqual, Failure, out, outputState, overflowingText, ref, root, run, signInIfAsked, startApi, TEST_PASSWORD, watchErrors } from "./lib.mjs";
 
 const PORT = 4317;
 const API_PORT = 4320;
@@ -121,6 +121,65 @@ const ok = await run("web e2e", [
     await tab(p, "Themes");
     expectEqual(await p.getByTestId("theme-card").count(), PROFILE_THEMES + 2, "song and scripture themes, plus the two defaults");
     await fresh.close();
+  }],
+
+  ["a library stored by the earlier version (before accounts) is kept and goes to the account", async () => {
+    const old = await browser.newContext();
+    // the earlier layout, written from a blank page of the same origin (the app must not run first)
+    const pkg = unzipSync(readFileSync(ref.pkg));
+    await old.route(`${URL}seed.html`, (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>seed</title>" }));
+    await old.route(`${URL}seed/kjv.ewb`, (r) => r.fulfill({ body: readFileSync(ref.bibles[0]) }));
+    await old.route(`${URL}seed/old.jpg`, (r) => r.fulfill({ contentType: "image/jpeg", body: Buffer.from(pkg["Resources/Images/Vivid Gradient Still.jpg"]) }));
+    const seed = await old.newPage();
+    await seed.goto(`${URL}seed.html`);
+    await seed.evaluate(async () => {
+      const bytes = new Uint8Array(await (await fetch("seed/kjv.ewb")).arrayBuffer());
+      const blob = await (await fetch("seed/old.jpg")).blob();
+      const db = await new Promise((resolve, reject) => {
+        const req = indexedDB.open("presenter", 2);
+        req.onupgradeneeded = () => {
+          for (const [name, keyPath] of [["songs", "id"], ["themes", "id"], ["presentations", "id"], ["bibles", "id"], ["media", "path"], ["kv", null]])
+            req.result.createObjectStore(name, keyPath ? { keyPath } : undefined);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      const tx = db.transaction(["songs", "bibles", "media"], "readwrite");
+      tx.objectStore("songs").put({ id: "old-song", title: "Old Hymn", author: "", copyright: "", administrator: "", ccli: "", tags: "", sections: [{ label: "Verse 1", lines: ["Kept from before accounts"] }] });
+      tx.objectStore("bibles").put({ id: "KJV", name: "King James Version", abbrev: "KJV", bytes });
+      tx.objectStore("media").put({ path: "Images/Old.jpg", blob });
+      await new Promise((r) => (tx.oncomplete = r));
+      db.close();
+      localStorage.setItem("presenter.schedule", JSON.stringify({ title: "Old Plan", items: [
+        { id: "o1", type: "song", songId: "old-song", title: "Old Hymn" },
+        { id: "o2", type: "scripture", bibleId: "KJV", passage: "Jn 3:16", title: "Jn 3:16 (KJV)" },
+        { id: "o3", type: "media", path: "Images/Old.jpg", title: "Old.jpg" },
+      ] }));
+      localStorage.setItem("presenter.settings", JSON.stringify({ logo: "Images/Old.jpg" }));
+    });
+    await seed.close();
+
+    const p = await open(old);
+    expectEqual(await p.getByLabel("Schedule title").inputValue(), "Old Plan", "the schedule it had open");
+    expectEqual(await scheduleTitles(p), ["Old Hymn", "Jn 3:16 (KJV)", "Old.jpg"], "its items");
+    expectEqual(await scheduleItems(p).and(p.locator("[data-missing]")).count(), 0, "none missing");
+    await scheduleItem(p, "Jn 3:16").click();
+    expectEqual(await thumbLabels(p, "Preview"), ["John 3:16"], "the Bible works");
+    await scheduleItem(p, "Old.jpg").click();
+    await p.waitForFunction(() => [...document.querySelectorAll("[aria-label=Preview] [data-testid=monitor] .layer")].some((l) => getComputedStyle(l).backgroundImage.startsWith('url("blob:')));
+    expectEqual(await songTitles(p), ["Old Hymn"], "the song");
+    await tab(p, "Media");
+    await p.getByTestId("media-item").filter({ hasText: "Old.jpg" }).getByText("Logo", { exact: true }).waitFor(); // the logo setting
+    // and the server has it all now
+    await p.getByRole("button", { name: "Sync: Synced" }).waitFor({ timeout: 30_000 });
+    const { token } = await (await fetch(`${URL}api/login`, { method: "POST", body: JSON.stringify({ name: accounts.get(old), password: TEST_PASSWORD }) })).json();
+    const { docs } = await (await fetch(`${URL}api/changes?since=0`, { headers: { Authorization: `Bearer ${token}` } })).json();
+    const stores = docs.filter((d) => d.data).map((d) => d.store).sort();
+    expectEqual(stores, ["bibles", "media", "schedules", "settings", "songs"], "records on the server");
+    const hashes = docs.filter((d) => d.store === "bibles" || d.store === "media").map((d) => d.data.hash);
+    const { missing } = await (await fetch(`${URL}api/files/missing`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ hashes }) })).json();
+    expectEqual(missing, [], "files the server lacks");
+    await old.close();
   }],
 
   ["imports the demo package and three Bibles", async () => {

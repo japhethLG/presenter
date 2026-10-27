@@ -12,6 +12,8 @@ EasyWorship's own data.
   formats, with how each fact was established.
 
 - [docs/architecture.md](docs/architecture.md): how the code is laid out.
+- [docs/ui-plan.md](docs/ui-plan.md): the planned revamp of the operator
+  window.
 
 ## Running it
 

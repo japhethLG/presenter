@@ -134,6 +134,24 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
     expectEqual(off, "refused", "the server is off when the remote is turned off");
   }],
 
+  ["a song's link opens in the system's browser, never as an app window", async () => {
+    // the system's browser is stood in for: nothing really opens
+    await app.evaluate(({ shell }) => {
+      globalThis.opened = [];
+      shell.openExternal = async (url) => void globalThis.opened.push(url);
+    });
+    const windows = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
+    const before = await windows();
+    await main.evaluate(() => {
+      window.open("https://example.org/recording", "_blank", "noopener");
+      window.open("https://example.org/output.html", "_blank", "noopener");
+      window.open("javascript:alert(1)", "_blank");
+    });
+    await main.waitForTimeout(300);
+    expectEqual(await app.evaluate(() => globalThis.opened), ["https://example.org/recording", "https://example.org/output.html"], "handed to the browser");
+    expectEqual(await windows(), before, "no new window in the app");
+  }],
+
   ["sync: signing in brings this computer's library into the account", async () => {
     const port = 4322;
     const stopApi = await startApi(port);

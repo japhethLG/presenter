@@ -1,6 +1,6 @@
 // The desktop shell: the web build in a window, plus what a browser can't do
 // well: putting the output window full screen on the second display.
-import { app, BrowserWindow, ipcMain, net, protocol, screen } from "electron";
+import { app, BrowserWindow, ipcMain, net, protocol, screen, shell } from "electron";
 import { existsSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -75,8 +75,14 @@ app.whenReady().then(() => {
   ipcMain.on("remote:publish", (_event, state) => remote.publish(state));
   app.on("before-quit", () => void remote.stop());
   main.webContents.setWindowOpenHandler(({ url }) => {
-    const which = url.includes("output.html") ? "output" : url.includes("stage.html") ? "stage" : null;
-    if (!which) return { action: "deny" };
+    // the app's own windows only: a link that merely names output.html is a web page
+    const page = url.startsWith("app://presenter/") ? new URL(url).pathname : "";
+    const which = page === "/output.html" ? "output" : page === "/stage.html" ? "stage" : null;
+    if (!which) {
+      // a song's link: in the system's browser, never in the app
+      if (/^https?:\/\//.test(url)) void shell.openExternal(url);
+      return { action: "deny" };
+    }
     const choice = new URL(url).searchParams.get("screen");
     const { bounds, fullscreen } = windowBounds(which, choice, main);
     return {

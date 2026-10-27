@@ -166,6 +166,11 @@ picture's card menu, the menu beside the Bible list, a theme's menu. The app
 asks first, saying which schedules, themes or the logo use it; what is live
 can't be deleted until it is taken off the output.
 
+Links on songs: the song editor's **Links** takes web addresses (a recording,
+a rehearsal track, a chord chart), each with an optional label. A song with
+links has a link mark in the list, and **Links** in Preview opens them in the
+browser; the desktop app opens them in the computer's browser.
+
 History: **History…** in the main menu lists what went live, day by day,
 with the slides it showed and which schedule it was in.
 - The words are kept as they were shown. A song edited since is marked

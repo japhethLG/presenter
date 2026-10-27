@@ -21,8 +21,16 @@ export interface Song {
   ccli: string;
   tags: string;
   sections: SongSection[];
+  /** Recordings, rehearsal tracks, chord charts: web addresses, each with an optional label. */
+  links?: SongLink[];
   /** Changed in this app: a later import of the same song must not overwrite it. */
   edited?: boolean;
+}
+
+export interface SongLink {
+  /** What it is ("Recording", "Choir rehearsal"); empty to go by its site. */
+  label: string;
+  url: string;
 }
 
 export interface BibleBook {

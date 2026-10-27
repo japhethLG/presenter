@@ -138,6 +138,9 @@ The history then shows "changed since" (the song's lines differ now) or
 
 ## 3. Links on songs
 
+**Done** (28 October, `feature/song-links`). Audio uploads (`Audio/`) are
+still to do, with the choir page.
+
 **What it means.** A song can carry links: a YouTube recording, a rehearsal
 track, a chord chart, the choir's own upload. The choir page (5) shows them;
 the operator can open them, or play them (7).

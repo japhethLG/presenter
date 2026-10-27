@@ -300,6 +300,17 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .selection-bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--accent-soft); border-bottom: 1px solid var(--surface-0); }
 .selection-bar .menu-trigger { width: auto; padding: 0 10px; gap: 6px; background: var(--surface-2); border-color: var(--border-strong); color: var(--text-1); }
 
+/* a menu whose button has words, not just an icon */
+.labelled-menu .menu-trigger { width: auto; padding: 0 10px; gap: 6px; background: var(--surface-2); border-color: var(--border-strong); color: var(--text-1); }
+.row-mark { margin-left: 6px; vertical-align: -1px; color: var(--text-3); }
+
+/* the song editor's links */
+.links-field { gap: 6px; }
+.link-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) 24px; gap: 6px; align-items: center; }
+.link-row input { min-width: 0; width: 100%; }
+.link-row .icon-btn { width: 24px; height: 24px; }
+.link-add { align-self: flex-start; height: 26px; }
+
 /* the media tab takes files dropped from the computer */
 .media-tab { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
 .media-tab[data-dropping]::after { content: ""; position: absolute; inset: 4px; border: 2px dashed var(--accent); border-radius: var(--r-2); background: var(--accent-soft); pointer-events: none; }

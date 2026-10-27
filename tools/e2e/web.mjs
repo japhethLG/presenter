@@ -12,6 +12,7 @@ import { unzipSync, zipSync } from "fflate";
 import { chromium } from "playwright-core";
 import { deck } from "../../packages/core/test/pptxDeck.ts";
 import { ZEFANIA } from "../../packages/core/test/zefaniaSample.ts";
+import { docx, pdf } from "../../packages/core/test/documentSamples.ts";
 import { expect, expectEqual, Failure, out, outputState, overflowingText, ref, root, run, signInIfAsked, startApi, TEST_PASSWORD, watchErrors } from "./lib.mjs";
 
 const PORT = 4317;
@@ -265,7 +266,7 @@ const ok = await run("web e2e", [
 
   ["rejects files it can't import", async () => {
     await page.setInputFiles('input[aria-label="Import files"]', { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hi") });
-    await page.getByText("notes.txt: not a picture, video, PowerPoint file (.pptx), EasyWorship package (.ewpck) or Bible (.ewb, Zefania .xml)").waitFor();
+    await page.getByText("notes.txt: not a picture, video, Word or PDF document, PowerPoint file (.pptx), EasyWorship package (.ewpck) or Bible (.ewb, Zefania .xml)").waitFor();
   }],
 
   ["searches song titles, then lyrics", async () => {
@@ -1625,6 +1626,74 @@ const ok = await run("web e2e", [
     await tabOpened.close();
     await search.fill("");
     await context.unroute(/^https:\/\/(www\.youtube\.com|example\.org)\//);
+  }],
+
+  ["documents: a lyric sheet as songs, notes as slides or as the passages they name, a PDF page by page; an old .doc refused", async () => {
+    const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    const importDoc = async (name, bytes, mimeType = DOCX) => {
+      await page.setInputFiles('input[aria-label="Import files"]', { name, mimeType, buffer: Buffer.from(bytes) });
+      const dialog = page.getByRole("dialog", { name: `Import ${name}` });
+      await dialog.getByRole("radiogroup", { name: "Import it as" }).waitFor();
+      return dialog;
+    };
+    const chosen = (dialog) => dialog.getByRole("radio", { checked: true }).innerText();
+
+    // a choir's lyric sheet: a bold title or a heading starts each song
+    let dialog = await importDoc("Choir Sheet.docx", docx([
+      { text: "Doc Hymn One", style: "bold" }, { text: "1. First verse line\nSecond line of it" }, { text: "Chorus:\nThe chorus line" },
+      { text: "Doc Hymn Two", style: "heading" }, { text: "Only verse here" },
+    ]));
+    expectEqual(await chosen(dialog), "Songs", "taken for a lyric sheet");
+    expectEqual(await dialog.locator(".document-item-title").allInnerTexts(), ["Doc Hymn One", "Doc Hymn Two"], "the songs found");
+    await page.screenshot({ path: `${out}/document-import-songs.png` });
+    await dialog.getByRole("button", { name: "Add 2 songs" }).click();
+    await page.getByText('Added 2 songs in the collection "Choir Sheet"').waitFor();
+    await tab(page, "Songs");
+    await page.getByTestId("collection").filter({ hasText: "Choir Sheet" }).waitFor();
+    await page.getByPlaceholder("Search titles and lyrics").fill("Doc Hymn One");
+    await songRows(page).first().click();
+    expectEqual(await thumbLabels(page, "Preview"), ["Verse 1", "Chorus"], "its parts, as the sheet labelled them");
+    await page.getByPlaceholder("Search titles and lyrics").fill("");
+
+    // sermon notes: a slide each
+    const notes = docx([{ text: "Grace", style: "heading" }, { text: "Saved through faith (Ephesians 2:8)" }, { text: "Read John 3:16-18 and Rom 8:28." }]);
+    dialog = await importDoc("Sermon Notes.docx", notes);
+    expectEqual(await chosen(dialog), "Slides", "taken for notes");
+    await dialog.getByRole("button", { name: "Add the presentation" }).click();
+    await tab(page, "Presentations");
+    expectEqual(await page.getByTestId("presentation-item").filter({ hasText: "Sermon Notes" }).getByTestId("slide-count").innerText(), "3 slides", "a slide per heading and paragraph");
+
+    // the same notes: the passages they name, for the schedule
+    dialog = await importDoc("Sermon Notes.docx", notes);
+    await dialog.getByRole("radio", { name: "Bible passages" }).click();
+    await dialog.getByLabel("Bible", { exact: true }).selectOption({ label: "King James Version" });
+    expectEqual(await dialog.getByTestId("found-reference").allInnerTexts(), ["Ephesians 2:8", "John 3:16-18", "Romans 8:28"], "the references, in order");
+    await dialog.getByRole("checkbox").nth(2).uncheck();
+    await dialog.getByRole("button", { name: "Add 2 passages to the schedule" }).click();
+    expectEqual((await scheduleTitles(page)).slice(-2), ["Ephesians 2:8 (KJV)", "John 3:16-18 (KJV)"], "added to the schedule");
+
+    // a PDF: each page a picture on a slide
+    dialog = await importDoc("Bulletin.pdf", pdf([["Welcome to worship"], ["Announcements"]]), "application/pdf");
+    expectEqual(await chosen(dialog), "Slides (each page)", "a PDF shown page by page");
+    await dialog.getByRole("button", { name: "Add the presentation" }).click();
+    await page.getByText('Added the presentation "Bulletin": 2 slides').waitFor({ timeout: 30_000 });
+    await page.getByTestId("presentation-item").filter({ hasText: "Bulletin" }).click();
+    await page.waitForFunction(() => getComputedStyle(document.querySelector("[aria-label=Preview] .slide-image .layer") ?? document.body).backgroundImage.startsWith("url("));
+    const drawn = await page.evaluate(async () => {
+      const url = /url\("(.*)"\)/.exec(getComputedStyle(document.querySelector("[aria-label=Preview] .slide-image .layer")).backgroundImage)[1];
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      return img.naturalWidth;
+    });
+    expectEqual(drawn, 1920, "the page drawn 1920 pixels across");
+    await page.waitForFunction(() => [...document.querySelectorAll("[aria-label=Preview] [data-testid=slide-thumb] .slide-image .layer")].filter((l) => getComputedStyle(l).backgroundImage.startsWith("url(")).length === 2);
+    await page.screenshot({ path: `${out}/document-pdf.png` });
+
+    // Word 97–2003: not read, and said how to fix it
+    await page.setInputFiles('input[aria-label="Import files"]', { name: "Old.doc", mimeType: "application/msword", buffer: Buffer.from("old") });
+    await page.getByText("Old.doc: not a file this app reads (Word 97–2003): open it in Word or Google Docs and save it as .docx").waitFor();
+    await tab(page, "Songs");
   }],
 
   ["Settings: screens need the browser's permission here (one screen, headless)", async () => {

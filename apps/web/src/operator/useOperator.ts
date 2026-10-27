@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gunzipSync, gzipSync } from "fflate";
 import {
   DEFAULT_TRANSITION, defaultTheme, mediaSlide, snapshotSlides, openBible, presentationSlides, readEwScheduleFile, readPptx, readZefania, packSchedule, unpackSchedule, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
-  type EwBible, type EwImport, type HistoryEntry, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
+  type DocSong, type EwBible, type EwImport, type HistoryEntry, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
 } from "@ewport/core";
 import { desktop, forgetMediaUrl, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
 import { device, doc, docs, dropUnusedFiles, get, getAll, putAll, putDoc, putFile, remove, saveDevice, saveSettings as storeSettings, settings as loadSettings, upgraded, type Collection, type SavedSchedule, type Settings, type StoredMedia } from "../store.ts";
@@ -85,6 +85,8 @@ export function useOperator() {
   // the Settings dialog, open at a section, or at the one shown last
   const [settingsOpen, setSettingsOpen] = useState<false | true | SettingsSection>(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  // Word and PDF files waiting for the operator to say what they are (DocumentImport.tsx)
+  const [documents, setDocuments] = useState<{ name: string; bytes: ArrayBuffer }[]>([]);
 
   // ---- loading and importing
 
@@ -141,7 +143,13 @@ export function useOperator() {
     const done: string[] = [];
     const pictures = Array.from(files).filter((f) => MEDIA_FILES.test(f.name));
     if (pictures.length) done.push((await addMedia(pictures)).report);
-    for (const file of Array.from(files).filter((f) => !pictures.includes(f))) {
+    // Word and PDF: asked about one by one (songs, slides or passages)
+    const papers = Array.from(files).filter((f) => /\.(docx|pdf)$/i.test(f.name));
+    if (papers.length) {
+      const read = await Promise.all(papers.map(async (f) => ({ name: f.name, bytes: await f.arrayBuffer() })));
+      setDocuments((queue) => [...queue, ...read]);
+    }
+    for (const file of Array.from(files).filter((f) => !pictures.includes(f) && !papers.includes(f))) {
       setStatus(`Importing ${file.name}…`);
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (/\.ewpck$/i.test(file.name)) {
@@ -170,11 +178,46 @@ export function useOperator() {
         } catch (e) {
           done.push(`${file.name}: ${(e as Error).message}`);
         }
-      } else done.push(`${file.name}: not a picture, video, PowerPoint file (.pptx), EasyWorship package (.ewpck) or Bible (.ewb, Zefania .xml)`);
+      } else if (/\.doc$/i.test(file.name)) {
+        done.push(`${file.name}: not a file this app reads (Word 97–2003): open it in Word or Google Docs and save it as .docx`);
+      } else done.push(`${file.name}: not a picture, video, Word or PDF document, PowerPoint file (.pptx), EasyWorship package (.ewpck) or Bible (.ewb, Zefania .xml)`);
     }
     // the result is shown once the library has reloaded, so it never runs ahead of the lists
     await reload();
-    setStatus(done.join("; "), done.some((d) => /: not an? |: too large/.test(d)) ? "error" : "info");
+    if (done.length) setStatus(done.join("; "), done.some((d) => /: not an? |: too large/.test(d)) ? "error" : "info");
+  }
+
+  // ---- Word and PDF documents, once the operator has said what they are
+
+  /** Songs from a lyric sheet; with a collection name, gathered in a new collection. */
+  async function addDocumentSongs(list: DocSong[], collection?: string) {
+    const made = list.map((s) => ({ ...newSong(), title: s.title, sections: s.sections, edited: true }));
+    await putAll("songs", made);
+    if (collection) saveCollection({ id: crypto.randomUUID(), title: collection, songIds: made.map((s) => s.id) });
+    await reload();
+    setStatus(`Added ${made.length} ${made.length === 1 ? "song" : "songs"}${collection ? ` in the collection "${collection}"` : ""}`);
+  }
+
+  async function addDocumentSlides(p: Presentation) {
+    await putAll("presentations", [p]);
+    await reload();
+    setStatus(`Added the presentation "${p.title}": ${p.slides.length} ${p.slides.length === 1 ? "slide" : "slides"}`);
+  }
+
+  /** A PDF shown page by page: each page a picture on a slide, as large as fits. */
+  async function addPdfPages(name: string, bytes: ArrayBuffer) {
+    const { pdfPages } = await import("../documents.ts");
+    const pages = await pdfPages(bytes, (n, of) => setStatus(`Drawing page ${n} of ${of}…`));
+    const id = `pdf:${name}`;
+    const folder = `PDF/${id.replace(/[^\w.-]+/g, "-")}`;
+    await putAll("media", await storeMedia(pages.map((p, i) => ({ path: `${folder}/page-${i + 1}.png`, bytes: p.png }))));
+    const wide = 16 / 9;
+    const slides = pages.map((p, i) => {
+      const aspect = p.width / p.height;
+      const rect = aspect > wide ? { x: 0, y: (1 - wide / aspect) / 2, width: 1, height: wide / aspect } : { x: (1 - aspect / wide) / 2, y: 0, width: aspect / wide, height: 1 };
+      return { label: `Page ${i + 1}`, background: { kind: "color" as const, color: "#000000" }, texts: [], images: [{ rect, file: `${folder}/page-${i + 1}.png` }] };
+    });
+    await addDocumentSlides({ id, title: name.replace(/\.pdf$/i, ""), slides, looping: false });
   }
 
   /**
@@ -807,6 +850,7 @@ export function useOperator() {
     remote, remoteOpen, setRemoteOpen, switchRemote, helpOpen, setHelpOpen, settingsOpen, setSettingsOpen, historyOpen, setHistoryOpen, openWindows, openWindow,
     importFiles, importProfile, saveSong, saveTheme, deleteTheme,
     uploadMedia, deleteSongs, deletePresentation, deleteBible, deleteMedia,
+    documents, setDocuments, addDocumentSongs, addDocumentSlides, addPdfPages,
     slidesOf, themeOf, previewSong, previewSlides, liveSlides, liveState,
     saveSchedule, addToSchedule, addAllToSchedule, moveItem, removeItem, dropOnSchedule, applyTheme, newSchedule, downloadSchedule, openSchedule, saveSettings,
     openScheduleById, duplicateSchedule, deleteSchedule,

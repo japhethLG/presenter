@@ -73,7 +73,8 @@ buttons an empty library shows:
 
 - **Import files…** takes an `.ewpck` package (its songs, themes and media),
   Bibles (EasyWorship `.ewb`, or free Bibles in Zefania XML, `.xml`),
-  PowerPoint `.pptx` files (as presentations), and pictures and videos.
+  PowerPoint `.pptx` files (as presentations), pictures and videos, and Word
+  (`.docx`) or PDF documents (below).
 - **Import profile folder…** takes a whole EasyWorship profile. On a Mac it is
   `/Users/Shared/Softouch/Easyworship/Default`.
 
@@ -165,6 +166,17 @@ Deleting: a song's row menu (⋯), several songs at once (click, then shift- or
 picture's card menu, the menu beside the Bible list, a theme's menu. The app
 asks first, saying which schedules, themes or the logo use it; what is live
 can't be deleted until it is taken off the output.
+
+Word and PDF documents: **Import files…** asks what a document is, and shows
+what it will make before adding it.
+- **Songs**: a lyric sheet. A bold line or a heading starts a song and is its
+  title. Lines like "Verse 1", "Chorus:" or "1." start a part, and a blank line
+  starts the next slide. They can go in a new collection named after the file.
+- **Slides**: sermon notes, a slide for each heading and paragraph, as a
+  presentation. A PDF becomes a slide for each page, as a picture.
+- **Bible passages**: the references it names ("John 3:16-18", "Rom 8:28",
+  "Juan 3:16"), in a chosen Bible, added to the schedule.
+- Old Word files (`.doc`) aren't read: save them as `.docx` first.
 
 Links on songs: the song editor's **Links** takes web addresses (a recording,
 a rehearsal track, a chord chart), each with an optional label. A song with

@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { _electron, chromium } from "playwright-core";
 import { expect, expectEqual, out, outputState, ref, root, run, startApi, TEST_PASSWORD, watchErrors } from "./lib.mjs";
+import { pdf } from "../../packages/core/test/documentSamples.ts";
 
 const profile = mkdtempSync(`${tmpdir()}/presenter-e2e-`);
 // the remote on a port the system picks, so a test never clashes with a running app
@@ -134,6 +135,13 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
     expectEqual(off, "refused", "the server is off when the remote is turned off");
   }],
 
+  ["a PDF imported page by page (pdf.js and its worker from app://)", async () => {
+    await main.setInputFiles('input[aria-label="Import files"]', { name: "Bulletin.pdf", mimeType: "application/pdf", buffer: Buffer.from(pdf([["Welcome"], ["Announcements"]])) });
+    const dialog = main.getByRole("dialog", { name: "Import Bulletin.pdf" });
+    await dialog.getByRole("button", { name: "Add the presentation" }).click();
+    await main.getByText('Added the presentation "Bulletin": 2 slides').waitFor({ timeout: 30_000 });
+  }],
+
   ["a song's link opens in the system's browser, never as an app window", async () => {
     // the system's browser is stood in for: nothing really opens
     await app.evaluate(({ shell }) => {
@@ -174,7 +182,8 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
         ({ seq: since, more } = page);
       }
       const count = (store) => docs.filter((d) => d.store === store && d.data).length;
-      expectEqual([count("songs"), count("bibles"), count("media")], [223, 1, 9], "songs, Bibles and media on the server");
+      // media: the demo's 9, and the 2 pages of the PDF imported above
+      expectEqual([count("songs"), count("bibles"), count("media")], [223, 1, 11], "songs, Bibles and media on the server");
       const hashes = docs.filter((d) => d.store === "media" || d.store === "bibles").map((d) => d.data.hash);
       const { missing } = await (await fetch(`${server}api/files/missing`, { method: "POST", headers: auth, body: JSON.stringify({ hashes }) })).json();
       expectEqual(missing, [], "files the server lacks");

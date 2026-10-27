@@ -44,6 +44,11 @@ Keyboard in the operator window:
 | Enter                | take the preview live          |
 | B / C / L            | Black / Clear (text) / Logo    |
 
+Schedules: rename one by clicking its title. **Save…** writes a
+`*.schedule.json` with copies of the songs and themes it uses, so it opens on
+another computer too. **Open…** reads one back, and **New** starts an empty
+schedule.
+
 Songs: use **New song** in the Songs tab, **Edit** on a row, or **Edit song** in
 Preview. In the lyrics, a label line (Verse 1, Chorus…) starts a section and a
 blank line starts the next slide.

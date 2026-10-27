@@ -5,7 +5,7 @@
 //
 // Needs reference/extract (tools/re/extract.sh) and Google Chrome.
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { expect, expectEqual, Failure, out, outputState, overflowingText, ref, root, run, watchErrors } from "./lib.mjs";
 
@@ -60,7 +60,7 @@ const ok = await run("web e2e", [
     if (!existsSync(ref.profile)) return console.log("      (skipped: no reference/profile snapshot)");
     const fresh = await browser.newContext();
     const p = await open(fresh);
-    await p.setInputFiles('input[webkitdirectory]', ref.profile);
+    await p.setInputFiles('input[aria-label="Import profile folder"]', ref.profile);
     await p.getByText(/^Default: 223 songs/).waitFor({ timeout: 90_000 });
     expectEqual(await songRows(p).count(), 223, "songs listed");
     await tab(p, "Media");
@@ -73,7 +73,7 @@ const ok = await run("web e2e", [
   ["imports the demo package and three Bibles", async () => {
     context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
     page = await open(context);
-    await page.setInputFiles('input[type="file"]:not([webkitdirectory])', [ref.pkg, ...ref.bibles]);
+    await page.setInputFiles('input[aria-label="Import files"]', [ref.pkg, ...ref.bibles]);
     await page.getByText("RVA.ewb:").waitFor({ timeout: 90_000 });
     await songRows(page).first().waitFor();
     expectEqual(await songRows(page).count(), 223, "songs listed");
@@ -91,7 +91,7 @@ const ok = await run("web e2e", [
   }],
 
   ["rejects files it can't import", async () => {
-    await page.setInputFiles('input[type="file"]:not([webkitdirectory])', { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hi") });
+    await page.setInputFiles('input[aria-label="Import files"]', { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hi") });
     await page.getByText("notes.txt: not an EasyWorship package").waitFor();
   }],
 
@@ -348,7 +348,7 @@ const ok = await run("web e2e", [
     await page.locator(".toolbar").waitFor();
     await page.getByPlaceholder("Search titles and lyrics").fill("Mighty Fortress");
     await page.getByText("A Mighty Fortress (edited)").waitFor();
-    await page.setInputFiles('input[type="file"]:not([webkitdirectory])', [ref.pkg]);
+    await page.setInputFiles('input[aria-label="Import files"]', [ref.pkg]);
     await page.getByText("demo.v5.ewpck: 223 songs (1 edited here kept)").waitFor({ timeout: 60_000 });
     await page.getByPlaceholder("Search titles and lyrics").fill("Mighty Fortress");
     expectEqual(await songRows(page).locator("td:first-child").allInnerTexts(), ["A Mighty Fortress (edited)"], "the edit survived the re-import");
@@ -364,6 +364,51 @@ const ok = await run("web e2e", [
     await page.getByRole("button", { name: "Delete song" }).click();
     await page.locator(".schedule li.missing", { hasText: "E2E Test Song" }).waitFor();
     await output.waitForFunction(() => !document.querySelector(".text-box"));
+  }],
+
+  ["saves the schedule to a file, starts a new one, and opens the file again", async () => {
+    await page.getByLabel("Schedule title").fill("Sunday Service");
+    const before = await scheduleTitles(page);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save…" }).click()]);
+    expectEqual(download.suggestedFilename(), "Sunday Service.schedule.json", "file name");
+    const file = `${out}/Sunday Service.schedule.json`;
+    await download.saveAs(file);
+    const saved = JSON.parse(readFileSync(file, "utf8"));
+    expectEqual(saved.schedule.items.map((i) => i.title), before, "items in the file");
+    // the deleted E2E Test Song is not in the library, so its copy can't be in the file
+    expect(saved.songs.some((s) => s.title === "Amazing Grace") && !saved.songs.some((s) => s.title === "E2E Test Song"), "songs carried in the file");
+
+    page.once("dialog", (d) => d.accept());
+    await page.getByRole("button", { name: "New schedule" }).click();
+    expectEqual(await scheduleTitles(page), [], "a new schedule is empty");
+    expectEqual(await page.getByLabel("Schedule title").inputValue(), "Untitled schedule", "new title");
+
+    await page.setInputFiles('input[aria-label="Open schedule file"]', file);
+    await page.getByText('Opened "Sunday Service"').waitFor();
+    expectEqual(await scheduleTitles(page), before, "items after opening");
+    expectEqual(await page.getByLabel("Schedule title").inputValue(), "Sunday Service", "title after opening");
+
+    const bad = `${out}/damaged.schedule.json`;
+    writeFileSync(bad, "{ not json");
+    await page.setInputFiles('input[aria-label="Open schedule file"]', bad);
+    await page.getByText("damaged.schedule.json: not a schedule file (not JSON)").waitFor();
+    expectEqual(await scheduleTitles(page), before, "a damaged file leaves the schedule alone");
+  }],
+
+  ["a schedule file brings its songs to a computer that lacks them", async () => {
+    const elsewhere = await browser.newContext();
+    const p = await open(elsewhere);
+    await p.setInputFiles('input[aria-label="Open schedule file"]', `${out}/Sunday Service.schedule.json`);
+    await p.getByText(/^Opened "Sunday Service": \d+ items, \d+ songs added to the library/).waitFor();
+    // its songs come with it; its scripture needs a Bible this library doesn't have
+    const file = JSON.parse(readFileSync(`${out}/Sunday Service.schedule.json`, "utf8"));
+    const carried = new Set(file.songs.map((s) => s.id));
+    const expected = file.schedule.items.filter((i) => i.type === "scripture" || (i.type === "song" && !carried.has(i.songId))).map((i) => i.title);
+    expect(expected.length > 0 && expected.length < file.schedule.items.length, "the file has both kinds of item");
+    expectEqual(await p.locator(".schedule li.missing .title").allInnerTexts(), expected, "missing items");
+    await p.locator(".schedule li", { hasText: "Amazing Grace" }).click();
+    expect((await p.locator(".preview .thumbs li").count()) > 0, "Amazing Grace has its slides here");
+    await elsewhere.close();
   }],
 
   ["scripture: other Bibles, one-chapter books, bad references", async () => {

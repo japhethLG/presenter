@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  DEFAULT_TRANSITION, defaultTheme, mediaSlide, TRANSITIONS, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
+  DEFAULT_TRANSITION, defaultTheme, mediaSlide, packSchedule, unpackSchedule, TRANSITIONS, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
   type EwBible, type EwImport, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme, type TransitionKind,
 } from "@ewport/core";
 import { outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode } from "../platform.ts";
@@ -162,6 +162,43 @@ export function App() {
     saveSchedule({ ...schedule, items });
   };
   const removeItem = (id: string) => saveSchedule({ ...schedule, items: schedule.items.filter((x) => x.id !== id) });
+
+  // ---- schedule files (*.schedule.json, with copies of the songs and themes they use)
+
+  function newSchedule() {
+    if (schedule.items.length && !confirm("Start a new, empty schedule? The current one is not kept unless you saved it.")) return;
+    saveSchedule({ title: "Untitled schedule", items: [] });
+    setPreview(null);
+  }
+
+  function downloadSchedule() {
+    const file = packSchedule(schedule, songs, themes);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 1)], { type: "application/json" }));
+    a.download = `${schedule.title.replace(/[\\/:*?"<>|]+/g, "-").trim() || "schedule"}.schedule.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    setStatus(`Saved "${schedule.title}" (${file.songs.length} songs inside)`);
+  }
+
+  async function openSchedule(file: File) {
+    let opened;
+    try {
+      opened = unpackSchedule(await file.text());
+    } catch (e) {
+      return setStatus(`${file.name}: ${(e as Error).message}`);
+    }
+    // the library's own copies win; the file's fill in what this library lacks
+    const newSongs = opened.songs.filter((s) => !songs.some((x) => x.id === s.id));
+    const newThemes = opened.themes.filter((t) => !themes.some((x) => x.id === t.id));
+    await putAll("songs", newSongs);
+    await putAll("themes", newThemes);
+    setSongs((list) => [...list, ...newSongs].sort((a, b) => a.title.localeCompare(b.title)));
+    setThemes((list) => [...list, ...newThemes]);
+    saveSchedule(opened.schedule);
+    setPreview(null);
+    setStatus(`Opened "${opened.schedule.title}": ${opened.schedule.items.length} items${newSongs.length ? `, ${newSongs.length} songs added to the library` : ""}`);
+  }
   const saveSettings = (next: Settings) => {
     setSettings(next);
     storeSettings(next);
@@ -235,14 +272,15 @@ export function App() {
 
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
+  const scheduleInput = useRef<HTMLInputElement>(null);
   return (
     <div className="app">
       <header className="toolbar">
         <h1>Presenter</h1>
         <button onClick={() => fileInput.current?.click()}>Import…</button>
-        <input ref={fileInput} type="file" multiple accept=".ewpck,.ewb" hidden onChange={(e) => e.target.files && void importFiles(e.target.files)} />
+        <input ref={fileInput} aria-label="Import files" type="file" multiple accept=".ewpck,.ewb" hidden onChange={(e) => e.target.files && void importFiles(e.target.files)} />
         <button onClick={() => folderInput.current?.click()} title="An EasyWorship profile folder, e.g. /Users/Shared/Softouch/Easyworship/Default">Import profile folder…</button>
-        <input ref={folderInput} type="file" hidden {...{ webkitdirectory: "" }} onChange={(e) => e.target.files && void importProfile(e.target.files)} />
+        <input ref={folderInput} aria-label="Import profile folder" type="file" hidden {...{ webkitdirectory: "" }} onChange={(e) => e.target.files && void importProfile(e.target.files)} />
         <span className="status">{status}</span>
         <span className="spacer" />
         <label className="transition-picker">
@@ -282,8 +320,23 @@ export function App() {
 
       <section className="panel schedule">
         <header>
-          <h2>Schedule</h2>
+          <input
+            className="schedule-title"
+            aria-label="Schedule title"
+            value={schedule.title}
+            onChange={(e) => saveSchedule({ ...schedule, title: e.target.value })}
+          />
         </header>
+        <div className="schedule-actions">
+          <button onClick={newSchedule} aria-label="New schedule" title="New schedule">New</button>
+          <button onClick={() => scheduleInput.current?.click()}>Open…</button>
+          <button onClick={downloadSchedule} disabled={schedule.items.length === 0}>Save…</button>
+          <input ref={scheduleInput} aria-label="Open schedule file" type="file" accept=".json,application/json" hidden onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f) void openSchedule(f);
+          }} />
+        </div>
         <ol>
           {schedule.items.map((item) => (
             <li

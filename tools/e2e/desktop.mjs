@@ -25,7 +25,7 @@ const ok = await run("desktop e2e", [
       await new Promise((r) => { const q = indexedDB.deleteDatabase("presenter"); q.onsuccess = q.onerror = q.onblocked = r; });
     });
     await main.reload();
-    await main.setInputFiles('input[type="file"]', [ref.pkg, ref.bibles[0]]);
+    await main.setInputFiles('input[aria-label="Import files"]', [ref.pkg, ref.bibles[0]]);
     await main.getByText("KJV.ewb:").waitFor({ timeout: 90_000 });
     await main.getByPlaceholder("Search titles and lyrics").fill("amazing grace");
     await main.locator(".list tbody tr").first().dblclick();

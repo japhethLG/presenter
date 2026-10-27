@@ -24,6 +24,10 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
 
   The readers take sql.js `Database` objects, so the same code runs in Node
   tests, the browser and Electron.
+- `scheduleFile.ts` packs and unpacks the app's schedule files. Unpacking
+  validates the file and says what is wrong with it. A file carries copies
+  of the songs and themes its items use; when it is opened, the library's
+  own copies take precedence.
 - `scripture.ts` parses references such as "Jn 3:16-18", "1 Cor 13" and
   "Jude 3".
 - `slides.ts` turns an item into slides:

@@ -83,8 +83,13 @@ and as an Electron desktop app. Started 27 October 2026.
      with EasyWorship's direction sets and a duration. Black, Clear and Logo
      fade.
 
+   - the render check against EasyWorship's own renders, and the text
+     defaults it led to: font, size, wrapping, margins, outline and credit;
+   - schedule files (`*.schedule.json`) carrying the songs and themes they
+     use.
+
    Not yet built: the theme editor, drag and drop, Cube, Hex Tile and Page
-   Flip, per-slide transitions, and a schedule file.
+   Flip, per-slide transitions, and EasyWorship schedule (`.ewsx`) import.
 2. **Renderer and output.**
    - Renders a slide from its elements, with positions as fractions of the
      slide:

@@ -144,3 +144,8 @@ button.danger { border-color: var(--live); color: #ffb4b6; }
 
 /* ---- the render-check page: transparent, nothing but the stage */
 body.render-check, body.render-check .stage-frame { background: transparent; margin: 0; }
+
+.schedule-title { flex: 1; min-width: 0; background: transparent; border-color: transparent; font-weight: 600; padding: 2px 4px; }
+.schedule-title:hover, .schedule-title:focus { border-color: var(--line); background: #17191c; }
+.schedule-actions { display: flex; gap: 4px; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.schedule-actions button { padding: 1px 8px; font-size: 12px; }

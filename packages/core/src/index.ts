@@ -1,4 +1,5 @@
 export * from "./model.ts";
+export * from "./scheduleFile.ts";
 export * from "./scripture.ts";
 export * from "./slides.ts";
 export * from "./songText.ts";

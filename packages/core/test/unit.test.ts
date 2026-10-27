@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultTheme, directionVector, transitionFromEw, lyricsSections, mediaPath, mediaSlide, sectionsToText, textToSections, parsePassage, rtfParagraphs, scriptureSlides, songSlides, tcolor, type BibleBook } from "../src/index.ts";
+import { defaultTheme, directionVector, packSchedule, unpackSchedule, transitionFromEw, lyricsSections, mediaPath, mediaSlide, sectionsToText, textToSections, parsePassage, rtfParagraphs, scriptureSlides, songSlides, tcolor, type BibleBook } from "../src/index.ts";
 
 describe("rtfParagraphs", () => {
   it("reads EasyWorship lyrics RTF", () => {
@@ -129,5 +129,32 @@ describe("transitions", () => {
     expect(directionVector("left")).toEqual({ x: -1, y: 0 });
     expect(directionVector("right-up")).toEqual({ x: 1, y: -1 });
     expect(directionVector("")).toEqual({ x: 0, y: 0 });
+  });
+});
+
+describe("schedule files", () => {
+  const song = { id: "s1", title: "T", author: "", copyright: "", administrator: "", ccli: "", tags: "", sections: [{ label: "Verse 1", lines: ["a"] }] };
+  const other = { ...song, id: "s2", title: "Other" };
+  const theme = { ...defaultTheme("song"), id: "th1", title: "Blue" };
+  const schedule = {
+    title: "Sunday",
+    items: [
+      { id: "i1", title: "T", type: "song" as const, songId: "s1", themeId: "th1" },
+      { id: "i2", title: "Jn 3:16", type: "scripture" as const, bibleId: "KJV", passage: "Jn 3:16" },
+      { id: "i3", title: "x.jpg", type: "media" as const, path: "Images/x.jpg" },
+    ],
+  };
+  it("carries only the songs and themes its items use, and round-trips", () => {
+    const file = packSchedule(schedule, [song, other], [theme, defaultTheme("scripture")]);
+    expect(file.songs.map((s) => s.id)).toEqual(["s1"]);
+    expect(file.themes.map((t) => t.id)).toEqual(["th1"]);
+    expect(unpackSchedule(JSON.stringify(file))).toEqual(file);
+  });
+  it("says what is wrong with a bad file", () => {
+    expect(() => unpackSchedule("{")).toThrow("not JSON");
+    expect(() => unpackSchedule("{}")).toThrow("not a schedule file");
+    expect(() => unpackSchedule(JSON.stringify({ format: "presenter-schedule", version: 2 }))).toThrow("newer than this app");
+    const broken = { ...packSchedule(schedule, [song], [theme]), schedule: { title: "x", items: [{ id: "a", title: "b", type: "song" }] } };
+    expect(() => unpackSchedule(JSON.stringify(broken))).toThrow("item 1 is damaged");
   });
 });

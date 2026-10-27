@@ -99,6 +99,9 @@ and as an Electron desktop app. Started 27 October 2026.
      text boxes (with their backgrounds), pictures and background, its own
      transition in, and auto-advance, looping when the presentation loops.
 
+   - alerts on the output (a message band, a nursery number, shown over
+     Black too) and a stage display: the live and next slide, a clock, the
+     audience screen's state, and messages for the stage only;
    - an installable Mac app (`npm run release`: an ad-hoc-signed
      `Presenter.app` in a `.dmg`), tested end to end as packaged.
 

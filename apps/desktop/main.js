@@ -22,11 +22,13 @@ protocol.registerSchemesAsPrivileged([
   { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
 ]);
 
-function outputBounds() {
+/** The output goes on the first display that isn't the operator's; the stage display on the next one. */
+function windowBounds(which) {
   const primary = screen.getPrimaryDisplay();
-  const external = screen.getAllDisplays().find((d) => d.id !== primary.id);
-  return external
-    ? { bounds: external.bounds, fullscreen: true }
+  const externals = screen.getAllDisplays().filter((d) => d.id !== primary.id);
+  const display = which === "output" ? externals[0] : externals[1];
+  return display
+    ? { bounds: display.bounds, fullscreen: true }
     : { bounds: { ...primary.workArea, width: 960, height: 540 }, fullscreen: false };
 }
 
@@ -39,11 +41,12 @@ app.whenReady().then(() => {
 
   const main = new BrowserWindow({ width: 1600, height: 1000, title: "Presenter", backgroundColor: "#1d1f23", show: !testing });
   main.webContents.setWindowOpenHandler(({ url }) => {
-    if (!url.includes("output.html")) return { action: "deny" };
-    const { bounds, fullscreen } = outputBounds();
+    const which = url.includes("output.html") ? "output" : url.includes("stage.html") ? "stage" : null;
+    if (!which) return { action: "deny" };
+    const { bounds, fullscreen } = windowBounds(which);
     return {
       action: "allow",
-      overrideBrowserWindowOptions: { ...bounds, fullscreen: fullscreen && !testing, show: !testing, backgroundColor: "#000000", autoHideMenuBar: true, title: "Output" },
+      overrideBrowserWindowOptions: { ...bounds, fullscreen: fullscreen && !testing, show: !testing, backgroundColor: "#000000", autoHideMenuBar: true, title: which === "output" ? "Output" : "Stage display" },
     };
   });
   void main.loadURL("app://presenter/index.html");

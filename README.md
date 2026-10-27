@@ -52,6 +52,15 @@ Keyboard in the operator window:
 | Enter                | take the preview live          |
 | B / C / L            | Black / Clear (text) / Logo    |
 
+Alerts and the stage display:
+
+- **Alerts** in the toolbar shows a message band or a nursery number on the
+  output. They stay on screen through Black.
+- **Alerts** also sends a message to the stage display only.
+- **Open stage** opens the stage display for the band and the speaker: the
+  live slide, the next one, a clock, and the audience screen's state. In the
+  desktop app it goes to a third display when there is one.
+
 Themes: in the Themes tab, use **New song theme** or **New scripture
 theme**, or **Edit** / **Copy** on a theme. Set its background, where the
 text goes and how it looks, and the credit strip; the preview updates as you

@@ -15,6 +15,12 @@ export interface LiveState {
   mode: OutputMode;
   logo?: string;
   transition: Transition;
+  /** Shown over everything on the output, Black included: a message band, or a nursery number. */
+  alerts?: { message?: string; nursery?: string };
+  /** For the stage display only: the next slide, the live item's title, a message to the stage. */
+  next?: SlideContent | null;
+  itemTitle?: string;
+  stageMessage?: string;
 }
 
 /** Operator → output: the whole live state, small and serializable. Output → operator: "hello" on load. */

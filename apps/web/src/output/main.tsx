@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { outputBus, type BusMessage, type LiveState } from "../platform.ts";
 import { STAGE_H, STAGE_W } from "../SlideView.tsx";
 import { TransitionStage } from "../TransitionStage.tsx";
+import { AlertsOverlay } from "../Alerts.tsx";
 import { DEFAULT_TRANSITION } from "@ewport/core";
 import "../styles.css";
 
@@ -31,7 +32,10 @@ function Output() {
       title="Click to toggle full screen"
       onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())}
     >
-      <TransitionStage state={state} width={width} transition={state.transition} />
+      <div className="output-frame" style={{ width, height: (width * STAGE_H) / STAGE_W }}>
+        <TransitionStage state={state} width={width} transition={state.transition} />
+        <AlertsOverlay alerts={state.alerts} />
+      </div>
     </div>
   );
 }

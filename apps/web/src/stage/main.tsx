@@ -1,0 +1,55 @@
+// The stage display (EasyWorship's FoldBack): for the band and the speaker,
+// on a screen facing the stage. It shows the live slide whatever the audience
+// sees (with a note when that is Black, Clear or Logo), the next slide, a
+// clock, and messages sent to the stage only.
+import { useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { outputBus, type BusMessage, type LiveState } from "../platform.ts";
+import "../styles.css";
+
+function slideText(s: LiveState["slide"] | undefined): string[] {
+  if (!s) return [];
+  if (s.custom) return s.custom.texts.flatMap((t) => t.lines);
+  if (s.media) return [`(${s.label})`];
+  return s.lines;
+}
+
+function Stage() {
+  const [state, setState] = useState<LiveState | null>(null);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const bus = outputBus();
+    bus.onmessage = (e: MessageEvent<BusMessage>) => e.data.type === "live" && setState(e.data.state);
+    bus.postMessage({ type: "hello" } satisfies BusMessage);
+    const tick = setInterval(() => setNow(new Date()), 1000);
+    return () => {
+      bus.close();
+      clearInterval(tick);
+    };
+  }, []);
+
+  const mode = state?.mode ?? "black";
+  return (
+    <div className="stage-display">
+      <header>
+        <span className="stage-item">{state?.itemTitle ?? "Nothing live"}</span>
+        {mode !== "normal" && <span className={`stage-mode ${mode}`}>{mode.toUpperCase()} on screen</span>}
+        <time className="stage-clock">{now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}</time>
+      </header>
+      {state?.stageMessage ? <div className="stage-message">{state.stageMessage}</div> : <div />}
+      <section className="stage-current" aria-label="Current slide">
+        {slideText(state?.slide).map((l, i) => (
+          <div key={i}>{l}</div>
+        ))}
+      </section>
+      <section className="stage-next" aria-label="Next slide">
+        <h2>Next{state?.next?.label ? ` · ${state.next.label}` : ""}</h2>
+        {slideText(state?.next).map((l, i) => (
+          <div key={i}>{l}</div>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(<Stage />);

@@ -173,3 +173,31 @@ body.render-check, body.render-check .stage-frame { background: transparent; mar
 .box-fill { position: absolute; inset: 0; }
 .slide-image { position: absolute; }
 .text-box > .text-fit { position: relative; }
+
+/* ---- alerts over the output (scaled with the output's height) */
+.output-frame { position: relative; container-type: size; }
+.stage-frame { isolation: isolate; }
+.alerts { position: absolute; inset: 0; z-index: 10; pointer-events: none; font-family: Tahoma, Verdana, sans-serif; font-weight: 700; color: #fff; }
+.alert { position: absolute; animation: alert-in 0.4s ease-out; }
+.alert.message { left: 0; right: 0; bottom: 0; padding: 1.2cqh 3cqw; background: rgba(0, 0, 0, 0.78); font-size: 5cqh; text-align: center; }
+.alert.nursery { top: 3cqh; right: 2cqw; padding: 1cqh 2cqw; background: #b3261e; border-radius: 1cqh; font-size: 3cqh; display: flex; align-items: baseline; gap: 1.2cqw; }
+.alert.nursery strong { font-size: 6cqh; }
+@keyframes alert-in { from { opacity: 0; } }
+
+/* ---- the operator's alerts panel */
+.alerts-panel { position: absolute; top: 40px; right: 6px; z-index: 5; width: 340px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
+.alerts-panel .row input { flex: 1; }
+.alerts-panel h3 { margin: 0; font-size: 12px; color: var(--muted); }
+.toolbar button.on { background: var(--accent); border-color: var(--accent); }
+
+/* ---- stage display */
+body.stage-body { background: #000; color: #fff; margin: 0; overflow: hidden; }
+.stage-display { height: 100vh; display: grid; grid-template-rows: auto auto 1fr auto; font-family: Tahoma, Verdana, sans-serif; }
+.stage-display header { display: flex; align-items: center; gap: 2vw; padding: 1vh 2vw; background: #111; font-size: 3vh; }
+.stage-item { flex: 1; color: #bbb; }
+.stage-clock { font-size: 5vh; font-variant-numeric: tabular-nums; }
+.stage-mode { background: #b3261e; padding: 0.2vh 1vw; border-radius: 4px; font-size: 2.4vh; }
+.stage-message { background: #b3261e; padding: 1vh 2vw; font-size: 5vh; font-weight: 700; text-align: center; }
+.stage-current { display: flex; flex-direction: column; justify-content: center; text-align: center; font-size: 6.5vh; font-weight: 700; line-height: 1.25; padding: 2vh 3vw; }
+.stage-next { border-top: 2px solid #333; padding: 1.5vh 3vw 2vh; color: #9a9a9a; font-size: 3.6vh; text-align: center; }
+.stage-next h2 { margin: 0 0 0.6vh; font-size: 2.2vh; color: #e6b800; text-transform: uppercase; letter-spacing: 0.08em; }

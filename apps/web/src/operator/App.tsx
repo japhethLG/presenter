@@ -35,6 +35,11 @@ export function App() {
   const [editing, setEditing] = useState<{ song: Song; isNew: boolean } | null>(null);
   const [editingTheme, setEditingTheme] = useState<{ theme: Theme; isNew: boolean } | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  // alerts on the output, and a message for the stage display
+  const [alerts, setAlerts] = useState<{ message?: string; nursery?: string }>({});
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const [drafts, setDrafts] = useState({ message: "", nursery: "", stage: "" });
+  const [stageMessage, setStageMessage] = useState("");
 
   // ---- loading and importing
 
@@ -54,21 +59,25 @@ export function App() {
 
   async function importFiles(files: FileList) {
     const SQL = await sqlJs();
+    const done: string[] = [];
     for (const file of Array.from(files)) {
       setStatus(`Importing ${file.name}…`);
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (/\.ewpck$/i.test(file.name)) {
-        await store(file.name, readEwPackage(bytes, SQL));
+        done.push(await store(file.name, readEwPackage(bytes, SQL)));
       } else if (/\.ewb$/i.test(file.name)) {
         const bible = readEwb(new SQL.Database(bytes));
         await putAll("bibles", [{ id: bible.abbrev, name: bible.name, abbrev: bible.abbrev, bytes }]);
-        setStatus(`${file.name}: ${bible.name}`);
-      } else setStatus(`${file.name}: not an EasyWorship package (.ewpck) or Bible (.ewb)`);
+        done.push(`${file.name}: ${bible.name}`);
+      } else done.push(`${file.name}: not an EasyWorship package (.ewpck) or Bible (.ewb)`);
     }
+    // the result is shown once the library has reloaded, so it never runs ahead of the lists
     await reload();
+    setStatus(done.join("; "));
   }
 
-  async function store(name: string, imported: EwImport) {
+  /** Stores an import; returns the line that reports it. */
+  async function store(name: string, imported: EwImport): Promise<string> {
     // Songs and themes edited here win over a later import of the same one.
     const edited = new Set((await getAll("songs")).filter((s) => s.edited).map((s) => s.id));
     const fresh = imported.songs.filter((s) => !edited.has(s.id));
@@ -78,7 +87,7 @@ export function App() {
     await putAll("themes", imported.themes.filter((t) => !editedThemes.has(t.id)));
     await putAll("presentations", imported.presentations);
     await putAll("media", imported.media.map((m) => ({ path: m.path, blob: new Blob([m.bytes as BlobPart], { type: mimeOf(m.path) }) })));
-    setStatus(`${name}: ${imported.songs.length} songs${kept ? ` (${kept} edited here kept)` : ""}, ${imported.themes.length} themes, ${imported.presentations.length} presentations, ${imported.media.length} media files`);
+    return `${name}: ${imported.songs.length} songs${kept ? ` (${kept} edited here kept)` : ""}, ${imported.themes.length} themes, ${imported.presentations.length} presentations, ${imported.media.length} media files`;
   }
 
   // ---- songs
@@ -128,8 +137,9 @@ export function App() {
     setStatus(`Importing ${folder}…`);
     const files: Record<string, Uint8Array> = {};
     for (const f of wanted) files[f.webkitRelativePath] = new Uint8Array(await f.arrayBuffer());
-    await store(folder, readEwFiles(files, SQL));
+    const done = await store(folder, readEwFiles(files, SQL));
     await reload();
+    setStatus(done);
   }
 
   // ---- slides and themes for an item
@@ -291,6 +301,14 @@ export function App() {
 
   const toggle = (m: OutputMode) => setMode((current) => (current === m ? "normal" : m));
 
+  /** What the next press of → would show: for the stage display. */
+  function nextSlide(): SlideContent | null {
+    if (!live) return null;
+    if (live.index + 1 < liveSlides.length) return liveSlides[live.index + 1]!;
+    const at = schedule.items.findIndex((x) => x.id === live.item.id);
+    return slidesOf(schedule.items[at + 1])[0] ?? null;
+  }
+
   // Auto-advance (a presentation slide's SlideAdvance): on to the next slide of the
   // same item after its delay, back to the first after the last when the presentation
   // loops. It waits while the output shows Black, Clear or Logo.
@@ -312,6 +330,10 @@ export function App() {
     mode,
     logo: settings.logo,
     transition: settings.transition ?? DEFAULT_TRANSITION,
+    alerts,
+    itemTitle: live?.item.title,
+    next: nextSlide(),
+    stageMessage,
   };
   const liveRef = useRef(liveState);
   liveRef.current = liveState;
@@ -395,12 +417,39 @@ export function App() {
           ms
         </label>
         <button onClick={() => open("output.html", "presenter-output", "popup,width=960,height=540")}>Open output</button>
+        <button onClick={() => open("stage.html", "presenter-stage", "popup,width=960,height=540")}>Open stage</button>
+        <button className={alerts.message || alerts.nursery || stageMessage ? "on" : undefined} onClick={() => setAlertsOpen((o) => !o)} aria-expanded={alertsOpen}>
+          Alerts
+        </button>
         {(["black", "clear", "logo"] as const).map((m) => (
           <button key={m} className={`mode ${mode === m ? "active" : ""}`} onClick={() => toggle(m)} title={`${m} (${m[0]!.toUpperCase()})`}>
             {m[0]!.toUpperCase() + m.slice(1)}
           </button>
         ))}
       </header>
+
+      {alertsOpen && (
+        <div className="alerts-panel" role="dialog" aria-label="Alerts">
+          <h3>Message on the output</h3>
+          <form className="row" onSubmit={(e) => (e.preventDefault(), setAlerts({ ...alerts, message: drafts.message.trim() || undefined }))}>
+            <input aria-label="Alert message" placeholder="e.g. The car with plate ABC 123 has its lights on" value={drafts.message} onChange={(e) => setDrafts({ ...drafts, message: e.target.value })} />
+            <button type="submit">Show</button>
+            <button type="button" disabled={!alerts.message} onClick={() => setAlerts({ ...alerts, message: undefined })}>Hide</button>
+          </form>
+          <h3>Nursery number</h3>
+          <form className="row" onSubmit={(e) => (e.preventDefault(), setAlerts({ ...alerts, nursery: drafts.nursery.trim() || undefined }))}>
+            <input aria-label="Nursery number" placeholder="e.g. 123" value={drafts.nursery} onChange={(e) => setDrafts({ ...drafts, nursery: e.target.value })} />
+            <button type="submit">Show</button>
+            <button type="button" disabled={!alerts.nursery} onClick={() => setAlerts({ ...alerts, nursery: undefined })}>Hide</button>
+          </form>
+          <h3>Message to the stage display only</h3>
+          <form className="row" onSubmit={(e) => (e.preventDefault(), setStageMessage(drafts.stage.trim()))}>
+            <input aria-label="Stage message" placeholder="e.g. 5 minutes left" value={drafts.stage} onChange={(e) => setDrafts({ ...drafts, stage: e.target.value })} />
+            <button type="submit">Send</button>
+            <button type="button" disabled={!stageMessage} onClick={() => setStageMessage("")}>Clear</button>
+          </form>
+        </div>
+      )}
 
       <section className="panel schedule">
         <header>

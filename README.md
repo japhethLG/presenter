@@ -27,7 +27,7 @@ npm run desktop      # the Electron app; output goes full screen on a second dis
 The web version keeps its library on the sync server, under an account, and
 a copy in the browser. To make an account for `npm run dev`, run
 `DATA_DIR=apps/server/data node apps/server/server.js add-user <name>`. It
-prints a password.
+prints a password, which its user can change in **Settings → Account**.
 
 The desktop app keeps its library to itself. **Sync** in its top bar signs it
 in to an account on a server, to share the library with the web version and
@@ -43,12 +43,12 @@ confirm once.
 
 Other computers:
 - `npm run release:all` also builds the Windows app,
-  `release/Presenter-0.2.1-win32-x64.zip`: unzip it anywhere and run
+  `release/Presenter-<version>-win32-x64.zip`: unzip it anywhere and run
   `Presenter.exe`. It is not signed, so Windows SmartScreen warns the first
   time: **More info**, then **Run anyway**. It is built on the Mac and has
   not been run on Windows yet.
 - `node tools/package-desktop.mjs darwin-x64` builds the Intel Mac app,
-  `release/Presenter-0.2.1-x64.dmg`. To test it on an Apple Silicon Mac
+  `release/Presenter-<version>-x64.dmg`. To test it on an Apple Silicon Mac
   (under Rosetta), run
   `E2E_APP="release/Presenter-darwin-x64/Presenter.app" node tools/e2e/desktop.mjs`.
 
@@ -60,8 +60,8 @@ Import EasyWorship data from the main menu (☰, top left), or from the
 buttons an empty library shows:
 
 - **Import files…** takes an `.ewpck` package (its songs, themes and media),
-  Bibles (EasyWorship `.ewb`, or free Bibles in Zefania XML, `.xml`), or
-  PowerPoint `.pptx` files (as presentations).
+  Bibles (EasyWorship `.ewb`, or free Bibles in Zefania XML, `.xml`),
+  PowerPoint `.pptx` files (as presentations), and pictures and videos.
 - **Import profile folder…** takes a whole EasyWorship profile. On a Mac it is
   `/Users/Shared/Softouch/Easyworship/Default`.
 
@@ -87,11 +87,16 @@ the right, the library underneath. Drag the dividers to resize them. Black,
 Clear, Logo and the transition sit under the Live monitor. The song and theme
 editors open in the library's place, so Live stays in view.
 
-Appearance: **Settings** (the gear in the top bar) switches the operator
-window between dark, light, and matching the computer. The output and stage
-display don't change.
+**Settings** (the gear in the top bar, or Settings… in the main menu) has
+four pages. Account and Logo belong to the account, so every computer
+signed in to it shares them; Appearance and Screens belong to the computer.
+- **Account:** see below.
+- **Logo:** see below.
+- **Appearance:** dark, light, or matching the computer, for the operator
+  window. The output and stage display don't change.
+- **Screens:** where the output and the stage display open (below).
 
-Screens: **Settings** also chooses where the output and the stage display
+Screens: **Settings → Screens** chooses where the output and the stage display
 open.
 - **Automatic** puts the output on a screen other than the operator's, and the
   stage display on the next one. With two screens, the output takes the second
@@ -100,7 +105,7 @@ open.
 - The choice belongs to the computer, so it is not synced.
 - The desktop app opens them full screen.
 - In the browser, Chrome and Edge can do it once allowed: **Find my screens**
-  in Settings, or the first press of **Output** with a second screen
+  in Settings → Screens, or the first press of **Output** with a second screen
   connected, asks for permission. The browser may then want one click on the
   output to fill its screen; the output says so. Other browsers open a window
   to drag across and click.
@@ -152,6 +157,11 @@ can't be deleted until it is taken off the output.
 Account: **Settings → Account** (or **Account…** in the sync button's
 popover) shows who is signed in and on how many computers, changes the
 password, signs out the other computers, and signs out.
+- A new password needs at least 8 characters. Changing it signs out every
+  other computer and browser; the one used stays signed in.
+- The user name can't be changed (each computer's copy of the library is
+  kept under it). For a forgotten password, whoever runs the server sets a
+  new one with `passwd` (see Deploying, below).
 
 Drag schedule items to reorder them, drag songs or media from the library
 into the schedule, or drop a theme on a schedule item to use it there.
@@ -225,12 +235,19 @@ and accounts `e2e-1`, `e2e-2`…. Each browser context signs in to its own.
   - importing the demo package and three Bibles, and rejecting other files;
   - song search;
   - building a schedule, reordering it, and finding it again after a reload;
-  - themes;
+  - themes, including a picture background added in the theme editor and
+    shown on the output;
   - going live in the output window over a playing video background;
   - keyboard stepping across items;
   - Black, Clear and Logo;
   - scripture in several Bibles;
-  - media;
+  - media: adding pictures by button, by dropping files and by import, and
+    a taken name getting a number; a name reused after a delete shows the
+    new file;
+  - deleting songs (several at once), presentations, Bibles, media and
+    themes, refusing what is live, and the deletes reaching another computer;
+  - account settings: signing out the other computers, changing the
+    password, and the logo added from Settings on an empty library;
   - an output window opened late;
   - saved schedules;
   - two computers on one account: the library, Bibles and files arrive,
@@ -244,7 +261,8 @@ and accounts `e2e-1`, `e2e-2`…. Each browser context signs in to its own.
   1366×768, 1600×1000 and 1920×1080:
   - no control in a bar is clipped, pushed off screen or overlapping another;
   - Preview and Live always show their selected slide's thumbnail whole;
-  - the editors, the menu and the popovers fit.
+  - the editors (with the picture picker open), the menu, the popovers, the
+    account settings and the selected-songs bar fit.
 - **`tools/e2e/desktop.mjs`** runs the Electron app the same way:
   - `app://` serving;
   - import;

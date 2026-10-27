@@ -161,6 +161,16 @@ Progress:
   - The phone remote matches the new look and shows the live slide's words.
     It shuts a device out for five minutes after five wrong PINs.
   - A light theme, added later, with its contrast checked by `layout.mjs`.
+- **Since (28 October):**
+  - Settings became a dialog with pages: Account, Logo, Appearance, Screens.
+  - A media card's actions moved into a menu (⋯): Set as logo, start a theme
+    with it, Delete. The Media tab gained **Add pictures and videos…** and
+    takes dropped files.
+  - Songs can be selected several at once; a bar then offers Add to schedule,
+    Add to collection and Delete. A song row's menu (⋯) holds its
+    collections and Delete.
+  - Presentations, Bibles (the menu beside the Bible list) and themes have
+    Delete in their menus.
 
 Each phase lands with `npm run check` passing, and with before and after
 screenshots taken from `tools/e2e/out`.

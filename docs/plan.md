@@ -44,6 +44,20 @@ and as an Electron desktop app. Started 27 October 2026.
     use "EasyWorship", which is a trademark.
   - The phase order below.
 
+## Decisions (28 October 2026)
+
+- **The library lives on a server, under accounts.** This replaces "data
+  lives in IndexedDB" and "storage in a profile folder" above.
+  - `apps/server` keeps each account's records and files. There is no
+    sign-up: accounts are made on the server.
+  - The web version needs an account. It keeps a copy in the browser and
+    works from it, so the output never waits on the network.
+  - The desktop app keeps its own library and syncs it once signed in.
+  - Settings shared by an account (the logo, the default themes, the
+    transition) sync. Settings of one computer (screens, appearance) don't.
+- **The web version is deployed** on clawd at `/presenter/`
+  (`tools/deploy.sh`).
+
 ## Phases
 
 0. **Reverse engineering and tooling.** Done 27 October.
@@ -113,6 +127,17 @@ and as an Electron desktop app. Started 27 October 2026.
    - opening EasyWorship schedule files (`.ewsx`): songs as songs, the rest
      as slides and media. This agrees with the binary and with OpenLP's
      importer, and is still to be tried on a schedule EasyWorship has saved.
+
+   **28 October:**
+   - the sync server and accounts, saved schedules, collections and tags, a
+     light theme, and the choice of screen for the output and stage display;
+   - PowerPoint (`.pptx`) import, Windows and Intel Mac builds;
+   - free Bibles in Zefania XML, and `tools/library/add-to-account.mjs` to
+     add public-domain hymns and Bibles to an account;
+   - account settings (password, signing out other computers), adding
+     pictures and videos, picking a theme's background picture or video from
+     thumbnails or the computer, a Logo setting, and deleting songs (several
+     at once), presentations, Bibles, media and themes. Desktop 0.2.2.
 2. **Renderer and output.**
    - Renders a slide from its elements, with positions as fractions of the
      slide:

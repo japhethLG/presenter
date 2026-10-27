@@ -62,6 +62,12 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - `useOperator.ts` holds all its state and logic;
   - `App.tsx` lays it out;
   - `ui.tsx` has the small shared parts (menu, popover, toast, icon button);
+  - `Library.tsx` is the library's tabs, `SongEditor.tsx` and
+    `ThemeEditor.tsx` the editors, `SlidePanel.tsx` Preview and Live;
+  - `MediaPicker.tsx` picks a picture or video from the library or adds one
+    from the computer, for a theme's background and for the logo;
+  - `Settings.tsx` is the Settings dialog, with `Account.tsx` for signing
+    in, the sync button and the account page;
   - `operator.css` starts with the design tokens (colours, sizes, radii) that
     everything else uses.
 
@@ -82,6 +88,10 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - What belongs to this device only (the open schedule, light or dark, which
     screens the output and stage display use, the panel sizes) is never
     synced.
+  - Pictures and videos added in the app go under `Images/` and `Videos/`,
+    the paths the Media tab shows. A name another file has gets a number.
+    Pictures from PowerPoint files are kept under `PowerPoint/` and go with
+    their presentation when it is deleted.
   - Every change also goes into an outbox: the `outbox` store for the large
     records, `presenter.pending` for the small ones.
 - **Sync** (`sync.ts`), in the operator window only:
@@ -107,6 +117,10 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   when it opens so it gets the current state.
   - Media never crosses the channel; the output window loads it from
     IndexedDB itself.
+  - Blob URLs for media (`platform.ts`) are kept by the file's hash, not its
+    path: a picture deleted and added again under its name is another file.
+    Each path's last URL is shown at once while that is checked, so slides
+    don't flash empty.
 - **Screens.** `packages/core/src/screens.ts` decides where the output and
   stage display go, from the screens, the operator's screen and this
   computer's choices. The web version and the desktop app share it.

@@ -244,12 +244,10 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .menu-trigger { width: var(--control); padding: 0; background: transparent; border-color: transparent; color: var(--text-2); }
 .menu-trigger:hover:not(:disabled), .menu-trigger[aria-expanded="true"] { color: var(--text-1); background: var(--surface-3); }
 .menu {
-  position: absolute; top: calc(100% + 4px); z-index: 20; min-width: 240px; padding: 4px;
+  position: fixed; z-index: 20; min-width: 200px; padding: 4px;
   background: var(--surface-2); border-radius: var(--r-2); box-shadow: var(--shadow);
   display: flex; flex-direction: column;
 }
-.menu.align-start { left: 0; }
-.menu.align-end { right: 0; }
 .menu [role="menuitem"] {
   justify-content: flex-start; gap: 10px; width: 100%; height: 30px; padding: 0 8px;
   background: transparent; border: 0; color: var(--text-1);
@@ -323,17 +321,56 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .theme-controls fieldset { border: 1px solid var(--border); border-radius: var(--r-2); padding: 8px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 10px; }
 .theme-controls legend { color: var(--text-2); font-size: var(--fs-sm); font-weight: 600; padding: 0 4px; }
 
-/* ---- themes */
-.theme-grid h3 { display: flex; align-items: center; gap: 10px; font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-3); margin: 4px 0 8px; }
-.theme-grid ul { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; }
-.theme-grid li { display: flex; flex-direction: column; gap: 4px; width: 160px; font-size: var(--fs-sm); }
-.theme-grid li[data-default] .stage-frame { box-shadow: 0 0 0 2px var(--accent); }
-.theme-grid .row button { height: 24px; padding: 0 6px; font-size: var(--fs-xs); }
+/* ---- library: tabs, toolbars */
+.tab-count { margin-left: 2px; font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.library-toolbar .count { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hint.warn { color: var(--warn); }
+.match { color: var(--text-3); }
+.list .row-actions .icon-btn { width: 26px; height: 26px; }
 
-/* ---- other library lists */
-.books { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 12px; }
-.books button { height: 24px; padding: 0 8px; font-size: var(--fs-sm); }
-.media-list { list-style: none; margin: 0; padding: 0; }
-.media-list li { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 12px; }
-.media-list li:hover { background: var(--surface-2); }
-.media-list li[draggable] { cursor: grab; }
+.segmented { display: flex; padding: 2px; gap: 2px; border-radius: var(--r-1); background: var(--field); border: 1px solid var(--border-strong); }
+.segmented button { height: 22px; padding: 0 10px; border: 0; background: transparent; color: var(--text-2); font-size: var(--fs-sm); }
+.segmented button[aria-checked="true"] { background: var(--surface-4); color: var(--text-1); }
+
+/* ---- cards: media, presentations, themes */
+.card-grid { list-style: none; margin: 0; padding: 12px; display: grid; grid-template-columns: repeat(auto-fill, 168px); gap: 16px 12px; }
+.card { width: 168px; cursor: pointer; user-select: none; }
+.card[draggable] { cursor: grab; }
+.card-thumb { position: relative; border-radius: var(--r-1); overflow: hidden; box-shadow: 0 0 0 1px var(--border-strong); transition: box-shadow var(--ease); }
+.card:hover .card-thumb { box-shadow: 0 0 0 1px #50545c; }
+.card[aria-selected="true"] .card-thumb { box-shadow: 0 0 0 2px var(--accent); }
+.card-badge {
+  position: absolute; left: 6px; top: 6px; padding: 1px 6px; border-radius: 3px;
+  background: rgb(0 0 0 / 0.72); color: var(--text-1); font-size: var(--fs-xs); font-weight: 600;
+}
+.card-actions { position: absolute; right: 6px; top: 6px; display: flex; gap: 4px; opacity: 0; transition: opacity var(--ease); }
+.card:hover .card-actions, .card:focus-within .card-actions, .card-actions:has([aria-expanded="true"]) { opacity: 1; }
+.card-actions .icon-btn, .card-actions .menu-trigger, .card-actions .chip {
+  height: 24px; background: rgb(18 19 22 / 0.88); border: 1px solid rgb(255 255 255 / 0.12); color: var(--text-1); backdrop-filter: none;
+}
+.card-actions .icon-btn, .card-actions .menu-trigger { width: 24px; }
+.card-actions .chip { padding: 0 8px; font-size: var(--fs-xs); }
+.card-actions button:hover:not(:disabled) { background: var(--surface-4); }
+.card-text { display: flex; flex-direction: column; padding: 6px 2px 0; min-width: 0; }
+.card-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text-1); }
+.card-meta { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); color: var(--text-3); }
+.card[aria-selected="true"] .card-meta { color: var(--accent); }
+
+.theme-section + .theme-section { border-top: 1px solid var(--surface-0); }
+.section-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 0; }
+.section-head button { height: 26px; font-size: var(--fs-sm); }
+
+/* ---- scripture picker: books | chapters | verses */
+.picker { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(160px, 220px) minmax(0, 1fr) minmax(0, 1fr); border-top: 1px solid var(--surface-0); }
+.picker-col { min-height: 0; overflow: auto; padding: 8px 12px 12px; }
+.picker-col + .picker-col { border-left: 1px solid var(--surface-0); }
+.picker-col .eyebrow { display: block; margin: 4px 0 6px; }
+.books-col { padding: 8px 4px 12px; }
+.books-col .eyebrow { padding: 0 8px; }
+.books-col > div + div { margin-top: 10px; }
+.pick-row { width: 100%; justify-content: flex-start; height: 26px; padding: 0 8px; border: 0; background: transparent; color: var(--text-2); }
+.pick-row:hover:not(:disabled) { background: var(--surface-2); color: var(--text-1); }
+.pick-row[aria-pressed="true"] { background: var(--accent-soft); color: var(--text-1); }
+.numbers { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 4px; }
+.numbers button { height: 28px; padding: 0; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--text-2); }
+.numbers button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }

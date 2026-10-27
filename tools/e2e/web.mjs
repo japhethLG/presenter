@@ -54,7 +54,10 @@ const currentLabel = (page, name) => thumbs(page, name).and(page.locator("[aria-
 const pressedModes = (page) => page.getByRole("button", { name: /^(Black|Clear|Logo)/, pressed: true });
 const themeCard = (page, title) => page.getByTestId("theme-card").filter({ hasText: title }).first();
 /** A theme card's action: Set as default, Apply to selected item, Edit, Duplicate. */
-const themeAction = (page, title, action) => themeCard(page, title).getByRole("button", { name: action, exact: true }).click();
+const themeAction = async (page, title, action) => {
+  await themeCard(page, title).getByRole("button", { name: "Theme actions" }).click();
+  await page.getByRole("menuitem", { name: action, exact: true }).click();
+};
 const bibleSelect = (page) => page.getByLabel("Bible", { exact: true });
 const press = (page, key) => page.locator("body").press(key);
 
@@ -408,7 +411,7 @@ const ok = await run("web e2e", [
     await output.getByText("be clear, let it be").waitFor();
     await scheduleItem(page, "E2E Test Song").click();
     page.once("dialog", (d) => d.accept());
-    await page.getByRole("button", { name: "Edit song" }).click();
+    await panel(page, "Preview").getByRole("button", { name: "Edit song" }).click();
     await page.getByRole("button", { name: "Delete song" }).click();
     await scheduleItem(page, "E2E Test Song").and(page.locator("[data-missing]")).waitFor();
     await output.waitForFunction(() => !document.querySelector(".text-box"));
@@ -672,6 +675,38 @@ const ok = await run("web e2e", [
     await input.fill("John 99:1");
     await page.getByText("Not a passage in this Bible.").waitFor();
     expect(await page.getByRole("tabpanel").getByRole("button", { name: "Add to schedule" }).isDisabled(), "can't add a bad reference");
+  }],
+
+  ["scripture picker: a book, a chapter, then a range of verses", async () => {
+    await tab(page, "Scripture");
+    await bibleSelect(page).selectOption({ label: "King James Version" });
+    const group = (name) => page.getByRole("group", { name, exact: true });
+    await group("Books").getByRole("button", { name: /^Psalms?$/ }).click();
+    await group("Chapters").getByRole("button", { name: "23", exact: true }).click();
+    expectEqual((await thumbLabels(page, "Preview")).length, 6, "the whole of Psalm 23 previewed");
+    await group("Verses").getByRole("button", { name: "2", exact: true }).click();
+    await group("Verses").getByRole("button", { name: "4", exact: true }).click({ modifiers: ["Shift"] });
+    expect(/^Psalms? 23:2-4$/.test(await page.getByLabel("Reference", { exact: true }).inputValue()), "shift-click makes a range");
+    const labels = await thumbLabels(page, "Preview");
+    expect(labels.length === 3 && labels[0].endsWith("23:2") && labels[2].endsWith("23:4"), `verses 2 to 4 previewed: ${labels}`);
+    expectEqual(await group("Verses").getByRole("button", { pressed: true }).allInnerTexts(), ["2", "3", "4"], "the range is marked");
+  }],
+
+  ["media: pictures and videos apart", async () => {
+    await tab(page, "Media");
+    const all = await page.getByTestId("media-item").count();
+    await page.getByRole("radio", { name: "Videos" }).click();
+    const videos = await page.getByTestId("media-item").allInnerTexts();
+    expect(videos.length > 0 && videos.length < all && videos.every((v) => v.includes("Video")), `videos only: ${videos.length} of ${all}`);
+    await page.getByRole("radio", { name: "Pictures" }).click();
+    expectEqual(await page.getByTestId("media-item").count(), all - videos.length, "pictures");
+    await page.getByRole("radio", { name: "All" }).click();
+    // video thumbnails show a frame from a second in (not the black first frame of a fade-in)
+    await page.waitForFunction(() => {
+      const vs = [...document.querySelectorAll("[data-testid=media-item] video")];
+      return vs.length > 0 && vs.every((v) => v.readyState >= 2 && v.currentTime > 0 && !v.seeking);
+    }, null, { timeout: 10_000 });
+    await page.screenshot({ path: `${out}/library-media.png` });
   }],
 
   ["fit sweep: every demo song's slides fit their text boxes", async () => {

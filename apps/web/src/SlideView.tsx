@@ -42,8 +42,19 @@ function Background({ fill, still }: { fill: Fill | null | undefined; still?: bo
       return url ? <div className="layer" style={{ background: `center / cover no-repeat url("${url}")` }} /> : null;
     case "video":
       // Always muted: autoplay with sound is blocked in a window nobody has clicked.
-      // Thumbnails show the first frame instead of playing.
-      return url ? <video className="layer cover" src={url} autoPlay={!still} preload={still ? "metadata" : "auto"} muted loop={fill.loop} playsInline /> : null;
+      // Thumbnails show a still a second in (many backgrounds fade in from black) instead of playing.
+      return url ? (
+        <video
+          className="layer cover"
+          src={url}
+          autoPlay={!still}
+          preload={still ? "metadata" : "auto"}
+          muted
+          loop={fill.loop}
+          playsInline
+          onLoadedMetadata={still ? (e) => (e.currentTarget.currentTime = Math.min(1, e.currentTarget.duration / 10)) : undefined}
+        />
+      ) : null;
   }
 }
 

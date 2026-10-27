@@ -39,10 +39,17 @@ export function Menu({ trigger, label, entries, align = "start", className }: { 
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  // placed against the window, so a scrolling list can't cut it off; opens upward near the bottom
+  const [pos, setPos] = useState<React.CSSProperties>({});
   useDismiss(open, [root], () => setOpen(false));
   useLayoutEffect(() => {
-    if (open) list.current?.querySelector<HTMLButtonElement>("[role=menuitem]:not(:disabled)")?.focus();
-  }, [open]);
+    if (!open || !root.current || !list.current) return;
+    const r = root.current.getBoundingClientRect();
+    const h = list.current.offsetHeight;
+    const top = r.bottom + 4 + h > innerHeight - 8 ? Math.max(8, r.top - 4 - h) : r.bottom + 4;
+    setPos(align === "end" ? { top, right: innerWidth - r.right } : { top, left: r.left });
+    list.current.querySelector<HTMLButtonElement>("[role=menuitem]:not(:disabled)")?.focus();
+  }, [open, align]);
   const move = (e: React.KeyboardEvent) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
@@ -56,7 +63,7 @@ export function Menu({ trigger, label, entries, align = "start", className }: { 
         {trigger}
       </button>
       {open && (
-        <div className={`menu align-${align}`} role="menu" aria-label={label} ref={list} onKeyDown={move}>
+        <div className="menu" role="menu" aria-label={label} ref={list} style={pos} onKeyDown={move}>
           {entries.map((e, i) =>
             e === "separator" ? (
               <div key={i} className="menu-sep" role="separator" />

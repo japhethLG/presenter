@@ -113,6 +113,7 @@ const ok = await run("layout", [
     for (const tab of ["Songs", "Scripture", "Presentations", "Media", "Themes"]) {
       await page.getByRole("tab", { name: tab, exact: true }).click();
       expectEqual(await chromeProblems(page), [], `chrome problems on the ${tab} tab`);
+      if (w === 1366) await page.screenshot({ path: `${out}/layout-tab-${tab.toLowerCase()}.png` });
     }
     await page.getByRole("tab", { name: "Songs", exact: true }).click();
     await page.screenshot({ path: `${out}/layout-${w}x${h}.png` });

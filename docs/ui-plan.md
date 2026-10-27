@@ -146,6 +146,10 @@ Progress:
 - **Phase 0:** done, `73a5e81`.
 - **Phase 1:** done. `tools/e2e/layout.mjs` checks the window at 1280×720,
   1366×768, 1600×1000 and 1920×1080, and is part of `npm run check`.
+- **Phase 2:** done, with two changes from the plan:
+  - Songs show the matching lyric line beside the title instead of a separate
+    lyrics pane, because Preview already shows the words.
+  - Recent passages are left out.
 
 Each phase lands with `npm run check` passing, and with before and after
 screenshots taken from `tools/e2e/out`.

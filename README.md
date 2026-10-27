@@ -166,6 +166,15 @@ picture's card menu, the menu beside the Bible list, a theme's menu. The app
 asks first, saying which schedules, themes or the logo use it; what is live
 can't be deleted until it is taken off the output.
 
+History: **History…** in the main menu lists what went live, day by day,
+with the slides it showed and which schedule it was in.
+- The words are kept as they were shown. A song edited since is marked
+  **Changed since**, and one deleted since **Deleted**; both still show their
+  words.
+- **Song report (CSV)** lists the songs shown in the period, with their CCLI
+  numbers and how often, for CCLI reporting.
+- It is the account's, so every computer has it.
+
 Account: **Settings → Account** (or **Account…** in the sync button's
 popover) shows who is signed in and on how many computers, changes the
 password, signs out the other computers, and signs out.

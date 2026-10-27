@@ -94,6 +94,11 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     their presentation when it is deleted.
   - Every change also goes into an outbox: the `outbox` store for the large
     records, `presenter.pending` for the small ones.
+- **History** (`core/history.ts`, `History.tsx`): an entry is written when an
+  item goes live, with every slide's words, and again when it leaves Live,
+  with the slides that were shown. The history then compares those words with
+  the item's slides now to say "changed since" or "deleted". It's a large
+  store, `history`, synced like the others.
 - **Offline copy** (`sw.js`, `offline.ts`): a service worker keeps every page
   and file of one build together, written by a small plugin in
   `vite.config.ts` with the build's file list and a version.

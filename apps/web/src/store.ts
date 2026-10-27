@@ -9,7 +9,7 @@
 // a reload" caught this).
 //
 // Every change also goes into an outbox, which the sync empties.
-import type { Presentation, Schedule, Song, Theme, Transition } from "@ewport/core";
+import type { HistoryEntry, Presentation, Schedule, Song, Theme, Transition } from "@ewport/core";
 
 export interface StoredBible {
   id: string;
@@ -57,6 +57,8 @@ interface BigStores {
   presentations: Presentation;
   bibles: StoredBible;
   media: StoredMedia;
+  /** What went live (core/history.ts); entries are only added, and updated once when they leave Live. */
+  history: HistoryEntry;
 }
 interface SmallStores {
   schedules: SavedSchedule;
@@ -66,7 +68,7 @@ interface SmallStores {
 export type BigStore = keyof BigStores;
 export type SmallStore = keyof SmallStores;
 export type Store = BigStore | SmallStore;
-export const BIG: BigStore[] = ["songs", "themes", "presentations", "bibles", "media"];
+export const BIG: BigStore[] = ["songs", "themes", "presentations", "bibles", "media", "history"];
 export const SMALL: SmallStore[] = ["schedules", "collections", "settings"];
 
 /** One change waiting to go to the server; `data` null is a delete. */
@@ -77,7 +79,7 @@ export interface Change {
   data: unknown;
 }
 
-const KEYS: Record<BigStore, string> = { songs: "id", themes: "id", presentations: "id", bibles: "id", media: "path" };
+const KEYS: Record<BigStore, string> = { songs: "id", themes: "id", presentations: "id", bibles: "id", media: "path", history: "id" };
 const keyOf = (store: BigStore, value: object) => (value as Record<string, string>)[KEYS[store]]!;
 const outboxKey = (store: Store, id: string) => `${store}\n${id}`;
 
@@ -92,8 +94,8 @@ let opening: Promise<IDBDatabase> | undefined;
 
 function db(): Promise<IDBDatabase> {
   return (opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    // 2 added presentations; 3 the files and the outbox (records name their file by hash)
-    const req = indexedDB.open("presenter", 3);
+    // 2 added presentations; 3 the files and the outbox (records name their file by hash); 4 the history
+    const req = indexedDB.open("presenter", 4);
     req.onupgradeneeded = () => {
       const d = req.result;
       for (const store of BIG) if (!d.objectStoreNames.contains(store)) d.createObjectStore(store, { keyPath: KEYS[store] });

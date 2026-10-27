@@ -17,3 +17,4 @@ export * from "./screens.ts";
 export { readPptx, type PptxImport } from "./pptx.ts";
 export { parseXml, type XmlElement } from "./xml.ts";
 export { readZefania, openBible, BOOK_NAMES, type OpenBible } from "./openBible.ts";
+export * from "./history.ts";

@@ -1,0 +1,19 @@
+# The web version of Presenter: static files served by a small Caddy, at
+# https://bigclawdprojects.crabdance.com/presenter/ (the main proxy's
+# ~/caddy/Caddyfile strips the prefix; the app uses relative paths). Joins the main
+# proxy's network, so no host port is published. tools/deploy.sh puts this folder at
+# ~/Desktop/experiments/presenter on clawd.
+services:
+  presenter:
+    image: caddy:2-alpine
+    container_name: presenter
+    restart: unless-stopped
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./site:/srv:ro
+    networks:
+      - caddy_default
+
+networks:
+  caddy_default:
+    external: true

@@ -25,6 +25,12 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
 
   The readers take sql.js `Database` objects, so the same code runs in Node
   tests, the browser and Electron.
+- `openBible.ts` reads free Bibles in Zefania XML into the app's own Bible
+  format (JSON, stored gzipped; a `bibles` record says `format: "json"`), and
+  opens it in the same shape as an `.ewb`. It knows the books' usual names in
+  English and Cebuano for files that don't name them. References find books
+  by these names, without a leading "Mga" or "Ang", and by their English
+  names in a Bible of another language.
 - `pptx.ts` reads PowerPoint files as presentations, with `xml.ts`, a small
   XML reader (core has no DOM).
   - A slide's shapes take what they leave out from their placeholder in the

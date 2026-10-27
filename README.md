@@ -43,12 +43,12 @@ confirm once.
 
 Other computers:
 - `npm run release:all` also builds the Windows app,
-  `release/Presenter-0.2.0-win32-x64.zip`: unzip it anywhere and run
+  `release/Presenter-0.2.1-win32-x64.zip`: unzip it anywhere and run
   `Presenter.exe`. It is not signed, so Windows SmartScreen warns the first
   time: **More info**, then **Run anyway**. It is built on the Mac and has
   not been run on Windows yet.
 - `node tools/package-desktop.mjs darwin-x64` builds the Intel Mac app,
-  `release/Presenter-0.2.0-x64.dmg`. To test it on an Apple Silicon Mac
+  `release/Presenter-0.2.1-x64.dmg`. To test it on an Apple Silicon Mac
   (under Rosetta), run
   `E2E_APP="release/Presenter-darwin-x64/Presenter.app" node tools/e2e/desktop.mjs`.
 
@@ -60,7 +60,8 @@ Import EasyWorship data from the main menu (☰, top left), or from the
 buttons an empty library shows:
 
 - **Import files…** takes an `.ewpck` package (its songs, themes and media),
-  `.ewb` files (Bibles), or PowerPoint `.pptx` files (as presentations).
+  Bibles (EasyWorship `.ewb`, or free Bibles in Zefania XML, `.xml`), or
+  PowerPoint `.pptx` files (as presentations).
 - **Import profile folder…** takes a whole EasyWorship profile. On a Mac it is
   `/Users/Shared/Softouch/Easyworship/Default`.
 
@@ -158,6 +159,26 @@ collections and the tags; click one to show only its songs.
 Songs: use **New song** in the Songs tab, **Edit** on a row, or **Edit song** in
 Preview. In the lyrics, a label line (Verse 1, Chorus…) starts a section and a
 blank line starts the next slide.
+
+## Free songs and Bibles for an account
+
+`tools/library/add-to-account.mjs` adds them through the sync API, so every
+computer signed in to the account gets them:
+
+- `hymns <folder>`: the public-domain hymns of the Open Hymnal Project, from
+  a checkout of <https://github.com/mzealey/openhymnal>. The words are read
+  from its ABC music files (`tools/library/abc.mjs`), one song per hymn,
+  tagged by its category, in a collection "Open Hymnal". Hymns with modern
+  words (free for worship, but not public domain) are left out. Run again, it
+  updates them, except songs edited in the app since.
+- `bible <file.xml> [name] [abbrev]`: a Zefania XML Bible. The Cebuano Ang
+  Biblia (1917, public domain) is on SourceForge's zefania-sharp project,
+  under Bibles/CEB ("Bugna Version" keeps the 1917 New Testament).
+
+```bash
+PRESENTER_PASSWORD=… node tools/library/add-to-account.mjs https://bigclawdprojects.crabdance.com/presenter/ <user> hymns openhymnal-master
+PRESENTER_PASSWORD=… node tools/library/add-to-account.mjs https://bigclawdprojects.crabdance.com/presenter/ <user> bible ceb.xml "Ang Biblia (Cebuano, 1917)" CEB
+```
 
 ## Checks
 

@@ -15,8 +15,10 @@ export interface StoredBible {
   id: string;
   name: string;
   abbrev: string;
-  /** The `.ewb` file, by its SHA-256 (see getFile). */
+  /** The file, by its SHA-256 (see getFile): an `.ewb`, or the app's own gzipped JSON (core/openBible.ts). */
   hash: string;
+  /** "ewb" when absent. */
+  format?: "ewb" | "json";
 }
 
 export interface StoredMedia {

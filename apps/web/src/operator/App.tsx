@@ -96,7 +96,7 @@ export function App() {
         onOpenSchedule={() => scheduleInput.current?.click()}
         onSchedules={() => setPickerOpen(true)}
       />
-      <input ref={fileInput} aria-label="Import files" type="file" multiple accept=".ewpck,.ewb,.pptx" hidden onChange={(e) => {
+      <input ref={fileInput} aria-label="Import files" type="file" multiple accept=".ewpck,.ewb,.pptx,.xml" hidden onChange={(e) => {
         // reset, so choosing the same file again (a re-import) still triggers this
         const files = e.target.files;
         if (files?.length) void op.importFiles(files).finally(() => (e.target.value = ""));
@@ -238,7 +238,7 @@ function TopBar({ op, onImport, onImportFolder, onOpenSchedule, onSchedules }: {
         label="Main menu"
         trigger={<MenuIcon {...ICON} aria-hidden />}
         entries={[
-          { label: "Import files…", icon: Download, hint: ".ewpck .ewb .pptx", onSelect: onImport },
+          { label: "Import files…", icon: Download, hint: ".ewpck .ewb .pptx .xml", onSelect: onImport },
           { label: "Import profile folder…", icon: FolderInput, onSelect: onImportFolder },
           "separator",
           { label: "New schedule", icon: FilePlus, onSelect: op.newSchedule },

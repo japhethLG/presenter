@@ -8,6 +8,8 @@ export interface XmlElement {
   children: XmlElement[];
   /** The text directly inside it (all of it, joined). */
   text: string;
+  /** All the text inside it, its children's included, in document order. */
+  textContent: string;
 }
 
 const ENTITIES: Record<string, string> = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" };
@@ -19,20 +21,24 @@ const decode = (s: string) =>
     : s;
 
 export function parseXml(src: string): XmlElement {
-  const root: XmlElement = { name: "#document", attrs: {}, children: [], text: "" };
+  const root: XmlElement = { name: "#document", attrs: {}, children: [], text: "", textContent: "" };
   const stack = [root];
+  const addText = (t: string) => {
+    stack.at(-1)!.text += t;
+    for (const el of stack) el.textContent += t;
+  };
   let i = 0;
   while (i < src.length) {
     const lt = src.indexOf("<", i);
     if (lt < 0) break;
-    if (lt > i) stack.at(-1)!.text += decode(src.slice(i, lt));
+    if (lt > i) addText(decode(src.slice(i, lt)));
     if (src.startsWith("<!--", lt)) {
       i = src.indexOf("-->", lt) + 3;
       continue;
     }
     if (src.startsWith("<![CDATA[", lt)) {
       const end = src.indexOf("]]>", lt);
-      stack.at(-1)!.text += src.slice(lt + 9, end);
+      addText(src.slice(lt + 9, end));
       i = end + 3;
       continue;
     }
@@ -59,7 +65,7 @@ export function parseXml(src: string): XmlElement {
     const selfClosing = body.endsWith("/");
     const inner = selfClosing ? body.slice(0, -1) : body;
     const name = /^[^\s/>]+/.exec(inner)![0];
-    const el: XmlElement = { name, attrs: {}, children: [], text: "" };
+    const el: XmlElement = { name, attrs: {}, children: [], text: "", textContent: "" };
     for (const m of inner.slice(name.length).matchAll(/([^\s=]+)\s*=\s*("([^"]*)"|'([^']*)')/g)) el.attrs[m[1]!] = decode(m[3] ?? m[4] ?? "");
     stack.at(-1)!.children.push(el);
     if (!selfClosing) stack.push(el);

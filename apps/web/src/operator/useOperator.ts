@@ -2,8 +2,9 @@
 // what is in Preview and Live, the output and its windows, alerts and the
 // phone remote. The components only lay it out.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { gunzipSync, gzipSync } from "fflate";
 import {
-  DEFAULT_TRANSITION, defaultTheme, mediaSlide, presentationSlides, readEwScheduleFile, readPptx, packSchedule, unpackSchedule, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
+  DEFAULT_TRANSITION, defaultTheme, mediaSlide, openBible, presentationSlides, readEwScheduleFile, readPptx, readZefania, packSchedule, unpackSchedule, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
   type EwBible, type EwImport, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
 } from "@ewport/core";
 import { desktop, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
@@ -91,7 +92,16 @@ export function useOperator() {
     // a Bible synced from another device is fetched the first time (a few MB)
     const opened = await Promise.all(b.map(async (x) => {
       const file = await getFile(x.hash);
-      return file ? ([x.id, readEwb(new SQL.Database(new Uint8Array(await file.arrayBuffer())))] as const) : null;
+      if (!file) return null;
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      // one Bible this version can't read (a newer format, a damaged file) leaves the others working
+      try {
+        if (x.format && x.format !== "ewb" && x.format !== "json") throw new Error(`a newer format (${x.format}): update Presenter`);
+        return [x.id, x.format === "json" ? openBible(JSON.parse(new TextDecoder().decode(gunzipSync(bytes)))) : readEwb(new SQL.Database(bytes))] as const;
+      } catch (e) {
+        setStatus(`${x.name}: can't open it (${(e as Error).message})`, "error");
+        return null;
+      }
     }));
     setBibles(new Map(opened.filter((x) => x !== null)));
   }, []);
@@ -131,6 +141,16 @@ export function useOperator() {
         const bible = readEwb(new SQL.Database(bytes));
         await putAll("bibles", [{ id: bible.abbrev, name: bible.name, abbrev: bible.abbrev, hash: await putFile(bytes, "application/octet-stream") }]);
         done.push(`${file.name}: ${bible.name}`);
+      } else if (/\.xml$/i.test(file.name)) {
+        // an open Bible (Zefania XML), kept in the app's own format
+        try {
+          const bible = readZefania(new TextDecoder().decode(bytes));
+          const packed = gzipSync(new TextEncoder().encode(JSON.stringify(bible)), { level: 9 });
+          await putAll("bibles", [{ id: bible.abbrev, name: bible.name, abbrev: bible.abbrev, hash: await putFile(packed, "application/gzip"), format: "json" }]);
+          done.push(`${file.name}: ${bible.name}`);
+        } catch (e) {
+          done.push(`${file.name}: ${(e as Error).message}`);
+        }
       } else if (/\.pptx$/i.test(file.name)) {
         try {
           // the same file imported again replaces its earlier copy
@@ -141,7 +161,7 @@ export function useOperator() {
         } catch (e) {
           done.push(`${file.name}: ${(e as Error).message}`);
         }
-      } else done.push(`${file.name}: not a PowerPoint file (.pptx), EasyWorship package (.ewpck) or Bible (.ewb)`);
+      } else done.push(`${file.name}: not a PowerPoint file (.pptx), EasyWorship package (.ewpck) or Bible (.ewb, Zefania .xml)`);
     }
     // the result is shown once the library has reloaded, so it never runs ahead of the lists
     await reload();

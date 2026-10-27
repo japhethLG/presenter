@@ -107,9 +107,12 @@ function Card({ testId, thumb, title, meta, badge, actions, selected, ...rest }:
 
 // ---- songs
 
+/** Text as search compares it: lower case, without punctuation ("holy holy" finds "Holy, Holy, Holy"). */
+const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
+
 /** The lyric line that matched a search, for showing beside the title. */
 function matchingLine(song: Song, q: string) {
-  for (const section of song.sections) for (const line of section.lines) if (line.toLowerCase().includes(q)) return line;
+  for (const section of song.sections) for (const line of section.lines) if (plain(line).includes(q)) return line;
   return undefined;
 }
 
@@ -133,11 +136,11 @@ function Songs(props: LibraryProps) {
     if (filter.kind === "tag") return songs.filter((s) => tagsOf(s).some((t) => t.toLowerCase() === filter.tag.toLowerCase()));
     return songs;
   }, [songs, filter, collection]);
-  const q = query.trim().toLowerCase();
+  const q = plain(query);
   const shown = useMemo(() => {
     if (!q) return pool.map((song) => ({ song, line: undefined }));
     // titles first, then songs whose lyrics contain the words
-    const byTitle = pool.filter((s) => s.title.toLowerCase().includes(q));
+    const byTitle = pool.filter((s) => plain(s.title).includes(q));
     const byWords = pool.filter((s) => !byTitle.includes(s)).map((song) => ({ song, line: matchingLine(song, q) })).filter((x) => x.line);
     return [...byTitle.map((song) => ({ song, line: undefined })), ...byWords];
   }, [pool, q]);
@@ -341,7 +344,7 @@ function Scripture({ bibles, onPreview, onAdd, onImport }: LibraryProps) {
   if (!bible)
     return (
       <Empty icon={BookOpen} title="No Bibles yet">
-        Import EasyWorship Bibles (.ewb files).
+        Import EasyWorship Bibles (.ewb files), or free Bibles in Zefania XML (.xml files).
         <span className="empty-actions">
           <button type="button" className="primary" onClick={onImport}><Download {...ICON} aria-hidden /> Import files…</button>
         </span>

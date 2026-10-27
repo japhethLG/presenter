@@ -1,4 +1,5 @@
 import type { BibleBook, Verse, VerseRef } from "./model.ts";
+import { BOOK_NAMES } from "./openBible.ts";
 
 export interface Passage {
   book: number;
@@ -11,26 +12,35 @@ const squash = (s: string) => s.toLowerCase().replace(/[\s.]/g, "");
 
 /** Finds a book by name, abbreviation, or an unambiguous-first prefix of either ("jn", "1 cor", "psalm"). */
 export function findBook(query: string, books: BibleBook[]): BibleBook | undefined {
+  const found = findIn(query, books);
+  if (found) return found;
+  // the English name, in a Bible of another language ("John 3:16" in a Cebuano Bible)
+  const english = findIn(query, ENGLISH);
+  return english && books.find((b) => b.number === english.number);
+}
+
+const ENGLISH: BibleBook[] = BOOK_NAMES.en!.map(([name, abbrev], i) => ({ number: i + 1, name, abbrev, chapters: [] }));
+
+function findIn(query: string, books: BibleBook[]): BibleBook | undefined {
   const q = squash(query);
   if (!q) return undefined;
+  // a name, also without a leading "Mga", "Mga Taga-" or "Ang" (Cebuano: "Salmo" for "Mga Salmo")
+  const names = (b: BibleBook) => [b.name, b.name.replace(/^(\d\s*)?(mga\s+(taga-)?|ang\s+)/i, "$1")].map(squash);
   return (
-    books.find((b) => squash(b.name) === q || squash(b.abbrev) === q) ??
-    books.find((b) => squash(b.name).startsWith(q)) ??
+    books.find((b) => names(b).includes(q) || squash(b.abbrev) === q) ??
+    books.find((b) => names(b).some((n) => n.startsWith(q))) ??
     // "psalm" → "Psalms", "jn" → "John": every character of q appears in order in the name
-    books.find((b) => {
-      const name = squash(b.name);
-      if (name[0] !== q[0]) return false;
-      let i = 0;
-      for (const ch of name) if (ch === q[i]) i++;
-      return i === q.length;
-    })
+    books.find((b) =>
+      names(b).some((name) => {
+        if (name[0] !== q[0]) return false;
+        let i = 0;
+        for (const ch of name) if (ch === q[i]) i++;
+        return i === q.length;
+      }),
+    )
   );
 }
 
-/**
- * Parses "John 3:16", "Jn 3:16-18", "1 Cor 13", "Ps 23:1-24:2", "Gen 1-2".
- * A chapter without verses means the whole chapter.
- */
 export function parsePassage(input: string, books: BibleBook[]): Passage | undefined {
   const m = /^\s*(\d?\s*[^\d\s][^\d]*?)\s*(\d+)(?:\s*:\s*(\d+))?(?:\s*-\s*(\d+)(?:\s*:\s*(\d+))?)?\s*$/.exec(input);
   if (!m) return undefined;

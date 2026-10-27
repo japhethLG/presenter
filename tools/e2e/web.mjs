@@ -10,6 +10,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { unzipSync, zipSync } from "fflate";
 import { chromium } from "playwright-core";
 import { deck } from "../../packages/core/test/pptxDeck.ts";
+import { ZEFANIA } from "../../packages/core/test/zefaniaSample.ts";
 import { expect, expectEqual, Failure, out, outputState, overflowingText, ref, root, run, signInIfAsked, startApi, TEST_PASSWORD, watchErrors } from "./lib.mjs";
 
 const PORT = 4317;
@@ -205,7 +206,7 @@ const ok = await run("web e2e", [
 
   ["rejects files it can't import", async () => {
     await page.setInputFiles('input[aria-label="Import files"]', { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hi") });
-    await page.getByText("notes.txt: not a PowerPoint file (.pptx), EasyWorship package (.ewpck) or Bible (.ewb)").waitFor();
+    await page.getByText("notes.txt: not a PowerPoint file (.pptx), EasyWorship package (.ewpck) or Bible (.ewb, Zefania .xml)").waitFor();
   }],
 
   ["searches song titles, then lyrics", async () => {
@@ -215,6 +216,9 @@ const ok = await run("web e2e", [
     expectEqual(await songTitles(page), ["A Mighty Fortress Is Our God"], "title search");
     await search.fill("blessed jesus");
     expect((await songTitles(page)).includes("A Heart Like Thine"), "lyrics search finds A Heart Like Thine");
+    // punctuation doesn't matter, in the search or the song
+    await search.fill("A heart, like thine!");
+    expectEqual(await songTitles(page), ["A Heart Like Thine"], "search without punctuation");
     await search.fill("zzzz no such song");
     expectEqual(await songRows(page).count(), 0, "no match");
   }],
@@ -1048,6 +1052,26 @@ const ok = await run("web e2e", [
       expectEqual(await overflowingText(page), [], `${r}: overflowing text`);
     }
     await page.screenshot({ path: `${out}/operator.png` });
+  }],
+
+  ["imports a free Bible (Zefania XML) and finds passages by Cebuano or English names", async () => {
+    await page.setInputFiles('input[aria-label="Import files"]', { name: "cebuano.xml", mimeType: "text/xml", buffer: Buffer.from(ZEFANIA) });
+    await page.getByText("cebuano.xml: Cebuano Ang Biblia (Bugna Version)").waitFor();
+    await tab(page, "Scripture");
+    await bibleSelect(page).selectOption({ label: "Cebuano Ang Biblia (Bugna Version)" });
+    const input = page.getByPlaceholder("Reference, e.g. Jn 3:16-18");
+    await input.fill("Juan 3:16-17");
+    await thumbs(page, "Preview").first().waitFor();
+    expectEqual(await thumbLabels(page, "Preview"), ["Juan 3:16", "Juan 3:17"], "by the Cebuano name");
+    await input.fill("Psalm 23:1");
+    await page.waitForFunction(() => document.querySelector("[aria-label=Preview] [data-testid=slide-label]")?.textContent === "Mga Salmo 23:1");
+    // it is kept (and synced) like any Bible: still there after a reload
+    await page.reload();
+    await page.getByTestId("topbar").waitFor();
+    await tab(page, "Scripture");
+    expect((await bibleSelect(page).locator("option").allInnerTexts()).includes("Cebuano Ang Biblia (Bugna Version)"), "kept after a reload");
+    await bibleSelect(page).selectOption({ label: "King James Version" });
+    await tab(page, "Songs");
   }],
 
   ["Settings: screens need the browser's permission here (one screen, headless)", async () => {

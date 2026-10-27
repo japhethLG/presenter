@@ -106,7 +106,9 @@ and as an Electron desktop app. Started 27 October 2026.
      `Presenter.app` in a `.dmg`), tested end to end as packaged.
 
    - Cube, Hex Tile and Page Flip, so all of EasyWorship's ten transitions
-     are present.
+     are present;
+   - the phone remote (desktop app): a PIN-guarded page on the local
+     network with slide control, Black/Clear/Logo and the schedule.
 
    Not yet built: EasyWorship schedule (`.ewsx`) import, which needs a
    schedule file saved by EasyWorship to work from.

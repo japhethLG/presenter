@@ -201,3 +201,7 @@ body.stage-body { background: #000; color: #fff; margin: 0; overflow: hidden; }
 .stage-current { display: flex; flex-direction: column; justify-content: center; text-align: center; font-size: 6.5vh; font-weight: 700; line-height: 1.25; padding: 2vh 3vw; }
 .stage-next { border-top: 2px solid #333; padding: 1.5vh 3vw 2vh; color: #9a9a9a; font-size: 3.6vh; text-align: center; }
 .stage-next h2 { margin: 0 0 0.6vh; font-size: 2.2vh; color: #e6b800; text-transform: uppercase; letter-spacing: 0.08em; }
+
+.remote-pin { margin: 0; font-size: 14px; }
+.remote-pin strong { font-size: 22px; letter-spacing: 0.15em; margin-left: 6px; }
+.remote-urls { margin: 0; padding-left: 16px; font-size: 12px; word-break: break-all; }

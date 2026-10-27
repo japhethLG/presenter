@@ -39,3 +39,30 @@ export function mediaUrl(path: string): Promise<string | undefined> {
   }
   return url;
 }
+
+// ---- the desktop app's extras (apps/desktop/preload.cjs); absent in a browser
+
+export type RemoteStatus = { on: false } | { on: true; pin: string; port: number; urls: string[] };
+export type RemoteCommand = { cmd: "next" | "prev" | "black" | "clear" | "logo" } | { cmd: "go"; item: string; slide: number };
+/** What phones see: the live item and slide, the output's mode, the schedule. */
+export interface RemoteState {
+  itemTitle?: string;
+  liveItem?: string;
+  slideLabel?: string;
+  index: number;
+  slides: string[];
+  mode: OutputMode;
+  schedule: { id: string; title: string }[];
+}
+
+interface DesktopBridge {
+  remote: {
+    start(): Promise<RemoteStatus>;
+    stop(): Promise<RemoteStatus>;
+    status(): Promise<RemoteStatus>;
+    publish(state: RemoteState): void;
+    onCommand(callback: (command: RemoteCommand) => void): () => void;
+  };
+}
+
+export const desktop: DesktopBridge | undefined = (globalThis as { presenterDesktop?: DesktopBridge }).presenterDesktop;

@@ -1,9 +1,10 @@
 // The desktop shell: the web build in a window, plus what a browser can't do
 // well: putting the output window full screen on the second display.
-import { app, BrowserWindow, net, protocol, screen } from "electron";
+import { app, BrowserWindow, ipcMain, net, protocol, screen } from "electron";
 import { existsSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { createRemote } from "./remote.js";
 
 // The web build: next to this file in the packaged app (tools/package-desktop.mjs),
 // in apps/web/dist when run from the repository.
@@ -39,7 +40,24 @@ app.whenReady().then(() => {
     return net.fetch(pathToFileURL(join(web, path || "index.html")).toString());
   });
 
-  const main = new BrowserWindow({ width: 1600, height: 1000, title: "Presenter", backgroundColor: "#1d1f23", show: !testing });
+  const main = new BrowserWindow({
+    width: 1600,
+    height: 1000,
+    title: "Presenter",
+    backgroundColor: "#1d1f23",
+    show: !testing,
+    webPreferences: { preload: fileURLToPath(new URL("./preload.cjs", import.meta.url)) },
+  });
+
+  // The phone remote (remote.js): off until the operator turns it on. Its
+  // commands go to the operator window, which owns the schedule and live state.
+  const remote = createRemote({ onCommand: (command) => main.webContents.send("remote:command", command) });
+  const remotePort = Number(process.env.PRESENTER_REMOTE_PORT ?? 7700);
+  ipcMain.handle("remote:start", () => remote.start(remotePort, process.env.PRESENTER_REMOTE_HOST));
+  ipcMain.handle("remote:stop", () => remote.stop());
+  ipcMain.handle("remote:status", () => remote.status());
+  ipcMain.on("remote:publish", (_event, state) => remote.publish(state));
+  app.on("before-quit", () => void remote.stop());
   main.webContents.setWindowOpenHandler(({ url }) => {
     const which = url.includes("output.html") ? "output" : url.includes("stage.html") ? "stage" : null;
     if (!which) return { action: "deny" };

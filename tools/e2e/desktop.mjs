@@ -5,11 +5,12 @@
 //   E2E_APP=release/…/Presenter.app node tools/e2e/desktop.mjs     a packaged app (npm run release)
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { _electron } from "playwright-core";
+import { _electron, chromium } from "playwright-core";
 import { expect, expectEqual, out, outputState, ref, root, run, watchErrors } from "./lib.mjs";
 
 const profile = mkdtempSync(`${tmpdir()}/presenter-e2e-`);
-const env = { ...process.env, PRESENTER_TEST: "1", PRESENTER_USER_DATA: profile };
+// the remote on a port the system picks, so a test never clashes with a running app
+const env = { ...process.env, PRESENTER_TEST: "1", PRESENTER_USER_DATA: profile, PRESENTER_REMOTE_PORT: "0", PRESENTER_REMOTE_HOST: "127.0.0.1" };
 const packagedApp = process.env.E2E_APP;
 const launch = packagedApp
   ? { executablePath: `${packagedApp}/Contents/MacOS/Presenter`, args: [], env }
@@ -68,6 +69,45 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
     await main.locator("body").press("b");
     await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
     expect((await outputState(output)).text.startsWith("T'was grace"), "the same slide is back after Black");
+  }],
+
+  ["the phone remote: on with a PIN, follows the live slide, and drives the output", async () => {
+    await main.getByRole("button", { name: "Remote" }).click();
+    const panel = main.getByRole("dialog", { name: "Phone remote" });
+    await panel.getByRole("button", { name: "Turn on" }).click();
+    const pin = await panel.locator(".remote-pin strong").innerText();
+    expect(/^\d{4}$/.test(pin), `a 4-digit PIN, got ${pin}`);
+    const url = new URL(await panel.locator(".remote-urls code").first().innerText());
+    const local = `http://127.0.0.1:${url.port}`;
+
+    const wrong = await fetch(`${local}/events?pin=0000${pin === "0000" ? "1" : ""}`);
+    expectEqual(wrong.status, 403, "a wrong PIN is refused");
+
+    const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--mute-audio"] });
+    try {
+      const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
+      await phone.goto(`${local}/?pin=${pin}`);
+      await phone.locator("#now", { hasText: "Amazing Grace" }).waitFor();
+      expect((await phone.locator("#slides button").count()) > 2, "the live item's slides are listed");
+      await phone.screenshot({ path: `${out}/remote-phone.png` });
+
+      await phone.getByRole("button", { name: "Next" }).click();
+      await output.getByText("Through many dangers").waitFor();
+      await phone.locator("#slide", { hasText: "(3 of" }).waitFor();
+      await phone.getByRole("button", { name: "Black" }).click();
+      await output.waitForFunction(() => !document.querySelector(".stage .layer, .stage .text-box"));
+      await phone.locator('[data-mode="black"].on').waitFor();
+      await phone.getByRole("button", { name: "Black" }).click();
+      await phone.locator("#slides button").first().click();
+      await output.getByText("Amazing grace how sweet the sound").waitFor();
+    } finally {
+      await browser.close();
+    }
+
+    await panel.getByRole("button", { name: "Turn off" }).click();
+    await panel.getByRole("button", { name: "Turn on" }).waitFor();
+    const off = await fetch(`${local}/`).then(() => "answered", () => "refused");
+    expectEqual(off, "refused", "the server is off when the remote is turned off");
   }],
 
   ["no page errors", async () => expectEqual(errors, [], "page errors")],

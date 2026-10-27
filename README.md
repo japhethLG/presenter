@@ -61,6 +61,16 @@ Alerts and the stage display:
   live slide, the next one, a clock, and the audience screen's state. In the
   desktop app it goes to a third display when there is one.
 
+Phone remote (desktop app):
+
+- **Remote** turns on a small server on the local network and shows a 4-digit
+  PIN and the address to open on a phone.
+- The phone gets Previous/Next, Black/Clear/Logo, and the live item's slides
+  and the schedule to tap.
+- It is off until turned on, the PIN changes every time, and **Turn off**
+  stops the server.
+- The port is 7700; `PRESENTER_REMOTE_PORT` changes it.
+
 Themes: in the Themes tab, use **New song theme** or **New scripture
 theme**, or **Edit** / **Copy** on a theme. Set its background, where the
 text goes and how it looks, and the credit strip; the preview updates as you

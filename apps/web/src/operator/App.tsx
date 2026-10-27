@@ -3,7 +3,7 @@ import {
   DEFAULT_TRANSITION, copyTheme, defaultTheme, mediaSlide, newTheme, presentationSlides, packSchedule, unpackSchedule, TRANSITIONS, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
   type EwBible, type EwImport, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme, type TransitionKind,
 } from "@ewport/core";
-import { outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode } from "../platform.ts";
+import { desktop, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
 import { getAll, loadSchedule, loadSettings, putAll, remove, saveSchedule as storeSchedule, saveSettings as storeSettings, type Settings } from "../store.ts";
 import { Library } from "./Library.tsx";
 import { newSong, SongEditor } from "./SongEditor.tsx";
@@ -40,6 +40,9 @@ export function App() {
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [drafts, setDrafts] = useState({ message: "", nursery: "", stage: "" });
   const [stageMessage, setStageMessage] = useState("");
+  // the phone remote (desktop app only)
+  const [remote, setRemote] = useState<RemoteStatus>({ on: false });
+  const [remoteOpen, setRemoteOpen] = useState(false);
 
   // ---- loading and importing
 
@@ -349,6 +352,41 @@ export function App() {
     };
   }, [bus]);
 
+  // ---- the phone remote: publish what is live, carry out its commands
+
+  useEffect(() => {
+    if (!remote.on || !desktop) return;
+    desktop.remote.publish({
+      itemTitle: live?.item.title,
+      liveItem: live?.item.id,
+      slideLabel: liveState.slide?.label,
+      index: live?.index ?? -1,
+      slides: liveSlides.map((x, i) => x.label || `Slide ${i + 1}`),
+      mode,
+      schedule: schedule.items.map(({ id, title }) => ({ id, title })),
+    });
+  });
+
+  const onRemote = useRef<(c: RemoteCommand) => void>(() => {});
+  onRemote.current = (c) => {
+    if (c.cmd === "next") step(1);
+    else if (c.cmd === "prev") step(-1);
+    else if (c.cmd === "go") {
+      const item = schedule.items.find((x) => x.id === c.item);
+      if (item) goLive(item, Math.max(0, Math.min(c.slide, slidesOf(item).length - 1)));
+    } else toggle(c.cmd);
+  };
+  useEffect(() => desktop?.remote.onCommand((c) => onRemote.current(c)), []);
+
+  async function switchRemote(on: boolean) {
+    if (!desktop) return;
+    try {
+      setRemote(await (on ? desktop.remote.start() : desktop.remote.stop()));
+    } catch (e) {
+      setStatus(`Remote: ${(e as Error).message}`);
+    }
+  }
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target;
@@ -421,12 +459,40 @@ export function App() {
         <button className={alerts.message || alerts.nursery || stageMessage ? "on" : undefined} onClick={() => setAlertsOpen((o) => !o)} aria-expanded={alertsOpen}>
           Alerts
         </button>
+        {desktop && (
+          <button className={remote.on ? "on" : undefined} onClick={() => setRemoteOpen((o) => !o)} aria-expanded={remoteOpen}>
+            Remote
+          </button>
+        )}
         {(["black", "clear", "logo"] as const).map((m) => (
           <button key={m} className={`mode ${mode === m ? "active" : ""}`} onClick={() => toggle(m)} title={`${m} (${m[0]!.toUpperCase()})`}>
             {m[0]!.toUpperCase() + m.slice(1)}
           </button>
         ))}
       </header>
+
+      {remoteOpen && desktop && (
+        <div className="alerts-panel" role="dialog" aria-label="Phone remote">
+          <h3>Phone remote</h3>
+          {remote.on ? (
+            <>
+              <p className="remote-pin">PIN <strong>{remote.pin}</strong></p>
+              <p className="hint">On a phone on the same network, open:</p>
+              <ul className="remote-urls">
+                {remote.urls.map((u) => (
+                  <li key={u}><code>{u}</code></li>
+                ))}
+              </ul>
+              <button onClick={() => void switchRemote(false)}>Turn off</button>
+            </>
+          ) : (
+            <>
+              <p className="hint">Lets a phone on this network change slides, Black/Clear/Logo, and pick schedule items. A new PIN is made each time.</p>
+              <button onClick={() => void switchRemote(true)}>Turn on</button>
+            </>
+          )}
+        </div>
+      )}
 
       {alertsOpen && (
         <div className="alerts-panel" role="dialog" aria-label="Alerts">

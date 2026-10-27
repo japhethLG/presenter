@@ -21,7 +21,7 @@ execFileSync("npm", ["run", "build", "-w", "@ewport/web"], { cwd: root, stdio: "
 // What goes into the app: the main process and the web build, nothing else.
 rmSync(stage, { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });
-cpSync(`${root}apps/desktop/main.js`, `${stage}/main.js`);
+for (const file of ["main.js", "preload.cjs", "remote.js", "remote.html"]) cpSync(`${root}apps/desktop/${file}`, `${stage}/${file}`);
 cpSync(`${root}apps/web/dist`, `${stage}/web`, { recursive: true });
 writeFileSync(`${stage}/package.json`, JSON.stringify({ name: "presenter", productName: "Presenter", version: pkg.version, main: "main.js", type: "module" }, null, 2));
 

@@ -90,5 +90,23 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - full screen on the first non-primary display;
   - in a 960×540 window when there is only one display.
 
+It also opens the stage display on a third display when there is one, and
+runs the phone remote:
+
+- `remote.js` is an HTTP server, off until the operator turns it on, guarded
+  by a fresh 4-digit PIN.
+- It serves `remote.html` and streams the live state to phones as
+  server-sent events.
+- It takes commands by POST: `next`, `prev`, `black`, `clear`, `logo`, and
+  `go` to an item and slide.
+- `preload.cjs` gives the operator window `window.presenterDesktop`, which
+  turns the remote on and off, publishes state to it and receives its
+  commands. The schedule and live state stay in the operator window.
+- The web build has no remote, because a browser page can't run a server.
+
+`PRESENTER_TEST`, `PRESENTER_USER_DATA`, `PRESENTER_REMOTE_PORT` and
+`PRESENTER_REMOTE_HOST` let the e2e tests run hidden and muted, in a
+throwaway profile, with the remote on a free localhost port.
+
 Shells started from VS Code inherit `ELECTRON_RUN_AS_NODE`, which turns
 Electron into plain Node; `npm run desktop` unsets it.

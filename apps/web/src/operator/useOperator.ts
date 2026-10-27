@@ -53,7 +53,12 @@ export interface Shown {
   index: number;
 }
 
-export function useOperator() {
+/**
+ * `planner`: the planner page (plan.html) prepares schedules with the same
+ * library and schedule, but has no Live: it never speaks on the output channel
+ * (the operator's output may be open in this browser), and the live keys are off.
+ */
+export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   const [songs, setSongs] = useState<Song[]>([]);
   const [themes, setThemes] = useState<Theme[]>([]);
   const [presentations, setPresentations] = useState<Presentation[]>([]);
@@ -133,7 +138,10 @@ export function useOperator() {
         setSchedules(docs("schedules"));
         // the open schedule, changed on another device (or deleted there: kept here until it is closed)
         const fresh = doc("schedules", scheduleRef.current.id);
-        if (fresh && fresh.updated !== scheduleRef.current.updated) setSchedule(fresh);
+        if (fresh && fresh.updated !== scheduleRef.current.updated) {
+          setSchedule(fresh);
+          setStatus(`"${fresh.title}" was changed on another computer`);
+        }
       }
     });
   }, [reload]);
@@ -510,6 +518,12 @@ export function useOperator() {
     saveSchedule({ ...schedule, items });
   };
   const removeItem = (id: string) => saveSchedule({ ...schedule, items: schedule.items.filter((x) => x.id !== id) });
+  /** A schedule item's note ("Skip verse 3"), for whoever runs the service; empty removes it. */
+  const setNote = (id: string, note: string) => {
+    const items = schedule.items.map((x) => (x.id === id ? { ...x, note: note.trim() || undefined } : x));
+    saveSchedule({ ...schedule, items });
+    if (preview?.item.id === id) setPreview({ ...preview, item: items.find((x) => x.id === id)! });
+  };
 
   /** A drop on the schedule: before item `beforeId`, or at the end when it is undefined. */
   const dropOnSchedule = (e: React.DragEvent, beforeId?: string) => {
@@ -720,19 +734,20 @@ export function useOperator() {
   const bus = useMemo(outputBus, []);
 
   useEffect(() => {
+    if (planner) return;
     bus.postMessage({ type: "live", state: liveState } satisfies BusMessage);
   }, [bus, JSON.stringify(liveState)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     bus.onmessage = (e: MessageEvent<BusMessage>) => {
-      if (e.data.type === "hello") bus.postMessage({ type: "live", state: liveRef.current } satisfies BusMessage);
+      if (e.data.type === "hello" && !planner) bus.postMessage({ type: "live", state: liveRef.current } satisfies BusMessage);
     };
   }, [bus]);
 
   // ---- the phone remote: publish what is live, carry out its commands
 
   useEffect(() => {
-    if (!remote.on || !desktop) return;
+    if (!remote.on || !desktop || planner) return;
     desktop.remote.publish({
       itemTitle: live?.item.title,
       liveItem: live?.item.id,
@@ -785,6 +800,11 @@ export function useOperator() {
       // a menu's own keys (it handles them first), and Enter or Space on a button
       // reached with the keyboard (not one just clicked: clicking focuses it too)
       if (e.defaultPrevented || (t instanceof Element && t.closest('[role="menu"]'))) return;
+      // the planner has no Live: only the list of shortcuts
+      if (planner) {
+        if (e.key === "?") (e.preventDefault(), setHelpOpen((o) => !o));
+        return;
+      }
       if ((key === "enter" || key === " ") && t instanceof HTMLButtonElement && t !== clicked.current) return;
       if (["arrowright", "arrowdown", "pagedown", " "].includes(key)) step(1);
       else if (["arrowleft", "arrowup", "pageup"].includes(key)) step(-1);
@@ -852,6 +872,7 @@ export function useOperator() {
     uploadMedia, deleteSongs, deletePresentation, deleteBible, deleteMedia,
     documents, setDocuments, addDocumentSongs, addDocumentSlides, addPdfPages,
     slidesOf, themeOf, previewSong, previewSlides, liveSlides, liveState,
+    planner, setNote,
     saveSchedule, addToSchedule, addAllToSchedule, moveItem, removeItem, dropOnSchedule, applyTheme, newSchedule, downloadSchedule, openSchedule, saveSettings,
     openScheduleById, duplicateSchedule, deleteSchedule,
     goLive, step, setStatus, newSong,

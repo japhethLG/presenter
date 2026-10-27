@@ -226,6 +226,10 @@ first step.
 
 ## 6. Planner page for pastors
 
+**Done** (28 October, `feature/planner`), signed in with the church's account,
+and with notes on schedule items. A planner link that can only change
+schedules is still to do.
+
 **What it means.** A page such as `/presenter/plan` for building schedules:
 - pick songs, scripture, media and presentations;
 - write notes;

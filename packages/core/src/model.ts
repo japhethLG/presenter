@@ -143,7 +143,13 @@ export interface SlideContent {
   advanceMs?: number;
 }
 
-export type ScheduleItem = { id: string; title: string; themeId?: string } & (
+export type ScheduleItem = {
+  id: string;
+  title: string;
+  themeId?: string;
+  /** A note for whoever runs the service ("Skip verse 3"), not shown on screen. */
+  note?: string;
+} & (
   | { type: "song"; songId: string }
   | { type: "scripture"; bibleId: string; passage: string }
   | { type: "media"; path: string }

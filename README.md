@@ -204,6 +204,15 @@ password, signs out the other computers, and signs out.
 Drag schedule items to reorder them, drag songs or media from the library
 into the schedule, or drop a theme on a schedule item to use it there.
 
+The planner (`plan.html`, or **Open the planner** in the main menu) is for
+pastors and others who prepare services. It signs in to the church's account,
+and has the schedules and the library, with Preview but no Live, output or
+alerts. Whoever runs the service sees the changes as they sync, with a note
+saying the schedule changed on another computer.
+
+Notes: a schedule item's **Add a note** (on hover) keeps a note for whoever runs
+the service ("Skip verse 3"). It shows under the item, and never on screen.
+
 Schedules are saved as you change them.
 - Rename one by clicking its title.
 - **New schedule** starts another.

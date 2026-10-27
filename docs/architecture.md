@@ -94,6 +94,11 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     their presentation when it is deleted.
   - Every change also goes into an outbox: the `outbox` store for the large
     records, `presenter.pending` for the small ones.
+- **The planner** (`plan.html`, `src/planner/`): the operator window
+  (`App.tsx`, `useOperator.ts`) with `planner` set. It has no Live panel,
+  output, alerts or remote. It never posts on the output channel, because an
+  operator's output may be open in the same browser, and its live keys are
+  off. `mount.tsx` starts either page.
 - **The choir page** (`songs.html`, `src/songs/`): the only page with no
   sign-in. It reads `GET /api/public/songs?u=<account>`, which returns the
   songs of the account's public collections (`public: true`) with only their

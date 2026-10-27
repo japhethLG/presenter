@@ -123,6 +123,11 @@ export async function signOut(): Promise<void> {
 
 // ---- the account
 
+/** The planner page (plan.html) of the server this device syncs with, or of this site. */
+export function plannerUrl(): string {
+  return new URL("plan.html", account()?.server ?? ownServer()).href;
+}
+
 /** The address of the account's choir page: the songs of its public collections. */
 export function choirPageUrl(): string | null {
   const a = account();

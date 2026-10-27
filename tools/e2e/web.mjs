@@ -36,7 +36,7 @@ const errors = [];
 const accounts = new WeakMap();
 let lastAccount = 0;
 /** A page of the app, signed in. `refusals`: the server will refuse it on purpose (a wrong password, a revoked sign-in), so only script errors count. */
-async function open(context, account, { refusals = false } = {}) {
+async function open(context, account, { refusals = false, path = "" } = {}) {
   if (account) accounts.set(context, account);
   if (!accounts.has(context)) accounts.set(context, `e2e-${++lastAccount}`);
   const page = await context.newPage();
@@ -44,7 +44,7 @@ async function open(context, account, { refusals = false } = {}) {
   else watchErrors(page, errors);
   for (let i = 0; ; i++) {
     try {
-      await page.goto(URL);
+      await page.goto(URL + path);
       break;
     } catch (e) {
       if (i > 60) throw e;
@@ -1753,6 +1753,51 @@ const ok = await run("web e2e", [
     await p.reload();
     await p.getByText("No songs are shared here yet.").waitFor();
     await phone.close();
+  }],
+
+  ["the planner: the schedule and library without Live; its song and note reach the operator; it leaves the output alone", async () => {
+    // in the operator's own browser first: it must not speak to the output
+    const before = await outputState(output);
+    const sameBrowser = await context.newPage();
+    watchErrors(sameBrowser, errors);
+    await sameBrowser.goto(URL + "plan.html");
+    await sameBrowser.getByTestId("topbar").waitFor();
+    await sameBrowser.waitForTimeout(500);
+    expectEqual((await outputState(output)).text, before.text, "the output, untouched by a planner in the same browser");
+    await sameBrowser.close();
+
+    // a pastor's computer
+    const pastor = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const p = await open(pastor, accounts.get(context), { path: "plan.html" });
+    await p.getByText("Planner", { exact: true }).waitFor();
+    for (const [what, n] of [[p.getByRole("button", { name: "Go live" }), "Go live"], [p.getByRole("button", { name: "Open output" }), "Output"], [p.getByRole("button", { name: "Alerts" }), "Alerts"], [panel(p, "Live"), "Live"]])
+      expectEqual(await what.count(), 0, `no ${n} in the planner`);
+    await p.waitForFunction(() => document.querySelectorAll("[data-testid=song-row]").length > 100, null, { timeout: 60_000 });
+    await openSaved(p, "Sunday Service");
+    await p.getByPlaceholder("Search titles and lyrics").fill("A Mighty Fortress");
+    await songRows(p).first().dblclick();
+    await p.getByPlaceholder("Search titles and lyrics").fill("");
+    // live keys do nothing here; a double-click previews
+    await p.evaluate(() => document.activeElement?.blur());
+    await p.keyboard.press("b");
+    await scheduleItem(p, "Amazing Grace").dblclick();
+    expect((await thumbLabels(p, "Preview")).includes("Verse 1"), "previewed, not taken live");
+    // a note for whoever runs the service
+    await scheduleItem(p, "Amazing Grace").hover();
+    await scheduleItem(p, "Amazing Grace").getByRole("button", { name: "Add a note" }).click();
+    await scheduleItem(p, "Amazing Grace").getByRole("textbox", { name: "Note" }).fill("Skip verse 3");
+    await scheduleItem(p, "Amazing Grace").getByRole("textbox", { name: "Note" }).press("Enter");
+    expectEqual(await scheduleItem(p, "Amazing Grace").getByTestId("item-note").innerText(), "Skip verse 3", "the note");
+    await p.screenshot({ path: `${out}/planner.png` });
+    await syncNow(p);
+
+    // the operator gets both, and is told
+    await syncNow(page);
+    await page.getByText('"Sunday Service" was changed on another computer').waitFor({ timeout: 15_000 });
+    await scheduleItem(page, "Amazing Grace").getByTestId("item-note").filter({ hasText: "Skip verse 3" }).waitFor();
+    expectEqual((await scheduleTitles(page)).at(-1), "A Mighty Fortress (edited)", "the song the pastor added");
+    expectEqual(await pressedModes(page).count(), 0, "the planner's key presses reached nothing here");
+    await pastor.close();
   }],
 
   ["Settings: screens need the browser's permission here (one screen, headless)", async () => {

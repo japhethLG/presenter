@@ -264,6 +264,40 @@ Library indexes. `file_item.presentation_id` points into
 library a theme belongs to. Themes in the demo are not file based
 (`file_based = 0`).
 
+### Where a profile lives (macOS)
+
+**Observed** with `lsof` on the running app after its first run, 27 October.
+
+`/Users/Shared/Softouch/` holds two trees:
+
+- **`Easyworship/<Profile>/`, the profile:**
+  - `Resources/{Images,Videos,Audio,Presentations,Themes,Schedules,SharedMedia}/`
+  - `v6.1/Databases/Data/*.db`: the databases above, plus `Users.db`,
+    `Computers.db` and `Packages.db`.
+  - `v6.1/Datacache/Thumbnails/media.thumb.2.db` and
+    `v6.1/Options/<Profile>.ewo/Thumbnails/slide.thumb.6.db`: caches of
+    EasyWorship's own renders.
+    - Slides are keyed by `item_type`, `item_id`, `slide_uid` and
+      `thumbnail_size`.
+    - Both caches start empty and fill as slides are viewed.
+  - `v6.1/Options/<Profile>.ewo/Data/`: per-output settings
+    (`Live.Settings.db`, `Foldback.Settings.db`, `Alt.Settings.db`, the
+    message and nursery variants), plus `Alerts.db` and `ServiceIntervals.db`.
+  - `version.dat` holds `8.0.7.0` and `6.5.1.0`; `locale.dat` holds the ICU
+    locale.
+- **`Easyworship.v8/`, application-wide:**
+  - `Plugins/` (Bibles, transitions, shapes, web);
+  - `Settings/` (`HotKeys.2.ini`, `RemoteControlSettings.ini`,
+    `MIDIControls.7.db`);
+  - `Profiles/<Profile>.ewp`, the profile list (UTF-8 text);
+  - `License/` and `Helper/`.
+
+A profile has the same `Data/` + `Resources/` layout as a package, one level
+deeper. The port imports either through `readEwFiles`.
+
+`presentation.thumbnail` is empty for every theme in a fresh profile, so
+EasyWorship does not store renders of its themes.
+
 ### Packages: `.ewpck`
 
 A ZIP archive (stored, not compressed) (**observed**):

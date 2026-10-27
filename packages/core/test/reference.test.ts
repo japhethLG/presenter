@@ -1,10 +1,10 @@
 // Runs the importers on EasyWorship's own files. They are not in git: run
 // tools/re/extract.sh first, or these tests are skipped.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import initSqlJs, { type Database } from "sql.js";
 import { beforeAll, describe, expect, it } from "vitest";
-import { formatRef, parsePassage, passageVerses, readEwb, readEwPackage, readEwSongs, readEwThemes, songSlides } from "../src/index.ts";
+import { formatRef, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, readEwSongs, readEwThemes, songSlides } from "../src/index.ts";
 
 const extract = fileURLToPath(new URL("../../../reference/extract/", import.meta.url));
 let open: (path: string) => Database;
@@ -126,5 +126,30 @@ describe.skipIf(!existsSync(extract))("ids", () => {
     const pkg = readEwPackage(readFileSync(extract + "plugins/Packages/demo.v5.ewpck"), SQL);
     expect(new Set(pkg.songs.map((s) => s.id)).size).toBe(pkg.songs.length);
     expect(new Set(pkg.themes.map((t) => t.id)).size).toBe(pkg.themes.length);
+  });
+});
+
+// A snapshot of a real EasyWorship profile folder (reference/profile/Default,
+// copied from /Users/Shared/Softouch/Easyworship/Default after a first run).
+const profile = fileURLToPath(new URL("../../../reference/profile/Default/", import.meta.url));
+
+describe.skipIf(!existsSync(profile))("EasyWorship profile folder", () => {
+  it("imports from the profile layout (v6.1/Databases/Data, Resources)", async () => {
+    const SQL = await initSqlJs();
+    const files: Record<string, Uint8Array> = {};
+    const walk = (dir: string, rel: string) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        if (e.isDirectory()) walk(`${dir}${e.name}/`, `${rel}${e.name}/`);
+        else if (/\.db$/.test(e.name) || rel.startsWith("Resources/")) files[`${rel}${e.name}`] = readFileSync(`${dir}${e.name}`);
+      }
+    };
+    walk(profile, "");
+    const imported = readEwFiles(files, SQL);
+    expect(imported.songs).toHaveLength(223);
+    expect(imported.themes.length).toBeGreaterThan(75);
+    expect(new Set(imported.themes.map((t) => t.id)).size).toBe(imported.themes.length);
+    const paths = new Set(imported.media.map((m) => m.path));
+    const missing = imported.themes.flatMap((t) => (t.background && "file" in t.background && !paths.has(t.background.file) ? [`${t.title}: ${t.background.file}`] : []));
+    expect(missing).toEqual([]);
   });
 });

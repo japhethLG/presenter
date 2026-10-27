@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  defaultTheme, mediaSlide, parsePassage, passageVerses, readEwb, readEwPackage, scriptureSlides, songSlides,
-  type EwBible, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
+  defaultTheme, mediaSlide, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
+  type EwBible, type EwImport, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
 } from "@ewport/core";
 import { outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode } from "../platform.ts";
 import { getAll, loadSchedule, loadSettings, putAll, saveSchedule as storeSchedule, saveSettings as storeSettings, type Settings } from "../store.ts";
@@ -50,17 +50,33 @@ export function App() {
       setStatus(`Importing ${file.name}…`);
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (/\.ewpck$/i.test(file.name)) {
-        const pkg = readEwPackage(bytes, SQL);
-        await putAll("songs", pkg.songs);
-        await putAll("themes", pkg.themes);
-        await putAll("media", pkg.media.map((m) => ({ path: m.path, blob: new Blob([m.bytes as BlobPart], { type: mimeOf(m.path) }) })));
-        setStatus(`${file.name}: ${pkg.songs.length} songs, ${pkg.themes.length} themes, ${pkg.media.length} media files`);
+        await store(file.name, readEwPackage(bytes, SQL));
       } else if (/\.ewb$/i.test(file.name)) {
         const bible = readEwb(new SQL.Database(bytes));
         await putAll("bibles", [{ id: bible.abbrev, name: bible.name, abbrev: bible.abbrev, bytes }]);
         setStatus(`${file.name}: ${bible.name}`);
       } else setStatus(`${file.name}: not an EasyWorship package (.ewpck) or Bible (.ewb)`);
     }
+    await reload();
+  }
+
+  async function store(name: string, imported: EwImport) {
+    await putAll("songs", imported.songs);
+    await putAll("themes", imported.themes);
+    await putAll("media", imported.media.map((m) => ({ path: m.path, blob: new Blob([m.bytes as BlobPart], { type: mimeOf(m.path) }) })));
+    setStatus(`${name}: ${imported.songs.length} songs, ${imported.themes.length} themes, ${imported.media.length} media files`);
+  }
+
+  /** An EasyWorship profile folder, e.g. /Users/Shared/Softouch/Easyworship/Default on a Mac. */
+  async function importProfile(list: FileList) {
+    const SQL = await sqlJs();
+    const wanted = Array.from(list).filter((f) => /\/Data\/(Songs|SongWords|PresentationLayouts)\.db$/.test(f.webkitRelativePath) || /\/Resources\/(Images|Videos)\//.test(f.webkitRelativePath));
+    const folder = list[0]?.webkitRelativePath.split("/")[0] ?? "folder";
+    if (!wanted.some((f) => f.name === "Songs.db")) return setStatus(`${folder}: no EasyWorship databases found (pick the profile folder, e.g. Easyworship/Default)`);
+    setStatus(`Importing ${folder}…`);
+    const files: Record<string, Uint8Array> = {};
+    for (const f of wanted) files[f.webkitRelativePath] = new Uint8Array(await f.arrayBuffer());
+    await store(folder, readEwFiles(files, SQL));
     await reload();
   }
 
@@ -188,12 +204,15 @@ export function App() {
   // ---- layout
 
   const fileInput = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
   return (
     <div className="app">
       <header className="toolbar">
         <h1>Presenter</h1>
         <button onClick={() => fileInput.current?.click()}>Import…</button>
         <input ref={fileInput} type="file" multiple accept=".ewpck,.ewb" hidden onChange={(e) => e.target.files && void importFiles(e.target.files)} />
+        <button onClick={() => folderInput.current?.click()} title="An EasyWorship profile folder, e.g. /Users/Shared/Softouch/Easyworship/Default">Import profile folder…</button>
+        <input ref={folderInput} type="file" hidden {...{ webkitdirectory: "" }} onChange={(e) => e.target.files && void importProfile(e.target.files)} />
         <span className="status">{status}</span>
         <span className="spacer" />
         <button onClick={() => open("output.html", "presenter-output", "popup,width=960,height=540")}>Open output</button>

@@ -5,10 +5,14 @@
 //
 // Needs reference/extract (tools/re/extract.sh) and Google Chrome.
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { expect, expectEqual, out, outputState, overflowingText, ref, root, run, watchErrors } from "./lib.mjs";
 
 const PORT = 4317;
+// What reference/profile (a first-run EasyWorship profile) holds: 37 song + 37 scripture themes, 23 images and videos.
+const PROFILE_THEMES = 74;
+const PROFILE_MEDIA = 23;
 const URL = `http://localhost:${PORT}/`;
 const server = spawn("npx", ["vite", ...(process.env.E2E_DEV ? [] : ["preview"]), "--port", String(PORT), "--strictPort"], {
   cwd: `${root}apps/web`,
@@ -50,6 +54,20 @@ const ok = await run("web e2e", [
     await tab(p, "Scripture");
     expect(await p.getByText("No Bibles yet").isVisible(), "the empty scripture tab explains how to import");
     await empty.close();
+  }],
+
+  ["imports an EasyWorship profile folder", async () => {
+    if (!existsSync(ref.profile)) return console.log("      (skipped: no reference/profile snapshot)");
+    const fresh = await browser.newContext();
+    const p = await open(fresh);
+    await p.setInputFiles('input[webkitdirectory]', ref.profile);
+    await p.getByText(/^Default: 223 songs/).waitFor({ timeout: 90_000 });
+    expectEqual(await songRows(p).count(), 223, "songs listed");
+    await tab(p, "Media");
+    expectEqual(await p.locator(".media-list li").count(), PROFILE_MEDIA, "images and videos listed");
+    await tab(p, "Themes");
+    expectEqual(await p.locator(".theme-grid li").count(), PROFILE_THEMES + 2, "song and scripture themes, plus the two defaults");
+    await fresh.close();
   }],
 
   ["imports the demo package and three Bibles", async () => {

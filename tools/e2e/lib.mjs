@@ -10,6 +10,8 @@ mkdirSync(out, { recursive: true });
 export const ref = {
   pkg: `${root}reference/extract/plugins/Packages/demo.v5.ewpck`,
   bibles: ["KJV", "HCSB", "RVA"].map((b) => `${root}reference/extract/plugins/Bibles/${b}.ewb`),
+  /** A snapshot of a real profile folder (/Users/Shared/Softouch/Easyworship/Default); optional. */
+  profile: `${root}reference/profile/Default`,
 };
 if (!existsSync(ref.pkg)) {
   console.error("reference/extract is missing: run tools/re/extract.sh first");

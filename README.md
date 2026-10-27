@@ -25,10 +25,12 @@ If npm's install-script policy skipped Electron's binary download,
 `npm run desktop` fails with Electron missing. Fetch the binary with
 `node node_modules/electron/install.js`.
 
-Import EasyWorship data with **Import…** in the toolbar:
+Import EasyWorship data from the toolbar:
 
-- an `.ewpck` package brings its songs, themes and media;
-- `.ewb` files are Bibles.
+- **Import…** takes an `.ewpck` package (its songs, themes and media) or
+  `.ewb` files (Bibles).
+- **Import profile folder…** takes a whole EasyWorship profile. On a Mac it is
+  `/Users/Shared/Softouch/Easyworship/Default`.
 
 The demo package and three Bibles are in `reference/extract/plugins/` after
 running `tools/re/extract.sh`.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lyricsSections, mediaPath, mediaSlide, sectionsToText, textToSections, parsePassage, rtfParagraphs, scriptureSlides, songSlides, tcolor, type BibleBook } from "../src/index.ts";
+import { directionVector, transitionFromEw, lyricsSections, mediaPath, mediaSlide, sectionsToText, textToSections, parsePassage, rtfParagraphs, scriptureSlides, songSlides, tcolor, type BibleBook } from "../src/index.ts";
 
 describe("rtfParagraphs", () => {
   it("reads EasyWorship lyrics RTF", () => {
@@ -107,5 +107,19 @@ describe("song text", () => {
       { label: "Verse 1", lines: ["a"] },
       { label: "Chorus", lines: ["b"] },
     ]);
+  });
+});
+
+describe("transitions", () => {
+  it("reads EasyWorship's TransitionIn properties", () => {
+    // the demo package's slide: UID sdDXCover, Duration 750, Value-Direction 3
+    expect(transitionFromEw({ UID: "sdDXCover", Duration: "750", "Value-Direction": "3" })).toEqual({ kind: "cover", direction: "up", durationMs: 750 });
+    expect(transitionFromEw({ UID: "sdDXBlend", Duration: "1000" })).toEqual({ kind: "blend", direction: "", durationMs: 1000 });
+    expect(transitionFromEw({ UID: "sdCube" }).kind).toBe("blend");
+  });
+  it("maps directions to motion", () => {
+    expect(directionVector("left")).toEqual({ x: -1, y: 0 });
+    expect(directionVector("right-up")).toEqual({ x: 1, y: -1 });
+    expect(directionVector("")).toEqual({ x: 0, y: 0 });
   });
 });

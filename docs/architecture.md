@@ -54,6 +54,19 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   it with a CSS transform, so text is auto-fitted once at stage size and wraps
   the same in thumbnails, preview, live and output. Video backgrounds are
   always muted.
+- **Transitions.** `TransitionStage` animates only the output and the Live
+  view, never thumbnails or Preview.
+  - It runs two tracks, background and text. Each holds the current layer
+    and at most one leaving layer, animated with the Web Animations API.
+  - A slide change under the same background animates only the text, so a
+    video background keeps playing (EasyWorship's `LockBackground`).
+  - Each track is its own stacking context (`isolation: isolate`). Without
+    that, a background layer's z-index covered the whole text track. The e2e
+    `textOnTop` check catches that kind of bug: it looks at what is actually
+    on top, not just at what is in the DOM.
+  - The kinds, UIDs and directions come from EasyWorship's shader headers, so
+    `transitionFromEw` can read a slide's `TransitionIn` properties as they
+    are stored.
 - **sql.js under Vite.** The `.wasm` URL is imported with `?url` and passed to
   `locateFile`.
 

@@ -78,10 +78,13 @@ and as an Electron desktop app. Started 27 October 2026.
    Since then, also done:
    - importing a whole EasyWorship profile folder;
    - the song editor: new, edit and delete, with lyrics as labelled text.
-     Edits survive a re-import.
+     Edits survive a re-import;
+   - transitions: None, Blend, Push, Cover, Reveal, Wipe, Iris and Drop,
+     with EasyWorship's direction sets and a duration. Black, Clear and Logo
+     fade.
 
-   Not yet built: the theme editor, drag and
-   drop, transitions, and a schedule file.
+   Not yet built: the theme editor, drag and drop, Cube, Hex Tile and Page
+   Flip, per-slide transitions, and a schedule file.
 2. **Renderer and output.**
    - Renders a slide from its elements, with positions as fractions of the
      slide:

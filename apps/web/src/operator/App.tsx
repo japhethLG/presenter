@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  defaultTheme, mediaSlide, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
-  type EwBible, type EwImport, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
+  DEFAULT_TRANSITION, defaultTheme, mediaSlide, TRANSITIONS, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
+  type EwBible, type EwImport, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme, type TransitionKind,
 } from "@ewport/core";
 import { outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode } from "../platform.ts";
 import { getAll, loadSchedule, loadSettings, putAll, remove, saveSchedule as storeSchedule, saveSettings as storeSettings, type Settings } from "../store.ts";
@@ -197,6 +197,7 @@ export function App() {
     theme: themeOf(live?.item),
     mode,
     logo: settings.logo,
+    transition: settings.transition ?? DEFAULT_TRANSITION,
   };
   const liveRef = useRef(liveState);
   liveRef.current = liveState;
@@ -244,6 +245,33 @@ export function App() {
         <input ref={folderInput} type="file" hidden {...{ webkitdirectory: "" }} onChange={(e) => e.target.files && void importProfile(e.target.files)} />
         <span className="status">{status}</span>
         <span className="spacer" />
+        <label className="transition-picker">
+          Transition
+          <select
+            aria-label="Transition"
+            value={`${liveState.transition.kind}:${liveState.transition.direction}`}
+            onChange={(e) => {
+              const [kind, direction] = e.target.value.split(":") as [TransitionKind, string];
+              saveSettings({ ...settings, transition: { ...liveState.transition, kind, direction } });
+            }}
+          >
+            {(Object.keys(TRANSITIONS) as TransitionKind[]).flatMap((kind) => {
+              const { title, directions } = TRANSITIONS[kind];
+              return (directions.length ? directions : [""]).map((d) => (
+                <option key={`${kind}:${d}`} value={`${kind}:${d}`}>{d ? `${title} ${d}` : title}</option>
+              ));
+            })}
+          </select>
+          <input
+            aria-label="Transition duration (ms)"
+            type="number"
+            min={0}
+            step={100}
+            value={liveState.transition.durationMs}
+            onChange={(e) => saveSettings({ ...settings, transition: { ...liveState.transition, durationMs: Math.max(0, Number(e.target.value)) } })}
+          />
+          ms
+        </label>
         <button onClick={() => open("output.html", "presenter-output", "popup,width=960,height=540")}>Open output</button>
         {(["black", "clear", "logo"] as const).map((m) => (
           <button key={m} className={`mode ${mode === m ? "active" : ""}`} onClick={() => toggle(m)} title={`${m} (${m[0]!.toUpperCase()})`}>
@@ -302,6 +330,7 @@ export function App() {
         index={live?.index ?? 0}
         mode={mode}
         logo={settings.logo}
+        transition={liveState.transition}
         onSelect={(i) => live && setLive({ ...live, index: i })}
         actions={
           <>

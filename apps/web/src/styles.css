@@ -127,3 +127,12 @@ button.danger { border-color: var(--live); color: #ffb4b6; }
 .list .row-actions button { padding: 0 6px; font-size: 11px; visibility: hidden; }
 .list tr:hover .row-actions button { visibility: visible; }
 .schedule li.missing .title { color: var(--muted); text-decoration: line-through; }
+
+/* ---- transitions (TransitionStage) */
+.track, .track-layer { position: absolute; inset: 0; }
+/* each track is its own stacking context: its layers' z-index orders them within it only */
+.track { isolation: isolate; }
+.track-background { z-index: 0; }
+.track-text { z-index: 1; }
+.transition-picker { display: flex; align-items: center; gap: 4px; color: var(--muted); }
+.transition-picker input { width: 64px; }

@@ -77,6 +77,8 @@ const ok = await run("web e2e", [
     await page.getByText("RVA.ewb:").waitFor({ timeout: 90_000 });
     await songRows(page).first().waitFor();
     expectEqual(await songRows(page).count(), 223, "songs listed");
+    // the flow below checks content, so it runs without transitions; one scenario tests them
+    await page.getByLabel("Transition", { exact: true }).selectOption("none:");
     await tab(page, "Media");
     expectEqual(await page.locator(".media-list li").count(), 9, "images and videos listed");
     await tab(page, "Themes");
@@ -154,7 +156,7 @@ const ok = await run("web e2e", [
     await output.setViewportSize({ width: 960, height: 540 });
     await page.locator(".schedule li", { hasText: "Amazing Grace" }).click();
     await page.getByRole("button", { name: "Go live ⏎" }).click();
-    await output.locator(".text-box.main").waitFor();
+    await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
     await output.waitForFunction(() => {
       const v = document.querySelector("video");
       return v && !v.paused && v.readyState >= 2;
@@ -163,6 +165,7 @@ const ok = await run("web e2e", [
     expect(s.text.startsWith("Amazing grace how sweet the sound"), `first slide shown, got ${JSON.stringify(s.text)}`);
     expect(s.caption.includes("John Newton"), "credit caption on the first slide");
     expect(s.videoPlaying, "theme video plays (muted) under the default autoplay policy");
+    expectEqual(s.textOnTop, true, "the text is visible, not covered by the background");
     expectEqual(await overflowingText(output), [], "output text that overflows");
     await output.screenshot({ path: `${out}/output-song.png` });
   }],
@@ -193,13 +196,13 @@ const ok = await run("web e2e", [
     await press(page, "ArrowLeft");
     expectEqual((await outputState(output)).text, null, "Clear stays on when the slide changes");
     await press(page, "c");
-    await output.locator(".text-box.main").waitFor();
+    await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
 
     await press(page, "b");
-    await output.waitForFunction(() => document.querySelectorAll(".stage > *").length === 0);
+    await output.waitForFunction(() => !document.querySelector(".stage .layer, .stage .text-box"));
     await output.screenshot({ path: `${out}/output-black.png` });
     await press(page, "b");
-    await output.locator(".text-box.main").waitFor();
+    await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
 
     await tab(page, "Media");
     await page.locator(".media-list li", { hasText: "Images/Echo Morph Still.jpg" }).getByRole("button", { name: "Use as logo" }).click();
@@ -208,7 +211,52 @@ const ok = await run("web e2e", [
     expectEqual((await outputState(output)).text, null, "Logo hides the text");
     await output.screenshot({ path: `${out}/output-logo.png` });
     await press(page, "l");
-    await output.locator(".text-box.main").waitFor();
+    await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
+  }],
+
+  ["transitions: two layers while animating, one after; the video background keeps playing", async () => {
+    await page.getByLabel("Transition", { exact: true }).selectOption("push:left");
+    await page.getByLabel("Transition duration (ms)").fill("1500");
+    await page.locator(".schedule li", { hasText: "Amazing Grace" }).dblclick();
+    await output.getByText("Amazing grace how sweet the sound").waitFor();
+    await output.waitForTimeout(1600);
+    // mark the background video: it must be the same element after the slide changes
+    await output.evaluate(() => (document.querySelector("video").dataset.mark = "kept"));
+    const textLayers = () => output.locator(".track-text .track-layer").count();
+
+    await press(page, "ArrowRight");
+    await output.locator(".track-text .track-layer.leaving").waitFor();
+    expectEqual(await textLayers(), 2, "text layers mid-transition");
+    expectEqual(await output.locator(".track-background .track-layer").count(), 1, "background layers (same theme: not animated)");
+    // about halfway through a push to the left: the old text has moved left, the new is still coming in from the right
+    await output.waitForTimeout(600);
+    const shift = await output.evaluate(() => {
+      const x = (el) => new DOMMatrix(getComputedStyle(el).transform).m41;
+      return { leaving: x(document.querySelector(".track-text .track-layer.leaving")), incoming: x(document.querySelector(".track-text .track-layer:not(.leaving)")) };
+    });
+    expect(shift.leaving < -200 && shift.incoming > 200, `layers moving mid-push, got ${JSON.stringify(shift)}`);
+    await output.screenshot({ path: `${out}/output-transition.png` });
+    await output.waitForFunction(() => document.querySelectorAll(".track-text .track-layer").length === 1, null, { timeout: 5000 });
+    expectEqual(await output.evaluate(() => document.querySelector("video")?.dataset.mark), "kept", "the video background was not restarted");
+    expect((await outputState(output)).text.startsWith("T'was grace"), "second slide shown");
+    expectEqual((await outputState(output)).textOnTop, true, "text visible after the transition");
+
+    // rapid presses never pile up layers
+    let most = 0;
+    for (let i = 0; i < 3; i++) {
+      await press(page, i % 2 ? "ArrowLeft" : "ArrowRight");
+      most = Math.max(most, await textLayers());
+    }
+    expect(most <= 2, `at most two text layers, saw ${most}`);
+    await output.waitForFunction(() => document.querySelectorAll(".track-text .track-layer").length === 1, null, { timeout: 5000 });
+
+    // Black fades the background out too, then nothing is left
+    await press(page, "b");
+    await output.locator(".track-background .track-layer.leaving").waitFor();
+    await output.waitForFunction(() => !document.querySelector(".stage .layer, .stage .text-box"), null, { timeout: 5000 });
+    await press(page, "b");
+    await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
+    await page.getByLabel("Transition", { exact: true }).selectOption("none:");
   }],
 
   ["shows scripture with its reference, and media full screen", async () => {
@@ -270,6 +318,8 @@ const ok = await run("web e2e", [
     const editor = page.getByRole("form", { name: "Song editor" });
     await editor.getByLabel("Title").fill("A Mighty Fortress (edited)");
     await editor.getByRole("button", { name: "Save" }).click();
+    // "Saved" appears once IndexedDB has the song (a reload before that would abort the write)
+    await page.getByText('Saved "A Mighty Fortress (edited)"').waitFor();
     await page.reload();
     await page.locator(".toolbar").waitFor();
     await page.getByPlaceholder("Search titles and lyrics").fill("Mighty Fortress");

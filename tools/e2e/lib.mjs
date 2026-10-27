@@ -63,13 +63,21 @@ export const overflowingText = (page) =>
 /** What the output window shows: mode-dependent layers and the text. */
 export const outputState = (page) =>
   page.evaluate(() => ({
-    text: document.querySelector(".text-box.main")?.innerText ?? null,
-    caption: document.querySelector(".text-box.caption")?.innerText ?? null,
+    // the incoming layer only: during a transition the outgoing one is marked .leaving
+    text: document.querySelector(".track-layer:not(.leaving) .text-box.main")?.innerText ?? null,
+    caption: document.querySelector(".track-layer:not(.leaving) .text-box.caption")?.innerText ?? null,
     video: Boolean(document.querySelector("video")),
     videoPlaying: (() => {
       const v = document.querySelector("video");
       return Boolean(v && !v.paused && v.readyState >= 2);
     })(),
     image: [...document.querySelectorAll(".layer")].some((l) => getComputedStyle(l).backgroundImage.startsWith("url(")),
-    layers: document.querySelectorAll(".stage > *").length,
+    layers: document.querySelectorAll(".stage .layer, .stage .text-box").length,
+    // what is actually on top at the middle of the text box (the DOM can hold text that is covered)
+    textOnTop: (() => {
+      const box = document.querySelector(".track-layer:not(.leaving) .text-box.main .text-fit > div");
+      if (!box) return null;
+      const r = box.getBoundingClientRect();
+      return Boolean(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(".text-box"));
+    })(),
   }));

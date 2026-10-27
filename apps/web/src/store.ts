@@ -1,5 +1,5 @@
 // Everything the app keeps lives in one IndexedDB database, in both windows.
-import type { Schedule, Song, Theme } from "@ewport/core";
+import type { Schedule, Song, Theme, Transition } from "@ewport/core";
 
 export interface StoredBible {
   id: string;
@@ -13,6 +13,8 @@ export interface Settings {
   scriptureThemeId?: string;
   /** Media path shown by the Logo button. */
   logo?: string;
+  /** Between live slides; Black, Clear and Logo fade with its duration. */
+  transition?: Transition;
 }
 
 interface Stores {

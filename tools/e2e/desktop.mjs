@@ -38,6 +38,7 @@ const ok = await run("desktop e2e", [
     await output.getByText("Amazing grace how sweet the sound").waitFor();
     await main.locator("body").press("ArrowRight");
     await output.getByText("T'was grace that taught").waitFor();
+    expectEqual((await outputState(output)).textOnTop, true, "the text is visible, not covered by the background");
     await output.screenshot({ path: `${out}/desktop-output.png` });
   }],
 
@@ -54,9 +55,9 @@ const ok = await run("desktop e2e", [
 
   ["Black works through the desktop shell too", async () => {
     await main.locator("body").press("b");
-    await output.waitForFunction(() => document.querySelectorAll(".stage > *").length === 0);
+    await output.waitForFunction(() => !document.querySelector(".stage .layer, .stage .text-box"));
     await main.locator("body").press("b");
-    await output.locator(".text-box.main").waitFor();
+    await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
     expect((await outputState(output)).text.startsWith("T'was grace"), "the same slide is back after Black");
   }],
 

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Fill, SlideContent, TextBox, Theme } from "@ewport/core";
 import { mediaUrl, type OutputMode } from "./platform.ts";
 
@@ -111,23 +111,46 @@ function textLayout(theme: Theme | null, caption: boolean): [TextBox | null, Tex
   ];
 }
 
-export function SlideView({ slide, theme, mode = "normal", logo, width, still }: SlideViewProps) {
+/** The fill behind the text for a given mode: the slide's media, the theme's background, the logo, or nothing (Black). */
+export function backgroundOf({ slide, theme, mode = "normal", logo }: Pick<SlideViewProps, "slide" | "theme" | "mode" | "logo">): Fill | null {
+  if (mode === "black") return null;
+  if (mode === "logo") return logo ? ({ kind: /\.(mp4|mov|webm|m4v)$/i.test(logo) ? "video" : "image", file: logo, loop: true } as Fill) : null;
+  return slide?.media ?? theme?.background ?? null;
+}
+
+export function SlideBackground({ fill, still }: { fill: Fill | null; still?: boolean }) {
+  return <Background fill={fill} still={still} />;
+}
+
+/** The text and caption of a slide, positioned on the stage (nothing in Black, Clear or Logo). */
+export function SlideText({ slide, theme, mode = "normal" }: Pick<SlideViewProps, "slide" | "theme" | "mode">) {
+  if (mode !== "normal" || !slide || slide.media) return null;
+  const [textBox, captionBox] = textLayout(theme, Boolean(slide.caption));
+  return (
+    <>
+      {textBox && slide.lines.length > 0 && <FitText box={textBox} lines={slide.lines} maxSize={120} className="main" />}
+      {captionBox && slide.caption && <FitText box={captionBox} lines={[slide.caption]} maxSize={40} className="caption" />}
+    </>
+  );
+}
+
+/** The 1920×1080 stage scaled to `width`. */
+export function Stage({ width, children }: { width: number; children: ReactNode }) {
   const scale = width / STAGE_W;
-  const showText = mode === "normal" && slide && !slide.media;
-  const [textBox, captionBox] = textLayout(theme, Boolean(slide?.caption));
   return (
     <div className="stage-frame" style={{ width, height: STAGE_H * scale }}>
       <div className="stage" style={{ transform: `scale(${scale})` }}>
-        {mode === "black" ? null : mode === "logo" ? (
-          <Background fill={logo ? { kind: logo.match(/\.(mp4|mov|webm|m4v)$/i) ? "video" : "image", file: logo, loop: true } as Fill : null} />
-        ) : (
-          <>
-            <Background fill={slide?.media ?? theme?.background} still={still} />
-            {showText && textBox && slide.lines.length > 0 && <FitText box={textBox} lines={slide.lines} maxSize={120} className="main" />}
-            {showText && captionBox && slide.caption && <FitText box={captionBox} lines={[slide.caption]} maxSize={40} className="caption" />}
-          </>
-        )}
+        {children}
       </div>
     </div>
+  );
+}
+
+export function SlideView({ slide, theme, mode = "normal", logo, width, still }: SlideViewProps) {
+  return (
+    <Stage width={width}>
+      <SlideBackground fill={backgroundOf({ slide, theme, mode, logo })} still={still} />
+      <SlideText slide={slide} theme={theme} mode={mode} />
+    </Stage>
   );
 }

@@ -1,6 +1,6 @@
 import initSqlJs, { type SqlJsStatic } from "sql.js";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
-import type { SlideContent, Theme } from "@ewport/core";
+import type { SlideContent, Theme, Transition } from "@ewport/core";
 import { get } from "./store.ts";
 
 // sql.js can't find its .wasm inside a bundle; hand it the URL Vite emitted.
@@ -14,6 +14,7 @@ export interface LiveState {
   theme: Theme | null;
   mode: OutputMode;
   logo?: string;
+  transition: Transition;
 }
 
 /** Operator → output: the whole live state, small and serializable. Output → operator: "hello" on load. */

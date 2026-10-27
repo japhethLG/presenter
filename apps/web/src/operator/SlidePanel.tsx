@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import type { SlideContent, Theme } from "@ewport/core";
+import type { SlideContent, Theme, Transition } from "@ewport/core";
 import type { OutputMode } from "../platform.ts";
 import { SlideView } from "../SlideView.tsx";
+import { TransitionStage } from "../TransitionStage.tsx";
 
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -27,10 +28,12 @@ export interface SlidePanelProps {
   onActivate?(index: number): void;
   actions?: ReactNode;
   className?: string;
+  /** Animate the large view (Live only). */
+  transition?: Transition;
 }
 
 /** A large view of one slide above thumbnails of all of them: the Preview and Live panes. */
-export function SlidePanel({ title, slides, theme, index, mode, logo, onSelect, onActivate, actions, className }: SlidePanelProps) {
+export function SlidePanel({ title, slides, theme, index, mode, logo, onSelect, onActivate, actions, className, transition }: SlidePanelProps) {
   const [mainRef, mainWidth] = useWidth<HTMLDivElement>();
   const current = slides[index] ?? null;
   return (
@@ -40,7 +43,12 @@ export function SlidePanel({ title, slides, theme, index, mode, logo, onSelect, 
         <div className="actions">{actions}</div>
       </header>
       <div className="slide-main" ref={mainRef}>
-        {mainWidth > 0 && <SlideView slide={current} theme={theme} mode={mode} logo={logo} width={Math.min(mainWidth, 720)} />}
+        {mainWidth > 0 &&
+          (transition ? (
+            <TransitionStage state={{ slide: current, theme, mode: mode ?? "normal", logo, transition }} transition={transition} width={Math.min(mainWidth, 720)} />
+          ) : (
+            <SlideView slide={current} theme={theme} mode={mode} logo={logo} width={Math.min(mainWidth, 720)} />
+          ))}
       </div>
       <ol className="thumbs">
         {slides.map((s, i) => (

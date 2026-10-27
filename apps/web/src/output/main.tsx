@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { outputBus, type BusMessage, type LiveState } from "../platform.ts";
-import { SlideView, STAGE_H, STAGE_W } from "../SlideView.tsx";
+import { STAGE_H, STAGE_W } from "../SlideView.tsx";
+import { TransitionStage } from "../TransitionStage.tsx";
+import { DEFAULT_TRANSITION } from "@ewport/core";
 import "../styles.css";
 
 // The audience screen: shows whatever the operator window broadcasts.
 function Output() {
-  const [state, setState] = useState<LiveState>({ slide: null, theme: null, mode: "black" });
+  const [state, setState] = useState<LiveState>({ slide: null, theme: null, mode: "black", transition: DEFAULT_TRANSITION });
   const [size, setSize] = useState({ w: innerWidth, h: innerHeight });
 
   useEffect(() => {
@@ -29,7 +31,7 @@ function Output() {
       title="Click to toggle full screen"
       onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())}
     >
-      <SlideView {...state} width={width} />
+      <TransitionStage state={state} width={width} transition={state.transition} />
     </div>
   );
 }

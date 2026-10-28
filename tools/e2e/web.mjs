@@ -581,71 +581,7 @@ const ok = await run("web e2e", [
     await tab(page, "Songs");
   }],
 
-  ["the presentation editor: a box dragged, resized and typed in, its colour, a slide added and undone, a picture added and deleted; saved, and the output shows it", async () => {
-    await tab(page, "Presentations");
-    const sunday = page.getByTestId("presentation-item").filter({ hasText: "Sunday" });
-    await sunday.hover();
-    await sunday.getByRole("button", { name: "Actions for Sunday" }).click();
-    await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
-    const ed = page.getByRole("form", { name: "Presentation editor" });
-    await ed.getByTestId("editor-canvas").waitFor();
-    expectEqual(await ed.getByTestId("editor-slide").count(), 2, "its slides down the side");
-    const title = ed.getByRole("button", { name: "Text box 2", exact: true });
-    const at = () => title.evaluate((e) => [e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight]);
-    const [x0, y0, , h0] = await at();
-    // dragged by its middle
-    let b = await title.boundingBox();
-    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(b.x + b.width / 2 - 30, b.y + b.height / 2 + 20, { steps: 6 });
-    await page.mouse.up();
-    const [x1, y1] = await at();
-    expectEqual([Math.round(x1 - x0), Math.round(y1 - y0)], [-30, 20], "moved with the pointer");
-    // resized by its bottom handle
-    b = await ed.locator(".pe-handle.s").boundingBox();
-    await page.mouse.move(b.x + 4, b.y + 4);
-    await page.mouse.down();
-    await page.mouse.move(b.x + 4, b.y + 24, { steps: 4 });
-    await page.mouse.up();
-    expectEqual(Math.round((await at())[3] - h0), 20, "taller by what was pulled");
-    // typed in where it is
-    await title.dblclick();
-    await ed.getByRole("textbox", { name: "Text", exact: true }).fill("Welcome, all");
-    await page.keyboard.press("Escape");
-    await ed.getByLabel("Text colour").fill("#ffcc00");
-    // a slide added, undone, redone, undone
-    await ed.getByRole("button", { name: "New slide" }).click();
-    expectEqual(await ed.getByTestId("editor-slide").count(), 3, "a new slide");
-    await ed.getByRole("button", { name: /^Undo/ }).click();
-    expectEqual(await ed.getByTestId("editor-slide").count(), 2, "undone");
-    await ed.getByRole("button", { name: /^Redo/ }).click();
-    expectEqual(await ed.getByTestId("editor-slide").count(), 3, "redone");
-    // nothing left to redo: the button disables itself and the focus falls out of the editor; the keys still undo
-    await page.evaluate(() => document.activeElement?.blur());
-    await page.keyboard.press(`${process.platform === "darwin" ? "Meta" : "Control"}+z`);
-    expectEqual(await ed.getByTestId("editor-slide").count(), 2, "undone with the keyboard");
-    // a picture from the library, then deleted with the Delete key
-    await ed.getByTestId("editor-slide").first().click();
-    await ed.getByRole("button", { name: "Picture", exact: true }).click();
-    const pictures = ed.getByRole("group", { name: "Library pictures" });
-    if (!(await pictures.isVisible())) await ed.getByRole("button", { name: "Choose…" }).click();
-    await pictures.getByRole("button").first().click();
-    const added = ed.getByRole("button", { name: "Picture 2", exact: true });
-    await added.waitFor();
-    expectEqual(await added.getAttribute("aria-pressed"), "true", "the new picture, selected");
-    await page.screenshot({ path: `${out}/presentation-editor.png` });
-    await page.keyboard.press("Delete");
-    await added.waitFor({ state: "detached" });
-    await ed.getByRole("button", { name: /^Save/ }).click();
-    await page.getByText('Saved the presentation "Sunday"').waitFor();
-    await ed.waitFor({ state: "detached" });
-    // it is live: the output shows the change at once
-    await output.getByText("Welcome, all").waitFor();
-    expectEqual(await output.evaluate(() => getComputedStyle([...document.querySelectorAll(".track-layer:not(.leaving) .text-fit")].find((e) => e.innerText === "Welcome, all")).color), "rgb(255, 204, 0)", "in its new colour");
-    await tab(page, "Songs");
-  }],
-
-  ["slide templates: built in, made by AI (a stand-in here), set as default for a new presentation, changed in the editor, taken from a PowerPoint's look", async () => {
+  ["slide templates: built in, made by AI (a stand-in here), set as default for a new presentation (made in LibreOffice), taken from a PowerPoint's look", async () => {
     await tab(page, "Themes");
     const section = page.getByRole("region", { name: "Slide templates" });
     const titles = () => section.getByTestId("template-card").locator(".card-title").allInnerTexts();
@@ -668,19 +604,18 @@ const ok = await run("web e2e", [
       await page.getByRole("menuitem", { name: "Set as default" }).click();
       await card.getByText("Default").waitFor();
     }
-    // a new presentation starts in the default template; the editor changes it
+    // a new presentation starts in the default template, in LibreOffice; kept when saved
     await tab(page, "Presentations");
     await page.getByRole("button", { name: "New presentation" }).first().click();
-    const ed = page.getByRole("form", { name: "Presentation editor" });
-    const backdrop = () => ed.getByTestId("editor-canvas").evaluate((el) => getComputedStyle(el.querySelector(".layer")).backgroundImage + getComputedStyle(el.querySelector(".layer")).backgroundColor);
-    if (!process.env.E2E_URL) expect((await backdrop()).includes("rgb(90, 16, 32)"), `the default template's background: ${await backdrop()}`);
-    await ed.getByLabel("Template", { exact: true }).selectOption({ label: "Light" });
-    expect((await backdrop()).includes("rgb(244, 241, 234)"), `Light's background: ${await backdrop()}`);
-    await ed.getByRole("button", { name: "New slide" }).click();
-    expectEqual(await ed.getByTestId("editor-box").count(), 2, "a new slide in the template: a heading and its text");
-    page.once("dialog", (d) => d.accept()); // discard
-    await ed.getByRole("button", { name: "Cancel" }).click();
+    const ed = page.getByRole("dialog", { name: "Edit New presentation.pptx" });
+    const save = ed.getByRole("button", { name: "Save", exact: true });
+    await expectEnabled(save, 300_000);
+    await save.click();
+    await page.getByText('Added the presentation "New presentation": 1 slide').waitFor({ timeout: 60_000 });
     await ed.waitFor({ state: "detached" });
+    await page.getByTestId("presentation-item").filter({ hasText: "New presentation" }).click();
+    if (!process.env.E2E_URL)
+      await page.waitForFunction(() => [...document.querySelectorAll("[aria-label=Preview] [data-testid=monitor] .layer")].some((l) => l.style.background.includes("rgb(90, 16, 32)")));
     // a PowerPoint deck's look, as a template
     const sunday = page.getByTestId("presentation-item").filter({ hasText: "Sunday" });
     await sunday.hover();
@@ -1087,6 +1022,55 @@ const ok = await run("web e2e", [
     await themeAction(page, "Default", "Reset to original");
     await page.getByText('Reset "Default" to the original').waitFor();
     await output.waitForFunction(() => getComputedStyle(document.querySelector(".track-background .layer")).backgroundColor === "rgb(0, 0, 0)");
+  }],
+
+  ["presentations are edited in LibreOffice: the demo's Introduction, written as a PowerPoint file the first time and saved, is as it was, its pictures not copied; a presentation renamed", async () => {
+    await tab(page, "Presentations");
+    const stored = (store) => page.evaluate(async (store) => {
+      const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));
+      return new Promise((r) => (db.transaction(store).objectStore(store).getAll().onsuccess = (e) => r(e.target.result)));
+    }, store);
+    const family = (font) => (font ?? "Tahoma").split(",")[0].replace(/"/g, "").trim();
+    const summary = async () => {
+      const p = (await stored("presentations")).find((x) => x.title === "Introduction");
+      return {
+        source: p.source ?? null,
+        slides: p.slides.map((s) => ({
+          background: s.background && { kind: s.background.kind, file: s.background.file ?? null, color: s.background.color ?? null },
+          texts: s.texts.map((t) => ({ lines: t.lines, fill: t.box.fillOpacity ?? null, font: family(t.box.font), bold: t.box.bold !== false, align: t.box.align })),
+          images: s.images.map((i) => i.file),
+          transition: s.transition ? `${s.transition.kind} ${s.transition.direction}` : null,
+          advanceMs: s.advanceMs ?? null,
+        })),
+      };
+    };
+    const was = await summary();
+    const mediaBefore = (await stored("media")).map((m) => m.path);
+    const intro = page.getByTestId("presentation-item").filter({ hasText: "Introduction" });
+    await intro.hover();
+    await intro.getByRole("button", { name: "Actions for Introduction" }).click();
+    await page.getByRole("menuitem", { name: "Edit in LibreOffice" }).click();
+    const dialog = page.getByRole("dialog", { name: "Edit Introduction.pptx" });
+    const save = dialog.getByRole("button", { name: "Save", exact: true });
+    await expectEnabled(save, 300_000);
+    await page.screenshot({ path: `${out}/office-presentation.png` });
+    await save.click();
+    await page.getByText('Saved the presentation "Introduction": 2 slides').waitFor({ timeout: 60_000 });
+    await dialog.waitFor({ state: "detached" });
+    const now = await summary();
+    expect(now.source?.endsWith("/Introduction.pptx"), `the PowerPoint file is the presentation's own now: ${now.source}`);
+    expectEqual(now.slides, was.slides, "its slides as they were, through LibreOffice");
+    expectEqual((await stored("media")).map((m) => m.path).filter((p) => !mediaBefore.includes(p)), [now.source], "nothing new but the file: its pictures are the library's own");
+
+    // renamed (the new presentation from the templates scenario)
+    const fresh = page.getByTestId("presentation-item").filter({ hasText: "New presentation" });
+    await fresh.hover();
+    await fresh.getByRole("button", { name: "Actions for New presentation" }).click();
+    page.once("dialog", (d) => d.accept("Welcome night"));
+    await page.getByRole("menuitem", { name: "Rename…" }).click();
+    await page.getByText('Renamed the presentation "Welcome night"').waitFor();
+    await page.getByTestId("presentation-item").filter({ hasText: "Welcome night" }).waitFor();
+    await tab(page, "Songs");
   }],
 
   ["presentations: the demo's Introduction with its own transitions and auto-advance", async () => {
@@ -1845,7 +1829,7 @@ const ok = await run("web e2e", [
     dialog = await importDoc("Sermon Notes.docx", notes);
     expectEqual(await chosen(dialog), "Pages, as they are", "a document is shown as it is unless asked otherwise");
     expectEqual(await dialog.getByRole("radio").allInnerTexts(), ["Pages, as they are", "Slides and verses (AI)"], "no songs here (lyric sheets are their own import), and no guessed slides");
-    expect(await dialog.getByLabel("Keep the original file with it, to download again").isChecked(), "the original kept unless asked otherwise");
+    expect(await dialog.getByLabel("Keep the original file with it, to edit and download").isChecked(), "the original kept unless asked otherwise");
     await page.screenshot({ path: `${out}/document-import-pages.png` });
     await dialog.getByRole("button", { name: "Add the presentation" }).click();
     await page.getByText('Added the presentation "Sermon Notes": 1 slide').waitFor({ timeout: 300_000 });
@@ -1885,7 +1869,7 @@ const ok = await run("web e2e", [
     // the original, kept with it
     await pages.hover();
     await pages.getByRole("button", { name: "Actions for Sermon Notes" }).click();
-    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: /^Download the original/ }).click()]);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: /^Download the file/ }).click()]);
     expectEqual(download.suggestedFilename(), "Sermon Notes.docx", "the original, as it was imported");
     expectEqual(Buffer.compare(readFileSync(await download.path()), Buffer.from(notes)), 0, "byte for byte");
 
@@ -1954,7 +1938,7 @@ const ok = await run("web e2e", [
     const notes = page.getByTestId("presentation-item").filter({ has: page.getByText("Sermon Notes", { exact: true }) });
     await notes.hover();
     await notes.getByRole("button", { name: "Actions for Sermon Notes" }).click();
-    await page.getByRole("menuitem", { name: "Edit the original in LibreOffice" }).click();
+    await page.getByRole("menuitem", { name: "Edit in LibreOffice" }).click();
     const dialog = page.getByRole("dialog", { name: "Edit Sermon Notes.docx" });
     const save = dialog.getByRole("button", { name: "Save", exact: true });
     await expectEnabled(save, 300_000);
@@ -1972,7 +1956,7 @@ const ok = await run("web e2e", [
     // the original, as edited
     await notes.hover();
     await notes.getByRole("button", { name: "Actions for Sermon Notes" }).click();
-    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: /^Download the original/ }).click()]);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: /^Download the file/ }).click()]);
     const xml = new TextDecoder().decode(unzipSync(new Uint8Array(readFileSync(await download.path())))["word/document.xml"]);
     expect(xml.includes("EDITED IN LIBREOFFICE"), "the original holds what was typed");
 

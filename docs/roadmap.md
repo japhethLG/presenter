@@ -19,7 +19,7 @@ rough: **S** is about a day, **M** a few days, **L** a week or more.
 | 7 | Picture and video links | Done |
 | 8 | AI planning from a sermon | Done, on the Claude Code CLI on clawd for testing; it moves to an API key before others use it |
 | 9 | Listening for verses | Not started: it waits on recordings of sermons to test with |
-| 10 | Documents as they are; AI slides in the document's own words; editors; templates | Done: pages, LibreOffice in the browser, AI slides and verses, the presentation editor, templates, keeping the original, and editing it in LibreOffice |
+| 10 | Documents as they are; AI slides in the document's own words; editors; templates | Done: pages, LibreOffice in the browser, AI slides and verses, templates, keeping the original. Later, the app's own presentation editor was removed: every presentation is a PowerPoint file, edited in LibreOffice |
 | — | A new name | Waiting on a choice |
 
 The desktop apps are still 0.2.3: they don't have items 1 to 8 yet.
@@ -674,8 +674,8 @@ marked as no longer the document's exact words.
   placed and styled), taken from a PowerPoint deck's look, or made by AI from
   a description.
 - AI slides and new presentations start in the default template. The AI
-  dialog and the presentation editor change it, and the slides are laid out
-  again without touching their words.
+  dialog changes it before the slides are made; after that, a deck's look is
+  changed in LibreOffice (the app's own presentation editor was removed).
 - Tried with the real Claude: "Dark blue and gold, calm, for Advent" gave gold
   Georgia headings on a midnight-blue gradient, all within the schema.
 

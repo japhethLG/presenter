@@ -4,11 +4,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gunzipSync, gzipSync } from "fflate";
 import {
-  DEFAULT_TRANSITION, isBuiltIn, themesOf, PAGE_VIEW, contentKey, pageSlide, templateFromSlides, templateOf, templateSlide, defaultTheme, embedOf, embedSlide, mediaSlide, snapshotSlides, openBible, presentationSlides, readEwScheduleFile, readPptx, readZefania, packSchedule, unpackSchedule, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
-  type DocSong, type EwBible, type PageView, type EwImport, type HistoryEntry, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
+  DEFAULT_TRANSITION, isBuiltIn, themesOf, writePptx, PAGE_VIEW, contentKey, pageSlide, templateFromSlides, templateOf, templateSlide, defaultTheme, embedOf, embedSlide, mediaSlide, snapshotSlides, openBible, presentationSlides, readEwScheduleFile, readPptx, readZefania, packSchedule, unpackSchedule, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
+  type DocSong, type EwBible, type Fill, type PageView, type EwImport, type HistoryEntry, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
 } from "@ewport/core";
 import { desktop, forgetMediaUrl, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
-import { device, doc, docs, dropUnusedFiles, get, getAll, putAll, putDoc, putFile, remove, removeAll, saveDevice, saveSettings as storeSettings, settings as loadSettings, upgraded, type Collection, type SavedSchedule, type Settings, type StoredMedia } from "../store.ts";
+import { device, doc, docs, dropUnusedFiles, get, getAll, putAll, putDoc, putFile, remove, removeAll, saveDevice, sha256, saveSettings as storeSettings, settings as loadSettings, upgraded, type Collection, type SavedSchedule, type Settings, type StoredMedia } from "../store.ts";
 import { fetchLink, getFile, linkInfo, onRemoteChange, startSync } from "../sync.ts";
 import { canPlace, getScreens, placementOf, severalScreens } from "../screens.ts";
 import type { SettingsSection } from "./Settings.tsx";
@@ -91,9 +91,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   const [mode, setMode] = useState<OutputMode>("normal");
   const [editing, setEditing] = useState<{ song: Song; isNew: boolean } | null>(null);
   const [editingTheme, setEditingTheme] = useState<{ theme: Theme; isNew: boolean } | null>(null);
-  const [editingPresentation, setEditingPresentation] = useState<Presentation | null>(null);
-  // a kept Word or PowerPoint original, open in LibreOffice (OfficeEditor.tsx)
-  const [editingOriginal, setEditingOriginal] = useState<{ presentation: Presentation; original: { name: string; bytes: ArrayBuffer } } | null>(null);
+  // a presentation's file, open in LibreOffice (OfficeEditor.tsx): a deck's PowerPoint file, or the document its pages show
+  const [editingFile, setEditingFile] = useState<{ presentation: Presentation; name: string; bytes: ArrayBuffer; isNew?: boolean } | null>(null);
   // a slide template made by AI from a description (TemplateAi.tsx)
   const [aiTemplateOpen, setAiTemplateOpen] = useState(false);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -267,35 +266,112 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     await addDocumentPresentation({ id, title: name.replace(/\.(pdf|docx|pptx)$/i, ""), slides, looping: false }, files, original);
   }
 
-  /** A presentation's kept original, read from the library, to edit (OfficeEditor.tsx). */
-  async function openOriginal(p: Presentation) {
-    if (!p.source) return;
-    const record = (await getAll("media")).find((m) => m.path === p.source);
+  /** A library file's bytes, by its path; undefined when it isn't on this computer (yet). */
+  async function libraryFile(path: string) {
+    const record = (await getAll("media")).find((m) => m.path === path);
     const blob = record && (await getFile(record.hash));
-    if (!blob) return setStatus(`The original of "${p.title}" isn't on this computer yet`, "error");
-    setEditingOriginal({ presentation: p, original: { name: p.source.split("/").pop()!, bytes: await blob.arrayBuffer() } });
+    return blob ? new Uint8Array(await blob.arrayBuffer()) : undefined;
+  }
+
+  /** A presentation as a PowerPoint file (core/pptxWrite.ts), with the pictures its slides show. */
+  async function asPptx(p: Presentation) {
+    const pictures = new Map<string, Uint8Array>();
+    for (const path of new Set(presentationFiles(p))) {
+      const bytes = /\.(png|jpe?g|gif|bmp|svg|webp)$/i.test(path) ? await libraryFile(path) : undefined;
+      if (bytes) pictures.set(path, bytes);
+    }
+    return writePptx(p, (path) => pictures.get(path));
   }
 
   /**
-   * A kept original edited in LibreOffice, saved: the file is kept in its place
-   * and the presentation made from it again. Pages are drawn again from the
-   * PDF LibreOffice saved with it; a PowerPoint deck's slides are read again.
-   * Slides made by AI from it are left as they are.
+   * A presentation, open in LibreOffice to edit (OfficeEditor.tsx). A deck is
+   * its PowerPoint file, written from its slides the first time (one from
+   * EasyWorship, or made before files were kept); a document's pages are the
+   * Word or PowerPoint file they show, when it was kept.
    */
-  async function saveEditedOriginal(p: Presentation, name: string, file: ArrayBuffer, pdf: ArrayBuffer) {
-    if (p.id.startsWith("pages:")) await addPagesOf(name, pdf, { name, bytes: file });
-    else if (p.id.startsWith("pptx:")) await addPptxSlides(name, file, true);
-    else {
-      await putAll("media", await storeMedia([{ path: p.source!, bytes: new Uint8Array(file) }]));
-      setStatus(`Saved ${name}; the slides made from it are as they were`);
-    }
+  async function editPresentation(p: Presentation) {
+    const own = p.source && /\.(docx|pptx)$/i.test(p.source) ? p.source : undefined;
+    const pages = p.slides.some((s) => s.page);
+    if (pages && !own) return setStatus(`"${p.title}" shows a document's pages, and the document wasn't kept: import it again, keeping it, to edit it`, "error");
+    const bytes = own && (pages || own.toLowerCase().endsWith(".pptx")) ? await libraryFile(own) : await asPptx(p);
+    if (!bytes) return setStatus(`The file of "${p.title}" isn't on this computer yet`, "error");
+    const name = own && (pages || own.toLowerCase().endsWith(".pptx")) ? own.split("/").pop()! : `${p.title.replace(/[\\/:*?"<>|]+/g, "-")}.pptx`;
+    setEditingFile({ presentation: p, name, bytes: bytes.slice().buffer });
   }
 
-  /** A PowerPoint file as slides to show and edit: its text boxes, pictures and backgrounds. */
-  async function addPptxSlides(name: string, bytes: ArrayBuffer, keep: boolean) {
-    const { presentation, media, skipped } = readPptx(new Uint8Array(bytes), `pptx:${name}`, name.replace(/\.pptx$/i, ""));
-    await addDocumentPresentation(presentation, media, keep ? { name, bytes } : undefined);
-    if (skipped.length) setStatus(`Added the presentation "${presentation.title}": ${presentation.slides.length} slides (left out: ${skipped.join(", ")}; show it as pages to keep them)`);
+  /** A new presentation: a title slide in the default template, open in LibreOffice; it is kept when saved. */
+  async function newPresentation() {
+    const template = templateOf(settings.presentationTemplateId, themes);
+    const taken = new Set(presentations.map((x) => x.title));
+    let title = "New presentation";
+    for (let n = 2; taken.has(title); n++) title = `New presentation ${n}`;
+    const p: Presentation = { id: `deck:${crypto.randomUUID()}`, title, slides: [templateSlide(template, "title", [title], [])], looping: false, templateId: template.id };
+    setEditingFile({ presentation: p, name: `${title}.pptx`, bytes: (await asPptx(p)).slice().buffer, isNew: true });
+  }
+
+  /**
+   * A file saved in LibreOffice, kept as the presentation's own, and the
+   * presentation made from it again: a document's pages drawn again from the
+   * PDF LibreOffice saved with it, a deck's slides read again.
+   */
+  async function saveEditedFile(p: Presentation, name: string, file: ArrayBuffer, pdf: ArrayBuffer) {
+    if (p.slides.some((s) => s.page)) await addPagesOf(name, pdf, { name, bytes: file });
+    else await saveDeck(p, name, new Uint8Array(file), presentations.some((x) => x.id === p.id) ? "Saved" : "Added");
+  }
+
+  /**
+   * A PowerPoint file as a presentation: the file is kept as the
+   * presentation's own, and its slides are what it shows. Its pictures are
+   * the library's own files again, not copies: by the path this app wrote
+   * into the file (pptxWrite.ts), else by their content.
+   */
+  async function saveDeck(p: Presentation, name: string, bytes: Uint8Array, done = "Saved") {
+    const records = await getAll("media");
+    const stored = new Set(records.map((m) => m.path));
+    const { presentation, media, skipped } = readPptx(bytes, p.id, p.title, (path) => stored.has(path));
+    // the library's file with the same content, the Images/ and Videos/ ones first
+    const byHash = new Map(records.sort((a, b) => Number(/^(Images|Videos)\//.test(a.path)) - Number(/^(Images|Videos)\//.test(b.path))).map((m) => [m.hash, m.path]));
+    const same = new Map<string, string>();
+    for (const m of media) {
+      const path = byHash.get(await sha256(m.bytes as BufferSource));
+      if (path) same.set(m.path, path);
+    }
+    const file = (f: string) => same.get(f) ?? f;
+    const fill = (f: Fill): Fill => (f.kind === "image" || f.kind === "video" ? { ...f, file: file(f.file) } : f);
+    const slides = presentation.slides.map((s) => ({
+      ...s,
+      background: s.background && fill(s.background),
+      images: s.images.map((i) => ({ ...i, file: file(i.file) })),
+      texts: s.texts.map((t) => (t.box.fill ? { ...t, box: { ...t.box, fill: fill(t.box.fill) } } : t)),
+    }));
+    const source = p.source?.toLowerCase().endsWith(".pptx") ? p.source : `Documents/${p.id.replace(/[^\w.-]+/g, "-")}/${name}`;
+    const made: Presentation = { ...p, slides, source };
+    const before = presentations.find((x) => x.id === p.id);
+    await putAll("media", await storeMedia([...media.filter((m) => !same.has(m.path)), { path: source, bytes }]));
+    await putAll("presentations", [made]);
+    if (before) await dropFilesOf(before, [made]);
+    await reload();
+    const count = `${made.slides.length} ${made.slides.length === 1 ? "slide" : "slides"}`;
+    setStatus(`${done} the presentation "${p.title}": ${count}${skipped.length ? ` (left out: ${skipped.join(", ")}; show it as pages to keep them)` : ""}`);
+  }
+
+  /** A PowerPoint file as slides to show and edit: its text boxes, pictures and backgrounds; the file is the presentation's own. */
+  async function addPptxSlides(name: string, bytes: ArrayBuffer) {
+    const id = `pptx:${name}`;
+    await saveDeck({ ...(presentations.find((x) => x.id === id) ?? { id, slides: [], looping: false }), title: name.replace(/\.pptx$/i, "") }, name, new Uint8Array(bytes), "Added");
+  }
+
+  /** Slides made by AI from a document (DocumentSlides.tsx), kept as a PowerPoint file to edit in LibreOffice. */
+  async function addDeck(p: Presentation) {
+    await saveDeck(p, `${p.title.replace(/[\\/:*?"<>|]+/g, "-")}.pptx`, await asPptx(p), "Added");
+  }
+
+  async function renamePresentation(p: Presentation, title: string) {
+    if (!title.trim() || title.trim() === p.title) return;
+    const made = { ...p, title: title.trim() };
+    await putAll("presentations", [made]);
+    setPresentations((list) => list.map((x) => (x.id === p.id ? made : x)).sort((a, b) => a.title.localeCompare(b.title)));
+    setStatus(`Renamed the presentation "${made.title}"`);
   }
 
   /** The original document a presentation was made from, saved to the computer. */
@@ -394,12 +470,6 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     setStatus(theme.kind === "presentation" ? `Saved the template "${theme.title}"` : `Saved theme "${theme.title}"`);
   }
 
-  /** A new presentation, one blank slide, open in its editor: it is kept when saved. */
-  function newPresentation() {
-    const template = templateOf(settings.presentationTemplateId, themes);
-    setEditingPresentation({ id: `new:${crypto.randomUUID()}`, title: "Untitled presentation", slides: [templateSlide(template, "title", ["Title"], [])], looping: false, templateId: template.id });
-  }
-
   /** The templates to choose from: the built-in ones, then the library's. */
   const templates = useMemo(() => themesOf("presentation", themes), [themes]);
 
@@ -426,14 +496,6 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
       }
     }
     setEditingTheme({ theme: t, isNew: true });
-  }
-
-  /** A presentation saved from its editor (PresentationEditor.tsx); what is live or in Preview shows it at once. */
-  async function savePresentation(p: Presentation) {
-    await putAll("presentations", [p]);
-    setPresentations((list) => (list.some((x) => x.id === p.id) ? list.map((x) => (x.id === p.id ? p : x)) : [...list, p]));
-    setEditingPresentation(null);
-    setStatus(`Saved the presentation "${p.title}"`);
   }
 
   async function deleteTheme(theme: Theme) {
@@ -1103,12 +1165,12 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
 
   return {
     songs, themes, presentations, media, bibles, schedule, schedules, collections, saveCollection, deleteCollection, settings, toast, setToast,
-    preview, setPreview, live, setLive, mode, toggle, editing, setEditing, editingTheme, setEditingTheme, editingPresentation, setEditingPresentation, savePresentation, newPresentation, templates, templateFromPresentation, aiTemplateOpen, setAiTemplateOpen,
+    preview, setPreview, live, setLive, mode, toggle, editing, setEditing, editingTheme, setEditingTheme, editPresentation, editingFile, setEditingFile, saveEditedFile, newPresentation, renamePresentation, addDeck, templates, templateFromPresentation, aiTemplateOpen, setAiTemplateOpen,
     alerts, setAlerts, alertsOpen, setAlertsOpen, drafts, setDrafts, stageMessage, setStageMessage, timerEndsAt, setTimerEndsAt,
     remote, remoteOpen, setRemoteOpen, switchRemote, helpOpen, setHelpOpen, settingsOpen, setSettingsOpen, history, historyItem, deleteHistory, currentSlides, openWindows, openWindow,
     importFiles, importProfile, saveSong, saveTheme, deleteTheme,
     uploadMedia, deleteSongs, deletePresentation, deleteBible, deleteMedia,
-    documents, setDocuments, importLyricSheets, addDocumentSongs, addDocumentPresentation, addPages, addPptxSlides, downloadOriginal, openOriginal, editingOriginal, setEditingOriginal, saveEditedOriginal,
+    documents, setDocuments, importLyricSheets, addDocumentSongs, addDocumentPresentation, addPages, addPptxSlides, downloadOriginal,
     links, addLink, linkItem, downloadLink, deleteLink, embedPlaying, setEmbedPlaying, livePage, pageView, setPageView,
     slidesOf, themeOf, previewSong, previewPresentation, previewSlides, liveSlides, liveState,
     planner, setNote, aiDocument, setAiDocument, applyPlan,

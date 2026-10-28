@@ -90,7 +90,9 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
     try {
       const songs = (when: string) => plan.songs.filter((s) => s.when === when && !left.has(`song:${s.id}`) && songOf(s.id)).map((s): NewScheduleItem => ({ type: "song", songId: s.id, title: songOf(s.id)!.title }));
       const passageItems = passages.filter((p) => p.ok && !left.has(`ref:${p.ref}`)).map((p): NewScheduleItem => ({ type: "scripture", bibleId: bible!.abbrev, passage: p.ref, title: `${p.ref} (${bible!.abbrev})` }));
-      if (deck && withSlides) await op.addDocumentPresentation(deck, [], source && keep ? { name: source.name, bytes: source.bytes } : undefined);
+      // the slides are a PowerPoint file of their own; the document, kept, is its pages
+      if (deck && withSlides) await op.addDeck(deck);
+      if (source && keep) await op.addPages(source.name, source.bytes, true);
       const slides: NewScheduleItem[] = deck && withSlides ? [{ type: "presentation", presentationId: deck.id, title: deck.title }] : [];
       // the order of a service: songs to begin, the readings, the sermon, songs to respond and to close
       const others = plan.songs.filter((s) => !WHEN.includes(s.when) && !left.has(`song:${s.id}`) && songOf(s.id)).map((s): NewScheduleItem => ({ type: "song", songId: s.id, title: songOf(s.id)!.title }));
@@ -153,7 +155,7 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
                   {presentationSlides(deck).map((s, i) => <li key={i}><SlideView slide={s} theme={null} width={168} still /></li>)}
                 </ol>
                 {source && withSlides && (
-                  <label className="check"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Keep {source.name} with them, to download again</label>
+                  <label className="check"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Keep {source.name} too, as its pages</label>
                 )}
               </section>
             )}

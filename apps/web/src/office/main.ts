@@ -1,8 +1,8 @@
 // LibreOffice for the browser (ZetaOffice's WebAssembly build, driven by
 // zetajs), in a frame of its own. Hidden, it draws Word and PowerPoint files as
 // PDFs, which documents.ts turns into pages. Shown (`office.html?edit`,
-// OfficeEditor.tsx), it is LibreOffice's own Writer or Impress, editing a kept
-// original, and saves it back with a PDF of its pages. It needs
+// OfficeEditor.tsx), it is LibreOffice's own Impress or Writer, editing a
+// presentation's file, and saves it back (with a PDF of its pages, asked). It needs
 // SharedArrayBuffer, so the frame is served with
 // `Document-Isolation-Policy: isolate-and-credentialless` (the site,
 // vite.config.ts and the desktop app say so). That isolates this frame alone,
@@ -16,7 +16,8 @@ import office from "../../office.json";
 export type OfficeRequest =
   | { type: "convert"; id: number; name: string; bytes: ArrayBuffer }
   | { type: "open"; id: number; name: string; bytes: ArrayBuffer }
-  | { type: "save"; id: number };
+  /** With a PDF of its pages too, for a presentation that shows them. */
+  | { type: "save"; id: number; pdf: boolean };
 export type OfficeReply =
   | { type: "office"; state: "ready" | "unsupported" }
   | { type: "converted"; id: number; pdf: ArrayBuffer }
@@ -101,11 +102,11 @@ async function start() {
     if (m?.type === "save") {
       const [filter, pdfFilter] = FILTERS[isSlides(openExt) ? "slides" : "text"];
       const to = `/tmp/saved-${m.id}${openExt}`;
-      const pdf = `/tmp/saved-${m.id}.pdf`;
+      const pdf = m.pdf ? `/tmp/saved-${m.id}.pdf` : undefined;
       const done = await run({ cmd: "save", id: m.id, to, filter, pdf, pdfFilter });
       if (!done.ok) return reply({ type: "failed", id: m.id, message: done.message ?? "LibreOffice couldn't save it" });
       const file = take(to);
-      const pages = take(pdf);
+      const pages = pdf ? take(pdf) : new ArrayBuffer(0);
       return reply({ type: "saved", id: m.id, file, pdf: pages }, [file, pages]);
     }
   });

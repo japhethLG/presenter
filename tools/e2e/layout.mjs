@@ -216,7 +216,7 @@ const ok = await run("layout", [
     expectEqual(await thumbVisible(page, "Live"), true, "the last slide's thumbnail");
   }],
 
-  ["the song, theme and presentation editors fit at the smallest size, under Preview and Live", async () => {
+  ["the song and theme editors fit at the smallest size, under Preview and Live", async () => {
     await page.getByRole("region", { name: "Preview", exact: true }).getByRole("button", { name: "Edit song" }).click();
     const editor = page.getByRole("form", { name: "Song editor" });
     await editor.waitFor();
@@ -239,19 +239,6 @@ const ok = await run("layout", [
     await page.screenshot({ path: `${out}/layout-theme-picture.png` });
     page.once("dialog", (d) => d.accept()); // discard the change
     await themeEditor.getByRole("button", { name: "Cancel" }).click();
-    // a new presentation: its slides, the slide, and its text box selected
-    await page.getByRole("tab", { name: "Presentations", exact: true }).click();
-    await page.getByRole("button", { name: "New presentation" }).first().click();
-    const presentationEditor = page.getByRole("form", { name: "Presentation editor" });
-    await presentationEditor.getByRole("button", { name: "Text box 1", exact: true }).click();
-    expectEqual(await chromeProblems(page), [], "chrome problems with the presentation editor open");
-    const canvas = await presentationEditor.getByTestId("editor-canvas").boundingBox();
-    expect(canvas && canvas.width >= 320, `the slide is a usable size: ${JSON.stringify(canvas)}`);
-    expect(await page.getByRole("region", { name: "Live", exact: true }).getByTestId("monitor").isVisible(), "Live in view");
-    const inspector = await presentationEditor.locator(".pe-inspector").boundingBox();
-    expect(inspector && inspector.x + inspector.width <= 1281, `the inspector fits: ${JSON.stringify(inspector)}`);
-    await page.screenshot({ path: `${out}/layout-presentation-editor.png` });
-    await presentationEditor.getByRole("button", { name: "Cancel" }).click();
     await page.getByRole("tab", { name: "Songs", exact: true }).click();
   }],
 

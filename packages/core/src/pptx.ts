@@ -16,7 +16,7 @@
 import { unzipSync } from "fflate";
 import type { MediaFile } from "./ew/package.ts";
 import type { Fill, Presentation, PresentationSlide, Rect, TextBox } from "./model.ts";
-import { LIBRARY_MARK, SHADOW_MARK, VIDEO_BACKGROUND } from "./pptxWrite.ts";
+import { LIBRARY_MARK, SHADOW_MARK, THEME_NAME, VIDEO_BACKGROUND } from "./pptxWrite.ts";
 import type { Transition } from "./transitions.ts";
 import { child, children, descendants, parseXml, type XmlElement } from "./xml.ts";
 
@@ -105,7 +105,8 @@ export function readPptx(bytes: Uint8Array, id: string, title: string, inLibrary
     const themePart = masterPart && relOfType(masterPart, "theme");
     const layout = layoutPart ? xml(layoutPart) : undefined;
     const master = masterPart ? xml(masterPart) : undefined;
-    const ctx = new Context(themePart ? xml(themePart) : undefined, master, px);
+    const theme = themePart ? xml(themePart) : undefined;
+    const ctx = new Context(theme, master, px);
 
     // the background: the slide's own, else its layout's, else its master's
     const bgOf = (doc: XmlElement | undefined, docPart: string | undefined) => {
@@ -117,7 +118,10 @@ export function readPptx(bytes: Uint8Array, id: string, title: string, inLibrary
       const color = ref && ctx.color(ref);
       return color ? ({ kind: "color", color } satisfies Fill) : undefined;
     };
-    const background = bgOf(slide, part) ?? bgOf(layout, layoutPart) ?? bgOf(master, masterPart) ?? ({ kind: "color", color: "#ffffff" } satisfies Fill);
+    // none of its own on a slide this app wrote: the theme's shows, as before (pptxWrite.ts)
+    const background =
+      bgOf(slide, part) ??
+      (child(theme, "a:theme")?.attrs.name === THEME_NAME ? null : (bgOf(layout, layoutPart) ?? bgOf(master, masterPart) ?? ({ kind: "color", color: "#ffffff" } satisfies Fill)));
 
     const out: PresentationSlide = { label: `Slide ${n + 1}`, background, texts: [], images: [] };
     /** The library file a picture's description names (pptxWrite.ts), if it is still there. */
@@ -307,9 +311,9 @@ class Context {
     return undefined;
   }
 
-  /** A solid fill's alpha (0–1). */
+  /** A solid fill's alpha (0–1), or a gradient's first colour's. */
   alpha(props: XmlElement) {
-    const c = child(props, "a:solidFill")?.children[0];
+    const c = child(props, "a:solidFill")?.children[0] ?? child(child(child(props, "a:gradFill"), "a:gsLst"), "a:gs")?.children[0];
     return Number(child(c, "a:alpha")?.attrs.val ?? 100000) / 100000;
   }
 

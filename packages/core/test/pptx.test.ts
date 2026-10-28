@@ -137,8 +137,8 @@ describe("writing a presentation as a .pptx", () => {
     expect(media).toEqual([]);
     expect(two!.background).toEqual({ kind: "video", file: "Videos/Waves.mp4", loop: true });
     expect(two!.texts).toEqual([]);
-    // no background of its own: the master's black; a picture that isn't there is left out
-    expect(three!.background).toEqual({ kind: "color", color: "#000000" });
+    // no background of its own: still none (the app's theme shows); a picture that isn't there is left out
+    expect(three!.background).toBeNull();
     expect(three!.images).toEqual([]);
   });
 

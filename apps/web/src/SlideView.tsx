@@ -140,7 +140,11 @@ export interface SlideViewProps {
   still?: boolean;
 }
 
-/** The theme's text and caption boxes; without a caption box, the caption takes the bottom of the text box. */
+/**
+ * The theme's text and caption boxes. A scripture theme without a caption box
+ * puts the reference in the bottom of the text box; a song theme without one
+ * shows no credit (turned off in the editor, or hidden in EasyWorship).
+ */
 function textLayout(theme: Theme | null, caption: boolean): [TextBox | null, TextBox | null] {
   const text = theme?.text ?? null;
   if (text && theme?.caption && caption) {
@@ -149,7 +153,7 @@ function textLayout(theme: Theme | null, caption: boolean): [TextBox | null, Tex
     const { rect } = text, top = theme.caption.rect.y;
     if (rect.y < top && rect.y + rect.height > top) return [{ ...text, rect: { ...rect, height: top - rect.y } }, theme.caption];
   }
-  if (!text || theme?.caption || !caption) return [text, theme?.caption ?? null];
+  if (!text || theme?.caption || !caption || theme?.kind === "song") return [text, theme?.caption ?? null];
   const { rect } = text;
   return [
     { ...text, rect: { ...rect, height: rect.height * 0.86 } },

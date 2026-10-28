@@ -91,7 +91,10 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   const [helpOpen, setHelpOpen] = useState(false);
   // the Settings dialog, open at a section, or at the one shown last
   const [settingsOpen, setSettingsOpen] = useState<false | true | SettingsSection>(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
+  // what went live, newest first (the schedule panel's History)
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const loadHistory = useCallback(() => void getAll("history").then((all) => setHistory(all.sort((a, b) => b.at - a.at))), []);
+  useEffect(loadHistory, [loadHistory]);
   const [planOpen, setPlanOpen] = useState(false);
   // Word and PDF files waiting for the operator to say what they are (DocumentImport.tsx)
   const [documents, setDocuments] = useState<{ name: string; bytes: ArrayBuffer }[]>([]);
@@ -138,6 +141,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
       if (["songs", "themes", "presentations", "bibles", "media"].some((s) => stores.has(s as never))) void reload();
       if (stores.has("settings")) setSettings(loadSettings());
       if (stores.has("collections")) setCollections(docs("collections"));
+      if (stores.has("history")) loadHistory();
       if (stores.has("schedules")) {
         setSchedules(docs("schedules"));
         // the open schedule, changed on another device (or deleted there: kept here until it is closed)
@@ -494,7 +498,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
 
   // ---- slides and themes for an item
 
-  const slidesOf = useCallback(
+  const currentSlides = useCallback(
     (item: ScheduleItem | undefined): SlideContent[] => {
       if (!item) return [];
       switch (item.type) {
@@ -522,6 +526,19 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     },
     [songs, bibles, presentations],
   );
+
+  /** An item's slides; one from the history whose song, passage or file is gone shows the words it showed then. */
+  const slidesOf = useCallback(
+    (item: ScheduleItem | undefined): SlideContent[] => {
+      const now = currentSlides(item);
+      if (now.length || !item?.id.startsWith("history:")) return now;
+      const entry = history.find((e) => `history:${e.id}` === item.id);
+      return entry ? entry.slides.map((s) => ({ label: s.label, lines: s.lines, caption: s.caption })) : [];
+    },
+    [currentSlides, history],
+  );
+  /** A history entry as an item to preview or take live (the history marks its id). */
+  const historyItem = (e: HistoryEntry): ScheduleItem => ({ ...e.item, id: `history:${e.id}` });
 
   const themeOf = useCallback(
     (item: ScheduleItem | undefined): Theme | null => {
@@ -749,7 +766,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     if (now && now.key !== key) {
       const done = { ...now.entry, until: Date.now(), shown: [...now.shown].sort((a, b) => a - b) };
       // after the first write, which may still be on its way
-      void now.written.then(() => putAll("history", [done]));
+      void now.written.then(() => putAll("history", [done])).then(loadHistory);
       showing.current = null;
     }
     // nothing on screen (a missing song, a type from a newer version): nothing to record
@@ -765,6 +782,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
         const m = item.type === "media" ? await get("media", item.path) : undefined;
         if (m) entry.file = { path: m.path, hash: m.hash };
         await putAll("history", [entry]);
+        loadHistory();
       })();
       showing.current = { key, entry, shown: new Set([live.index]), written };
     }
@@ -928,7 +946,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     songs, themes, presentations, media, bibles, schedule, schedules, collections, saveCollection, deleteCollection, settings, toast, setToast,
     preview, setPreview, live, setLive, mode, toggle, editing, setEditing, editingTheme, setEditingTheme,
     alerts, setAlerts, alertsOpen, setAlertsOpen, drafts, setDrafts, stageMessage, setStageMessage, timerEndsAt, setTimerEndsAt,
-    remote, remoteOpen, setRemoteOpen, switchRemote, helpOpen, setHelpOpen, settingsOpen, setSettingsOpen, historyOpen, setHistoryOpen, openWindows, openWindow,
+    remote, remoteOpen, setRemoteOpen, switchRemote, helpOpen, setHelpOpen, settingsOpen, setSettingsOpen, history, historyItem, currentSlides, openWindows, openWindow,
     importFiles, importProfile, saveSong, saveTheme, deleteTheme,
     uploadMedia, deleteSongs, deletePresentation, deleteBible, deleteMedia,
     documents, setDocuments, addDocumentSongs, addDocumentSlides, addPdfPages,

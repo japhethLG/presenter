@@ -285,6 +285,18 @@ const ok = await run("layout", [
     await page.getByRole("button", { name: "Clear the selection" }).click();
   }],
 
+  ["the schedule panel's History opens under the schedule at the smallest size", async () => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const history = page.getByRole("region", { name: "History" });
+    await history.getByRole("button", { name: /^History/ }).click();
+    await history.getByTestId("history-entry").first().waitFor();
+    const list = await page.getByTestId("schedule-list").boundingBox();
+    const box = await history.boundingBox();
+    expect(list && box && list.height >= 120 && box.y + box.height <= 720, `the schedule and History both in view: ${JSON.stringify({ list, box })}`);
+    await page.screenshot({ path: `${out}/layout-history.png` });
+    await history.getByRole("button", { name: /^History/ }).click();
+  }],
+
   ["no page errors", async () => {
     expectEqual(errors, [], "page errors");
   }],

@@ -24,6 +24,8 @@ export interface LiveState {
   stageMessage?: string;
   /** A countdown on the stage display: when it reaches zero, in ms since 1970. */
   timerEndsAt?: number;
+  /** A video from another site on the output: playing or paused (it starts playing). */
+  embedPlaying?: boolean;
 }
 
 /** Operator → output: the whole live state, small and serializable. Output → operator: "hello" on load. */

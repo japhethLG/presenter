@@ -22,11 +22,17 @@ export interface StoredBible {
 }
 
 export interface StoredMedia {
-  /** `Images/Sky.jpg`: the path themes and media items refer to. */
+  /** `Images/Sky.jpg`: the path themes and media items refer to. `Links/<id>` is a video or page on another site, with no file. */
   path: string;
+  /** The file's SHA-256; empty for a link. */
   hash: string;
   type: string;
   size: number;
+  /** A link's address, title, site and still (core/links.ts embedOf). */
+  url?: string;
+  title?: string;
+  site?: string;
+  thumbnail?: string;
 }
 
 /** Settings shared by every device signed in to the account. */

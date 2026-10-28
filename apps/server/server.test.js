@@ -145,6 +145,39 @@ describe("server", () => {
     expect((await (await call("/public/songs?u=grace")).json()).songs.map((s) => s.title)).toEqual(["Also shared"]);
   });
 
+  it("fetches a link for an account: never a private address, also behind a redirect or a name", async () => {
+    const token = await login("alice", "alice-password");
+    const fetchLink = (url, t = token) => call("/fetch", { token: t, method: "POST", body: { url } });
+    // a site on this machine: private, so refused however it is named
+    const site = createServer((req, res) => (req.url === "/away" ? res.writeHead(302, { Location: `http://127.0.0.1:${site.address().port}/pic.png` }).end() : res.writeHead(200, { "Content-Type": "image/png" }).end("PNG bytes")));
+    await new Promise((r) => site.listen(0, "127.0.0.1", r));
+    const port = site.address().port;
+    try {
+      for (const url of [`http://127.0.0.1:${port}/pic.png`, `http://localhost:${port}/pic.png`, `http://[::1]:${port}/pic.png`, "http://10.0.0.1/x", "http://169.254.169.254/latest/meta-data/"]) {
+        const res = await fetchLink(url);
+        expect(res.status, url).toBe(400);
+        expect((await res.json()).error).toBe("a private address");
+      }
+      expect((await fetchLink("file:///etc/passwd")).status).toBe(400);
+      expect((await fetchLink("ftp://example.org/x")).status).toBe(400);
+      expect((await call("/fetch", { method: "POST", body: { url: "https://example.org" } })).status).toBe(401);
+
+      // where private addresses are allowed (the tests' own pictures), it passes the file on, after a redirect too
+      const open = createServer(createApi(data, { allowPrivateFetch: true }));
+      await new Promise((r) => open.listen(0, "127.0.0.1", r));
+      try {
+        const res = await fetch(`http://127.0.0.1:${open.address().port}/api/fetch`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ url: `http://localhost:${port}/away` }) });
+        expect(res.status).toBe(200);
+        expect(res.headers.get("content-type")).toBe("image/png");
+        expect(await res.text()).toBe("PNG bytes");
+      } finally {
+        open.close();
+      }
+    } finally {
+      site.close();
+    }
+  });
+
   it("removing an account removes its records, and the files no one else has", async () => {
     addUser(data, "carol", "carol-password");
     addUser(data, "dave", "dave-password");

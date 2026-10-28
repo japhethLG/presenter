@@ -4,12 +4,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gunzipSync, gzipSync } from "fflate";
 import {
-  DEFAULT_TRANSITION, defaultTheme, mediaSlide, snapshotSlides, openBible, presentationSlides, readEwScheduleFile, readPptx, readZefania, packSchedule, unpackSchedule, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
+  DEFAULT_TRANSITION, defaultTheme, embedOf, embedSlide, mediaSlide, snapshotSlides, openBible, presentationSlides, readEwScheduleFile, readPptx, readZefania, packSchedule, unpackSchedule, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
   type DocSong, type EwBible, type EwImport, type HistoryEntry, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
 } from "@ewport/core";
 import { desktop, forgetMediaUrl, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
 import { device, doc, docs, dropUnusedFiles, get, getAll, putAll, putDoc, putFile, remove, saveDevice, saveSettings as storeSettings, settings as loadSettings, upgraded, type Collection, type SavedSchedule, type Settings, type StoredMedia } from "../store.ts";
-import { getFile, onRemoteChange, startSync } from "../sync.ts";
+import { fetchLink, getFile, linkInfo, onRemoteChange, startSync } from "../sync.ts";
 import { canPlace, getScreens, placementOf, severalScreens } from "../screens.ts";
 import type { SettingsSection } from "./Settings.tsx";
 import { newSong } from "./SongEditor.tsx";
@@ -63,6 +63,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   const [themes, setThemes] = useState<Theme[]>([]);
   const [presentations, setPresentations] = useState<Presentation[]>([]);
   const [media, setMedia] = useState<string[]>([]);
+  // videos and pages on other sites, kept in the library (StoredMedia under Links/)
+  const [links, setLinks] = useState<StoredMedia[]>([]);
   const [bibles, setBibles] = useState(new Map<string, EwBible>());
   const [schedule, setSchedule] = useState<SavedSchedule>(currentSchedule);
   const [schedules, setSchedules] = useState<SavedSchedule[]>(() => docs("schedules"));
@@ -103,6 +105,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     setThemes(t);
     setPresentations(p.sort((a, b) => a.title.localeCompare(b.title)));
     setMedia(m.map((x) => x.path).filter((p) => /^(Images|Videos)\//.test(p)).sort());
+    setLinks(m.filter((x) => x.path.startsWith("Links/") && x.url).sort((a, b) => (a.title ?? "").localeCompare(b.title ?? "")));
     // a Bible synced from another device is fetched the first time (a few MB)
     const opened = await Promise.all(b.map(async (x) => {
       const file = await getFile(x.hash);
@@ -333,6 +336,47 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     setStatus(`Deleted the collection "${c.title}"`);
   };
 
+  // ---- links: videos and pages on other sites, and files to download from them
+
+  /** Keeps a video or page link in the library; returns its record. */
+  async function addLink(url: string, title: string): Promise<StoredMedia | null> {
+    const embed = embedOf(url);
+    if (!embed) return null;
+    const info = embed.thumbnail ? {} : await linkInfo(url);
+    const record: StoredMedia = { path: `Links/${crypto.randomUUID()}`, hash: "", type: "text/uri-list", size: 0, url, title: title.trim() || embed.site, site: embed.site, ...(info.thumbnail ? { thumbnail: info.thumbnail } : {}) };
+    await putAll("media", [record]);
+    await reload();
+    setStatus(`Added the link "${record.title}"`);
+    return record;
+  }
+
+  /** A link's schedule item. */
+  const linkItem = (l: StoredMedia): NewScheduleItem => ({ type: "embed", url: l.url!, title: l.title ?? l.site ?? "Link", ...(l.thumbnail ? { thumbnail: l.thumbnail } : {}) });
+
+  /** A picture or video at a link, fetched through the server and kept in the library like one added from the computer. */
+  async function downloadLink(url: string): Promise<string | null> {
+    setStatus("Downloading…");
+    try {
+      const blob = await fetchLink(url);
+      const name = decodeURIComponent(new URL(url).pathname.split("/").pop() || "download");
+      const { paths, report } = await addMedia([new File([blob], name, { type: blob.type })]);
+      setStatus(report, paths.length ? "info" : "error");
+      return paths[0] ?? null;
+    } catch (e) {
+      const why = (e as Error).message.replace(/^fetch: \d+\s*/, "");
+      setStatus(why ? `Couldn't download it: ${why}` : "Sign in to an account to download links.", "error");
+      return null;
+    }
+  }
+
+  async function deleteLink(l: StoredMedia) {
+    const uses = (x: ScheduleItem) => x.type === "embed" && x.url === l.url;
+    if (isLive(uses, `"${l.title}"`) || !confirm(`Delete the link "${l.title}"?${scheduleUses(uses)}`)) return;
+    await remove("media", l.path);
+    setLinks((all) => all.filter((x) => x.path !== l.path));
+    setStatus(`Deleted the link "${l.title}"`);
+  }
+
   // ---- deleting from the library
 
   /** Where the schedules use something: "2 schedules", for a confirmation. */
@@ -468,6 +512,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
           const p = presentations.find((x) => x.id === item.presentationId);
           return p ? presentationSlides(p) : [];
         }
+        case "embed":
+          return [embedSlide(item.url, item.title, item.thumbnail)];
         // a type from a newer version: nothing this one can show
         default:
           return [];
@@ -716,6 +762,11 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     showing.current.shown.add(live.index);
   }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // a video from another site starts playing when it goes live; Play and Pause under Live change that
+  const [embedPlaying, setEmbedPlaying] = useState(true);
+  const liveEmbed = liveSlides[Math.max(0, live?.index ?? 0)]?.embed?.url;
+  useEffect(() => setEmbedPlaying(true), [live?.item.id, liveEmbed]);
+
   const liveState: LiveState = {
     // clamped: the live song may have lost slides in the editor
     slide: liveSlides[Math.min(live?.index ?? -1, liveSlides.length - 1)] ?? null,
@@ -728,6 +779,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     next: nextSlide(),
     stageMessage,
     timerEndsAt,
+    embedPlaying,
   };
   const liveRef = useRef(liveState);
   liveRef.current = liveState;
@@ -871,6 +923,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     importFiles, importProfile, saveSong, saveTheme, deleteTheme,
     uploadMedia, deleteSongs, deletePresentation, deleteBible, deleteMedia,
     documents, setDocuments, addDocumentSongs, addDocumentSlides, addPdfPages,
+    links, addLink, linkItem, downloadLink, deleteLink, embedPlaying, setEmbedPlaying,
     slidesOf, themeOf, previewSong, previewSlides, liveSlides, liveState,
     planner, setNote,
     saveSchedule, addToSchedule, addAllToSchedule, moveItem, removeItem, dropOnSchedule, applyTheme, newSchedule, downloadSchedule, openSchedule, saveSettings,

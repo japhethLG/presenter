@@ -1800,6 +1800,112 @@ const ok = await run("web e2e", [
     await pastor.close();
   }],
 
+  ["video links: a YouTube link played on the output and paused from Live; a picture link downloaded; a song's video link; a page", async () => {
+    // the sites stand in: a player that reports what it is told, and a still
+    const standIn = `<body style="margin:0;background:#c81e1e"><script>addEventListener("message", (e) => { try { const d = JSON.parse(e.data); if (d.event === "command") parent.postMessage({ standIn: d.func }, "*"); } catch {} });</script></body>`;
+    await context.route(/^https:\/\/www\.youtube\.com\/embed\//, (r) => r.fulfill({ contentType: "text/html", body: standIn }));
+    await context.route(/^https:\/\/i\.ytimg\.com\//, (r) => r.fulfill({ contentType: "image/png", body: png(RED, 64, 36) }));
+    await output.evaluate(() => {
+      window.told = [];
+      addEventListener("message", (e) => e.data?.standIn && window.told.push(e.data.standIn));
+    });
+
+    // a YouTube video, kept in the library and put in the schedule
+    await tab(page, "Media");
+    const addLink = async (link) => {
+      await page.getByRole("button", { name: "Add a link…" }).first().click();
+      const dialog = page.getByRole("dialog", { name: "Add a link" });
+      await dialog.getByLabel("Link").fill(link);
+      return dialog;
+    };
+    let dialog = await addLink("https://www.youtube.com/watch?v=AbCdEfGhIjK");
+    await dialog.getByLabel("Title").fill("Welcome Video");
+    await dialog.getByText("Play and Pause under Live control it.").waitFor();
+    await page.screenshot({ path: `${out}/link-dialog.png` });
+    await dialog.getByRole("button", { name: "Add to the schedule" }).click();
+    await dialog.waitFor({ state: "detached" });
+    await page.getByRole("radio", { name: "Links" }).click();
+    expectEqual(await page.getByTestId("link-item").locator(".card-title").allInnerTexts(), ["Welcome Video"], "the link in the library");
+    expectEqual(await page.getByTestId("media-item").count(), 0, "only links shown");
+    await page.getByRole("radio", { name: "All" }).click();
+
+    // live: the output plays it, Live shows a still
+    await scheduleItem(page, "Welcome Video").dblclick();
+    await output.waitForFunction(() => document.querySelector("iframe.embed-frame")?.src.includes("youtube.com/embed/AbCdEfGhIjK"));
+    await output.waitForFunction(() => window.told.includes("playVideo"), null, { timeout: 10_000 });
+    expectEqual(await page.locator("iframe").count(), 0, "no player in the operator window");
+    await panel(page, "Live").locator(".embed-poster").first().waitFor();
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    await output.waitForFunction(() => window.told.includes("pauseVideo"));
+    await page.getByRole("button", { name: "Play", exact: true }).waitFor();
+    // Clear keeps a video, like a picture; Black takes it off
+    await press(page, "c");
+    await output.waitForTimeout(400);
+    expectEqual(await output.locator("iframe.embed-frame").count(), 1, "still there in Clear");
+    await press(page, "c");
+    await press(page, "b");
+    await output.waitForFunction(() => !document.querySelector("iframe.embed-frame"));
+    await press(page, "b");
+    await output.waitForFunction(() => document.querySelector("iframe.embed-frame"));
+    await output.screenshot({ path: `${out}/output-embed.png` });
+
+    // a picture at a link: downloaded into the library
+    // (here a site of the test's own on this machine; against a deployed copy, that site's icon)
+    const { createServer } = await import("node:http");
+    const site = createServer((_, res) => res.writeHead(200, { "Content-Type": "image/png" }).end(png(GREEN, 96, 54)));
+    await new Promise((r) => site.listen(0, "127.0.0.1", r));
+    const [pictureUrl, pictureName] = process.env.E2E_URL ? [`${URL}icon-512.png`, "icon-512.png"] : [`http://127.0.0.1:${site.address().port}/Sunrise%20Link.png`, "Sunrise Link.png"];
+    try {
+      dialog = await addLink(pictureUrl);
+      await dialog.getByText("A picture or video file", { exact: false }).waitFor();
+      await dialog.getByRole("button", { name: "Download into the library" }).click();
+      await page.locator(".toast").filter({ hasNotText: "Downloading" }).first().waitFor({ timeout: 30_000 });
+      expectEqual(await page.locator(".toast span").first().innerText(), "Added 1 picture", "the picture downloaded");
+      await mediaCard(page, pictureName).waitFor();
+    } finally {
+      site.close();
+    }
+
+    // any other page: shown if its site allows; said so
+    dialog = await addLink("example.org/welcome");
+    await dialog.getByText("Many sites don't allow being shown inside another page", { exact: false }).waitFor();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+
+    // a song's video link, to the schedule from Preview
+    await tab(page, "Songs");
+    await page.getByPlaceholder("Search titles and lyrics").fill("Abide With Me");
+    await songRows(page).first().getByRole("button", { name: "Edit song" }).click();
+    const links = page.getByRole("form", { name: "Song editor" }).getByRole("group", { name: "Links" });
+    await links.getByRole("button", { name: "Add link" }).click();
+    await links.getByLabel("Link 1 label").fill("Choir recording");
+    await links.getByLabel("Link 1 address").fill("youtu.be/AbCdEfGhIjK");
+    await page.getByRole("form", { name: "Song editor" }).getByRole("button", { name: /^Save/ }).click();
+    await songRows(page).first().click();
+    await panel(page, "Preview").getByRole("button", { name: "Links" }).click();
+    await page.getByRole("menuitem", { name: "Add “Choir recording” to the schedule" }).click();
+    expectEqual((await scheduleTitles(page)).at(-1), "Abide With Me: Choir recording", "the song's video in the schedule");
+    await page.getByPlaceholder("Search titles and lyrics").fill("");
+
+    // not deleted while live; then deleted
+    await tab(page, "Media");
+    const card = page.getByTestId("link-item").filter({ hasText: "Welcome Video" });
+    const deleteIt = async () => {
+      await card.hover();
+      await card.getByRole("button", { name: "Actions for Welcome Video" }).click();
+      await page.getByRole("menuitem", { name: "Delete" }).click();
+    };
+    await deleteIt();
+    await page.getByText('"Welcome Video" is live. Take it off the output first.').waitFor();
+    await scheduleItem(page, "Amazing Grace").dblclick();
+    const asked = confirmed(page);
+    await deleteIt();
+    await asked;
+    await card.waitFor({ state: "detached" });
+    await context.unroute(/^https:\/\/www\.youtube\.com\/embed\//);
+    await context.unroute(/^https:\/\/i\.ytimg\.com\//);
+    await tab(page, "Songs");
+  }],
+
   ["Settings: screens need the browser's permission here (one screen, headless)", async () => {
     await page.getByRole("button", { name: "Settings" }).click();
     const dialog = page.getByRole("dialog", { name: "Settings" });

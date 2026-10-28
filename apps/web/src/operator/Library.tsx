@@ -1,10 +1,12 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { BookOpen, Download, Ellipsis, ExternalLink, Globe, Link2, Lock, Film, FolderInput, FolderMinus, FolderPlus, ImageIcon, Library as LibraryIcon, ListMusic, Music, Palette, Pencil, Plus, Presentation as PresentationIcon, Star, Tag, Trash2, Upload, X } from "lucide-react";
 import {
-  defaultTheme, findBook, mediaSlide, parsePassage, presentationSlides,
+  defaultTheme, embedSlide, findBook, mediaSlide, parsePassage, presentationSlides,
   type BibleBook, type EwBible, type NewScheduleItem, type Presentation, type Song, type Theme,
 } from "@ewport/core";
-import type { Collection, Settings } from "../store.ts";
+import type { Collection, Settings, StoredMedia } from "../store.ts";
+import { openLink } from "../platform.ts";
+import { LinkDialog } from "./LinkDialog.tsx";
 import { SlideView } from "../SlideView.tsx";
 import { accepts, dragged, startDrag } from "./drag.ts";
 import { Empty, ICON, IconButton, Menu, type MenuEntry } from "./ui.tsx";
@@ -44,6 +46,13 @@ export interface LibraryProps {
   onDeleteTheme(theme: Theme): void;
   /** Adds pictures and videos to the library; resolves to their paths. */
   onUploadMedia(files: File[]): Promise<string[]>;
+  /** Videos and pages on other sites in the library, and what each adds to the schedule. */
+  links: StoredMedia[];
+  linkItem(link: StoredMedia): NewItem;
+  /** Downloads a picture or video at a link into the library; resolves to its path. */
+  onDownloadLink(url: string): Promise<string | null>;
+  onAddLink(url: string, title: string): Promise<StoredMedia | null>;
+  onDeleteLink(link: StoredMedia): void;
   /** Opens the theme editor on a new theme with this picture or video as its background. */
   onNewThemeWith(kind: "song" | "scripture", path: string): void;
   /** Open the file pickers for EasyWorship files and profile folders. */
@@ -67,7 +76,7 @@ export function Library(props: LibraryProps) {
     songs: props.songs.length,
     scripture: props.bibles.size,
     presentations: props.presentations.length,
-    media: props.media.length,
+    media: props.media.length + props.links.length,
     themes: props.themes.length + 2,
   };
   return (
@@ -575,11 +584,28 @@ function CardMenu({ label, entries }: { label: string; entries: MenuEntry[] }) {
   );
 }
 
-function Media({ media, settings, onPreview, onAdd, onSetLogo, onUploadMedia, onDeleteMedia, onNewThemeWith }: LibraryProps) {
-  const [filter, setFilter] = useState<"all" | "pictures" | "videos">("all");
+function Media({ media, links, linkItem, settings, onPreview, onAdd, onSetLogo, onUploadMedia, onDeleteMedia, onNewThemeWith, onDownloadLink, onAddLink, onDeleteLink }: LibraryProps) {
+  const [filter, setFilter] = useState<"all" | "pictures" | "videos" | "links">("all");
   const [dropping, setDropping] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const shown = media.filter((m) => filter === "all" || (filter === "videos") === isVideo(m));
+  const shown = filter === "links" ? [] : media.filter((m) => filter === "all" || (filter === "videos") === isVideo(m));
+  const shownLinks = filter === "all" || filter === "links" ? links : [];
+  const addLink = (
+    <button type="button" onClick={() => setLinkOpen(true)}>
+      <Link2 {...ICON} aria-hidden /> Add a link…
+    </button>
+  );
+  const linkDialog = linkOpen && (
+    <LinkDialog
+      onDownload={onDownloadLink}
+      onAdd={async (url, title, schedule) => {
+        const link = await onAddLink(url, title);
+        if (link && schedule) onAdd(linkItem(link));
+      }}
+      onClose={() => setLinkOpen(false)}
+    />
+  );
   const add = (
     <>
       <button type="button" className={media.length ? undefined : "primary"} onClick={() => input.current?.click()}>
@@ -605,16 +631,17 @@ function Media({ media, settings, onPreview, onAdd, onSetLogo, onUploadMedia, on
         void onUploadMedia([...e.dataTransfer.files]);
       }}
     >
-      {!media.length ? (
+      {linkDialog}
+      {!media.length && !links.length ? (
         <Empty icon={ImageIcon} title="No pictures or videos yet">
-          Add pictures and videos to show them, or to use them as theme backgrounds. You can also drop files here.
-          <span className="empty-actions">{add}</span>
+          Add pictures and videos to show them, or to use them as theme backgrounds. You can also drop files here, or add a link to a video on YouTube, Facebook or Vimeo.
+          <span className="empty-actions">{add}{addLink}</span>
         </Empty>
       ) : (
         <>
           <div className="library-toolbar">
             <div className="segmented" role="radiogroup" aria-label="Show">
-              {(["all", "pictures", "videos"] as const).map((f) => (
+              {(["all", "pictures", "videos", "links"] as const).map((f) => (
                 <button key={f} type="button" role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>
                   {f[0]!.toUpperCase() + f.slice(1)}
                 </button>
@@ -623,6 +650,7 @@ function Media({ media, settings, onPreview, onAdd, onSetLogo, onUploadMedia, on
             <span className="spacer" />
             <span className="muted">Double-click to add to the schedule, or drop files here</span>
             {add}
+            {addLink}
           </div>
           <div className="library-body">
             <ul className="card-grid">
@@ -653,6 +681,30 @@ function Media({ media, settings, onPreview, onAdd, onSetLogo, onUploadMedia, on
                   onDragStart={(e) => startDrag(e, { kind: "new", item: mediaItem(path) })}
                   onClick={() => onPreview(mediaItem(path))}
                   onDoubleClick={() => onAdd(mediaItem(path))}
+                />
+              ))}
+              {shownLinks.map((l) => (
+                <Card
+                  key={l.path}
+                  testId="link-item"
+                  title={l.title ?? l.site ?? ""}
+                  meta={<><Link2 size={12} aria-hidden /> {l.site}</>}
+                  thumb={<SlideView slide={embedSlide(l.url!, l.title ?? "", l.thumbnail)} theme={null} width={CARD_W} still />}
+                  actions={
+                    <>
+                      <IconButton icon={Plus} label="Add to schedule" onClick={(e) => (e.stopPropagation(), onAdd(linkItem(l)))} />
+                      <CardMenu
+                        label={`Actions for ${l.title}`}
+                        entries={[
+                          { label: "Open in the browser", icon: ExternalLink, onSelect: () => openLink(l.url!) },
+                          "separator",
+                          { label: "Delete", icon: Trash2, danger: true, onSelect: () => onDeleteLink(l) },
+                        ]}
+                      />
+                    </>
+                  }
+                  onClick={() => onPreview(linkItem(l))}
+                  onDoubleClick={() => onAdd(linkItem(l))}
                 />
               ))}
             </ul>

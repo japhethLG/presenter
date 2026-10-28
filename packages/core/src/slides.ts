@@ -37,6 +37,9 @@ export function presentationSlides(p: Presentation): SlideContent[] {
   }));
 }
 
+/** A video or page from another site: played on the output by its site's player. */
+export const embedSlide = (url: string, title: string, thumbnail?: string): SlideContent => ({ label: title, lines: [], caption: "", embed: { url, ...(thumbnail ? { thumbnail } : {}) } });
+
 export function mediaSlide(path: string): SlideContent {
   const name = path.split("/").pop() ?? path;
   const media: Fill = /\.(mp4|mov|m4v|webm)$/i.test(path) ? { kind: "video", file: path, loop: true } : { kind: "image", file: path };

@@ -95,7 +95,8 @@ export async function startApi(port) {
   const dir = mkdtempSync(`${tmpdir()}/presenter-e2e-`);
   const data = openData(dir);
   for (let i = 1; i <= TEST_ACCOUNTS; i++) addUser(data, `e2e-${i}`, TEST_PASSWORD);
-  const server = createServer(createApi(data));
+  // the tests' pictures are on this machine: links to it may be fetched here
+  const server = createServer(createApi(data, { allowPrivateFetch: true }));
   await new Promise((r) => server.listen(port, "127.0.0.1", r));
   return () => {
     server.closeAllConnections();

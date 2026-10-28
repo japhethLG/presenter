@@ -1834,13 +1834,14 @@ const ok = await run("web e2e", [
     expect(words.length > 0 && words.every((line) => line.split(/(?<=[.!?)]) /).every((s) => sentences.some((x) => x.includes(s.trim())))), `the slides hold only the notes' own words: ${JSON.stringify(words)}`);
     if (!real) expectEqual(words, ["Grace", "Grace", "Saved through faith (Ephesians 2:8)", "Read John 3:16-18 and Romans 8:28. All things work together for good."], "as the stand-in chose them");
     await page.screenshot({ path: `${out}/document-ai-slides.png` });
-    const aiSongs = await ai.getByTestId("plan-song").allInnerTexts();
+    // its songs left out: the schedule is shared with later scenarios (and the real Claude may suggest one already in it)
+    const songs = ai.getByRole("region", { name: "Songs" }).getByRole("checkbox");
+    for (let i = 0; i < (await songs.count()); i++) await songs.nth(i).uncheck();
     const aiTitle = await ai.getByLabel("Title", { exact: true }).inputValue();
     const before = (await scheduleTitles(page)).length;
     await ai.getByRole("button", { name: "Add to this schedule" }).click();
     await page.getByText("Added the plan to the schedule").waitFor();
-    const added = (await scheduleTitles(page)).slice(before);
-    expectEqual(added.filter((x) => !aiSongs.includes(x)), ["Ephesians 2:8 (KJV)", "John 3:16-18 (KJV)", "Romans 8:28 (KJV)", aiTitle], "the verses as schedule items, then the slides");
+    expectEqual((await scheduleTitles(page)).slice(before), ["Ephesians 2:8 (KJV)", "John 3:16-18 (KJV)", "Romans 8:28 (KJV)", aiTitle], "the verses as schedule items, then the slides");
     if (!real) expectEqual(await page.getByTestId("presentation-item").filter({ has: page.getByText("Grace", { exact: true }) }).getByTestId("slide-count").innerText(), "2 slides", "the slides (a number the notes haven't was dropped), beside the pages");
 
     // a PDF: each page a picture on a slide, sharp enough to zoom

@@ -19,7 +19,7 @@ rough: **S** is about a day, **M** a few days, **L** a week or more.
 | 7 | Picture and video links | Done |
 | 8 | AI planning from a sermon | Done, on the Claude Code CLI on clawd for testing; it moves to an API key before others use it |
 | 9 | Listening for verses | Not started: it waits on recordings of sermons to test with |
-| 10 | Documents as they are; AI slides in the document's own words; editors; templates | A, B and E done (pages, LibreOffice in the browser, AI slides and verses, keeping the original); C and D next |
+| 10 | Documents as they are; AI slides in the document's own words; editors; templates | A, B, C and E done (pages, LibreOffice in the browser, AI slides and verses, the presentation editor, keeping the original); D (templates) next, and editing kept Word and PowerPoint files in LibreOffice |
 | — | A new name | Waiting on a choice |
 
 The desktop apps are still 0.2.3: they don't have items 1 to 8 yet.
@@ -613,6 +613,19 @@ paragraphs, so a table goes onto a page slide (A), shown as drawn, not as
 text.
 
 ### C. Editing presentations (M–L)
+
+**Done: the app's own editor** (28 October, `feature/presentation-editor`),
+PowerPoint-like, for any presentation:
+- the slides down the side: add, copy, move, delete, or drag to reorder;
+- the slide large in the middle: click a box, drag it, pull its handles,
+  double-click a text box to type in it; Tab goes to the next box, Delete
+  removes it, the arrows nudge it;
+- on the right: the text box's font, size, colour, alignment and words, a
+  picture's file, and the slide's background;
+- undo and redo for everything, and a new presentation from scratch.
+
+Editing a kept Word or PowerPoint file in LibreOffice (below) isn't built
+yet.
 
 **Does LibreOffice offer this?** Yes, in two ways:
 - **[Collabora Online](https://www.collaboraonline.com/code/) (CODE)** is

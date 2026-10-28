@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gunzipSync, gzipSync } from "fflate";
 import {
-  DEFAULT_TRANSITION, PAGE_VIEW, contentKey, pageSlide, defaultTheme, embedOf, embedSlide, mediaSlide, snapshotSlides, openBible, presentationSlides, readEwScheduleFile, readPptx, readZefania, packSchedule, unpackSchedule, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
+  DEFAULT_TRANSITION, PAGE_VIEW, contentKey, newSlide, pageSlide, defaultTheme, embedOf, embedSlide, mediaSlide, snapshotSlides, openBible, presentationSlides, readEwScheduleFile, readPptx, readZefania, packSchedule, unpackSchedule, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
   type DocSong, type EwBible, type PageView, type EwImport, type HistoryEntry, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
 } from "@ewport/core";
 import { desktop, forgetMediaUrl, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
@@ -91,6 +91,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   const [mode, setMode] = useState<OutputMode>("normal");
   const [editing, setEditing] = useState<{ song: Song; isNew: boolean } | null>(null);
   const [editingTheme, setEditingTheme] = useState<{ theme: Theme; isNew: boolean } | null>(null);
+  const [editingPresentation, setEditingPresentation] = useState<Presentation | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   // alerts on the output, and a message for the stage display
   const [alerts, setAlerts] = useState<{ message?: string; nursery?: string }>({});
@@ -359,6 +360,19 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     setStatus(`Saved theme "${theme.title}"`);
   }
 
+  /** A new presentation, one blank slide, open in its editor: it is kept when saved. */
+  function newPresentation() {
+    setEditingPresentation({ id: `new:${crypto.randomUUID()}`, title: "Untitled presentation", slides: [newSlide(undefined)], looping: false });
+  }
+
+  /** A presentation saved from its editor (PresentationEditor.tsx); what is live or in Preview shows it at once. */
+  async function savePresentation(p: Presentation) {
+    await putAll("presentations", [p]);
+    setPresentations((list) => (list.some((x) => x.id === p.id) ? list.map((x) => (x.id === p.id ? p : x)) : [...list, p]));
+    setEditingPresentation(null);
+    setStatus(`Saved the presentation "${p.title}"`);
+  }
+
   async function deleteTheme(theme: Theme) {
     await remove("themes", theme.id);
     setThemes((list) => list.filter((t) => t.id !== theme.id));
@@ -606,6 +620,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
 
   const songOf = (item: ScheduleItem | undefined) => (item?.type === "song" ? songs.find((s) => s.id === item.songId) : undefined);
   const previewSong = songOf(preview?.item);
+  const previewPresentation = preview?.item.type === "presentation" ? presentations.find((p) => p.id === (preview.item as { presentationId: string }).presentationId) : undefined;
   const previewSlides = useMemo(() => slidesOf(preview?.item), [preview, slidesOf]);
   const liveSlides = useMemo(() => slidesOf(live?.item), [live, slidesOf]);
 
@@ -1018,14 +1033,14 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
 
   return {
     songs, themes, presentations, media, bibles, schedule, schedules, collections, saveCollection, deleteCollection, settings, toast, setToast,
-    preview, setPreview, live, setLive, mode, toggle, editing, setEditing, editingTheme, setEditingTheme,
+    preview, setPreview, live, setLive, mode, toggle, editing, setEditing, editingTheme, setEditingTheme, editingPresentation, setEditingPresentation, savePresentation, newPresentation,
     alerts, setAlerts, alertsOpen, setAlertsOpen, drafts, setDrafts, stageMessage, setStageMessage, timerEndsAt, setTimerEndsAt,
     remote, remoteOpen, setRemoteOpen, switchRemote, helpOpen, setHelpOpen, settingsOpen, setSettingsOpen, history, historyItem, deleteHistory, currentSlides, openWindows, openWindow,
     importFiles, importProfile, saveSong, saveTheme, deleteTheme,
     uploadMedia, deleteSongs, deletePresentation, deleteBible, deleteMedia,
     documents, setDocuments, importLyricSheets, addDocumentSongs, addDocumentPresentation, addPages, addPptxSlides, downloadOriginal,
     links, addLink, linkItem, downloadLink, deleteLink, embedPlaying, setEmbedPlaying, livePage, pageView, setPageView,
-    slidesOf, themeOf, previewSong, previewSlides, liveSlides, liveState,
+    slidesOf, themeOf, previewSong, previewPresentation, previewSlides, liveSlides, liveState,
     planner, setNote, aiDocument, setAiDocument, applyPlan,
     saveSchedule, addToSchedule, addAllToSchedule, moveItem, removeItem, dropOnSchedule, applyTheme, newSchedule, downloadSchedule, openSchedule, saveSettings,
     openScheduleById, duplicateSchedule, deleteSchedule,

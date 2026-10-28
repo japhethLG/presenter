@@ -16,6 +16,7 @@ import { DocumentSlidesDialog } from "./DocumentSlides.tsx";
 import { Library, MEDIA_ACCEPT } from "./Library.tsx";
 import { SongEditor } from "./SongEditor.tsx";
 import { ThemeEditor } from "./ThemeEditor.tsx";
+import { PresentationEditor } from "./PresentationEditor.tsx";
 import { SlidePanel } from "./SlidePanel.tsx";
 import { accepts, startDrag } from "./drag.ts";
 import { Empty, ICON, IconButton, Kbd, Menu, Popover, Toast, type MenuEntry } from "./ui.tsx";
@@ -95,7 +96,7 @@ export function App({ planner = false }: { planner?: boolean }) {
   const { preview, live } = op;
   const [pickerOpen, setPickerOpen] = useState(false);
   // an editor takes the library's place, with more of the height
-  const editorOpen = Boolean(op.editing || op.editingTheme);
+  const editorOpen = Boolean(op.editing || op.editingTheme || op.editingPresentation);
   const top = editorOpen ? Math.min(layout.top, 0.45) : layout.top;
 
   return (
@@ -145,6 +146,11 @@ export function App({ planner = false }: { planner?: boolean }) {
                   {op.previewSong && (
                     <button type="button" onClick={() => op.setEditing({ song: op.previewSong!, isNew: false })}>
                       <Pencil {...ICON} aria-hidden /> Edit song
+                    </button>
+                  )}
+                  {op.previewPresentation && (
+                    <button type="button" onClick={() => op.setEditingPresentation(op.previewPresentation!)}>
+                      <Pencil {...ICON} aria-hidden /> Edit presentation
                     </button>
                   )}
                   {op.previewSong?.links?.length ? (
@@ -214,6 +220,16 @@ export function App({ planner = false }: { planner?: boolean }) {
               onClose={() => op.setEditing(null)}
             />
           )}
+          {op.editingPresentation && !op.editing && !op.editingTheme && (
+            <PresentationEditor
+              key={op.editingPresentation.id}
+              presentation={op.editingPresentation}
+              media={op.media}
+              onUpload={op.uploadMedia}
+              onSave={(p) => void op.savePresentation(p)}
+              onClose={() => op.setEditingPresentation(null)}
+            />
+          )}
           {op.editingTheme && !op.editing && (
             <ThemeEditor
               key={op.editingTheme.theme.id}
@@ -240,6 +256,8 @@ export function App({ planner = false }: { planner?: boolean }) {
             onDeleteSongs={(list) => void op.deleteSongs(list)}
             onDeletePresentation={(p) => void op.deletePresentation(p)}
             onDownloadOriginal={(p) => void op.downloadOriginal(p)}
+            onEditPresentation={(p) => op.setEditingPresentation(p)}
+            onNewPresentation={op.newPresentation}
             onDeleteBible={(id) => void op.deleteBible(id)}
             onDeleteMedia={(path) => void op.deleteMedia(path)}
             onDeleteTheme={(t) => confirm(`Delete the theme "${t.title}"?`) && void op.deleteTheme(t)}

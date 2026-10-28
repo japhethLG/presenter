@@ -620,6 +620,8 @@ const ok = await run("web e2e", [
     expectEqual(await ed.getByTestId("editor-slide").count(), 2, "undone");
     await ed.getByRole("button", { name: /^Redo/ }).click();
     expectEqual(await ed.getByTestId("editor-slide").count(), 3, "redone");
+    // nothing left to redo: the button disables itself and the focus falls out of the editor; the keys still undo
+    await page.evaluate(() => document.activeElement?.blur());
     await page.keyboard.press(`${process.platform === "darwin" ? "Meta" : "Control"}+z`);
     expectEqual(await ed.getByTestId("editor-slide").count(), 2, "undone with the keyboard");
     // a picture from the library, then deleted with the Delete key

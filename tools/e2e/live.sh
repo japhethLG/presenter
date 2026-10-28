@@ -7,7 +7,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 PASSWORD="$(openssl rand -hex 12)"
 COUNT=12
-api() { ssh clawd "docker exec presenter-api node --disable-warning=ExperimentalWarning /app/server.js $*" >/dev/null; }
+api() { ssh -o ConnectTimeout=15 -o ServerAliveInterval=10 -o ServerAliveCountMax=3 clawd "docker exec presenter-api node --disable-warning=ExperimentalWarning /app/server.js $*" >/dev/null; }
 cleanup() { for i in $(seq 1 $COUNT); do api remove-user "e2e-$i" || true; done; }
 trap cleanup EXIT
 cleanup

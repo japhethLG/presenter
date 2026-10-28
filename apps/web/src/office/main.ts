@@ -1,19 +1,27 @@
 // LibreOffice for the browser (ZetaOffice's WebAssembly build, driven by
-// zetajs), in a hidden frame of its own: it draws Word and PowerPoint files as
-// PDFs, which documents.ts turns into pages. It needs SharedArrayBuffer, so the
-// frame is served with `Document-Isolation-Policy: isolate-and-credentialless`
-// (the site, vite.config.ts and the desktop app say so). That isolates this
-// frame alone, where the usual COOP/COEP headers would isolate the whole
-// operator window and block the video players in it. Browsers without the
-// header (Firefox and Safari in 2026) get "unsupported".
+// zetajs), in a frame of its own. Hidden, it draws Word and PowerPoint files as
+// PDFs, which documents.ts turns into pages. Shown (`office.html?edit`,
+// OfficeEditor.tsx), it is LibreOffice's own Writer or Impress, editing a kept
+// original, and saves it back with a PDF of its pages. It needs
+// SharedArrayBuffer, so the frame is served with
+// `Document-Isolation-Policy: isolate-and-credentialless` (the site,
+// vite.config.ts and the desktop app say so). That isolates this frame alone,
+// where the usual COOP/COEP headers would isolate the whole operator window and
+// block the video players in it. Browsers without the header (Firefox and
+// Safari in 2026) get "unsupported".
 //
 // The operator window talks to it with postMessage (OfficeRequest, OfficeReply).
 import office from "../../office.json";
 
-export type OfficeRequest = { type: "convert"; id: number; name: string; bytes: ArrayBuffer };
+export type OfficeRequest =
+  | { type: "convert"; id: number; name: string; bytes: ArrayBuffer }
+  | { type: "open"; id: number; name: string; bytes: ArrayBuffer }
+  | { type: "save"; id: number };
 export type OfficeReply =
   | { type: "office"; state: "ready" | "unsupported" }
   | { type: "converted"; id: number; pdf: ArrayBuffer }
+  | { type: "opened"; id: number }
+  | { type: "saved"; id: number; file: ArrayBuffer; pdf: ArrayBuffer }
   | { type: "failed"; id: number; message: string };
 
 /** The parts of zetaHelper.js this uses (zetajs ships it as plain JavaScript). */
@@ -24,13 +32,24 @@ interface ZetaHelperMain {
 declare const FS: { writeFile(path: string, data: Uint8Array): void; readFile(path: string): Uint8Array; unlink(path: string): void };
 
 const reply = (message: OfficeReply, transfer: Transferable[] = []) => parent.postMessage(message, location.origin, transfer);
+/** LibreOffice's filters: a file's own format, and PDF, by its extension. */
+const isSlides = (ext: string) => /^\.(pptx?|odp)$/i.test(ext);
+const FILTERS = { slides: ["Impress MS PowerPoint 2007 XML", "impress_pdf_Export"], text: ["MS Word 2007 XML", "writer_pdf_Export"] } as const;
+const editing = new URLSearchParams(location.search).has("edit");
 
 async function start() {
   if (!crossOriginIsolated) return reply({ type: "office", state: "unsupported" });
+  const canvas = document.getElementById("qtcanvas") as HTMLCanvasElement;
+  if (editing) {
+    // LibreOffice's window, the size of the frame; it takes the keyboard
+    document.body.classList.add("editing");
+    canvas.hidden = false;
+    canvas.setAttribute("contenteditable", "true");
+  }
   const files = new URL("office/", document.baseURI).href;
   const { ZetaHelperMain } = (await import(/* @vite-ignore */ `${files}zetaHelper.js`)) as { ZetaHelperMain: new (thread: string, options: object) => ZetaHelperMain };
   const zeta = new ZetaHelperMain(`${files}thread.js`, { threadJsType: "module", wasmPkg: `url:${files}${office.version}/` });
-  // LibreOffice's own log (Qt's warnings while it starts without a window) is not this app's errors
+  // LibreOffice's own log (Qt's warnings while it starts) is not this app's errors
   const module = (window as unknown as { Module: { print?(s: string): void; printErr?(s: string): void } }).Module;
   module.print = module.printErr = (s: string) => console.debug("LibreOffice:", s);
   const waiting = new Map<number, (r: { ok: boolean; message?: string }) => void>();
@@ -40,26 +59,52 @@ async function start() {
       else waiting.get(e.data.id)?.(e.data);
     };
   });
+  const run = (message: Record<string, unknown> & { id: number }) =>
+    new Promise<{ ok: boolean; message?: string }>((resolve) => {
+      waiting.set(message.id, resolve);
+      zeta.thrPort.postMessage(message);
+    }).finally(() => waiting.delete(message.id));
+  const take = (path: string) => {
+    const bytes = FS.readFile(path).slice().buffer;
+    FS.unlink(path);
+    return bytes;
+  };
+  /** The open document's extension, for saving it back the same. */
+  let openExt = "";
 
   addEventListener("message", async (e: MessageEvent<OfficeRequest>) => {
-    if (e.origin !== location.origin || e.data?.type !== "convert") return;
-    const { id, name, bytes } = e.data;
-    // LibreOffice finds the file's type by its extension
-    const ext = /\.[a-z0-9]+$/i.exec(name)?.[0] ?? "";
-    const from = `/tmp/in-${id}${ext}`;
-    const to = `/tmp/out-${id}.pdf`;
-    FS.writeFile(from, new Uint8Array(bytes));
-    const filter = /^\.(pptx?|odp)$/i.test(ext) ? "impress_pdf_Export" : "writer_pdf_Export";
-    const done = await new Promise<{ ok: boolean; message?: string }>((resolve) => {
-      waiting.set(id, resolve);
-      zeta.thrPort.postMessage({ cmd: "convert", id, from, to, filter });
-    });
-    waiting.delete(id);
-    FS.unlink(from);
-    if (!done.ok) return reply({ type: "failed", id, message: done.message ?? "LibreOffice couldn't open it" });
-    const pdf = FS.readFile(to).slice().buffer;
-    FS.unlink(to);
-    reply({ type: "converted", id, pdf }, [pdf]);
+    if (e.origin !== location.origin) return;
+    const m = e.data;
+    if (m?.type === "convert" || m?.type === "open") {
+      // LibreOffice finds the file's type by its extension
+      const ext = /\.[a-z0-9]+$/i.exec(m.name)?.[0] ?? "";
+      const from = `/tmp/in-${m.id}${ext}`;
+      FS.writeFile(from, new Uint8Array(m.bytes));
+      if (m.type === "convert") {
+        const to = `/tmp/out-${m.id}.pdf`;
+        const done = await run({ cmd: "convert", id: m.id, from, to, filter: FILTERS[isSlides(ext) ? "slides" : "text"][1] });
+        FS.unlink(from);
+        if (!done.ok) return reply({ type: "failed", id: m.id, message: done.message ?? "LibreOffice couldn't open it" });
+        const pdf = take(to);
+        return reply({ type: "converted", id: m.id, pdf }, [pdf]);
+      }
+      openExt = ext;
+      const done = await run({ cmd: "open", id: m.id, from });
+      if (!done.ok) return reply({ type: "failed", id: m.id, message: done.message ?? "LibreOffice couldn't open it" });
+      // Qt sizes its window to the canvas when it is told the size changed
+      setTimeout(() => dispatchEvent(new Event("resize")), 50);
+      return reply({ type: "opened", id: m.id });
+    }
+    if (m?.type === "save") {
+      const [filter, pdfFilter] = FILTERS[isSlides(openExt) ? "slides" : "text"];
+      const to = `/tmp/saved-${m.id}${openExt}`;
+      const pdf = `/tmp/saved-${m.id}.pdf`;
+      const done = await run({ cmd: "save", id: m.id, to, filter, pdf, pdfFilter });
+      if (!done.ok) return reply({ type: "failed", id: m.id, message: done.message ?? "LibreOffice couldn't save it" });
+      const file = take(to);
+      const pages = take(pdf);
+      return reply({ type: "saved", id: m.id, file, pdf: pages }, [file, pages]);
+    }
   });
 }
 

@@ -19,7 +19,7 @@ rough: **S** is about a day, **M** a few days, **L** a week or more.
 | 7 | Picture and video links | Done |
 | 8 | AI planning from a sermon | Done, on the Claude Code CLI on clawd for testing; it moves to an API key before others use it |
 | 9 | Listening for verses | Not started: it waits on recordings of sermons to test with |
-| 10 | Documents as they are; AI slides in the document's own words; editors; templates | Done: pages, LibreOffice in the browser, AI slides and verses, the presentation editor, templates, keeping the original. Editing kept Word and PowerPoint files in LibreOffice is next |
+| 10 | Documents as they are; AI slides in the document's own words; editors; templates | Done: pages, LibreOffice in the browser, AI slides and verses, the presentation editor, templates, keeping the original, and editing it in LibreOffice |
 | — | A new name | Waiting on a choice |
 
 The desktop apps are still 0.2.3: they don't have items 1 to 8 yet.
@@ -624,8 +624,12 @@ PowerPoint-like, for any presentation:
   picture's file, and the slide's background;
 - undo and redo for everything, and a new presentation from scratch.
 
-Editing a kept Word or PowerPoint file in LibreOffice (below) isn't built
-yet.
+**Done, too: editing a kept Word or PowerPoint file in LibreOffice**
+(`feature/office-editor`). A presentation's menu has "Edit the original in
+LibreOffice", which opens LibreOffice's own Writer or Impress over nearly
+the whole window, in the browser. Save keeps the edited file, and the pages
+(or a PowerPoint deck's slides) are made from it again. It opened in under
+two seconds once LibreOffice was cached.
 
 **Does LibreOffice offer this?** Yes, in two ways:
 - **[Collabora Online](https://www.collaboraonline.com/code/) (CODE)** is

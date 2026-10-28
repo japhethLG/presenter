@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { BookOpen, Download, Ellipsis, FileDown, FileText, ExternalLink, Link2, Film, FolderInput, FolderMinus, FolderPlus, ImageIcon, Library as LibraryIcon, ListMusic, Music, Palette, Pencil, Plus, Presentation as PresentationIcon, Sparkles, Star, Tag, Trash2, Upload, X } from "lucide-react";
+import { BookOpen, Download, Ellipsis, FileDown, FilePen, FileText, ExternalLink, Link2, Film, FolderInput, FolderMinus, FolderPlus, ImageIcon, Library as LibraryIcon, ListMusic, Music, Palette, Pencil, Plus, Presentation as PresentationIcon, Sparkles, Star, Tag, Trash2, Upload, X } from "lucide-react";
 import {
   BUILT_IN_TEMPLATES, defaultTheme, embedSlide, findBook, mediaSlide, parsePassage, presentationSlides, templateOf, templateSlide,
   type BibleBook, type EwBible, type NewScheduleItem, type Presentation, type Song, type Theme,
@@ -46,6 +46,8 @@ export interface LibraryProps {
   /** Opens a presentation in its editor, or a new one. */
   onEditPresentation(presentation: Presentation): void;
   onNewPresentation(): void;
+  /** Opens a presentation's kept Word or PowerPoint original in LibreOffice. */
+  onEditOriginal(presentation: Presentation): void;
   /** Saves the document a presentation was made from to the computer. */
   onDownloadOriginal(presentation: Presentation): void;
   onDeleteBible(id: string): void;
@@ -534,7 +536,7 @@ function Scripture({ bibles, onPreview, onAdd, onImport, onDeleteBible }: Librar
 
 // ---- presentations
 
-function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePresentation, onDownloadOriginal, onEditPresentation, onNewPresentation, onTemplateFrom }: LibraryProps) {
+function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePresentation, onDownloadOriginal, onEditOriginal, onEditPresentation, onNewPresentation, onTemplateFrom }: LibraryProps) {
   if (!presentations.length)
     return (
       <Empty icon={PresentationIcon} title="No presentations yet">
@@ -569,6 +571,8 @@ function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePres
                     { label: "Edit", icon: Pencil, onSelect: () => onEditPresentation(p) },
                     // a PowerPoint deck's look, for slides made later
                     ...(p.slides.some((s) => !s.kind && !s.page && s.texts.length) ? [{ label: "Make a template from its look", icon: Palette, onSelect: () => onTemplateFrom(p) }] : []),
+                    // a kept Word or PowerPoint original, edited in LibreOffice: the presentation is made from it again
+                    ...(p.source && /\.(docx|pptx)$/i.test(p.source) ? [{ label: "Edit the original in LibreOffice", icon: FilePen, onSelect: () => onEditOriginal(p) }] : []),
                     ...(p.source ? [{ label: "Download the original", icon: FileDown, hint: p.source.split(".").pop()!.toUpperCase(), onSelect: () => onDownloadOriginal(p) }, "separator" as const] : []),
                     { label: "Delete", icon: Trash2, danger: true, onSelect: () => onDeletePresentation(p) },
                   ]}

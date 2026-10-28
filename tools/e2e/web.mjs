@@ -1074,6 +1074,19 @@ const ok = await run("web e2e", [
     await page.getByText('Deleted theme "E2E Theme"').waitFor();
     // the live song had it as the default: it falls back to the built-in black theme
     await output.waitForFunction(() => getComputedStyle(document.querySelector(".track-background .layer")).backgroundColor === "rgb(0, 0, 0)");
+
+    // the built-in Default can be edited too (live at once), and reset to how it came
+    await themeAction(page, "Default", "Edit");
+    const builtIn = page.getByRole("form", { name: "Theme editor" });
+    expectEqual(await builtIn.getByRole("button", { name: "Delete theme" }).count(), 0, "no Delete for a built-in theme");
+    await builtIn.getByLabel("Background colour").fill("#335522");
+    await builtIn.getByRole("button", { name: "Save" }).click();
+    await builtIn.waitFor({ state: "detached" });
+    await output.waitForFunction(() => getComputedStyle(document.querySelector(".track-background .layer")).backgroundColor === "rgb(51, 85, 34)");
+    page.once("dialog", (d) => d.accept());
+    await themeAction(page, "Default", "Reset to original");
+    await page.getByText('Reset "Default" to the original').waitFor();
+    await output.waitForFunction(() => getComputedStyle(document.querySelector(".track-background .layer")).backgroundColor === "rgb(0, 0, 0)");
   }],
 
   ["presentations: the demo's Introduction with its own transitions and auto-advance", async () => {

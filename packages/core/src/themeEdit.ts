@@ -10,6 +10,17 @@ export function newTheme(kind: ThemeKind, title = kind === "presentation" ? "New
   return { ...base, id: `theme-${crypto.randomUUID()}`, title, edited: true };
 }
 
+const BUILT_IN_IDS = new Set(["default-song", "default-scripture", ...BUILT_IN_TEMPLATES.map((t) => t.id)]);
+
+/** One of the themes or templates every library has. Editing it keeps the edit in the library under the same id; removing that brings the original back. */
+export const isBuiltIn = (theme: Pick<Theme, "id">) => BUILT_IN_IDS.has(theme.id);
+
+/** The themes of a kind to choose from: the built-in ones first, as edited in the library if they were, then the library's own. */
+export function themesOf(kind: ThemeKind, themes: Theme[]): Theme[] {
+  const builtIn = kind === "presentation" ? BUILT_IN_TEMPLATES : [defaultTheme(kind)];
+  return [...builtIn.map((b) => themes.find((t) => t.id === b.id) ?? b), ...themes.filter((t) => t.kind === kind && !isBuiltIn(t))];
+}
+
 export function copyTheme(theme: Theme): Theme {
   return { ...structuredClone(theme), id: `theme-${crypto.randomUUID()}`, title: `${theme.title} (copy)`, edited: true };
 }

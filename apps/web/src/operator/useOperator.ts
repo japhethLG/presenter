@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gunzipSync, gzipSync } from "fflate";
 import {
-  BUILT_IN_TEMPLATES, DEFAULT_TRANSITION, PAGE_VIEW, contentKey, pageSlide, templateFromSlides, templateOf, templateSlide, defaultTheme, embedOf, embedSlide, mediaSlide, snapshotSlides, openBible, presentationSlides, readEwScheduleFile, readPptx, readZefania, packSchedule, unpackSchedule, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
+  DEFAULT_TRANSITION, isBuiltIn, themesOf, PAGE_VIEW, contentKey, pageSlide, templateFromSlides, templateOf, templateSlide, defaultTheme, embedOf, embedSlide, mediaSlide, snapshotSlides, openBible, presentationSlides, readEwScheduleFile, readPptx, readZefania, packSchedule, unpackSchedule, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
   type DocSong, type EwBible, type PageView, type EwImport, type HistoryEntry, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
 } from "@ewport/core";
 import { desktop, forgetMediaUrl, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
@@ -401,7 +401,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   }
 
   /** The templates to choose from: the built-in ones, then the library's. */
-  const templates = useMemo(() => [...BUILT_IN_TEMPLATES, ...themes.filter((t) => t.kind === "presentation")], [themes]);
+  const templates = useMemo(() => themesOf("presentation", themes), [themes]);
 
   /**
    * A template from a presentation's look (a church's own PowerPoint), opened
@@ -439,6 +439,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   async function deleteTheme(theme: Theme) {
     await remove("themes", theme.id);
     setThemes((list) => list.filter((t) => t.id !== theme.id));
+    // a built-in one is back as it came, and stays wherever it was used
+    if (isBuiltIn(theme)) return setStatus(`Reset "${theme.title}" to the original`);
     // whatever used it falls back to the default theme of its kind
     if (settings.songThemeId === theme.id || settings.scriptureThemeId === theme.id || settings.presentationTemplateId === theme.id)
       saveSettings({
@@ -681,7 +683,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
       if (!item) return null;
       const kind = item.type === "scripture" ? "scripture" : "song";
       const id = item.themeId ?? (kind === "song" ? settings.songThemeId : settings.scriptureThemeId);
-      return themes.find((t) => t.id === id) ?? defaultTheme(kind);
+      return themes.find((t) => t.id === id) ?? themesOf(kind, themes)[0]!;
     },
     [themes, settings],
   );

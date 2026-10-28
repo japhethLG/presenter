@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { clampRect, defaultTheme, presentationSlides, presetOf, templateParts, templateSlide, TEXT_PRESETS, type Fill, type SlideContent, type TextBox, type Theme } from "@ewport/core";
+import { clampRect, defaultTheme, isBuiltIn, presentationSlides, presetOf, templateParts, templateSlide, TEXT_PRESETS, type Fill, type SlideContent, type TextBox, type Theme } from "@ewport/core";
 import { SlideView } from "../SlideView.tsx";
 import { MediaPicker } from "./MediaPicker.tsx";
 import { IconButton, Kbd, MOD } from "./ui.tsx";
@@ -252,7 +252,7 @@ export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, o
         </div>
       </div>
       <footer className="editor-foot">
-        {!isNew && (
+        {!isNew && !isBuiltIn(theme) && (
           <button type="button" className="danger" onClick={() => confirm(`Delete the ${theme.kind === "presentation" ? "template" : "theme"} "${theme.title}"?`) && onDelete(theme)}>
             {theme.kind === "presentation" ? "Delete template" : "Delete theme"}
           </button>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyTemplate, BUILT_IN_TEMPLATES, defaultTheme, documentBlocks, newSlide, slidesFromPlan, templateFromSlides, templateFromStyle, templateOf, templateParts, type Presentation, type Theme } from "../src/index.ts";
+import { applyTemplate, BUILT_IN_TEMPLATES, defaultTheme, documentBlocks, isBuiltIn, newSlide, slidesFromPlan, templateFromSlides, templateFromStyle, templateOf, templateParts, themesOf, type Presentation, type Theme } from "../src/index.ts";
 
 const [plain, light] = BUILT_IN_TEMPLATES as [Theme, Theme];
 const deck = (): Presentation => {
@@ -60,5 +60,23 @@ describe("slide templates", () => {
     expect(t.background).toEqual({ kind: "gradient", angle: 135, stops: [{ color: "#1b2a4a", at: 0 }, { color: "#000000", at: 1 }] });
     expect([t.caption!.font, t.caption!.color, t.text!.align]).toEqual(["Georgia", "#f4d6a0", "left"]);
     expect(t.caption!.rect.x + t.caption!.rect.width).toBeLessThan(t.text!.rect.x);
+  });
+});
+
+describe("built-in themes and templates", () => {
+  it("are listed as the library edited them, in their place, before the library's own", () => {
+    const song: Theme = { ...defaultTheme("song"), title: "Default (blue)", background: { kind: "color", color: "#002244" }, edited: true };
+    const own: Theme = { ...defaultTheme("song"), id: "theme-1", title: "Mine" };
+    expect(themesOf("song", [own, song]).map((t) => t.title)).toEqual(["Default (blue)", "Mine"]);
+    expect(themesOf("scripture", [own, song]).map((t) => t.id)).toEqual(["default-scripture"]);
+    expect(isBuiltIn(song) && !isBuiltIn(own)).toBe(true);
+  });
+
+  it("an edited template is the one used, and Plain the fallback as edited", () => {
+    const plain: Theme = { ...BUILT_IN_TEMPLATES[0]!, title: "Plain (ours)" };
+    expect(themesOf("presentation", [plain]).map((t) => t.title)).toEqual(["Plain (ours)", "Light", "Deep blue", "Warm"]);
+    expect(templateOf("template-plain", [plain]).title).toBe("Plain (ours)");
+    expect(templateOf("gone", [plain]).title).toBe("Plain (ours)");
+    expect(templateOf("template-warm", [plain]).title).toBe("Warm");
   });
 });

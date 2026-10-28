@@ -275,6 +275,15 @@ const ok = await run("layout", [
     expect(box && box.x >= 0 && box.x + box.width <= 1280 && box.y >= 0 && box.y + box.height <= 720, `the dialog inside the window: ${JSON.stringify(box)}`);
     expectEqual(await chromeProblems(page), [], "chrome problems in the account settings");
     await page.screenshot({ path: `${out}/layout-settings-account.png` });
+    // the Screens section's checkboxes: a box beside its words, not stretched across the dialog
+    await dialog.getByRole("button", { name: "Screens", exact: true }).click();
+    const checks = await dialog.locator(".settings-section .check").evaluateAll((labels) => labels.map((l) => {
+      const box = l.querySelector("input").getBoundingClientRect();
+      const label = l.getBoundingClientRect();
+      return { box: Math.round(box.width), gap: Math.round(label.width - box.width) };
+    }));
+    expect(checks.length === 2 && checks.every((c) => c.box <= 20 && c.gap < 400), `checkboxes beside their words: ${JSON.stringify(checks)}`);
+    await page.screenshot({ path: `${out}/layout-settings-screens.png` });
     await page.keyboard.press("Escape");
     await page.getByPlaceholder("Search titles and lyrics").fill("");
     // a song row's buttons: one line, the same size

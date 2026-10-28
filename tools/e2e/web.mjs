@@ -421,11 +421,14 @@ const ok = await run("web e2e", [
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Escape");
     expectEqual(await currentLabel(page, "Live"), "Verse 3", "Live after arrowing through the menu");
-    // Output, clicked again, brings the window forward without reloading it
-    await output.evaluate(() => (window.__kept = true));
-    await page.getByRole("button", { name: "Open output" }).click();
-    await page.waitForTimeout(300);
-    expectEqual(await output.evaluate(() => window.__kept), true, "the output window was not reloaded");
+    // Output, clicked while its window is open, closes it; what is live stays live, and shows when it opens again
+    await Promise.all([output.waitForEvent("close"), page.getByRole("button", { name: "Close output" }).click()]);
+    await page.getByRole("button", { name: "Open output" }).waitFor();
+    expectEqual(await currentLabel(page, "Live"), "Verse 3", "still live");
+    [output] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Open output" }).click()]);
+    watchErrors(output, errors);
+    await output.setViewportSize({ width: 960, height: 540 });
+    await output.getByText("Through many dangers").waitFor();
     // a message goes after its few seconds, though the window redraws all the while
     const [download] = await Promise.all([page.waitForEvent("download"), mainMenu(page, "Export schedule file…")]);
     await download.cancel();

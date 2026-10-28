@@ -48,7 +48,7 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
     expectEqual(output.url(), "app://presenter/output.html", "output window URL");
     // the Output button's light stays on while the window is open (window.open gave a real window)
     await main.waitForTimeout(1500);
-    expect(await main.getByRole("button", { name: "Open output" }).getAttribute("data-open") !== null, "the Output light is on");
+    expect(await main.getByRole("button", { name: "Close output" }).getAttribute("data-open") !== null, "the Output light is on, and the button closes it");
     await main.getByRole("button", { name: "Go live", exact: true }).click();
     await output.getByText("Amazing grace how sweet the sound").waitFor();
     await main.locator("body").press("ArrowRight");
@@ -77,11 +77,11 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
     // automatic, each display, a window
     expectEqual(await output.locator("option").count(), displays + 2, "choices for the output");
     await output.selectOption("window");
-    await main.getByRole("button", { name: "Close" }).click();
+    await main.getByRole("button", { name: "Close", exact: true }).click();
     expectEqual(await main.evaluate(() => JSON.parse(localStorage.getItem("presenter.device")).outputScreen), "window", "the choice is kept");
     await main.getByRole("button", { name: "Settings" }).click();
     await main.getByLabel("Output (the audience screen)").selectOption("");
-    await main.getByRole("button", { name: "Close" }).click();
+    await main.getByRole("button", { name: "Close", exact: true }).click();
   }],
 
   ["Black works through the desktop shell too", async () => {

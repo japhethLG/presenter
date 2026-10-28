@@ -1168,6 +1168,13 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     popups.current[kind] = w;
     setOpenWindows((o) => ({ ...o, [kind]: true }));
   }
+  /** The Output and Stage buttons: an open window is closed (what is live stays live), else opened. */
+  function toggleWindow(kind: "output" | "stage") {
+    const current = popups.current[kind];
+    if (!current || current.closed) return void openWindow(kind);
+    current.close();
+    setOpenWindows((o) => ({ ...o, [kind]: false }));
+  }
   // a closed window is noticed within a second (there is no event for it)
   useEffect(() => {
     const timer = setInterval(() => {
@@ -1181,7 +1188,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     songs, themes, presentations, media, bibles, schedule, schedules, collections, saveCollection, deleteCollection, settings, toast, setToast,
     preview, setPreview, live, setLive, mode, toggle, editing, setEditing, editingTheme, setEditingTheme, editPresentation, editingFile, setEditingFile, saveEditedFile, newPresentation, renamePresentation, addDeck, templates, templateFromPresentation, aiTemplateOpen, setAiTemplateOpen,
     alerts, setAlerts, alertsOpen, setAlertsOpen, drafts, setDrafts, stageMessage, setStageMessage, timerEndsAt, setTimerEndsAt,
-    remote, remoteOpen, setRemoteOpen, switchRemote, helpOpen, setHelpOpen, settingsOpen, setSettingsOpen, history, historyItem, deleteHistory, currentSlides, openWindows, openWindow,
+    remote, remoteOpen, setRemoteOpen, switchRemote, helpOpen, setHelpOpen, settingsOpen, setSettingsOpen, history, historyItem, deleteHistory, currentSlides, openWindows, openWindow, toggleWindow,
     importFiles, importProfile, saveSong, saveTheme, deleteTheme,
     uploadMedia, deleteSongs, deletePresentation, deleteBible, deleteMedia,
     documents, setDocuments, importLyricSheets, addDocumentSongs, addDocumentPresentation, addPages, addPptxSlides, downloadOriginal,

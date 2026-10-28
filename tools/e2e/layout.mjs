@@ -292,9 +292,14 @@ const ok = await run("layout", [
     await history.getByTestId("history-entry").first().waitFor();
     const list = await page.getByTestId("schedule-list").boundingBox();
     const box = await history.boundingBox();
+    const panel = await page.locator(".panel.schedule").boundingBox();
     expect(list && box && list.height >= 120 && box.y + box.height <= 720, `the schedule and History both in view: ${JSON.stringify({ list, box })}`);
+    expect(Math.abs(box.height / panel.height - 0.5) < 0.05, `half the panel: ${box.height} of ${panel.height}`);
     await page.screenshot({ path: `${out}/layout-history.png` });
+    // collapsed, its header stays at the bottom of the panel
     await history.getByRole("button", { name: /^History/ }).click();
+    const closed = await history.boundingBox();
+    expect(Math.abs(closed.y + closed.height - (panel.y + panel.height)) <= 1, `at the bottom: ${JSON.stringify({ closed, panel })}`);
   }],
 
   ["no page errors", async () => {

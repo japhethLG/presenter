@@ -8,7 +8,7 @@ import {
   type DocSong, type EwBible, type EwImport, type HistoryEntry, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
 } from "@ewport/core";
 import { desktop, forgetMediaUrl, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
-import { device, doc, docs, dropUnusedFiles, get, getAll, putAll, putDoc, putFile, remove, saveDevice, saveSettings as storeSettings, settings as loadSettings, upgraded, type Collection, type SavedSchedule, type Settings, type StoredMedia } from "../store.ts";
+import { device, doc, docs, dropUnusedFiles, get, getAll, putAll, putDoc, putFile, remove, removeAll, saveDevice, saveSettings as storeSettings, settings as loadSettings, upgraded, type Collection, type SavedSchedule, type Settings, type StoredMedia } from "../store.ts";
 import { fetchLink, getFile, linkInfo, onRemoteChange, startSync } from "../sync.ts";
 import { canPlace, getScreens, placementOf, severalScreens } from "../screens.ts";
 import type { SettingsSection } from "./Settings.tsx";
@@ -537,6 +537,14 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     },
     [currentSlides, history],
   );
+  /** Deletes history entries (one, or all of them): on every computer, as they sync. */
+  async function deleteHistory(ids: string[]) {
+    // the entry of what is live now isn't written back when it leaves Live
+    if (showing.current && ids.includes(showing.current.entry.id)) showing.current.deleted = true;
+    await removeAll("history", ids);
+    setHistory((all) => all.filter((e) => !ids.includes(e.id)));
+    if (preview && ids.some((id) => preview.item.id === `history:${id}`)) setPreview(null);
+  }
   /** A history entry as an item to preview or take live (the history marks its id). */
   const historyItem = (e: HistoryEntry): ScheduleItem => ({ ...e.item, id: `history:${e.id}` });
 
@@ -758,7 +766,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   // ---- history: what went live, with what it showed then (core/history.ts)
 
   /** One entry per item while it is live: written when it goes live, and again with the slides shown when it leaves. */
-  const showing = useRef<{ key: string; entry: HistoryEntry; shown: Set<number>; written: Promise<void> } | null>(null);
+  // (`deleted`: the operator deleted its entry while it was live: it isn't written again when it leaves)
+  const showing = useRef<{ key: string; entry: HistoryEntry; shown: Set<number>; written: Promise<void>; deleted?: boolean } | null>(null);
   useEffect(() => {
     // an item from the library carries the placeholder id "library": what it is tells two apart
     const key = live && JSON.stringify({ ...live.item, themeId: undefined });
@@ -766,7 +775,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     if (now && now.key !== key) {
       const done = { ...now.entry, until: Date.now(), shown: [...now.shown].sort((a, b) => a - b) };
       // after the first write, which may still be on its way
-      void now.written.then(() => putAll("history", [done])).then(loadHistory);
+      if (!now.deleted) void now.written.then(() => putAll("history", [done])).then(loadHistory);
       showing.current = null;
     }
     // nothing on screen (a missing song, a type from a newer version): nothing to record
@@ -946,7 +955,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     songs, themes, presentations, media, bibles, schedule, schedules, collections, saveCollection, deleteCollection, settings, toast, setToast,
     preview, setPreview, live, setLive, mode, toggle, editing, setEditing, editingTheme, setEditingTheme,
     alerts, setAlerts, alertsOpen, setAlertsOpen, drafts, setDrafts, stageMessage, setStageMessage, timerEndsAt, setTimerEndsAt,
-    remote, remoteOpen, setRemoteOpen, switchRemote, helpOpen, setHelpOpen, settingsOpen, setSettingsOpen, history, historyItem, currentSlides, openWindows, openWindow,
+    remote, remoteOpen, setRemoteOpen, switchRemote, helpOpen, setHelpOpen, settingsOpen, setSettingsOpen, history, historyItem, deleteHistory, currentSlides, openWindows, openWindow,
     importFiles, importProfile, saveSong, saveTheme, deleteTheme,
     uploadMedia, deleteSongs, deletePresentation, deleteBible, deleteMedia,
     documents, setDocuments, addDocumentSongs, addDocumentSlides, addPdfPages,

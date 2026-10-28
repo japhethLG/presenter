@@ -1590,6 +1590,33 @@ const ok = await run("web e2e", [
     });
     // two: the first showing, and the one from showing it again out of the history
     expectEqual(onServer, 2, "its entries on the server");
+
+    // dates: today has it all, yesterday nothing
+    const rows = () => history.getByTestId("history-entry").count();
+    const all = await rows();
+    await history.getByLabel("When").selectOption("today");
+    expectEqual(await rows(), all, "everything was shown today");
+    await history.getByLabel("When").selectOption("yesterday");
+    await history.getByText("Nothing shown matches.").waitFor();
+    await history.getByLabel("When").selectOption("date");
+    await history.getByLabel("Date").fill(new Date().toLocaleDateString("en-CA"));
+    expectEqual(await rows(), all, "today's date, picked");
+    await history.getByLabel("When").selectOption("all");
+    // one deleted; then all cleared, after asking
+    const firstTitle = await history.getByTestId("history-title").first().innerText();
+    await history.getByTestId("history-entry").first().hover();
+    await history.getByTestId("history-entry").first().getByRole("button", { name: "Delete from the history" }).click();
+    await page.waitForFunction((n) => document.querySelectorAll("[data-testid=history-entry]").length === n, all - 1);
+    // the entry of what is live: not written back when it leaves Live
+    await scheduleItem(page, "A Heart Like Thine").dblclick();
+    await page.waitForTimeout(500);
+    expectEqual(await rows(), all, `one entry (${firstTitle}) deleted, one added for what went live since`);
+    expectEqual(await history.getByTestId("history-title").first().innerText(), "A Heart Like Thine", "the newest");
+    const clearing = confirmed(page);
+    await history.getByRole("button", { name: "Clear history" }).click();
+    expect((await clearing).startsWith(`Clear all ${all} entries of the history?`), `it asks first: ${await clearing}`);
+    await history.getByText("What goes live is listed here, to show again.").waitFor();
+    await syncNow(page);
   }],
 
   ["links on a song: typed in the editor, checked, marked in the list, opened from Preview", async () => {

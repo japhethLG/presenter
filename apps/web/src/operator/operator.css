@@ -451,13 +451,20 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .document-slides li { border-radius: var(--r-1); overflow: hidden; box-shadow: 0 0 0 1px var(--border-strong); }
 
 /* the schedule panel's History, under the schedule (as VS Code's Outline and Timeline) */
-.history-holder { flex: none; min-height: 0; display: flex; flex-direction: column; }
+/* at the bottom of the panel, open or not; half its height when open, unless dragged */
+.history-holder { flex: none; min-height: 0; margin-top: auto; display: flex; flex-direction: column; }
 .side-section { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--surface-0); }
-.side-section-head { flex: none; width: 100%; height: 30px; justify-content: flex-start; gap: 6px; padding: 0 8px; border: 0; border-radius: 0; background: transparent; color: var(--text-2); }
-.side-section-head:hover:not(:disabled) { background: var(--surface-2); }
-.side-section-head .filter-count { margin-left: auto; }
+.side-section-head { flex: none; display: flex; align-items: center; height: 30px; padding-right: 4px; }
+.side-section-head:hover { background: var(--surface-2); }
+.side-section-toggle { flex: 1; min-width: 0; height: 30px; justify-content: flex-start; gap: 6px; padding: 0 8px; border: 0; border-radius: 0; background: transparent; color: var(--text-2); }
+.side-section-toggle:hover:not(:disabled) { background: transparent; }
+.side-section-toggle .filter-count { margin-left: auto; }
+.side-section-head .icon-btn { width: 24px; height: 24px; }
 .side-section-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.history-search { flex: none; height: 26px; margin: 2px 8px 6px; font-size: var(--fs-sm); }
+.history-filters { flex: none; display: flex; flex-direction: column; gap: 4px; padding: 2px 8px 6px; }
+.history-search { height: 26px; font-size: var(--fs-sm); }
+.history-dates { display: flex; gap: 4px; }
+.history-dates select, .history-dates input { flex: 1; min-width: 0; height: 26px; font-size: var(--fs-sm); }
 .history-list { flex: 1; min-height: 0; overflow: auto; padding-bottom: 6px; }
 .history-list ul { list-style: none; margin: 0; padding: 0; }
 .history-day { position: sticky; top: 0; z-index: 1; padding: 4px 12px; background: var(--surface-1); font-size: var(--fs-xs); font-weight: 600; color: var(--text-3); }

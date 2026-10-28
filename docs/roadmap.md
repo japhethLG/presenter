@@ -19,7 +19,7 @@ rough: **S** is about a day, **M** a few days, **L** a week or more.
 | 7 | Picture and video links | Done |
 | 8 | AI planning from a sermon | Done, on the Claude Code CLI on clawd for testing; it moves to an API key before others use it |
 | 9 | Listening for verses | Not started: it waits on recordings of sermons to test with |
-| 10 | Documents as they are; AI slides in the document's own words; editor; templates | Proposed, waiting on decisions 8 to 11 |
+| 10 | Documents as they are; AI slides in the document's own words; editors; templates | Planned; decisions 8 to 11 taken |
 | — | A new name | Waiting on a choice |
 
 The desktop apps are still 0.2.3: they don't have items 1 to 8 yet.
@@ -441,8 +441,9 @@ Build only if the numbers are good on Bisaya sermons.
 
 ## 10. Documents as they are, and slides built around their words
 
-**Proposed** (28 October), not built. It replaces part of 4 and 8: how Word
-and PDF files are shown, and how the AI makes slides.
+**Planned** (28 October), not built; decisions 8 to 11 below are taken. It
+replaces part of 4 and 8: how Word and PDF files are shown, and how the AI
+makes slides.
 
 **What's wrong with 4 and 8 as built.**
 - A PowerPoint is shown as its slides. A PDF can be shown page by page, but a
@@ -475,22 +476,39 @@ a sermon.
 ### A. Pages: every document shown as it is (M)
 
 - **PDF:** already drawn page by page with pdf.js (`addPdfPages`).
-- **Word:** converted to PDF on the server with LibreOffice, then drawn the
-  same way. The simplest route is [Gotenberg](https://gotenberg.dev/), a
-  stateless HTTP wrapper around LibreOffice (MIT). Its LibreOffice image
-  (`gotenberg/gotenberg:8-libreoffice`, about 420 MB) publishes arm64, which
-  clawd needs. One request to `/forms/libreoffice/convert` returns the PDF.
-  - On clawd, it would be one more container, reachable only from the Presenter
-    server and never from outside. It would be limited to one CPU and 1 GB of
-    memory, with one conversion at a time, so the other services aren't
-    disturbed. clawd has 4 cores, 23 GB of memory (19 GB free) and 105 GB of
-    free disk.
-  - **Offline and on the desktop:** Word pages need the server. The desktop
-    app could use LibreOffice when it is installed (`soffice --headless
-    --convert-to pdf`); otherwise it asks for the file to be saved as PDF.
-  - **Risk:** Word's fonts (Calibri, Cambria) are replaced by fonts of the
-    same widths. Lines can still wrap differently, so a page can end in a
-    slightly different place than in Word.
+- **Word:** converted to PDF *in the browser* with LibreOffice compiled to
+  WebAssembly ([ZetaOffice](https://zetaoffice.net/), driven by
+  [zetajs](https://github.com/allotropia/zetajs), MIT; LibreOffice itself is
+  MPL-2.0), then drawn the same way. No server, and it works offline once
+  loaded.
+  - **Tried on 28 October** (zetajs's convertpdf demo, headless Chrome 156):
+    - the download is 52 MB, brotli-compressed;
+    - it is ready in about 13 seconds;
+    - a Word file became a PDF in 0.4 seconds.
+  - The service worker would cache the files like the rest of the app, so it
+    loads from the computer after the first time. The files can be served from
+    clawd instead of ZetaOffice's CDN. The free CDN build is dated May 2025.
+  - **Isolation:** WebAssembly LibreOffice needs `SharedArrayBuffer`, which
+    needs a cross-origin-isolated page. The usual headers (COOP/COEP) would
+    block the YouTube and other players in the operator and the output.
+    Instead, LibreOffice runs in a hidden frame of its own (`office.html`)
+    with Chrome's `Document-Isolation-Policy: isolate-and-credentialless`
+    (Chrome 137 and later). That isolates the frame alone, and the operator
+    talks to it with `postMessage`.
+    - Tried: in Chrome 156 the frame was isolated, the operator page was not,
+      and a YouTube player beside it still loaded.
+    - The desktop app's Electron 45 is a later Chrome, so it works there too.
+    - Firefox and Safari don't have this header yet. There, Word pages ask for
+      Chrome or a PDF.
+  - **Not chosen:** LibreOffice on clawd through
+    [Gotenberg](https://gotenberg.dev/) (its arm64 image exists). It would be
+    one more service, and Word pages would need the internet. It stays the
+    fallback if the browser route fails on the church's computers.
+  - **Risks:**
+    - Word's fonts (Calibri, Cambria) are replaced by fonts of the same widths,
+      so a page can end in a slightly different place than in Word.
+    - The memory a low-end laptop needs is untested.
+    - ZetaOffice is in beta.
 - **PowerPoint as is:** the same conversion gives a .pptx's exact look as
   pages. That covers charts, tables, SmartArt and effects, which the current
   import (`readPptx`) leaves out. The current import stays for slides to edit.
@@ -499,18 +517,14 @@ a sermon.
   approximate (it isn't pixel-perfect and breaks pages mostly where Word marked
   them), and it can't do PowerPoint.
 
-**Portrait pages on a wide screen: a decision.** An A4 or Letter page shown
-whole on a 16:9 screen is a narrow column about a third of the width. Body
-text at that size can't be read from the pews. The options:
-
-| Option | How it looks | Cost |
-| ------ | ------------ | ---- |
-| **Bands** (recommended) | The page fills the width and is cut into screen-high slides. Cuts fall in the blank space between lines, found in the drawn page, so no line is split. An A4 page becomes two or three slides. | The most readable; one more step per page |
-| Whole page | Exactly the document's look | Unreadable for body text; fine for landscape pages (slides saved as PDF), which are always shown whole |
-| Zoom while live | The operator zooms and pans the page on the output | Needs a skilled operator during the service |
-
-Bands could be the default for portrait pages, with "whole page" a choice on
-any slide.
+**Portrait pages on a wide screen (decided).** An A4 or Letter page shown
+whole on a 16:9 screen is a narrow column about a third of the width, too
+small to read. So:
+- A portrait page is shown **full width** by default: it fills the screen's
+  width, and the top of the page shows first.
+- The operator can **scroll and zoom** it while it is live, and the output
+  follows. Zooming out shows the whole page.
+- Landscape pages (slides saved as PDF) are shown whole.
 
 ### B. The AI builds slides around the document's words (M)
 
@@ -537,14 +551,9 @@ API later.
 headings. When it isn't, the AI groups the sentences into points: it chooses
 which sentences make up each point and in what order, but not the words.
 
-**Headings: a decision.** A point with no heading of its own in the document
-needs one of these:
-- **No heading:** the slide shows only the point's sentences.
-- **A sentence from the text** (recommended): the AI picks the sentence that
-  states the point.
-- **A heading the AI writes:** marked "written by AI" in the review, and
-  editable. These would be the only words on the slides not from the
-  document.
+**Headings (decided).** When a point has no heading of its own in the
+document, the AI picks the sentence from the text that states the point. The
+AI never writes a heading.
 
 **Verses.**
 - For each verse, the AI gives the reference and the number of the sentence
@@ -555,23 +564,20 @@ needs one of these:
   Bible. The verse text always comes from that Bible, never from the AI.
 - The review shows each inferred verse next to the sentence it came from, so
   the operator can judge it.
-- `findReferences` stays as the no-AI baseline. Its references are passed to
-  the AI as found.
+**Where verses go (decided):** in the schedule, as now. Each verse is a
+scripture item, in the order the document mentions them.
 
-**Where verses go: a decision.**
-- **Inside the presentation** (recommended): a verse slide is placed where the
-  sermon mentions it, and drawn from the church's Bible with the scripture
-  theme. The operator steps straight through the sermon. This needs a new
-  slide kind that holds a passage and not text.
-- **In the schedule** (as now): each verse is a scripture item around the
-  presentation.
+**What it replaces.** The hand-written parsers go (decided):
+- the slides part of `PLAN_SYSTEM`, and the AI's free-text `slides`;
+- the "Slides" choice for Word (`slidesFromDocument`).
 
-**What it replaces.**
-- The slides part of `PLAN_SYSTEM`, and the AI's free-text `slides`.
-- The "Slides" choice for Word (`slidesFromDocument`).
-- The song suggestions and the service order from 8 stay for sermons.
-- Importing a lyric sheet into songs (4) stays: there the document is
-  structured on purpose.
+Still to confirm:
+- **The verse finder** (`findReferences`): it goes too, with the AI finding
+  every verse, or it stays as a hint to the AI and for use with no internet.
+- **Importing a lyric sheet into songs** (4): it stays, since a lyric sheet is
+  structured on purpose, or the AI does that too.
+
+The song suggestions and the service order from 8 stay for sermons.
 
 **Tables** (a budget proposal): the Word reader flattens a table into loose
 paragraphs, so a table goes onto a page slide (A), shown as drawn, not as
@@ -579,20 +585,28 @@ text.
 
 ### C. Editing presentations (M–L)
 
-**Does LibreOffice offer this?** Yes, in two ways. Neither fits cleanly:
+**Does LibreOffice offer this?** Yes, in two ways:
 - **[Collabora Online](https://www.collaboraonline.com/code/) (CODE)** is
   LibreOffice's editor in the browser. It is a Docker image that edits Word and
   PowerPoint files, needs about 1–1.5 GB of memory plus about 100 MB per open
   document, and needs a WOPI host: a file-serving API we would write.
-- **[ZetaOffice](https://zetaoffice.net/)** is LibreOffice compiled to
-  WebAssembly. It runs in the browser and is a large download. Its fit for
-  this app is unverified.
-- **Why neither fits:** both edit the *file*, not this app's presentations.
-  An edited slide would have to be saved as .pptx and imported again, losing
-  what `readPptx` leaves out. It would also be a second editor, in a different
-  style, inside the app.
+- **[ZetaOffice](https://zetaoffice.net/)** is the same LibreOffice that
+  converts Word in A, here with its windows: Writer and Impress, drawn in a
+  canvas in the browser. It needs no server and loads in the same isolated
+  frame. Its editing UI hasn't been tried here yet.
+- **What both edit:** the *file* (Word, PowerPoint), not this app's
+  presentations.
 
-**Recommended: an editor in the app.** A presentation slide is small: a
+**Proposed: two editors, each for what it edits.**
+- **A kept Word or PowerPoint file:** "Edit" opens it in LibreOffice in the
+  browser (ZetaOffice). When it is saved, the file is kept and its pages are
+  drawn again. Nothing to build but the frame and the save.
+- **Slides made by the app** (AI slides, imported PowerPoint slides, blank
+  presentations): the app's own editor, below. Exporting them to .pptx for
+  LibreOffice and importing them again would lose what `readPptx` leaves out,
+  and the templates in D.
+
+**The app's own editor.** A presentation slide is small: a
 background, text boxes and pictures (`PresentationSlide` in
 `packages/core/src/model.ts`). The theme editor already moves and resizes
 boxes. The editor would have two views:
@@ -643,17 +657,17 @@ A choice on every import:
 
 ### Order
 
-1. **A**, pages: useful on its own, and B and D build on it.
+1. **A**, pages, with LibreOffice in the browser: useful on its own, and B
+   and D build on it.
 2. **B**, with one built-in template: the AI slides and verses.
-3. **C**, the editor.
+3. **C**, the editors: LibreOffice for kept files, then the app's own.
 4. **D** in full: templates from PowerPoint, and made by the AI.
 5. **E**, alongside A: it is mostly a checkbox and a folder.
 
 **Not verified:**
-- how well Gotenberg's LibreOffice keeps Word's page breaks on real sermon
-  files;
-- how readable bands are on the church's projector;
-- ZetaOffice for this use.
+- how well LibreOffice keeps Word's page breaks on real sermon files;
+- ZetaOffice's memory on the church's laptop;
+- its editing UI, and saving from it.
 
 ## A new name: choices
 
@@ -712,15 +726,14 @@ Taken on 28 October 2026:
 7. **CCLI:** not needed. The CCLI number and the CCLI report are gone from the
    app.
 
-Open, for 10 (proposed 28 October):
+For 10, taken on 28 October:
 
-8. **Portrait pages:** bands (recommended), the whole page, or zoom while live.
-9. **Headings the document doesn't have:** none, a sentence from the text
-   (recommended), or one the AI writes, marked.
-10. **Verses:** inside the presentation where they're mentioned
-    (recommended), or in the schedule as now.
-11. **Word pages:** LibreOffice (Gotenberg) on clawd (recommended); the
-    desktop app uses LibreOffice when it is installed.
+8. **Portrait pages:** full width by default, scrolled and zoomed while live.
+9. **Headings the document doesn't have:** a sentence from the text, chosen
+   by the AI. The hand-written parsers for slides go.
+10. **Verses:** in the schedule, as scripture items.
+11. **Word pages:** LibreOffice in the browser (ZetaOffice), not on the
+    server, if it holds up on the church's computers.
 
 ## Not verified
 
@@ -779,6 +792,8 @@ Open, for 10 (proposed 28 October):
   [mammoth.js](https://github.com/mwilliamson/mammoth.js),
   [pdf.js](https://mozilla.github.io/pdf.js/),
   [Gotenberg](https://gotenberg.dev/),
+  [zetajs](https://github.com/allotropia/zetajs),
+  [Document Isolation Policy](https://developer.chrome.com/blog/document-isolation-policy),
   [docx-preview](https://github.com/VolodymyrBaydalka/docxjs),
   [Collabora Online CODE](https://www.collaboraonline.com/code/),
   [ZetaOffice](https://zetaoffice.net/),

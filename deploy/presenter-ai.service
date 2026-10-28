@@ -1,0 +1,15 @@
+# The AI helper for Presenter (apps/server/ai-helper.mjs): runs the Claude Code
+# CLI signed in on this machine for the sync server, over a Unix socket the
+# presenter-api container mounts. A user unit (lingering): tools/deploy.sh
+# installs it as ~/.config/systemd/user/presenter-ai.service.
+[Unit]
+Description=Presenter AI helper (Claude CLI over a Unix socket)
+
+[Service]
+ExecStart=/usr/bin/env node %h/Desktop/experiments/presenter/server/ai-helper.mjs
+Environment=PRESENTER_AI_SOCKET=%h/.local/share/presenter-ai/ai.sock
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

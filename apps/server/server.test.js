@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addUser, createApi, openData, removeUser, setPassword } from "./server.js";
+import { addUser, createApi, openData, PLAN_SCHEMA, removeUser, setPassword, socketAi } from "./server.js";
 
 let dir, data, server, base;
 
@@ -176,6 +176,50 @@ describe("server", () => {
     } finally {
       site.close();
     }
+  });
+
+  it("a service plan from a sermon: Claude asked with the sermon and the library, its answer kept to the library", async () => {
+    const asked = [];
+    const ai = async (job) => {
+      asked.push(job);
+      return {
+        title: "Grace",
+        summary: "We are saved by grace.",
+        slides: [{ heading: "Saved by grace", lines: ["Not by works", ""] }],
+        passages: ["Ephesians 2:8", "Ephesians 2:8", "Romans 8:28"],
+        songs: [{ id: "s1", when: "opening", reason: "About grace" }, { id: "made-up", when: "closing", reason: "x" }],
+      };
+    };
+    const api = createServer(createApi(data, { ai }));
+    await new Promise((r) => api.listen(0, "127.0.0.1", r));
+    const token = await login("alice", "alice-password");
+    const plan = (body, headers = {}) => fetch(`http://127.0.0.1:${api.address().port}/api/ai/plan`, { method: "POST", headers: { Authorization: `Bearer ${token}`, ...headers }, body: JSON.stringify(body) });
+    try {
+      const res = await plan({ sermon: "Saved through faith (Ephesians 2:8).", references: ["Ephesians 2:8"], songs: [{ id: "s1", title: "Amazing Grace", tags: "Hymn", first: "Amazing grace how sweet the sound" }] });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({
+        title: "Grace", summary: "We are saved by grace.",
+        slides: [{ heading: "Saved by grace", lines: ["Not by works"] }],
+        passages: ["Ephesians 2:8", "Romans 8:28"],
+        songs: [{ id: "s1", when: "opening", reason: "About grace" }],
+      });
+      expect(asked[0].schema).toEqual(PLAN_SCHEMA);
+      expect(asked[0].prompt).toContain("<sermon>\nSaved through faith (Ephesians 2:8).\n</sermon>");
+      expect(asked[0].prompt).toContain("s1 | Amazing Grace | Hymn | Amazing grace how sweet the sound");
+      expect(asked[0].prompt).toContain("References already found in it: Ephesians 2:8");
+      expect((await plan({ sermon: " " })).status).toBe(400);
+      expect((await plan({ sermon: "x".repeat(60_001) })).status).toBe(413);
+      // twenty a day
+      for (let i = 1; i < 20; i++) expect((await plan({ sermon: "again" })).status).toBe(200);
+      const over = await plan({ sermon: "one more" });
+      expect(over.status).toBe(429);
+      expect((await over.json()).error).toContain("try again tomorrow");
+    } finally {
+      api.close();
+    }
+    // without AI on the server, and with its helper not running
+    expect((await call("/ai/plan", { token: await login("bob", "new-bob-password"), method: "POST", body: { sermon: "x" } })).status).toBe(503);
+    await expect(socketAi(join(dir, "no-helper.sock"))({ system: "", prompt: "", schema: {} })).rejects.toThrow("AI isn't set up on this server");
   });
 
   it("removing an account removes its records, and the files no one else has", async () => {

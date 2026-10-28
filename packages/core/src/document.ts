@@ -79,6 +79,23 @@ export function slidesFromDocument(paragraphs: DocParagraph[], id: string, title
   return { id, title, slides, looping: false };
 }
 
+/** An outline as slides (a planned sermon's points): each a heading in bold above its lines. */
+export function slidesFromOutline(outline: { heading: string; lines: string[] }[], id: string, title: string): Presentation {
+  const body = defaultTheme("song").text!;
+  const heading: TextBox = { ...body, rect: { x: 0.04, y: 0.08, width: 0.92, height: 0.26 }, bold: true, fontSize: 110 };
+  const lines: TextBox = { ...body, rect: { x: 0.04, y: 0.36, width: 0.92, height: 0.56 }, bold: false, fontSize: 88 };
+  const slides = outline
+    .filter((s) => s.heading.trim() || s.lines.some((l) => l.trim()))
+    .map((s) => ({
+      label: s.heading.trim().slice(0, 40) || "Slide",
+      background: { kind: "color" as const, color: "#000000" },
+      // a slide with no lines has its heading in the middle
+      texts: s.lines.length ? [{ box: heading, lines: [s.heading.trim()] }, { box: lines, lines: s.lines }] : [{ box: { ...heading, rect: { x: 0.04, y: 0.06, width: 0.92, height: 0.88 } }, lines: [s.heading.trim()] }],
+      images: [],
+    }));
+  return { id, title, slides, looping: false };
+}
+
 /** A word of a book's name: letters, with an apostrophe, dot or hyphen ("Taga-Roma"). */
 const NAME_WORDS = /^[\p{L}][\p{L}'’.-]*$/u;
 

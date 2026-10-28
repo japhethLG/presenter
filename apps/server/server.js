@@ -165,6 +165,73 @@ const OEMBED = [
   [/(^|\.)tiktok\.com$/, "https://www.tiktok.com/oembed?url="],
 ];
 
+// ---- AI: a service plan from a sermon (for testing on the Claude CLI; see ai-helper.mjs)
+
+const AI_DAILY = 20;
+const SERMON_MAX = 60_000;
+
+/** What Claude is asked for: slides, passages and songs for a service, from a sermon. */
+export const PLAN_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["title", "summary", "slides", "passages", "songs"],
+  properties: {
+    title: { type: "string" },
+    summary: { type: "string" },
+    slides: {
+      type: "array",
+      items: { type: "object", additionalProperties: false, required: ["heading", "lines"], properties: { heading: { type: "string" }, lines: { type: "array", items: { type: "string" } } } },
+    },
+    passages: { type: "array", items: { type: "string" } },
+    songs: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["id", "when", "reason"],
+        properties: { id: { type: "string" }, when: { type: "string", enum: ["opening", "before the sermon", "response", "closing"] }, reason: { type: "string" } },
+      },
+    },
+  },
+};
+
+const PLAN_SYSTEM = `You help a church prepare a worship service from the pastor's sermon notes or manuscript.
+
+From the sermon, give:
+- title: a short title for the service, the sermon's theme, in the sermon's language.
+- summary: one or two sentences on what the sermon says.
+- slides: 4 to 10 slides to show while it is preached: its main points in order, and key sentences from it. Each has a short heading and one to three short lines, in the sermon's own words and language (English, Cebuano, Tagalog or another). Don't write out Bible verses on them: passages are shown from the church's own Bible.
+- passages: the Bible passages the sermon reads or relies on, as references such as "John 3:16-18", in the order they come. Keep the ones already found unless one plainly isn't a Bible reference, and add any others it clearly cites.
+- songs: up to 5 songs from the church's library that fit the sermon, each with when it fits (opening, before the sermon, response, closing) and a short reason. Use only ids from the library list. If none fit, give none.`;
+
+/** The request to Claude for a sermon. */
+export function planPrompt({ sermon, references, songs }) {
+  const library = songs.map((s) => `${s.id} | ${s.title} | ${s.tags} | ${s.first}`).join("\n");
+  return `<sermon>\n${sermon}\n</sermon>\n\nReferences already found in it: ${references.length ? references.join("; ") : "none"}\n\nThe church's songs (id | title | tags | first line):\n${library || "(none)"}`;
+}
+
+/** Claude through the helper on this machine's socket (ai-helper.mjs). */
+export function socketAi(socket) {
+  return (job) =>
+    new Promise((resolve, reject) => {
+      const req = httpRequest({ socketPath: socket, path: "/run", method: "POST", timeout: 300_000 }, (res) => {
+        let text = "";
+        res.on("data", (d) => (text += d)).on("end", () => {
+          let body;
+          try {
+            body = JSON.parse(text);
+          } catch {
+            return reject(new HttpError(502, "the AI helper gave no answer"));
+          }
+          res.statusCode === 200 ? resolve(body.output) : reject(new HttpError(502, body.error ?? "the AI helper failed"));
+        });
+      });
+      req.on("timeout", () => req.destroy(new HttpError(504, "the AI took too long")));
+      req.on("error", (e) => reject(e instanceof HttpError ? e : new HttpError(503, e.code === "ENOENT" || e.code === "ECONNREFUSED" ? "AI isn't set up on this server" : `the AI helper: ${e.code ?? e.message}`)));
+      req.end(JSON.stringify(job));
+    });
+}
+
 // ---- the HTTP API
 
 class HttpError extends Error {
@@ -194,8 +261,13 @@ async function readJson(req) {
   }
 }
 
-/** `allowPrivateFetch`: links to private addresses may be fetched (the tests, which serve their pictures locally). */
-export function createApi(data, { allowPrivateFetch = false } = {}) {
+/**
+ * `allowPrivateFetch`: links to private addresses may be fetched (the tests, which serve their pictures locally).
+ * `ai`: runs Claude for a job ({ system, prompt, schema }) and resolves to its output; by default the
+ * helper on PRESENTER_AI_SOCKET, or none (the tests give a stand-in).
+ */
+export function createApi(data, { allowPrivateFetch = false, ai = process.env.PRESENTER_AI_SOCKET ? socketAi(process.env.PRESENTER_AI_SOCKET) : null } = {}) {
+  const aiUse = new Map();
   const { db, dir } = data;
   const failures = new Map();
   const q = {
@@ -325,6 +397,32 @@ export function createApi(data, { allowPrivateFetch = false } = {}) {
     }
   }
 
+  /** A service plan from a sermon: slides, passages and songs from the account's library, for the operator to review. */
+  async function aiPlan(user, req, res) {
+    if (!ai) throw new HttpError(503, "AI isn't set up on this server");
+    const { sermon, references = [], songs = [] } = await readJson(req);
+    if (typeof sermon !== "string" || !sermon.trim()) throw new HttpError(400, "sermon: expected its text");
+    if (sermon.length > SERMON_MAX) throw new HttpError(413, `the sermon is too long (over ${SERMON_MAX.toLocaleString("en")} characters)`);
+    if (!Array.isArray(references) || !Array.isArray(songs) || songs.length > 5000) throw new HttpError(400, "references and songs: expected lists");
+    const today = new Date().toISOString().slice(0, 10);
+    const use = aiUse.get(user.id);
+    const count = use?.day === today ? use.count : 0;
+    if (count >= AI_DAILY) throw new HttpError(429, `the AI has made ${AI_DAILY} plans for this account today; try again tomorrow`);
+    aiUse.set(user.id, { day: today, count: count + 1 });
+    const library = songs.filter((s) => s && typeof s.id === "string").map((s) => ({ id: s.id, title: String(s.title ?? "").slice(0, 120), tags: String(s.tags ?? "").slice(0, 80), first: String(s.first ?? "").slice(0, 80) }));
+    const output = await ai({ system: PLAN_SYSTEM, prompt: planPrompt({ sermon, references: references.map(String).slice(0, 100), songs: library }), schema: PLAN_SCHEMA });
+    // only what the library has, and only text
+    const known = new Set(library.map((s) => s.id));
+    const text = (v, max) => String(v ?? "").trim().slice(0, max);
+    send(res, 200, {
+      title: text(output?.title, 120),
+      summary: text(output?.summary, 600),
+      slides: (output?.slides ?? []).slice(0, 20).map((s) => ({ heading: text(s.heading, 120), lines: (s.lines ?? []).slice(0, 6).map((l) => text(l, 240)).filter(Boolean) })).filter((s) => s.heading || s.lines.length),
+      passages: [...new Set((output?.passages ?? []).map((p) => text(p, 60)).filter(Boolean))].slice(0, 30),
+      songs: (output?.songs ?? []).filter((s) => known.has(s.id)).slice(0, 8).map((s) => ({ id: s.id, when: text(s.when, 30), reason: text(s.reason, 240) })),
+    });
+  }
+
   function changes(user, url, res) {
     const since = Number(url.searchParams.get("since") ?? 0) || 0;
     const rows = q.changes.all(user.id, since, PAGE);
@@ -425,6 +523,7 @@ export function createApi(data, { allowPrivateFetch = false } = {}) {
       if (path === "/api/me" && req.method === "GET") return send(res, 200, { name: user.name, created: q.user.get(user.name).created, devices: q.devices.get(user.id).n });
       if (path === "/api/password" && req.method === "POST") return await changePassword(user, req, res);
       if (path === "/api/fetch" && req.method === "POST") return await fetchLink(req, res);
+      if (path === "/api/ai/plan" && req.method === "POST") return await aiPlan(user, req, res);
       if (path === "/api/link-info" && req.method === "POST") return await linkInfo(req, res);
       if (path === "/api/logout-others" && req.method === "POST") return (q.dropOthers.run(user.id, tokenHash(user.token)), send(res, 200, { ok: true }));
       if (path === "/api/logout" && req.method === "POST") return (q.dropToken.run(tokenHash(user.token)), send(res, 200, { ok: true }));

@@ -413,6 +413,20 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .modal h2 { font-size: var(--fs-lg); font-weight: 600; }
 .modal.shortcuts { width: 420px; }
 
+/* a service planned from a sermon */
+.modal.sermon-plan { width: min(780px, 94vw); height: min(720px, 92vh); }
+.plan-body { flex: 1; min-height: 0; overflow: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.plan-row { display: flex; align-items: center; gap: 10px; }
+.plan-text { flex: 1; min-height: 220px; resize: none; font: inherit; font-size: var(--fs-md); padding: 10px; }
+.plan-result section { display: flex; flex-direction: column; gap: 6px; }
+.plan-result .field input { width: 100%; }
+.button-like {
+  display: inline-flex; align-items: center; gap: 6px; height: var(--control); padding: 0 10px; border-radius: var(--r-1);
+  background: var(--surface-2); border: 1px solid var(--border-strong); font-size: var(--fs-md); cursor: pointer; white-space: nowrap;
+}
+.button-like:hover { background: var(--surface-3); }
+.eyebrow-check { display: inline-flex; align-items: center; gap: 6px; }
+
 /* adding a link */
 .modal.link-dialog { width: min(680px, 94vw); }
 .link-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }

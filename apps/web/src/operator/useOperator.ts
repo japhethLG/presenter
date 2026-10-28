@@ -92,6 +92,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   // the Settings dialog, open at a section, or at the one shown last
   const [settingsOpen, setSettingsOpen] = useState<false | true | SettingsSection>(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
   // Word and PDF files waiting for the operator to say what they are (DocumentImport.tsx)
   const [documents, setDocuments] = useState<{ name: string; bytes: ArrayBuffer }[]>([]);
 
@@ -619,6 +620,14 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     if (s) openSaved(s);
   };
 
+  /** A planned service (SermonPlan.tsx): as a new schedule, or added to the open one. */
+  function applyPlan(title: string, items: NewScheduleItem[], asNew: boolean) {
+    const full = items.map((item) => ({ ...item, id: crypto.randomUUID() }) as ScheduleItem);
+    if (asNew) openSaved({ ...blankSchedule(), title, items: full });
+    else saveSchedule({ ...schedule, items: [...schedule.items, ...full] });
+    setStatus(`${asNew ? `Made the schedule "${title}"` : "Added the plan to the schedule"}: ${full.length} ${full.length === 1 ? "item" : "items"}`);
+  }
+
   function newSchedule() {
     if (unused(schedule)) return;
     openSaved(blankSchedule());
@@ -925,7 +934,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     documents, setDocuments, addDocumentSongs, addDocumentSlides, addPdfPages,
     links, addLink, linkItem, downloadLink, deleteLink, embedPlaying, setEmbedPlaying,
     slidesOf, themeOf, previewSong, previewSlides, liveSlides, liveState,
-    planner, setNote,
+    planner, setNote, planOpen, setPlanOpen, applyPlan,
     saveSchedule, addToSchedule, addAllToSchedule, moveItem, removeItem, dropOnSchedule, applyTheme, newSchedule, downloadSchedule, openSchedule, saveSettings,
     openScheduleById, duplicateSchedule, deleteSchedule,
     goLive, step, setStatus, newSong,

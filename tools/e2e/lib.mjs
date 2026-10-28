@@ -95,8 +95,20 @@ export async function startApi(port) {
   const dir = mkdtempSync(`${tmpdir()}/presenter-e2e-`);
   const data = openData(dir);
   for (let i = 1; i <= TEST_ACCOUNTS; i++) addUser(data, `e2e-${i}`, TEST_PASSWORD);
-  // the tests' pictures are on this machine: links to it may be fetched here
-  const server = createServer(createApi(data, { allowPrivateFetch: true }));
+  // the tests' pictures are on this machine: links to it may be fetched here.
+  // And a stand-in for Claude: the references it was given (and one no Bible has), the library's first song, two slides.
+  const ai = async ({ prompt }) => {
+    const refs = /References already found in it: (.*)/.exec(prompt)?.[1];
+    const song = /The church's songs[^\n]*\n([^ |]+) \|/.exec(prompt)?.[1];
+    return {
+      title: "Saved by Grace",
+      summary: "A stand-in plan.",
+      slides: [{ heading: "Saved by grace", lines: ["Not by works"] }, { heading: "Through faith", lines: [] }],
+      passages: [...(refs && refs !== "none" ? refs.split("; ") : []), "Hezekiah 1:1"],
+      songs: song ? [{ id: song, when: "opening", reason: "A stand-in" }] : [],
+    };
+  };
+  const server = createServer(createApi(data, { allowPrivateFetch: true, ai }));
   await new Promise((r) => server.listen(port, "127.0.0.1", r));
   return () => {
     server.closeAllConnections();

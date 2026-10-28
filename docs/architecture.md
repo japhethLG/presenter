@@ -94,6 +94,17 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     their presentation when it is deleted.
   - Every change also goes into an outbox: the `outbox` store for the large
     records, `presenter.pending` for the small ones.
+- **AI planning** (`SermonPlan.tsx`, `POST /api/ai/plan`, `apps/server/ai-helper.mjs`):
+  - The browser finds the sermon's references itself (`findReferences`) and
+    sends the sermon, the references and the song list.
+  - The server asks Claude for a plan against a JSON schema (`PLAN_SCHEMA`).
+    It keeps only songs the library has, and trims the text. It allows at
+    most 60,000 characters and 20 plans per account a day.
+  - Claude is a function the API is given (`createApi(data, { ai })`). Today
+    it's `socketAi`: the helper on the host, which runs the signed-in Claude
+    Code CLI with `--tools ""`, no MCP servers or skills, in an empty folder,
+    one at a time. The tests give a stand-in. Moving to an API key replaces
+    only that function.
 - **Links** (`core/links.ts` `embedOf`, `Embed.tsx`, `LinkDialog.tsx`):
   - A link becomes the site's player address, a still (when the address gives
     one, else the site's oEmbed `thumbnail_url`), and whether its player takes

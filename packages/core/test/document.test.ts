@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findReferences, slidesFromDocument, songsFromDocument, type BibleBook, type DocParagraph } from "../src/index.ts";
+import { findReferences, slidesFromDocument, slidesFromOutline, songsFromDocument, type BibleBook, type DocParagraph } from "../src/index.ts";
 import { BOOK_NAMES } from "../src/openBible.ts";
 
 const p = (text: string, kind: DocParagraph["kind"] = "text"): DocParagraph => ({ text, kind });
@@ -36,6 +36,13 @@ describe("slides from notes", () => {
   it("a slide per heading and paragraph, headings in bold", () => {
     const deck = slidesFromDocument([p("Grace", "heading"), p(""), p("Saved by grace\nthrough faith")], "docx:Notes.docx", "Notes");
     expect(deck.slides.map((s) => [s.label, s.texts[0]!.lines, s.texts[0]!.box.bold])).toEqual([["Grace", ["Grace"], true], ["Slide 2", ["Saved by grace", "through faith"], false]]);
+  });
+});
+
+describe("slides from an outline", () => {
+  it("one slide per point: its heading in bold above its lines, or alone in the middle", () => {
+    const deck = slidesFromOutline([{ heading: "Saved by grace", lines: ["Not by works"] }, { heading: "Through faith", lines: [] }, { heading: " ", lines: [] }], "ai:x", "Grace");
+    expect(deck.slides.map((s) => s.texts.map((t) => [t.lines, t.box.bold]))).toEqual([[[["Saved by grace"], true], [["Not by works"], false]], [[["Through faith"], true]]]);
   });
 });
 

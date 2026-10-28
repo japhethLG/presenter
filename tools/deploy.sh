@@ -23,7 +23,8 @@ fi
 cp "$ROOT/deploy/docker-compose.yml" "$ROOT/deploy/Caddyfile" "$STAGE/"
 cp -R "$ROOT/apps/web/dist" "$STAGE/site"
 mkdir "$STAGE/server"
-cp "$ROOT/apps/server/server.js" "$ROOT/apps/server/package.json" "$STAGE/server/"
+cp "$ROOT/apps/server/server.js" "$ROOT/apps/server/ai-helper.mjs" "$ROOT/apps/server/package.json" "$STAGE/server/"
+cp "$ROOT/deploy/presenter-ai.service" "$STAGE/"
 # render.html is for the render check only
 rm -f "$STAGE/site/render.html"
 COMMIT="$(git -C "$ROOT" rev-parse --short HEAD)$([ -n "$(git -C "$ROOT" status --porcelain -- apps/web apps/server packages)" ] && echo "-dirty" || true)"
@@ -33,6 +34,11 @@ echo "staged $COMMIT in $STAGE ($(du -sh "$STAGE" | cut -f1))"
 if [ $DRY = 1 ]; then exit 0; fi
 ssh clawd 'mkdir -p ~/Desktop/experiments/presenter'
 rsync -a --delete "$STAGE/" clawd:Desktop/experiments/presenter/
+# the AI helper (a user service running the Claude CLI there), before the container that mounts its socket
+ssh clawd 'mkdir -p ~/.local/share/presenter-ai ~/.config/systemd/user \
+  && cp ~/Desktop/experiments/presenter/presenter-ai.service ~/.config/systemd/user/ \
+  && systemctl --user daemon-reload && systemctl --user enable presenter-ai >/dev/null 2>&1 && systemctl --user restart presenter-ai \
+  && systemctl --user is-active presenter-ai'
 # a changed Caddyfile or server needs a restart; new files under site/ are served at once
 ssh clawd 'cd ~/Desktop/experiments/presenter && docker compose up -d 2>&1 | tail -1 && docker compose restart presenter presenter-api 2>&1 | tail -1'
 echo "deployed $COMMIT to https://bigclawdprojects.crabdance.com/presenter/"

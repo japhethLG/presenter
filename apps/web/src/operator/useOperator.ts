@@ -92,6 +92,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   const [editing, setEditing] = useState<{ song: Song; isNew: boolean } | null>(null);
   const [editingTheme, setEditingTheme] = useState<{ theme: Theme; isNew: boolean } | null>(null);
   const [editingPresentation, setEditingPresentation] = useState<Presentation | null>(null);
+  // a kept Word or PowerPoint original, open in LibreOffice (OfficeEditor.tsx)
+  const [editingOriginal, setEditingOriginal] = useState<{ presentation: Presentation; original: { name: string; bytes: ArrayBuffer } } | null>(null);
   // a slide template made by AI from a description (TemplateAi.tsx)
   const [aiTemplateOpen, setAiTemplateOpen] = useState(false);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -251,12 +253,42 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   async function addPages(name: string, bytes: ArrayBuffer, keep: boolean) {
     const d = await import("../documents.ts");
     const pdf = d.OFFICE_FILES.test(name) ? await d.officeToPdf(name, bytes, setStatus) : bytes;
+    await addPagesOf(name, pdf, keep ? { name, bytes } : undefined);
+  }
+
+  /** A presentation of a PDF's pages, for a document called `name`; with the original to keep. */
+  async function addPagesOf(name: string, pdf: ArrayBuffer, original?: { name: string; bytes: ArrayBuffer }) {
+    const d = await import("../documents.ts");
     const pages = await d.pdfPages(pdf, (n, of) => setStatus(`Drawing page ${n} of ${of}…`));
     const id = `pages:${name}`;
     const folder = `Documents/${id.replace(/[^\w.-]+/g, "-")}`;
     const files = pages.map((page, i) => ({ path: `${folder}/page-${i + 1}.${page.type === "image/webp" ? "webp" : "png"}`, bytes: page.bytes }));
     const slides = pages.map((page, i) => pageSlide(files[i]!.path, page.width, page.height, `Page ${i + 1}`));
-    await addDocumentPresentation({ id, title: name.replace(/\.(pdf|docx|pptx)$/i, ""), slides, looping: false }, files, keep ? { name, bytes } : undefined);
+    await addDocumentPresentation({ id, title: name.replace(/\.(pdf|docx|pptx)$/i, ""), slides, looping: false }, files, original);
+  }
+
+  /** A presentation's kept original, read from the library, to edit (OfficeEditor.tsx). */
+  async function openOriginal(p: Presentation) {
+    if (!p.source) return;
+    const record = (await getAll("media")).find((m) => m.path === p.source);
+    const blob = record && (await getFile(record.hash));
+    if (!blob) return setStatus(`The original of "${p.title}" isn't on this computer yet`, "error");
+    setEditingOriginal({ presentation: p, original: { name: p.source.split("/").pop()!, bytes: await blob.arrayBuffer() } });
+  }
+
+  /**
+   * A kept original edited in LibreOffice, saved: the file is kept in its place
+   * and the presentation made from it again. Pages are drawn again from the
+   * PDF LibreOffice saved with it; a PowerPoint deck's slides are read again.
+   * Slides made by AI from it are left as they are.
+   */
+  async function saveEditedOriginal(p: Presentation, name: string, file: ArrayBuffer, pdf: ArrayBuffer) {
+    if (p.id.startsWith("pages:")) await addPagesOf(name, pdf, { name, bytes: file });
+    else if (p.id.startsWith("pptx:")) await addPptxSlides(name, file, true);
+    else {
+      await putAll("media", await storeMedia([{ path: p.source!, bytes: new Uint8Array(file) }]));
+      setStatus(`Saved ${name}; the slides made from it are as they were`);
+    }
   }
 
   /** A PowerPoint file as slides to show and edit: its text boxes, pictures and backgrounds. */
@@ -1074,7 +1106,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     remote, remoteOpen, setRemoteOpen, switchRemote, helpOpen, setHelpOpen, settingsOpen, setSettingsOpen, history, historyItem, deleteHistory, currentSlides, openWindows, openWindow,
     importFiles, importProfile, saveSong, saveTheme, deleteTheme,
     uploadMedia, deleteSongs, deletePresentation, deleteBible, deleteMedia,
-    documents, setDocuments, importLyricSheets, addDocumentSongs, addDocumentPresentation, addPages, addPptxSlides, downloadOriginal,
+    documents, setDocuments, importLyricSheets, addDocumentSongs, addDocumentPresentation, addPages, addPptxSlides, downloadOriginal, openOriginal, editingOriginal, setEditingOriginal, saveEditedOriginal,
     links, addLink, linkItem, downloadLink, deleteLink, embedPlaying, setEmbedPlaying, livePage, pageView, setPageView,
     slidesOf, themeOf, previewSong, previewPresentation, previewSlides, liveSlides, liveState,
     planner, setNote, aiDocument, setAiDocument, applyPlan,

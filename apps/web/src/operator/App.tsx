@@ -14,6 +14,7 @@ import { DocumentImport } from "./DocumentImport.tsx";
 import { LyricSheetImport } from "./LyricSheetImport.tsx";
 import { DocumentSlidesDialog } from "./DocumentSlides.tsx";
 import { TemplateAiDialog } from "./TemplateAi.tsx";
+import { OfficeEditor } from "./OfficeEditor.tsx";
 import { Library, MEDIA_ACCEPT } from "./Library.tsx";
 import { SongEditor } from "./SongEditor.tsx";
 import { ThemeEditor } from "./ThemeEditor.tsx";
@@ -258,6 +259,7 @@ export function App({ planner = false }: { planner?: boolean }) {
             onDeleteSongs={(list) => void op.deleteSongs(list)}
             onDeletePresentation={(p) => void op.deletePresentation(p)}
             onDownloadOriginal={(p) => void op.downloadOriginal(p)}
+            onEditOriginal={(p) => void op.openOriginal(p)}
             onEditPresentation={(p) => op.setEditingPresentation(p)}
             onNewPresentation={op.newPresentation}
             onDeleteBible={(id) => void op.deleteBible(id)}
@@ -297,6 +299,9 @@ export function App({ planner = false }: { planner?: boolean }) {
       </main>
 
       {op.helpOpen && <Shortcuts onClose={() => op.setHelpOpen(false)} />}
+      {op.editingOriginal && (
+        <OfficeEditor op={op} presentation={op.editingOriginal.presentation} original={op.editingOriginal.original} onClose={() => op.setEditingOriginal(null)} />
+      )}
       {op.aiTemplateOpen && <TemplateAiDialog op={op} onClose={() => op.setAiTemplateOpen(false)} />}
       {op.aiDocument && <DocumentSlidesDialog op={op} doc={op.aiDocument.doc} onClose={() => op.setAiDocument(null)} />}
       {op.documents[0] &&

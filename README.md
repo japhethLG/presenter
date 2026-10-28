@@ -361,6 +361,8 @@ and accounts `e2e-1`, `e2e-2`…. Each browser context signs in to its own.
   - the presentation editor: a box dragged, resized and typed in, its
     colour, a slide added and undone, a picture added and deleted, saved and
     shown on the output at once;
+  - a kept Word original edited in LibreOffice's own editor in the browser,
+    saved, its pages drawn again; a real PowerPoint file as pages;
   - slide templates: the built-in ones, one made by AI, a default for new
     presentations, changed in the editor, one from a PowerPoint deck's look;
   - an output window opened late;

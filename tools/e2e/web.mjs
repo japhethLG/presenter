@@ -104,6 +104,8 @@ const syncNow = async (q) => {
   await q.getByRole("button", { name: "Sync: Synced" }).waitFor({ timeout: 15_000 });
 };
 
+/** Waits for a button to be enabled. */
+const expectEnabled = async (button, timeout = 30_000) => button.page().waitForFunction((el) => !el.disabled, await button.elementHandle({ timeout }), { timeout });
 const tab = (page, name) => page.getByRole("tab", { name, exact: true }).click();
 const songRows = (page) => page.getByTestId("song-row");
 const songTitles = (page) => songRows(page).getByTestId("song-title").allInnerTexts();
@@ -1920,6 +1922,41 @@ const ok = await run("web e2e", [
     // Word 97–2003: not read, and said how to fix it
     await page.setInputFiles('input[aria-label="Import files"]', { name: "Old.doc", mimeType: "application/msword", buffer: Buffer.from("old") });
     await page.getByText("Old.doc: not a file this app reads (Word 97–2003): open it in Word or Google Docs and save it as .docx").waitFor();
+    await tab(page, "Songs");
+  }],
+
+  ["a kept original edited in LibreOffice's own editor, here in the browser: typed in, saved, its pages drawn again; a real PowerPoint file as pages", async () => {
+    await tab(page, "Presentations");
+    const notes = page.getByTestId("presentation-item").filter({ has: page.getByText("Sermon Notes", { exact: true }) });
+    await notes.hover();
+    await notes.getByRole("button", { name: "Actions for Sermon Notes" }).click();
+    await page.getByRole("menuitem", { name: "Edit the original in LibreOffice" }).click();
+    const dialog = page.getByRole("dialog", { name: "Edit Sermon Notes.docx" });
+    const save = dialog.getByRole("button", { name: "Save", exact: true });
+    await expectEnabled(save, 300_000);
+    // Writer, in the frame: a click in the page, then typing
+    const canvas = page.frameLocator('iframe[title="LibreOffice"]').locator("canvas");
+    const box = await canvas.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.3);
+    await page.keyboard.type("EDITED IN LIBREOFFICE ");
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${out}/office-editor.png` });
+    await save.click();
+    await page.getByText('Added the presentation "Sermon Notes": 1 slide').waitFor({ timeout: 60_000 });
+    await dialog.waitFor({ state: "detached" });
+    // the original, as edited
+    await notes.hover();
+    await notes.getByRole("button", { name: "Actions for Sermon Notes" }).click();
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: /^Download the original/ }).click()]);
+    const xml = new TextDecoder().decode(unzipSync(new Uint8Array(readFileSync(await download.path())))["word/document.xml"]);
+    expect(xml.includes("EDITED IN LIBREOFFICE"), "the original holds what was typed");
+
+    // a real PowerPoint file (made by LibreOffice), as pages exactly as designed
+    await page.setInputFiles('input[aria-label="Import files"]', `${root}tools/e2e/fixtures/Welcome.pptx`);
+    const pptx = page.getByRole("dialog", { name: "Import Welcome.pptx" });
+    await pptx.getByRole("radio", { name: "Pages, as they are" }).click();
+    await pptx.getByRole("button", { name: "Add the presentation" }).click();
+    await page.getByText('Added the presentation "Welcome": 2 slides').waitFor({ timeout: 120_000 });
     await tab(page, "Songs");
   }],
 

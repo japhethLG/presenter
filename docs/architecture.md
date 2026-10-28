@@ -251,6 +251,13 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     changes.
   - The desktop app gives the frame the same header. It downloads the files
     from the website the first time, into its profile.
+  - **Editing a kept original** (`OfficeEditor.tsx`, `office.html?edit`):
+    the same frame, shown, is LibreOffice's own Writer or Impress with its
+    menus and toolbars, filling nearly the whole window. The app's Save asks
+    it to save the file in its own format and as a PDF. The file replaces the
+    kept original, and the presentation is made from it again: a document's
+    pages are drawn from the PDF, a PowerPoint deck's slides are read again,
+    and slides made by AI are left as they are.
 - **History** (`core/history.ts`, `History.tsx`): an entry is written when an
   item goes live, with every slide's words, and again when it leaves Live,
   with the slides that were shown. The history then compares those words with

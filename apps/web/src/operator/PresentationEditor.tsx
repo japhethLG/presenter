@@ -75,12 +75,30 @@ export function PresentationEditor({ presentation, templates, media, onUpload, o
   const [typing, setTyping] = useState<number | null>(null);
   const [picking, setPicking] = useState(false);
   const [canvasRef, width] = useCanvasWidth();
+  const formRef = useRef<HTMLFormElement>(null);
   const height = (width * 9) / 16;
   const at = Math.min(index, draft.slides.length - 1);
   const slide = draft.slides[at];
   const dirty = draft !== presentation;
   // slides that know their kind take a template; a PowerPoint deck's keep their own look
   const templated = draft.slides.some((s) => s.kind);
+  // undo, redo and save also when the focus has fallen out of the editor (a button that disabled itself, Redo at the end)
+  const keys = useRef({ undo, redo, save: () => formRef.current?.requestSubmit() });
+  keys.current = { undo, redo, save: () => formRef.current?.requestSubmit() };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target !== document.body || !(e.metaKey || e.ctrlKey)) return;
+      const k = e.key.toLowerCase();
+      if (k === "z") e.shiftKey ? keys.current.redo() : keys.current.undo();
+      else if (k === "y") keys.current.redo();
+      else if (k === "s") keys.current.save();
+      else return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    addEventListener("keydown", onKey, true);
+    return () => removeEventListener("keydown", onKey, true);
+  }, []);
   // a box selected: the keys (Delete, the arrows, Tab) go to the slide, unless a field is being typed in
   useEffect(() => {
     if (sel && !document.activeElement?.closest("input, textarea, select")) canvasRef.current?.focus({ preventScroll: true });
@@ -210,6 +228,7 @@ export function PresentationEditor({ presentation, templates, media, onUpload, o
 
   return (
     <form
+      ref={formRef}
       className="panel editor presentation-editor"
       aria-label="Presentation editor"
       // its fields are checked here, not by the browser: an imported size of 87 must not block Save

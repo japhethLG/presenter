@@ -1,6 +1,6 @@
 import initSqlJs, { type SqlJsStatic } from "sql.js";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
-import type { SlideContent, Theme, Transition } from "@ewport/core";
+import type { PageView, SlideContent, Theme, Transition } from "@ewport/core";
 import { get } from "./store.ts";
 import { getFile } from "./sync.ts";
 
@@ -26,6 +26,8 @@ export interface LiveState {
   timerEndsAt?: number;
   /** A video from another site on the output: playing or paused (it starts playing). */
   embedPlaying?: boolean;
+  /** A document's page on the output: how far it is zoomed and scrolled (core/pages.ts). */
+  pageView?: PageView;
 }
 
 /** Operator → output: the whole live state, small and serializable. Output → operator: "hello" on load. */

@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
 import {
   ArrowDown, ArrowUp, BookOpen, BookOpenText, CalendarRange, CircleHelp, MonitorPlay, Pause, Play, Sparkles, StickyNote, ExternalLink, Link2, ChevronLeft, ChevronRight, Copy, Download, FileDown, FilePlus, FileUp, Film, FolderOpen, FolderInput, ImageIcon, Keyboard, ListMusic, Megaphone,
-  Menu as MenuIcon, Monitor, MonitorUp, MoreHorizontal, Music, Pencil, Plus, Presentation, Settings as SettingsIcon, Smartphone, Trash2, TriangleAlert, X,
+  Menu as MenuIcon, Monitor, MonitorUp, MoreHorizontal, Music, Pencil, Plus, Presentation, Settings as SettingsIcon, MoveHorizontal, Scan, Smartphone, Trash2, TriangleAlert, X, ZoomIn, ZoomOut,
 } from "lucide-react";
-import { copyTheme, defaultTheme, embedOf, isKnownItem, linkName, linkSite, newTheme, TRANSITIONS, type ScheduleItem, type TransitionKind } from "@ewport/core";
+import { copyTheme, defaultTheme, embedOf, isKnownItem, linkName, linkSite, MAX_ZOOM, newTheme, pageRect, scrollPage, TRANSITIONS, wholePageZoom, zoomPage, type PageView, type ScheduleItem, type TransitionKind } from "@ewport/core";
 import { desktop, openLink, type OutputMode } from "../platform.ts";
 import { SyncButton } from "./Account.tsx";
 import { applyUpdate, useUpdateReady } from "../offline.ts";
@@ -11,6 +11,7 @@ import { account, isDesktop, plannerUrl, songsPageUrl } from "../sync.ts";
 import { Settings } from "./Settings.tsx";
 import { HistorySection } from "./History.tsx";
 import { DocumentImport } from "./DocumentImport.tsx";
+import { LyricSheetImport } from "./LyricSheetImport.tsx";
 import { SermonPlanDialog } from "./SermonPlan.tsx";
 import { Library, MEDIA_ACCEPT } from "./Library.tsx";
 import { SongEditor } from "./SongEditor.tsx";
@@ -89,6 +90,7 @@ export function App({ planner = false }: { planner?: boolean }) {
 
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
+  const lyricsInput = useRef<HTMLInputElement>(null);
   const scheduleInput = useRef<HTMLInputElement>(null);
   const { preview, live } = op;
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -109,6 +111,10 @@ export function App({ planner = false }: { planner?: boolean }) {
         // reset, so choosing the same file again (a re-import) still triggers this
         const files = e.target.files;
         if (files?.length) void op.importFiles(files).finally(() => (e.target.value = ""));
+      }} />
+      <input ref={lyricsInput} aria-label="Import lyric sheets" type="file" multiple accept=".docx" hidden onChange={(e) => {
+        const files = e.target.files;
+        if (files?.length) void op.importLyricSheets(files).finally(() => (e.target.value = ""));
       }} />
       <input ref={folderInput} aria-label="Import profile folder" type="file" hidden {...{ webkitdirectory: "" }} onChange={(e) => {
         const files = e.target.files;
@@ -182,6 +188,10 @@ export function App({ planner = false }: { planner?: boolean }) {
               onSelect={(i) => live && op.setLive({ ...live, index: i })}
               empty="Nothing is live. Press Go live, or double-click an item."
               bar={<LiveControls op={op} />}
+              page={op.livePage}
+              pageView={op.pageView}
+              onPageView={op.setPageView}
+              monitorTools={op.livePage && <PageControls page={op.livePage} view={op.pageView} onChange={op.setPageView} />}
             />}
           </div>
           <Splitter
@@ -229,6 +239,7 @@ export function App({ planner = false }: { planner?: boolean }) {
             onDeleteCollection={op.deleteCollection}
             onDeleteSongs={(list) => void op.deleteSongs(list)}
             onDeletePresentation={(p) => void op.deletePresentation(p)}
+            onDownloadOriginal={(p) => void op.downloadOriginal(p)}
             onDeleteBible={(id) => void op.deleteBible(id)}
             onDeleteMedia={(path) => void op.deleteMedia(path)}
             onDeleteTheme={(t) => confirm(`Delete the theme "${t.title}"?`) && void op.deleteTheme(t)}
@@ -258,13 +269,19 @@ export function App({ planner = false }: { planner?: boolean }) {
             onCopyTheme={(t) => op.setEditingTheme({ theme: copyTheme(t), isNew: true })}
             onImport={() => fileInput.current?.click()}
             onImportFolder={() => folderInput.current?.click()}
+            onImportLyrics={() => lyricsInput.current?.click()}
           />
         </div>
       </main>
 
       {op.helpOpen && <Shortcuts onClose={() => op.setHelpOpen(false)} />}
       {op.planOpen && <SermonPlanDialog op={op} onClose={() => op.setPlanOpen(false)} />}
-      {op.documents[0] && <DocumentImport key={op.documents[0].name} op={op} doc={op.documents[0]} onDone={() => op.setDocuments((q) => q.slice(1))} />}
+      {op.documents[0] &&
+        (op.documents[0].as === "lyrics" ? (
+          <LyricSheetImport key={op.documents[0].name} op={op} doc={op.documents[0]} onDone={() => op.setDocuments((q) => q.slice(1))} />
+        ) : (
+          <DocumentImport key={op.documents[0].name} op={op} doc={op.documents[0]} onDone={() => op.setDocuments((q) => q.slice(1))} />
+        ))}
       {op.settingsOpen && (
         <Settings
           section={op.settingsOpen === true ? undefined : op.settingsOpen}
@@ -333,7 +350,7 @@ function TopBar({ op, onImport, onImportFolder, onOpenSchedule, onSchedules }: {
         label="Main menu"
         trigger={<MenuIcon {...ICON} aria-hidden />}
         entries={[
-          { label: "Import files…", icon: Download, hint: ".ewpck .pptx .docx .pdf", onSelect: onImport },
+          { label: "Import files…", icon: Download, hint: ".pptx .docx .pdf .ewpck", onSelect: onImport },
           { label: "Import profile folder…", icon: FolderInput, onSelect: onImportFolder },
           "separator",
           { label: "New schedule", icon: FilePlus, onSelect: op.newSchedule },
@@ -646,6 +663,26 @@ function EmbedControls({ op, url }: { op: Operator; url: string }) {
     >
       {playing ? <Pause {...ICON} aria-hidden /> : <Play {...ICON} aria-hidden />} {playing ? "Pause" : "Play"}
     </button>
+  );
+}
+
+/** A live document page, on the Live monitor: scroll it a third of the screen at a time, zoom it, or show it full width or whole. */
+function PageControls({ page, view, onChange }: { page: { width: number; height: number }; view: PageView; onChange(v: PageView): void }) {
+  const whole = wholePageZoom(page);
+  const step = 1080 / 3;
+  const portrait = page.width < page.height;
+  return (
+    <div className="page-controls" role="toolbar" aria-label="Page">
+      <IconButton icon={ArrowUp} label="Scroll the page up" disabled={view.y <= 0} onClick={() => onChange(scrollPage(page, view, 0, -step))} />
+      <IconButton icon={ArrowDown} label="Scroll the page down" disabled={view.y >= 1 || pageRect(page, view, 1920, 1080).height <= 1080} onClick={() => onChange(scrollPage(page, view, 0, step))} />
+      <span className="sep" />
+      <IconButton icon={ZoomOut} label="Zoom out" disabled={view.zoom <= whole + 1e-6} onClick={() => onChange(zoomPage(page, view, 1 / 1.25))} />
+      <span className="page-zoom" data-testid="page-zoom" title={portrait ? "Zoom (100%: the page fills the width)" : "Zoom"}>{Math.round(view.zoom * 100)}%</span>
+      <IconButton icon={ZoomIn} label="Zoom in" disabled={view.zoom >= MAX_ZOOM} onClick={() => onChange(zoomPage(page, view, 1.25))} />
+      <span className="sep" />
+      {portrait && <IconButton icon={MoveHorizontal} label="Full width" aria-pressed={view.zoom === 1} onClick={() => onChange({ ...view, zoom: 1, x: 0.5 })} />}
+      <IconButton icon={Scan} label="Whole page" aria-pressed={Math.abs(view.zoom - whole) < 1e-6} onClick={() => onChange({ zoom: whole, x: 0.5, y: 0 })} />
+    </div>
   );
 }
 

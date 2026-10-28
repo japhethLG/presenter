@@ -238,6 +238,21 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .monitor-wrap { flex: none; display: flex; justify-content: center; padding: 12px; background: var(--monitor-well); }
 .monitor { background: #000; box-shadow: 0 0 0 1px var(--border); }
 .live .monitor.on-air { box-shadow: 0 0 0 1px var(--live); }
+.monitor { position: relative; }
+.monitor.movable { cursor: grab; touch-action: none; }
+.monitor.movable:active { cursor: grabbing; }
+/* a live page's scroll and zoom, over the monitor's bottom corner: quiet until the pointer is near */
+.monitor-tools { position: absolute; right: 8px; bottom: 8px; cursor: default; }
+.page-controls {
+  display: flex; align-items: center; gap: 1px; padding: 2px; border-radius: var(--r-2);
+  background: rgb(20 21 24 / 0.86); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 4px 12px rgb(0 0 0 / 0.35);
+  opacity: 0.72; transition: opacity var(--ease);
+}
+.monitor:hover .page-controls, .page-controls:focus-within { opacity: 1; }
+.page-controls .icon-btn { color: #e8e9ec; }
+.page-controls .icon-btn[aria-pressed="true"] { background: rgb(255 255 255 / 0.14); }
+.page-controls .sep { width: 1px; height: 16px; margin: 0 3px; background: rgb(255 255 255 / 0.16); }
+.page-zoom { min-width: 40px; text-align: center; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: #e8e9ec; }
 .slide-bar {
   flex: none; height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 8px;
   border-top: 1px solid var(--surface-0); border-bottom: 1px solid var(--surface-0); background: var(--surface-1);

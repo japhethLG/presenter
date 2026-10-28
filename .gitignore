@@ -14,3 +14,4 @@ release/
 *.log
 tools/e2e/out/
 apps/server/data/
+.cache/

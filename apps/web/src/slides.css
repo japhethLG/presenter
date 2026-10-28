@@ -39,6 +39,9 @@ body.render-check, body.render-check .stage-frame { background: transparent; mar
 /* presentation slides: a text box's own background, and placed pictures */
 .box-fill { position: absolute; inset: 0; }
 .slide-image { position: absolute; }
+/* a page glides as the operator scrolls and zooms it */
+.page-image { transition: left 0.18s ease-out, top 0.18s ease-out, width 0.18s ease-out, height 0.18s ease-out; }
+@media (prefers-reduced-motion: reduce) { .page-image { transition: none; } }
 .text-box > .text-fit { position: relative; }
 
 /* ---- alerts over the output (scaled with the output's height) */

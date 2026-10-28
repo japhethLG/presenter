@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { BookOpen, Download, Ellipsis, ExternalLink, Link2, Film, FolderInput, FolderMinus, FolderPlus, ImageIcon, Library as LibraryIcon, ListMusic, Music, Palette, Pencil, Plus, Presentation as PresentationIcon, Star, Tag, Trash2, Upload, X } from "lucide-react";
+import { BookOpen, Download, Ellipsis, FileDown, FileText, ExternalLink, Link2, Film, FolderInput, FolderMinus, FolderPlus, ImageIcon, Library as LibraryIcon, ListMusic, Music, Palette, Pencil, Plus, Presentation as PresentationIcon, Star, Tag, Trash2, Upload, X } from "lucide-react";
 import {
   defaultTheme, embedSlide, findBook, mediaSlide, parsePassage, presentationSlides,
   type BibleBook, type EwBible, type NewScheduleItem, type Presentation, type Song, type Theme,
@@ -39,6 +39,8 @@ export interface LibraryProps {
   onCopyTheme(theme: Theme): void;
   onDeleteSongs(songs: Song[]): void;
   onDeletePresentation(presentation: Presentation): void;
+  /** Saves the document a presentation was made from to the computer. */
+  onDownloadOriginal(presentation: Presentation): void;
   onDeleteBible(id: string): void;
   onDeleteMedia(path: string): void;
   onDeleteTheme(theme: Theme): void;
@@ -56,6 +58,8 @@ export interface LibraryProps {
   /** Open the file pickers for EasyWorship files and profile folders. */
   onImport(): void;
   onImportFolder(): void;
+  /** Opens the file picker for lyric sheets, which become songs. */
+  onImportLyrics(): void;
   /** Kept mounted but out of sight while an editor has its place, so its tab and search survive. */
   hidden?: boolean;
 }
@@ -142,7 +146,7 @@ export const tagsOf = (song: Song) => song.tags.split(/[,;]/).map((t) => t.trim(
 type Filter = { kind: "all" } | { kind: "collection"; id: string } | { kind: "tag"; tag: string };
 
 function Songs(props: LibraryProps) {
-  const { songs, collections, onPreview, onAdd, onAddAll, onEditSong, onSaveCollection, onDeleteSongs, onImport, onImportFolder } = props;
+  const { songs, collections, onPreview, onAdd, onAddAll, onEditSong, onSaveCollection, onDeleteSongs, onImport, onImportFolder, onImportLyrics } = props;
   const [query, setQuery] = useState("");
   // the selected songs; the last one clicked is where a shift-click range starts
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -195,6 +199,7 @@ function Songs(props: LibraryProps) {
         <span className="empty-actions">
           <button type="button" className="primary" onClick={onImport}><Download {...ICON} aria-hidden /> Import files…</button>
           <button type="button" onClick={onImportFolder}><FolderInput {...ICON} aria-hidden /> Import profile folder…</button>
+          <button type="button" onClick={onImportLyrics}><FileText {...ICON} aria-hidden /> From a lyric sheet…</button>
           <button type="button" onClick={() => onEditSong(null)}><Plus {...ICON} aria-hidden /> New song</button>
         </span>
       </Empty>
@@ -207,6 +212,7 @@ function Songs(props: LibraryProps) {
         <div className="library-toolbar">
           <input className="search" type="search" aria-label="Search songs" placeholder="Search titles and lyrics" value={query} onChange={(e) => setQuery(e.target.value)} />
           <span className="muted count">{q || pool !== songs ? `${shown.length} of ${songs.length}` : `${songs.length} songs`}</span>
+          <button type="button" title="Songs from a Word file of lyrics" onClick={onImportLyrics}><FileText {...ICON} aria-hidden /> From a lyric sheet…</button>
           <button type="button" onClick={() => onEditSong(null)}><Plus {...ICON} aria-hidden /> New song</button>
         </div>
         {chosen.length > 1 && (
@@ -521,11 +527,11 @@ function Scripture({ bibles, onPreview, onAdd, onImport, onDeleteBible }: Librar
 
 // ---- presentations
 
-function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePresentation }: LibraryProps) {
+function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePresentation, onDownloadOriginal }: LibraryProps) {
   if (!presentations.length)
     return (
       <Empty icon={PresentationIcon} title="No presentations yet">
-        Import PowerPoint files (.pptx), or an EasyWorship package or profile.
+        Import PowerPoint, Word or PDF files, or an EasyWorship package or profile.
         <span className="empty-actions">
           <button type="button" className="primary" onClick={onImport}><Download {...ICON} aria-hidden /> Import files…</button>
         </span>
@@ -544,7 +550,13 @@ function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePres
             actions={
               <>
                 <IconButton icon={Plus} label="Add to schedule" onClick={(e) => (e.stopPropagation(), onAdd(presentationItem(p)))} />
-                <CardMenu label={`Actions for ${p.title}`} entries={[{ label: "Delete", icon: Trash2, danger: true, onSelect: () => onDeletePresentation(p) }]} />
+                <CardMenu
+                  label={`Actions for ${p.title}`}
+                  entries={[
+                    ...(p.source ? [{ label: "Download the original", icon: FileDown, hint: p.source.split(".").pop()!.toUpperCase(), onSelect: () => onDownloadOriginal(p) }, "separator" as const] : []),
+                    { label: "Delete", icon: Trash2, danger: true, onSelect: () => onDeletePresentation(p) },
+                  ]}
+                />
               </>
             }
             draggable

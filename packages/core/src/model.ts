@@ -119,6 +119,12 @@ export interface PresentationSlide {
   transition?: Transition;
   /** Go on to the next slide after this long (EasyWorship's SlideAdvance). */
   advanceMs?: number;
+  /**
+   * A document's page, drawn as a picture (core/pages.ts): a portrait page
+   * fills the width and is scrolled and zoomed while it is live. `images`
+   * holds the same picture whole, for versions without pages.
+   */
+  page?: { file: string; width: number; height: number };
 }
 
 export interface Presentation {
@@ -127,6 +133,8 @@ export interface Presentation {
   slides: PresentationSlide[];
   /** After the last slide, auto-advance goes back to the first. */
   looping: boolean;
+  /** The document it was made from, kept in the library's media to download again. */
+  source?: string;
 }
 
 /** What one slide says; the theme decides how it looks. */
@@ -140,7 +148,7 @@ export interface SlideContent {
   /** A video or page from another site (core/links.ts), played on the output by the site's own player. */
   embed?: { url: string; thumbnail?: string };
   /** A presentation slide: drawn from its own boxes instead of the theme's. */
-  custom?: Pick<PresentationSlide, "background" | "texts" | "images">;
+  custom?: Pick<PresentationSlide, "background" | "texts" | "images" | "page">;
   transition?: Transition;
   advanceMs?: number;
 }

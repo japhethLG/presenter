@@ -19,6 +19,8 @@ if [ $DIRTY = 0 ] && [ -n "$(git -C "$ROOT" status --porcelain -- apps/web apps/
 fi
 
 (cd "$ROOT" && npm run build --silent)
+# LibreOffice for the browser (apps/web/office.json): fetched and checked once, kept in .cache
+OFFICE="$(node "$ROOT/tools/office-files.mjs")"
 
 cp "$ROOT/deploy/docker-compose.yml" "$ROOT/deploy/Caddyfile" "$STAGE/"
 cp -R "$ROOT/apps/web/dist" "$STAGE/site"
@@ -27,6 +29,9 @@ cp "$ROOT/apps/server/server.js" "$ROOT/apps/server/ai-helper.mjs" "$ROOT/apps/s
 cp "$ROOT/deploy/presenter-ai.service" "$STAGE/"
 # render.html is for the render check only
 rm -f "$STAGE/site/render.html"
+# with their times, so rsync sees they haven't changed and sends them only once
+mkdir -p "$STAGE/site/office"
+cp -Rp "$OFFICE" "$STAGE/site/office/"
 COMMIT="$(git -C "$ROOT" rev-parse --short HEAD)$([ -n "$(git -C "$ROOT" status --porcelain -- apps/web apps/server packages)" ] && echo "-dirty" || true)"
 printf '{"commit":"%s","built":"%s"}\n' "$COMMIT" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$STAGE/site/version.json"
 echo "staged $COMMIT in $STAGE ($(du -sh "$STAGE" | cut -f1))"

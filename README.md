@@ -333,6 +333,9 @@ E2E_DEV=1 node tools/e2e/web.mjs   # the browser tests against the dev server in
 
 The end-to-end tests need `reference/extract` (from `tools/re/extract.sh`)
 and Google Chrome. They are muted, and the Electron windows stay hidden.
+`npm run e2e` also fetches LibreOffice for the browser once
+(`tools/office-files.mjs`, about 60 MB, kept in `.cache/office/`), which
+draws Word and PowerPoint files as pages.
 
 The browser tests start their own sync server, with a throwaway data folder
 and accounts `e2e-1`, `e2e-2`…. Each browser context signs in to its own.
@@ -369,7 +372,10 @@ and accounts `e2e-1`, `e2e-2`…. Each browser context signs in to its own.
   - History: what went live, with its slides, one entry per showing;
     previewed, dragged in, taken live again; changed and deleted songs; the
     date filters, a delete, clearing it;
-  - links on songs; Word and PDF imports (songs, slides, passages, pages);
+  - links on songs; documents: a lyric sheet as songs (its own import), a
+    Word file drawn as pages by LibreOffice, then scrolled and zoomed on the
+    output, its original downloaded again; notes as slides or passages; a
+    PDF's pages; a PowerPoint file as slides to edit;
   - the songs page on a phone: every song, its addresses, a reload, offline,
     and a song added and edited after signing in, reaching the operator;
   - the planner: no Live, a song and a note reaching the operator, the
@@ -391,6 +397,7 @@ and accounts `e2e-1`, `e2e-2`…. Each browser context signs in to its own.
 - **`tools/e2e/desktop.mjs`** runs the Electron app the same way:
   - `app://` serving;
   - import, and a PDF page by page (pdf.js from `app://`);
+  - a Word file drawn as pages by LibreOffice, in its own isolated frame;
   - the output window and where it is placed;
   - Black;
   - a song's link handed to the system's browser, never opened as a window;
@@ -418,6 +425,9 @@ beside it:
 
 - It deploys what is committed (pass `--allow-dirty` to override).
 - `--dry-run` only stages it.
+- It puts LibreOffice for the browser (`.cache/office/`, fetched and checked
+  by `tools/office-files.mjs`) beside the site, under `office/<version>/`.
+  The first deploy of a version sends about 330 MB; later ones skip it.
 - The deployed commit is in `/presenter/version.json`.
 - The accounts and libraries are in the Docker volume `presenter-data`, which
   a deploy leaves alone.

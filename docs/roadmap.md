@@ -19,7 +19,7 @@ rough: **S** is about a day, **M** a few days, **L** a week or more.
 | 7 | Picture and video links | Done |
 | 8 | AI planning from a sermon | Done, on the Claude Code CLI on clawd for testing; it moves to an API key before others use it |
 | 9 | Listening for verses | Not started: it waits on recordings of sermons to test with |
-| 10 | Documents as they are; AI slides in the document's own words; editors; templates | Planned; decisions 8 to 11 taken |
+| 10 | Documents as they are; AI slides in the document's own words; editors; templates | A and E done (pages, LibreOffice in the browser, keeping the original); B, C and D next |
 | — | A new name | Waiting on a choice |
 
 The desktop apps are still 0.2.3: they don't have items 1 to 8 yet.
@@ -475,6 +475,20 @@ a sermon.
 
 ### A. Pages: every document shown as it is (M)
 
+**Done** (28 October, `feature/document-pages`), as planned below, with
+these details:
+- LibreOffice runs in the browser as planned, in a hidden frame opened for one
+  conversion and removed after. Its files are served from clawd, not
+  ZetaOffice's CDN, whose free terms aren't stated. `tools/office-files.mjs`
+  pins them by SHA-256.
+- Pages are drawn 2880 pixels across, as WebP, so zooming in stays sharp.
+- Live scrolls and zooms a page from a small toolbar on the Live monitor. The
+  wheel scrolls it, a drag moves it, and a pinch or Ctrl-scroll zooms it.
+- A PowerPoint file asks: slides to edit (as before) or pages, exactly as
+  designed.
+- Lyric sheets moved to their own import under Songs ("From a lyric
+  sheet…"), so the document dialog doesn't offer songs.
+
 - **PDF:** already drawn page by page with pdf.js (`addPdfPages`).
 - **Word:** converted to PDF *in the browser* with LibreOffice compiled to
   WebAssembly ([ZetaOffice](https://zetaoffice.net/), driven by
@@ -641,6 +655,9 @@ losing its words.
    saving.
 
 ### E. Keeping the uploaded file or not (S)
+
+**Done** with A: a checkbox, on by default, for pages and PowerPoint slides.
+A kept original can be downloaded from the presentation's menu.
 
 A choice on every import:
 - **Keep the document** (the default when it is shown as pages):

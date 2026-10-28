@@ -20,3 +20,4 @@ export { readZefania, openBible, BOOK_NAMES, type OpenBible } from "./openBible.
 export * from "./history.ts";
 export * from "./links.ts";
 export * from "./document.ts";
+export * from "./pages.ts";

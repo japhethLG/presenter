@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { outputBus, type BusMessage, type LiveState } from "../platform.ts";
-import { STAGE_H, STAGE_W } from "../SlideView.tsx";
+import { PageViewContext, STAGE_H, STAGE_W } from "../SlideView.tsx";
 import { TransitionStage } from "../TransitionStage.tsx";
 import { AlertsOverlay } from "../Alerts.tsx";
 import { EmbedPlayback } from "../Embed.tsx";
 import { useFillScreen } from "../FillScreen.tsx";
-import { DEFAULT_TRANSITION } from "@ewport/core";
+import { DEFAULT_TRANSITION, PAGE_VIEW } from "@ewport/core";
 import "../slides.css";
 
 // The audience screen: shows whatever the operator window broadcasts.
@@ -37,7 +37,9 @@ function Output() {
     >
       <div className="output-frame" style={{ width, height: (width * STAGE_H) / STAGE_W }}>
         <EmbedPlayback.Provider value={{ play: true, playing: state.embedPlaying !== false }}>
-          <TransitionStage state={state} width={width} transition={state.transition} />
+          <PageViewContext.Provider value={state.pageView ?? PAGE_VIEW}>
+            <TransitionStage state={state} width={width} transition={state.transition} />
+          </PageViewContext.Provider>
         </EmbedPlayback.Provider>
         <AlertsOverlay alerts={state.alerts} />
       </div>

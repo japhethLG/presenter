@@ -16,7 +16,11 @@
 	handle {
 		root * /srv
 		# the pages people open by address: /plan, /songs and /songs/<song>
-		# (apps/web/vite.config.ts does the same for the dev and test servers)
+		# (apps/web/vite.config.ts does the same for the dev and test servers).
+		# Their files, asked for one folder down (a browser's preload scanner reads
+		# ./assets/… before the page has set its base), are the root's.
+		@nested path_regexp nested ^/(?:songs|plan)/((?:assets/|icon|manifest\.webmanifest).*)$
+		rewrite @nested /{re.nested.1}
 		@plan path /plan /plan/
 		rewrite @plan /plan.html
 		@songs path /songs /songs/*

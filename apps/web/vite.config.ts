@@ -15,6 +15,9 @@ const PAGES = ["index", "plan", "output", "stage", "songs"];
 
 /** The pages people open by address: /plan, /songs, /songs/<song> (deploy/Caddyfile does the same on the site). */
 export function routePage(path: string): string | null {
+  // the pages' files asked for one folder down (a preload scanner reads ./assets/… before the page sets its base)
+  const nested = /^\/(?:songs|plan)\/((?:assets\/|icon|manifest\.webmanifest).*)$/.exec(path);
+  if (nested) return `/${nested[1]}`;
   if (/^\/plan\/?$/.test(path)) return "/plan.html";
   if (/^\/songs(\/.*)?$/.test(path)) return "/songs.html";
   return null;

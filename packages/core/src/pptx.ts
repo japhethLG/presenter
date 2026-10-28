@@ -16,6 +16,7 @@
 import { unzipSync } from "fflate";
 import type { MediaFile } from "./ew/package.ts";
 import type { Fill, Presentation, PresentationSlide, Rect, TextBox } from "./model.ts";
+import { LIBRARY_MARK, SHADOW_MARK, VIDEO_BACKGROUND } from "./pptxWrite.ts";
 import type { Transition } from "./transitions.ts";
 import { child, children, descendants, parseXml, type XmlElement } from "./xml.ts";
 
@@ -31,8 +32,12 @@ const STAGE_W = 1920;
 const STAGE_H = 1080;
 const SHOWN = /\.(png|jpe?g|gif|bmp|svg|webp)$/i;
 
-/** Reads a .pptx; `id` and `title` name the presentation (its file name, usually). */
-export function readPptx(bytes: Uint8Array, id: string, title: string): PptxImport {
+/**
+ * Reads a .pptx; `id` and `title` name the presentation (its file name,
+ * usually). A picture this app wrote names its library file (pptxWrite.ts):
+ * when `inLibrary` has it, the slide shows that file rather than a copy.
+ */
+export function readPptx(bytes: Uint8Array, id: string, title: string, inLibrary: (path: string) => boolean = () => false): PptxImport {
   let zip: Record<string, Uint8Array>;
   try {
     zip = unzipSync(bytes);
@@ -115,6 +120,12 @@ export function readPptx(bytes: Uint8Array, id: string, title: string): PptxImpo
     const background = bgOf(slide, part) ?? bgOf(layout, layoutPart) ?? bgOf(master, masterPart) ?? ({ kind: "color", color: "#ffffff" } satisfies Fill);
 
     const out: PresentationSlide = { label: `Slide ${n + 1}`, background, texts: [], images: [] };
+    /** The library file a picture's description names (pptxWrite.ts), if it is still there. */
+    const libraryFile = (shape: XmlElement) => {
+      const descr = child(shape, "p:nvPicPr/p:cNvPr")?.attrs.descr ?? "";
+      const path = descr.startsWith(LIBRARY_MARK) ? descr.slice(LIBRARY_MARK.length) : "";
+      return path && inLibrary(path) ? path : undefined;
+    };
     // shapes from the layout and master that aren't placeholders show on every slide (logos, bars)
     const layers: [XmlElement | undefined, string | undefined, boolean][] = [];
     if (child(root, "p:cSld") && root?.attrs.showMasterSp !== "0") {
@@ -132,7 +143,7 @@ export function readPptx(bytes: Uint8Array, id: string, title: string): PptxImpo
         if (shape.name === "p:pic") {
           if (child(shape, "p:nvPicPr/p:nvPr/a:videoFile")) return void skip("video");
           if (child(shape, "p:nvPicPr/p:nvPr/a:audioFile")) return void skip("sound");
-          const file = picture(docRels.get(child(shape, "p:blipFill/a:blip")?.attrs["r:embed"] ?? "")?.target);
+          const file = libraryFile(shape) ?? picture(docRels.get(child(shape, "p:blipFill/a:blip")?.attrs["r:embed"] ?? "")?.target);
           const xf = ctx.xfrm(shape, ph, layout, master, place);
           if (file && xf) out.images.push({ rect: rectOf(...xf), file });
           return;
@@ -142,6 +153,13 @@ export function readPptx(bytes: Uint8Array, id: string, title: string): PptxImpo
           return void skip(uri.endsWith("/chart") ? "chart" : uri.endsWith("/table") ? "table" : uri.includes("diagram") ? "SmartArt" : "object");
         }
         if (shape.name !== "p:sp") return;
+        // a video background this app wrote as a shape named after it
+        const name = child(shape, "p:nvSpPr/p:cNvPr")?.attrs.name ?? "";
+        if (name.startsWith(VIDEO_BACKGROUND)) {
+          const video = name.slice(VIDEO_BACKGROUND.length);
+          if (inLibrary(video)) out.background = { kind: "video", file: video, loop: true };
+          return;
+        }
         const xf = ctx.xfrm(shape, ph, layout, master, place);
         if (!xf) return;
         const text = ctx.text(shape, ph, layout, master);
@@ -155,8 +173,8 @@ export function readPptx(bytes: Uint8Array, id: string, title: string): PptxImpo
           valign: text.valign,
           fontSize: text.size,
           autoFit: true,
-          shadow: false,
-          outline: false,
+          shadow: text.shadow || name.endsWith(SHADOW_MARK),
+          outline: text.outline,
           color: text.color,
           font: text.font,
           bold: text.bold,
@@ -166,7 +184,9 @@ export function readPptx(bytes: Uint8Array, id: string, title: string): PptxImpo
         out.texts.push({ box, lines: text.lines });
       });
     }
-    const t = ctx.transition(child(root, "p:transition"));
+    // PowerPoint 2010 and LibreOffice give the exact duration in a part older readers skip
+    const alt = child(root, "mc:AlternateContent");
+    const t = ctx.transition(child(root, "p:transition") ?? child(alt, "mc:Choice/p:transition") ?? child(alt, "mc:Fallback/p:transition"));
     if (t.transition) out.transition = t.transition;
     if (t.advanceMs) out.advanceMs = t.advanceMs;
     slides.push(out);
@@ -221,6 +241,8 @@ interface TextLook {
   font: string;
   bold: boolean;
   italic: boolean;
+  shadow: boolean;
+  outline: boolean;
   margins: TextBox["margins"];
 }
 
@@ -377,6 +399,9 @@ class Context {
       font: `"${font}", sans-serif`,
       bold: prop("b") === "1",
       italic: prop("i") === "1",
+      // a shadow or an outline on the text itself (not the box's)
+      shadow: runProps.some((r) => child(r, "a:effectLst/a:outerShdw")),
+      outline: runProps.some((r) => { const ln = child(r, "a:ln"); return Boolean(ln && !child(ln, "a:noFill")); }),
       // the default insets are 0.1" left and right, 0.05" top and bottom; as fractions of the stage
       margins: {
         left: inset("lIns", 91440) / STAGE_W,
@@ -391,7 +416,8 @@ class Context {
   transition(t: XmlElement | undefined): { transition?: Transition; advanceMs?: number } {
     if (!t) return {};
     const advanceMs = t.attrs.advTm ? Number(t.attrs.advTm) : undefined;
-    const durationMs = t.attrs.dur ? Number(t.attrs.dur) : t.attrs.spd === "fast" ? 300 : t.attrs.spd === "slow" ? 1000 : 500;
+    const dur = t.attrs["p14:dur"] ?? t.attrs.dur;
+    const durationMs = dur ? Number(dur) : t.attrs.spd === "fast" ? 300 : t.attrs.spd === "slow" ? 1000 : 500;
     const effect = t.children.find((c) => c.name.startsWith("p:") && c.name !== "p:sndAc" && c.name !== "p:extLst");
     const dir = ({ l: "left", r: "right", u: "up", d: "down" } as Record<string, string>)[effect?.attrs.dir ?? ""] ?? "left";
     const kind =

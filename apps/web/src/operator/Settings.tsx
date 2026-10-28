@@ -159,6 +159,12 @@ function ScreenSettings({ d, change }: { d: DeviceSettings; change(d: DeviceSett
           <p className="muted">{desktop ? "Changes apply the next time the window opens." : "Changes apply the next time the window opens. The browser may ask for a click to fill the screen."}</p>
         </>
       )}
+      <label className="check">
+        <input type="checkbox" checked={d.outputOnLive !== false} onChange={(e) => change({ ...d, outputOnLive: e.target.checked })} /> Open the output when something goes live
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={Boolean(d.stageOnLive)} onChange={(e) => change({ ...d, stageOnLive: e.target.checked })} /> Open the stage display when something goes live
+      </label>
     </section>
   );
 }

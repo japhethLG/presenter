@@ -731,6 +731,8 @@ function LiveControls({ op }: { op: Operator }) {
           </button>
         ))}
       </div>
+      {/* Live empty: the output shows nothing, without having to show something else first */}
+      <IconButton icon={X} label="Take off: Live is empty" disabled={!op.live} onClick={() => op.setLive(null)} />
       <span className="spacer" />
       <div className="transition-picker">
         <select

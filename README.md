@@ -347,7 +347,8 @@ and accounts `e2e-1`, `e2e-2`…. Each browser context signs in to its own.
   - building a schedule, reordering it, and finding it again after a reload;
   - themes, including a picture background added in the theme editor and
     shown on the output;
-  - going live in the output window over a playing video background;
+  - going live, which opens the output window, over a playing video
+    background; Take off emptying Live;
   - keyboard stepping across items;
   - Black, Clear and Logo;
   - scripture in several Bibles;
@@ -355,7 +356,8 @@ and accounts `e2e-1`, `e2e-2`…. Each browser context signs in to its own.
     a taken name getting a number; a name reused after a delete shows the
     new file;
   - deleting songs (several at once), presentations, Bibles, media and
-    themes, refusing what is live, and the deletes reaching another computer;
+    themes; what is live only when asked, coming off the output; and the
+    deletes reaching another computer;
   - account settings: signing out the other computers, changing the
     password, and the logo added from Settings on an empty library;
   - presentations edited in LibreOffice: the demo's EasyWorship

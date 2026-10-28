@@ -332,6 +332,14 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     `main.js` places the window full screen.
   - A screen is saved by its name and position, since ids change between
     sessions; a saved screen that is gone falls back to automatic.
+  - Going live opens the output window if it isn't open (and the stage
+    display, when asked), per computer (`outputOnLive`, `stageOnLive`). In a
+    browser it opens only while the click or key that went live still counts
+    (`navigator.userActivation`), since pop-ups need one: a phone remote's
+    change doesn't open it.
+- **Live, emptied.** The Live bar's Take off (✕) empties Live: the output
+  shows nothing, without showing something else first. Deleting what is live
+  (or the picture behind it) asks, saying it is live, and takes it off.
 - **Rendering.** `SlideView` draws every slide on a 1920×1080 stage and scales
   it with a CSS transform, so text is auto-fitted once at stage size and wraps
   the same in thumbnails, preview, live and output. Video backgrounds are

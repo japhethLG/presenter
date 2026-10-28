@@ -246,6 +246,9 @@ export interface DeviceSettings {
   /** Where the output and stage windows go: a screen chosen by name, "window", or automatic when absent. */
   outputScreen?: string;
   stageScreen?: string;
+  /** Opened when something goes live, if not open yet: the output unless false, the stage display when true. */
+  outputOnLive?: boolean;
+  stageOnLive?: boolean;
 }
 export const device = (): DeviceSettings => read("device", {});
 export const saveDevice = (d: DeviceSettings) => write("device", d);

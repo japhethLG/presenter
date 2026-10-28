@@ -1045,6 +1045,15 @@ const ok = await run("web e2e", [
     expectEqual(look, { color: "rgb(255, 255, 0)", align: "left", background: "rgb(34, 68, 102)", top: 0.62 }, "the theme on the output");
     expectEqual((await outputState(output)).textOnTop, true, "text visible");
     await output.screenshot({ path: `${out}/output-own-theme.png` });
+
+    // with the credit turned off, the song shows none
+    expect((await outputState(output)).caption, "the credit shows");
+    await themeAction(page, "E2E Theme", "Edit");
+    await editor.getByLabel("Show credit").uncheck();
+    await editor.getByRole("button", { name: "Save" }).click();
+    await editor.waitFor({ state: "detached" });
+    await output.waitForFunction(() => !document.querySelector(".track-layer:not(.leaving) .text-box.caption"));
+    expectEqual((await outputState(output)).textOnTop, true, "text visible without the credit");
   }],
 
   ["edits an imported theme (kept on re-import); deleting a theme falls back to the default", async () => {

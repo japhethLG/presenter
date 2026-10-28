@@ -1578,16 +1578,21 @@ const ok = await run("web e2e", [
 
     // kept on the server, for the other computers
     await syncNow(page);
-    const onServer = await page.evaluate(async () => {
-      const a = JSON.parse(localStorage.getItem("presenter.account"));
-      let n = 0;
-      for (let since = 0, more = true; more; ) {
-        const res = await (await fetch(new URL(`api/changes?since=${since}`, a.server), { headers: { Authorization: `Bearer ${a.token}` } })).json();
-        n += res.docs.filter((d) => d.store === "history" && d.data?.item.title === "History Song").length;
-        ({ seq: since, more } = res);
-      }
-      return n;
-    });
+    // (the sync button can already say Synced while the entries are on their way: asked until they arrive)
+    let onServer = 0;
+    for (let i = 0; i < 30 && onServer < 2; i++) {
+      if (i) await page.waitForTimeout(500);
+      onServer = await page.evaluate(async () => {
+        const a = JSON.parse(localStorage.getItem("presenter.account"));
+        let n = 0;
+        for (let since = 0, more = true; more; ) {
+          const res = await (await fetch(new URL(`api/changes?since=${since}`, a.server), { headers: { Authorization: `Bearer ${a.token}` } })).json();
+          n += res.docs.filter((d) => d.store === "history" && d.data?.item.title === "History Song").length;
+          ({ seq: since, more } = res);
+        }
+        return n;
+      });
+    }
     // two: the first showing, and the one from showing it again out of the history
     expectEqual(onServer, 2, "its entries on the server");
 
@@ -1931,7 +1936,8 @@ const ok = await run("web e2e", [
       dialog = await addLink(pictureUrl);
       await dialog.getByText("A picture or video file", { exact: false }).waitFor();
       await dialog.getByRole("button", { name: "Download into the library" }).click();
-      await page.locator(".toast").filter({ hasNotText: "Downloading" }).first().waitFor({ timeout: 30_000 });
+      // the outcome, not the progress ("Downloading…", "Adding…") before it
+      await page.locator(".toast").filter({ hasText: /^(Added|Couldn't|.*: not a)/ }).first().waitFor({ timeout: 30_000 });
       expectEqual(await page.locator(".toast span").first().innerText(), "Added 1 picture", "the picture downloaded");
       await mediaCard(page, pictureName).waitFor();
     } finally {

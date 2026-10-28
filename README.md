@@ -157,6 +157,23 @@ MP4, WebM, MOV; up to 1 GB each). A name already used by another file gets a
 number. A card's menu (⋯) sets it as the logo, starts a song or scripture
 theme with it as the background, or deletes it.
 
+Plan from a sermon (AI): **Plan from a sermon…** in the main menu, in the
+operator window and the planner.
+1. Choose the sermon's file (Word, PDF or text), or paste it, and the Bible to
+   read from.
+2. The Bible references are found in it without AI. Claude then suggests
+   slides of the sermon's main points, songs from the library that fit (with
+   when and why), and passages it cites.
+3. Untick what you don't want, then **Make a new schedule** (in a service's
+   order: opening songs, the readings, the sermon's slides, response and
+   closing songs) or **Add to this schedule**.
+
+Nothing is added until you choose. The sermon's text is sent to Claude. For
+now the server uses the Claude Code CLI signed in on clawd. This is for
+testing: Anthropic's terms don't allow a Pro or Max plan to serve other
+people's requests, so it moves to an API key before others use it. There are
+at most 20 plans per account a day.
+
 Links to videos and pages: the Media tab's **Add a link…**.
 - A picture or video file (an address ending in .jpg, .mp4…) is downloaded
   into the library through the server, so it plays without the internet.
@@ -365,6 +382,10 @@ beside it:
 - The deployed commit is in `/presenter/version.json`.
 - The accounts and libraries are in the Docker volume `presenter-data`, which
   a deploy leaves alone.
+- The AI helper runs on clawd as the user service `presenter-ai`. It runs
+  `claude -p` (signed in there) with no tools, over a Unix socket the API
+  container mounts (`~/.local/share/presenter-ai/ai.sock`). The deploy
+  installs and restarts it. To see it: `ssh clawd systemctl --user status presenter-ai`.
 - Accounts: `ssh clawd docker exec presenter-api node /app/server.js add-user <name>`
   prints a password. Also `passwd <name>`, `remove-user <name>` and `users`.
 - `tools/e2e/live.sh` runs the browser tests against the live copy, with

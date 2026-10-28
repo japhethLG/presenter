@@ -27,9 +27,12 @@ services:
     environment:
       DATA_DIR: /data
       PORT: "8090"
+      PRESENTER_AI_SOCKET: /ai/ai.sock
     volumes:
       - ./server:/app:ro
       - presenter-data:/data
+      # the AI helper's socket (presenter-ai.service, on the host: it runs the Claude CLI signed in there)
+      - ${HOME}/.local/share/presenter-ai:/ai
     networks:
       - caddy_default
 

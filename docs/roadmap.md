@@ -326,6 +326,10 @@ them, so each site's own player plays them, and each player behaves differently:
 
 ## 8. AI: a schedule and slides from a sermon
 
+**Done** (28 October, `feature/ai-planner`), on the Claude Code CLI signed in
+on clawd, for testing, as decided. Moving to an API key replaces `socketAi` in
+`apps/server/server.js` with a call to the Messages API.
+
 **What it means.**
 1. The pastor uploads a sermon (.docx, PDF or text), in the planner or the
    operator.

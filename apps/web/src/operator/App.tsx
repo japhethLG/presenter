@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import {
-  ArrowDown, ArrowUp, BookOpen, CalendarRange, CircleHelp, MonitorPlay, Pause, Play, StickyNote, ExternalLink, History as HistoryIcon, Link2, ChevronLeft, ChevronRight, Copy, Download, FileDown, FilePlus, FileUp, Film, FolderOpen, FolderInput, ImageIcon, Keyboard, ListMusic, Megaphone,
+  ArrowDown, ArrowUp, BookOpen, CalendarRange, CircleHelp, MonitorPlay, Pause, Play, Sparkles, StickyNote, ExternalLink, History as HistoryIcon, Link2, ChevronLeft, ChevronRight, Copy, Download, FileDown, FilePlus, FileUp, Film, FolderOpen, FolderInput, ImageIcon, Keyboard, ListMusic, Megaphone,
   Menu as MenuIcon, Monitor, MonitorUp, MoreHorizontal, Music, Pencil, Plus, Presentation, Settings as SettingsIcon, Smartphone, Trash2, TriangleAlert, X,
 } from "lucide-react";
 import { copyTheme, defaultTheme, embedOf, isKnownItem, linkName, linkSite, newTheme, TRANSITIONS, type ScheduleItem, type TransitionKind } from "@ewport/core";
@@ -11,6 +11,7 @@ import { account, choirPageUrl, isDesktop, plannerUrl } from "../sync.ts";
 import { Settings } from "./Settings.tsx";
 import { History } from "./History.tsx";
 import { DocumentImport } from "./DocumentImport.tsx";
+import { SermonPlanDialog } from "./SermonPlan.tsx";
 import { Library, MEDIA_ACCEPT } from "./Library.tsx";
 import { SongEditor } from "./SongEditor.tsx";
 import { ThemeEditor } from "./ThemeEditor.tsx";
@@ -269,6 +270,7 @@ export function App({ planner = false }: { planner?: boolean }) {
 
       {op.helpOpen && <Shortcuts onClose={() => op.setHelpOpen(false)} />}
       {op.historyOpen && <History op={op} onClose={() => op.setHistoryOpen(false)} />}
+      {op.planOpen && <SermonPlanDialog op={op} onClose={() => op.setPlanOpen(false)} />}
       {op.documents[0] && <DocumentImport key={op.documents[0].name} op={op} doc={op.documents[0]} onDone={() => op.setDocuments((q) => q.slice(1))} />}
       {op.settingsOpen && (
         <Settings
@@ -355,6 +357,7 @@ function TopBar({ op, onImport, onImportFolder, onOpenSchedule, onSchedules }: {
                 { label: "Open the planner", icon: CalendarRange, hint: isDesktop && !account() ? "sign in first" : "for pastors", disabled: isDesktop && !account(), onSelect: () => openLink(plannerUrl()) },
                 "separator",
               ] satisfies MenuEntry[])),
+          { label: "Plan from a sermon…", icon: Sparkles, hint: "AI", onSelect: () => op.setPlanOpen(true) },
           { label: "History…", icon: HistoryIcon, onSelect: () => op.setHistoryOpen(true) },
           { label: "Settings…", icon: SettingsIcon, onSelect: () => op.setSettingsOpen(true) },
           { label: "Keyboard shortcuts", icon: Keyboard, hint: "?", onSelect: () => op.setHelpOpen(true) },

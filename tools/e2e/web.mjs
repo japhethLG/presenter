@@ -1906,6 +1906,36 @@ const ok = await run("web e2e", [
     await tab(page, "Songs");
   }],
 
+  ["plan from a sermon (AI; a stand-in here): references found here, slides and songs suggested, a new schedule in order", async () => {
+    // the deployed copy asks the real Claude: that is checked by hand
+    if (process.env.E2E_URL) return;
+    await page.getByRole("button", { name: "Main menu" }).click();
+    await page.getByRole("menuitem", { name: /^Plan from a sermon/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Plan from a sermon" });
+    await dialog.locator('input[aria-label="Sermon file"]').setInputFiles({
+      name: "Grace.docx",
+      mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      buffer: Buffer.from(docx([{ text: "Saved by Grace", style: "heading" }, { text: "We are saved through faith (Ephesians 2:8)." }, { text: "And all things work together for good: Romans 8:28." }])),
+    });
+    await dialog.getByText("Grace.docx").waitFor();
+    expect((await dialog.getByRole("textbox", { name: "Sermon" }).inputValue()).includes("Ephesians 2:8"), "the sermon read from the file");
+    await dialog.getByLabel("Bible", { exact: true }).selectOption({ label: "King James Version" });
+    await dialog.getByRole("button", { name: "Make a plan" }).click();
+    await dialog.getByTestId("plan-passage").first().waitFor({ timeout: 30_000 });
+    expectEqual(await dialog.getByTestId("plan-passage").allInnerTexts(), ["Ephesians 2:8", "Romans 8:28", "Hezekiah 1:1"], "the passages");
+    expect(await dialog.getByRole("checkbox").nth(2).isDisabled(), "one no Bible has can't be chosen");
+    const song = await dialog.getByTestId("plan-song").innerText();
+    await dialog.getByText("Slides for the sermon · 2").waitFor();
+    await page.screenshot({ path: `${out}/sermon-plan.png` });
+    await dialog.getByRole("button", { name: "Make a new schedule" }).click();
+    await page.getByText('Made the schedule "Saved by Grace": 4 items').waitFor();
+    expectEqual(await page.getByLabel("Schedule title").inputValue(), "Saved by Grace", "the new schedule");
+    expectEqual(await scheduleTitles(page), [song, "Ephesians 2:8 (KJV)", "Romans 8:28 (KJV)", "Saved by Grace"], "in a service's order");
+    await scheduleItem(page, "Saved by Grace").click();
+    expectEqual((await thumbs(page, "Preview").count()), 2, "the sermon's slides");
+    await openSaved(page, "Sunday Service");
+  }],
+
   ["Settings: screens need the browser's permission here (one screen, headless)", async () => {
     await page.getByRole("button", { name: "Settings" }).click();
     const dialog = page.getByRole("dialog", { name: "Settings" });

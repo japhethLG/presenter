@@ -70,3 +70,17 @@ button { cursor: pointer; }
 .song-part h2 { font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); margin-bottom: 4px; }
 .song-part p { white-space: pre-line; font-size: calc(18px * var(--scale, 1)); line-height: 1.5; }
 .choir-foot { margin-top: 28px; color: var(--text-3); font-size: 13px; text-align: center; }
+
+.choir-title .spacer, .song-head .spacer { flex: 1; }
+.choir-action { height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--accent); font-size: 15px; }
+.link-button { border: 0; background: transparent; padding: 0; color: var(--accent); font-size: inherit; }
+.choir-form { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; }
+.choir-form h1 { font-size: 22px; font-weight: 650; }
+.choir-form label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--text-2); }
+.choir-form input, .choir-form textarea, .choir-form select { width: 100%; min-height: 42px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text-1); font-size: 16px; }
+.choir-form textarea { font: 16px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
+.choir-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.choir-hint { color: var(--text-3); font-size: 13px; }
+.choir-error { color: #e5484d; font-size: 14px; }
+.choir-primary { height: 46px; border-radius: 10px; border: 0; background: var(--accent); color: #fff; font-size: 16px; font-weight: 600; }
+.choir-primary:disabled { opacity: 0.6; }

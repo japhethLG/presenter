@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addUser, createApi, openData, PLAN_SCHEMA, removeUser, setPassword, socketAi } from "./server.js";
+import { addUser, createApi, openData, PLAN_SCHEMA, removeUser, setPassword, setSongsAccount, socketAi, songsAccount } from "./server.js";
 
 let dir, data, server, base;
 
@@ -116,33 +116,51 @@ describe("server", () => {
     expect((await change({ current: "frank-new-password", password: "frank-third-password" }, "203.0.113.21")).status).toBe(429);
   });
 
-  it("the choir page: the songs of public collections only, with only their words, credits and links, without signing in", async () => {
+  it("the songs page: every song of the church's account, with only their words, credits and links, without signing in", async () => {
     addUser(data, "grace", "grace-password");
     const token = await login("grace", "grace-password");
     const song = (id, title, extra = {}) => ({ id, title, author: "A", copyright: "PD", administrator: "secret admin", ccli: "1", tags: "x", sections: [{ label: "Verse 1", lines: [title] }], ...extra });
     const docs = [
       ["songs", "s1", song("s1", "Shared", { links: [{ label: "Recording", url: "https://example.org/r" }] })],
       ["songs", "s2", song("s2", "Also shared")],
-      ["songs", "s3", song("s3", "Private")],
-      ["collections", "choir", { id: "choir", title: "Choir", songIds: ["s1", "s2", "gone"], public: true }],
-      ["collections", "youth", { id: "youth", title: "Youth", songIds: ["s2"], public: true }],
-      ["collections", "staff", { id: "staff", title: "Staff", songIds: ["s3"] }],
+      ["collections", "choir", { id: "choir", title: "Choir", songIds: ["s1", "s2", "gone"] }],
+      ["collections", "empty", { id: "empty", title: "Empty", songIds: ["gone"] }],
       ["schedules", "x", { id: "x", title: "Sunday", items: [] }],
     ].map(([store, id, d]) => ({ store, id, updated: 1, data: d }));
     await call("/docs", { token, method: "POST", body: { docs } });
-    const res = await call("/public/songs?u=grace");
+    // several accounts and none named: no page
+    expect((await call("/public/songs")).status).toBe(404);
+    setSongsAccount(data, "grace");
+    const res = await call("/public/songs");
     expect(res.status).toBe(200);
     const page = await res.json();
     expect(page.account).toBe("grace");
-    expect(page.collections).toEqual([{ id: "choir", title: "Choir", songIds: ["s1", "s2"] }, { id: "youth", title: "Youth", songIds: ["s2"] }]);
+    expect(page.collections).toEqual([{ id: "choir", title: "Choir", songIds: ["s1", "s2"] }]);
     expect(page.songs.map((s) => s.title)).toEqual(["Also shared", "Shared"]);
     expect(page.songs[1]).toEqual({ id: "s1", title: "Shared", author: "A", copyright: "PD", ccli: "1", sections: [{ label: "Verse 1", lines: ["Shared"] }], links: [{ label: "Recording", url: "https://example.org/r" }] });
-    expect(JSON.stringify(page)).not.toContain("Private");
     expect(JSON.stringify(page)).not.toContain("secret admin");
-    expect((await call("/public/songs?u=nobody")).status).toBe(404);
-    // made private again: gone from the page
-    await call("/docs", { token, method: "POST", body: { docs: [{ store: "collections", id: "choir", updated: 2, data: { id: "choir", title: "Choir", songIds: ["s1"] } }] } });
-    expect((await (await call("/public/songs?u=grace")).json()).songs.map((s) => s.title)).toEqual(["Also shared"]);
+    expect(JSON.stringify(page)).not.toContain("Sunday");
+    // the account knows it is the one shown
+    expect(await (await call("/me", { token })).json()).toMatchObject({ songsPage: true });
+    expect(await (await call("/me", { token: await login("alice", "alice-password") })).json()).toMatchObject({ songsPage: false });
+    expect(() => setSongsAccount(data, "nobody")).toThrow("no user nobody");
+    setSongsAccount(data, null);
+    expect(songsAccount(data)).toBeUndefined();
+  });
+
+  it("the songs page: the only account, when none is named", () => {
+    const dir2 = mkdtempSync(join(tmpdir(), "presenter-one-"));
+    const one = openData(dir2);
+    try {
+      expect(songsAccount(one)).toBeUndefined();
+      addUser(one, "church", "church-password");
+      expect(songsAccount(one)?.name).toBe("church");
+      addUser(one, "helper", "helper-password");
+      expect(songsAccount(one)).toBeUndefined();
+    } finally {
+      one.db.close();
+      rmSync(dir2, { recursive: true, force: true });
+    }
   });
 
   it("fetches a link for an account: never a private address, also behind a redirect or a name", async () => {

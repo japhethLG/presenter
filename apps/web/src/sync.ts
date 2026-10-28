@@ -24,8 +24,8 @@ const EVERY_MS = 10_000;
 const BATCH_BYTES = 4 * 1024 * 1024;
 
 export const isDesktop = Boolean((globalThis as { presenterDesktop?: unknown }).presenterDesktop);
-/** Where the web version's own server is: next to its pages. */
-export const ownServer = () => new URL("./", location.href).href;
+/** Where the web version's own server is: next to its pages (the page's base: /songs/<song> is a page at the root). */
+export const ownServer = () => new URL("./", document.baseURI).href;
 
 export function account(): Account | null {
   try {
@@ -123,15 +123,21 @@ export async function signOut(): Promise<void> {
 
 // ---- the account
 
-/** The planner page (plan.html) of the server this device syncs with, or of this site. */
+/** The planner page of the server this device syncs with, or of this site. */
 export function plannerUrl(): string {
-  return new URL("plan.html", account()?.server ?? ownServer()).href;
+  return new URL("plan", account()?.server ?? ownServer()).href;
 }
 
-/** The address of the account's choir page: the songs of its public collections. */
-export function choirPageUrl(): string | null {
-  const a = account();
-  return a ? new URL(`songs.html?u=${encodeURIComponent(a.name)}`, a.server).href : null;
+/** The songs page (public: the church's songs) of the server this device syncs with, or of this site. */
+export function songsPageUrl(): string {
+  return new URL("songs", account()?.server ?? ownServer()).href;
+}
+
+/** A song saved straight to the server (the songs page, which keeps no library of its own). */
+export async function sendSong(song: import("@ewport/core").Song, collection?: { id: string; title: string; songIds: string[] }): Promise<void> {
+  const updated = Date.now();
+  const docs = [{ store: "songs", id: song.id, updated, data: song }, ...(collection ? [{ store: "collections", id: collection.id, updated, data: collection }] : [])];
+  await api("docs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ docs }) });
 }
 
 export interface AccountInfo {
@@ -140,6 +146,8 @@ export interface AccountInfo {
   created: number;
   /** How many computers and browsers are signed in to it. */
   devices: number;
+  /** Whether the public songs page shows this account's songs. */
+  songsPage?: boolean;
 }
 
 /** The account as the server knows it; null when it can't be reached. */

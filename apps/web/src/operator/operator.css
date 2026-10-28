@@ -309,7 +309,6 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 /* a menu whose button has words, not just an icon */
 .labelled-menu .menu-trigger { width: auto; padding: 0 10px; gap: 6px; background: var(--surface-2); border-color: var(--border-strong); color: var(--text-1); }
 .row-mark { margin-left: 6px; vertical-align: -1px; color: var(--text-3); }
-.filter-public { flex: none; color: var(--text-3); }
 
 /* the song editor's links */
 .links-field { gap: 6px; }

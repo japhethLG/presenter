@@ -2,6 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // this page is also at /songs/<song> or /plan/: its files are beside the site's root
+      document.head.prepend(Object.assign(document.createElement("base"), { href: location.pathname.replace(/\/(songs|plan)(\/.*)?$/, "/") }));
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icon-192.png" />

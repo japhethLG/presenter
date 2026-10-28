@@ -120,16 +120,31 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - The desktop app's output may autoplay with sound, and its requests to
     YouTube carry a `Referer` (YouTube's error 153 refuses players without
     one).
+- **Pages and their addresses.** Each window is its own page (`index.html`,
+  `plan.html`, `songs.html`, `output.html`, `stage.html`). The pages people
+  open by address have routes: `/plan`, `/songs` and `/songs/<song>`. These
+  are rewritten to their page by the site's Caddy (`deploy/Caddyfile`), by
+  the dev and test servers (`pageRoutes` in `vite.config.ts`), and by the
+  offline copy (`pageOf` in `sw.js`). A routed page sets its `<base>` to the
+  site's root first thing, so its files load from any depth. The output and
+  stage windows are opened by the app, and keep their file names.
 - **The planner** (`plan.html`, `src/planner/`): the operator window
   (`App.tsx`, `useOperator.ts`) with `planner` set. It has no Live panel,
   output, alerts or remote. It never posts on the output channel, because an
   operator's output may be open in the same browser, and its live keys are
   off. `mount.tsx` starts either page.
-- **The choir page** (`songs.html`, `src/songs/`): the only page with no
-  sign-in. It reads `GET /api/public/songs?u=<account>`, which returns the
-  songs of the account's public collections (`public: true`) with only their
-  words, credits and links. It keeps the last answer in localStorage, and the
-  offline copy, so it opens without internet.
+- **The songs page** (`songs.html`, `src/songs/`): the only page with no
+  sign-in.
+  - It reads `GET /api/public/songs`: every song of the church's account,
+    with only their words, credits and links, and its collections for the
+    filters. The account is the one named in the server's `config` table
+    (`songs-account`), else the only account.
+  - It keeps the last answer in localStorage, and the offline copy, so it
+    opens without internet.
+  - It routes in the page: `/songs` is the list and `/songs/<song>` a song,
+    with the history API.
+  - Signed in as that account (`/api/me` says `songsPage`), it adds songs
+    straight to the server (`sendSong`). It keeps no library of its own.
 - **Documents** (`core/document.ts`, `documents.ts`, `DocumentImport.tsx`):
   the browser reads a `.docx` (mammoth.js) or a PDF (pdf.js) into paragraphs
   marked heading, bold or text. Core turns them into songs, slides, or the

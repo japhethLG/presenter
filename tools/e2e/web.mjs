@@ -1696,62 +1696,85 @@ const ok = await run("web e2e", [
     await tab(page, "Songs");
   }],
 
-  ["the choir page: a public collection's songs on a phone, no sign-in, offline too; private again, gone", async () => {
-    await tab(page, "Songs");
-    const advent = page.getByTestId("collection").filter({ hasText: "Advent" });
-    const adventAction = async (name) => {
-      await advent.hover();
-      await advent.getByRole("button", { name: "Actions for Advent" }).click();
-      await page.getByRole("menuitem", { name }).click();
-    };
-    await adventAction("Make public (choir page)");
-    await advent.getByLabel("Public: on the choir page").waitFor();
-    await syncNow(page);
-    // its address, from the account settings
-    await page.getByRole("button", { name: "Settings" }).click();
-    const settings = page.getByRole("dialog", { name: "Settings" });
-    await settings.getByRole("button", { name: "Account", exact: true }).click();
-    const url = await settings.getByTestId("choir-link").innerText();
-    expect(url.endsWith(`songs.html?u=${accounts.get(context)}`), `the choir page's address: ${url}`);
-    await page.keyboard.press("Escape");
+  ["the songs page: every song on a phone, at its own addresses, no sign-in, offline too; signed in, a song added from it", async () => {
+    // the songs page shows the church's account: here the operator's; on the live site the church's own (only read there)
+    const live = Boolean(process.env.E2E_URL);
+    let url = `${URL}songs`;
+    if (!live) {
+      stopApi.setSongsAccount(accounts.get(context));
+      await page.getByRole("button", { name: "Settings" }).click();
+      const settings = page.getByRole("dialog", { name: "Settings" });
+      await settings.getByRole("button", { name: "Account", exact: true }).click();
+      url = await settings.getByTestId("songs-link").innerText();
+      expect(url.endsWith("/songs"), `the songs page's address: ${url}`);
+      await page.keyboard.press("Escape");
+    }
 
-    // a phone that has never signed in
     const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const p = await phone.newPage();
     watchErrors(p, errors);
     await p.goto(url);
     await p.getByTestId("choir-song").first().waitFor();
-    const titles = await p.getByTestId("choir-song").locator("span:first-child").allInnerTexts();
-    expectEqual(titles, ["A Mighty Fortress (edited)", "Amazing Grace"], "only the public collection's songs");
     expectEqual(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "no sideways scrolling on a phone");
-    await p.screenshot({ path: `${out}/choir-list.png` });
-    await p.getByTestId("choir-song").filter({ hasText: "Amazing Grace" }).click();
-    await p.getByRole("heading", { name: "Amazing Grace", level: 1 }).waitFor();
-    await p.getByText("Amazing grace how sweet the sound", { exact: false }).first().waitFor();
-    expectEqual(await p.getByRole("navigation", { name: "Links" }).getByRole("link").count(), 2, "its links");
-    const size = () => p.locator(".song-part p").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-    const before = await size();
-    await p.getByRole("button", { name: "Larger text" }).click();
-    await p.getByRole("button", { name: "Larger text" }).click();
-    expect((await size()) > before, "larger text");
-    expectEqual(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "no sideways scrolling on a song");
-    await p.screenshot({ path: `${out}/choir-song.png` });
+    if (!live) {
+      await tab(page, "Songs");
+      const library = Number((await page.getByText(/^\d+ songs$/).innerText()).split(" ")[0]);
+      expectEqual(await p.getByTestId("choir-song").count(), library, "every song of the library");
+      // the collections filter it
+      await p.getByRole("navigation", { name: "Collections" }).getByRole("button", { name: "Advent" }).click();
+      expectEqual(await p.getByTestId("choir-song").locator("span:first-child").allInnerTexts(), ["A Mighty Fortress (edited)", "Amazing Grace"], "the Advent collection");
+      await p.screenshot({ path: `${out}/choir-list.png` });
+    }
+    // a song has its own address, which a reload keeps
+    const first = p.getByTestId("choir-song").filter({ hasText: live ? "" : "Amazing Grace" }).first();
+    const title = await first.locator("span:first-child").innerText();
+    await first.click();
+    await p.getByRole("heading", { name: title, level: 1 }).waitFor();
+    expect(/\/songs\/[^/]+$/.test(new globalThis.URL(p.url()).pathname), `the song's address: ${p.url()}`);
+    await p.reload();
+    await p.getByRole("heading", { name: title, level: 1 }).waitFor();
+    if (!live) {
+      expectEqual(await p.getByRole("navigation", { name: "Links" }).getByRole("link").count(), 2, "its links");
+      await p.screenshot({ path: `${out}/choir-song.png` });
+    }
     await p.getByRole("button", { name: "‹ Songs" }).click();
     await p.getByTestId("choir-song").first().waitFor();
+    expect(new globalThis.URL(p.url()).pathname.endsWith("/songs"), `back at the list: ${p.url()}`);
+    await p.goBack();
+    await p.getByRole("heading", { name: title, level: 1 }).waitFor();
 
-    // offline: the songs as last fetched
+    // offline, at a song's own address
     await p.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 30_000 });
     await phone.setOffline(true);
     await p.reload();
+    await p.getByRole("heading", { name: title, level: 1 }).waitFor();
     await p.getByText("Offline: the songs as of", { exact: false }).waitFor();
-    expectEqual(await p.getByTestId("choir-song").count(), 2, "still there offline");
     await phone.setOffline(false);
+    await p.getByRole("button", { name: "‹ Songs" }).click();
 
-    // made private again: gone from the page
-    await adventAction("Make private");
-    await syncNow(page);
-    await p.reload();
-    await p.getByText("No songs are shared here yet.").waitFor();
+    // signed in with the church's account, a song added from the phone reaches the operator
+    if (!live) {
+      await p.getByRole("button", { name: "Sign in to add songs" }).click();
+      const signIn = p.getByRole("form", { name: "Sign in" });
+      await signIn.getByLabel("User name").fill(accounts.get(context));
+      await signIn.getByLabel("Password").fill(TEST_PASSWORD);
+      await signIn.getByRole("button", { name: "Sign in" }).click();
+      await p.getByRole("button", { name: "+ Add a song" }).click();
+      const form = p.getByRole("form", { name: "Add a song" });
+      await form.getByLabel("Title").fill("Phone Song");
+      await form.getByLabel(/^Lyrics/).fill("Verse 1\nAdded on a phone\n\nChorus\nSung by the choir");
+      await form.getByLabel("Collection").selectOption({ label: "Advent" });
+      await p.screenshot({ path: `${out}/choir-add.png` });
+      await form.getByRole("button", { name: "Add the song" }).click();
+      await p.getByRole("heading", { name: "Phone Song", level: 1 }).waitFor();
+      await syncNow(page);
+      await page.getByPlaceholder("Search titles and lyrics").fill("Phone Song");
+      await songRows(page).filter({ hasText: "Phone Song" }).waitFor({ timeout: 15_000 });
+      await songRows(page).first().click();
+      expectEqual(await thumbLabels(page, "Preview"), ["Verse 1", "Chorus"], "its parts");
+      await page.getByPlaceholder("Search titles and lyrics").fill("");
+      expectEqual(await page.getByTestId("collection").filter({ hasText: "Advent" }).locator(".filter-count").textContent(), "3", "in the Advent collection");
+    }
     await phone.close();
   }],
 
@@ -1760,7 +1783,7 @@ const ok = await run("web e2e", [
     const before = await outputState(output);
     const sameBrowser = await context.newPage();
     watchErrors(sameBrowser, errors);
-    await sameBrowser.goto(URL + "plan.html");
+    await sameBrowser.goto(URL + "plan");
     await sameBrowser.getByTestId("topbar").waitFor();
     await sameBrowser.waitForTimeout(500);
     expectEqual((await outputState(output)).text, before.text, "the output, untouched by a planner in the same browser");
@@ -1768,7 +1791,7 @@ const ok = await run("web e2e", [
 
     // a pastor's computer
     const pastor = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    const p = await open(pastor, accounts.get(context), { path: "plan.html" });
+    const p = await open(pastor, accounts.get(context), { path: "plan" });
     await p.getByText("Planner", { exact: true }).waitFor();
     for (const [what, n] of [[p.getByRole("button", { name: "Go live" }), "Go live"], [p.getByRole("button", { name: "Open output" }), "Output"], [p.getByRole("button", { name: "Alerts" }), "Alerts"], [panel(p, "Live"), "Live"]])
       expectEqual(await what.count(), 0, `no ${n} in the planner`);

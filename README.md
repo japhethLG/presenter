@@ -238,7 +238,20 @@ password, signs out the other computers, and signs out.
 Drag schedule items to reorder them, drag songs or media from the library
 into the schedule, or drop a theme on a schedule item to use it there.
 
-The planner (`plan.html`, or **Open the planner** in the main menu) is for
+The songs page (`/presenter/songs`, or **Open the songs page** in the main
+menu) is public: every song of the church's library, for the choir to read
+on a phone, with no sign-in.
+- It has search, the collections as filters, each song's words in large
+  type (adjustable), and its links. It works offline once opened.
+- Each song has its own address, `/presenter/songs/<song>`, to send or
+  bookmark.
+- **Sign in to add songs** (at the bottom) with the church's account gives
+  **Add a song**: title, credits, lyrics, a link and a collection. It goes
+  straight into the library, and the operator's computers get it as they sync.
+- It shows the songs of the church's account: the only account on the
+  server, or the one named with `node server.js songs-account <name>`.
+
+The planner (`/presenter/plan`, or **Open the planner** in the main menu) is for
 pastors and others who prepare services. It signs in to the church's account,
 and has the schedules and the library, with Preview but no Live, output or
 alerts. Whoever runs the service sees the changes as they sync, with a note
@@ -265,12 +278,7 @@ collections and the tags; click one to show only its songs.
   collection button (it adds or removes the song).
 - A collection's menu (⋯) renames or deletes it. Deleting it leaves its songs
   in the library.
-- **Make public (choir page)** in that menu puts its songs on the account's
-  choir page: `songs.html?u=<account>` on the server, for phones, with no
-  sign-in. It shows search, the public collections, each song's words in large
-  type, and its links, and works offline once opened. **Copy the choir page
-  link** in the same menu, or Settings → Account, gives the address. **Make
-  private** takes them off it.
+
 - Tags come from the songs: type them in the song editor, separated by
   commas.
 

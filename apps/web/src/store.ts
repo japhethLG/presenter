@@ -55,8 +55,6 @@ export interface Collection {
   id: string;
   title: string;
   songIds: string[];
-  /** Shown on the account's choir page (songs.html), to anyone with its address. */
-  public?: boolean;
 }
 
 interface BigStores {

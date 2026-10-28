@@ -56,14 +56,26 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
 
 ## web
 
-- **Two pages.** `index.html` is the operator console and `output.html` is
-  the audience screen. The operator opens the output window.
+- **Its pages.**
+  - `index.html` is the operator console, and `plan.html` the planner (the
+    same window without Live, at `/plan`).
+  - `output.html` is the audience screen, and `stage.html` the stage display;
+    the operator opens both.
+  - `songs.html` is the public songs page, at `/songs` and `/songs/<song>`.
+  - `render.html` is used only by the render check.
+
+  How the addresses reach the pages is under "Pages and their addresses".
 - **The operator console** (`src/operator/`):
   - `useOperator.ts` holds all its state and logic;
   - `App.tsx` lays it out;
   - `ui.tsx` has the small shared parts (menu, popover, toast, icon button);
   - `Library.tsx` is the library's tabs, `SongEditor.tsx` and
     `ThemeEditor.tsx` the editors, `SlidePanel.tsx` Preview and Live;
+  - `History.tsx` is the History section under the schedule;
+    `DocumentImport.tsx`, `LinkDialog.tsx` and `SermonPlan.tsx` are the
+    dialogs for importing a document, adding a link and planning from a
+    sermon;
+  - `mount.tsx` starts the operator window or the planner;
   - `MediaPicker.tsx` picks a picture or video from the library or adds one
     from the computer, for a theme's background and for the logo;
   - `Settings.tsx` is the Settings dialog, with `Account.tsx` for signing
@@ -126,7 +138,10 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   are rewritten to their page by the site's Caddy (`deploy/Caddyfile`), by
   the dev and test servers (`pageRoutes` in `vite.config.ts`), and by the
   offline copy (`pageOf` in `sw.js`). A routed page sets its `<base>` to the
-  site's root first thing, so its files load from any depth. The output and
+  site's root first thing, so its files load from any depth. A browser's
+  preload scanner may still ask for them one folder down
+  (`/songs/assets/…`), before that script has run, so those addresses serve
+  the root's files too (the same three places, `fileOf` in `sw.js`). The output and
   stage windows are opened by the app, and keep their file names.
 - **The planner** (`plan.html`, `src/planner/`): the operator window
   (`App.tsx`, `useOperator.ts`) with `planner` set. It has no Live panel,

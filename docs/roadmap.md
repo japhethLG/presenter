@@ -1,9 +1,27 @@
 # Roadmap: features to explore
 
-Researched 28 October 2026, and updated the same day with the decisions taken
-so far. Nothing here is built yet. Each feature says what it would mean in this
-app, where it fits the code, its size, its risks and what it depends on. Sizes
-are rough: **S** is about a day, **M** a few days, **L** a week or more.
+Researched 28 October 2026, then built the same day: items 0 to 8 are done,
+each on its own branch, merged and deployed. Each section starts with what
+was built and what changed from the plan, then keeps the research. Sizes are
+rough: **S** is about a day, **M** a few days, **L** a week or more.
+
+## Where it stands
+
+| # | Feature | State |
+| - | ------- | ----- |
+| 0 | Old versions tolerate new content | Done; desktop 0.2.3 |
+| 1 | Offline | Done |
+| 2 | History | Done; later moved into the schedule panel, records the slides shown, one entry per showing, with delete, clear and date filters; the CCLI report was taken out |
+| 3 | Links on songs | Done; audio uploads still to do |
+| 4 | Word and PDF | Done |
+| 5 | Songs page | Done; later made public with every song (no public collections), at `/songs` and `/songs/<song>`, with adding and editing songs once signed in |
+| 6 | Planner | Done, at `/plan`, behind the church's account; a planner-only link is still to do |
+| 7 | Picture and video links | Done |
+| 8 | AI planning from a sermon | Done, on the Claude Code CLI on clawd for testing; it moves to an API key before others use it |
+| 9 | Listening for verses | Not started: it waits on recordings of sermons to test with |
+| — | A new name | Waiting on a choice |
+
+The desktop apps are still 0.2.3: they don't have items 1 to 8 yet.
 
 ## The ranking
 
@@ -11,8 +29,8 @@ are rough: **S** is about a day, **M** a few days, **L** a week or more.
 | -- | ------- | ---- | ---------------- | ---------- |
 | 0  | [Old versions tolerate new content](#0-old-versions-tolerate-new-content) | S | Every feature below adds data an older app must not crash on | nothing |
 | 1  | [Offline: the page opens without internet](#1-offline-the-page-opens-without-internet) | S–M | Today a closed tab, a reload or a newly opened output window fails without internet: a real risk on a Sunday | nothing |
-| 2  | [History of what was shown](#2-history-of-what-was-shown) | M | High value every Sunday, no outside services, and the CCLI usage report comes with it | 0 |
-| 3  | [Links on songs](#3-links-on-songs) | S | Small, and the choir page and playing links build on it | 0 |
+| 2  | [History of what was shown](#2-history-of-what-was-shown) | M | High value every Sunday, no outside services | 0 |
+| 3  | [Links on songs](#3-links-on-songs) | S | Small, and the songs page and playing links build on it | 0 |
 | 4  | [Documents: .docx and PDF](#4-documents-docx-and-pdf) | M | Lyric sheets into songs, notes into slides, sermon references into scripture, all without AI | nothing |
 | 5  | [Songs page for the choir (public)](#5-songs-page-for-the-choir-public) | M | The first page for people who aren't operators | 3 |
 | 6  | [Planner page for pastors](#6-planner-page-for-pastors) | M | Lets others prepare schedules without touching the live controls | nothing |
@@ -21,9 +39,9 @@ are rough: **S** is about a day, **M** a few days, **L** a week or more.
 | 9  | [Listening for verses](#9-listening-for-verses-an-experiment) | L | Nice to have; speech recognition for Bisaya is the open question | an experiment first |
 | —  | [A new name](#a-new-name-choices) | S | Independent of the rest; cheap only if decided before more people install the app | your choice |
 
-"Multi domain" is read here as separate pages on the same server: the operator
-(today), a choir songs page (5), a planner page (6), and the phone remote. The
-remote exists, but only in the desktop app, on its local network
+"Multi domain" is read here as separate pages on the same server: the operator,
+the songs page (5, `/songs`), the planner (6, `/plan`), and the phone remote.
+The remote exists, but only in the desktop app, on its local network
 (`apps/desktop/remote.js`). Separate subdomains are possible later through
 Caddy; the API stays the same.
 
@@ -101,51 +119,49 @@ web app manifest):
 
 ## 2. History of what was shown
 
-**Done** (28 October, `feature/history`). The CCLI report and CCLI numbers
-were taken out the same day (not needed), and History moved into the schedule
-panel for showing things again quickly (`feature/history-in-schedule`).
+**Done** (28 October, `feature/history`), then reworked the same day:
+`feature/history-in-schedule`, `feature/history-controls` and
+`fix/row-actions-and-history-slides`.
 
-**What it means.** A log of what went live, in which service, and when, kept
-on the server for the whole account. It's useful for:
-- "What did we sing last Sunday?";
-- not repeating songs too often;
-- CCLI song-usage reporting. EasyWorship has this (`PrintSongActivity`,
-  `SaveSongActivity` in [features.md](features.md)).
+**As built.**
+- History is a collapsible section at the bottom of the schedule panel, as
+  VS Code's Outline and Timeline sit under its files. It opens at half the
+  panel, can be resized, and waits at the bottom when closed.
+- It is there to show things again quickly. Click an entry to preview it,
+  double-click to take it live (at the slide that was on screen when it
+  left), or drag it into the schedule.
+- One entry is one showing of a song, passage, file, presentation or link,
+  with the slides shown in order ("Verse 1 · Verse 2"). Moving between its
+  slides adds nothing. Showing something else and coming back is a new entry.
+- Each entry keeps the words it showed. A song changed since shows as it is
+  now (an amber dot). One deleted since (a red dot) still shows its old words,
+  and can't go back into the schedule.
+- It has search, date filters (Today, Yesterday, the last 7 or 30 days, a
+  date), an entry's delete, and Clear history.
+- A CCLI report was built too, then taken out (not needed), along
+  with the CCLI number on songs.
 
-**Changed or deleted content.** Each entry stores what was shown at the time,
-not a link to it, so later edits and deletes don't rewrite the past:
-- a song: title, author, CCLI number, copyright, and the lines of the slides
-  shown;
-- scripture: the Bible's name and abbreviation, the passage, and the verse text;
-- media: the path and the file's hash;
-- a presentation: its title and the slide labels.
-
-The history then shows "changed since" (the song's lines differ now) or
-"deleted" (the record is gone). It can still show the words as they were.
-
-**Where it fits.**
-- A new store `history` (IndexedDB plus the server, like `songs`). Entries are
-  only ever added.
-- The entry is written in `useOperator.ts` when an item goes live, and updated
-  with the slides shown when the item leaves Live.
-- A "History" view in the main menu: by date, then by service. Each entry can
-  be added to the schedule again.
-- A CCLI report: songs with their CCLI numbers and counts for a period, saved
-  as CSV.
-- The server never deletes files on its own ([architecture.md](architecture.md)),
-  so a picture in the history stays viewable. If cleanup of server files is
-  ever added, history must count as a use.
+**The research, as written before.** A log of what went live, in which
+service, and when, kept on the server for the whole account, for "what did we
+sing last Sunday?" and not repeating songs too often. Each entry stores what
+was shown at the time, not a link to it, so later edits and deletes don't
+rewrite the past: a song's title, author, copyright and the lines of its slides;
+a passage's Bible and text; a picture's path and file hash; a presentation's
+slide labels. It is a store `history`, in IndexedDB and on the server, written
+in `useOperator.ts`. The server never deletes files on its own
+([architecture.md](architecture.md)), so a picture in the history stays
+viewable; if cleanup of server files is ever added, history must count as a use.
 
 **Risks.** Few. A device's clock decides the time. Entries are small.
 
 ## 3. Links on songs
 
 **Done** (28 October, `feature/song-links`). Audio uploads (`Audio/`) are
-still to do, with the choir page.
+still to do.
 
 **What it means.** A song can carry links: a YouTube recording, a rehearsal
-track, a chord chart, the choir's own upload. The choir page (5) shows them;
-the operator can open them, or play them (7).
+track, a chord chart, the choir's own upload. The songs page (5) shows them,
+and edits them; the operator can open them, or play them (7).
 
 **Where it fits.**
 - `Song` in `packages/core/src/model.ts` gets `links?: { label: string; url: string }[]`.
@@ -194,30 +210,27 @@ or a preview to check before saving.
 
 ## 5. Songs page for the choir (public)
 
-**Done** (28 October, `feature/choir-page`), then changed (`feature/page-routes`).
-It now has every song of the church's account, with no public collections
-(the app isn't shared with other churches). Its addresses are `/songs` and
-`/songs/<song>`, and it has adding songs once signed in. Sharing songs with
-another church (OpenLyrics or ChordPro) is still to do.
+**Done** (28 October, `feature/choir-page`), then changed:
+`feature/page-routes`, `fix/nested-assets` and `feature/songs-page-edit`.
 
-**Decided:** public for now, so no sign-in and no share links.
+**As built.**
+- A public page for phones, with no sign-in, showing every song of the
+  church's account: the server's only account, or the one named with
+  `node server.js songs-account <name>`. The app isn't shared with other
+  churches, so there is no account in the address, and no public collections.
+- It has search, the collections as filters, a song's words in large type
+  (adjustable), its links and credits. It works offline once opened.
+- Its addresses are `/presenter/songs` and `/presenter/songs/<song>`. A song's
+  address can be reloaded, bookmarked and sent, and back and forward work.
+- **Sign in to add songs** (with the church's account) gives **Add a song**
+  and **Edit** on each song: title, credits, lyrics, links and collections.
+  An edit keeps what the page doesn't show (tags).
+- The server's one public endpoint, `GET /api/public/songs`, returns only the
+  songs' words, credits and links, and the collections.
 
-**What it means.**
-- A page made for phones, at an address per church, for example
-  `/presenter/songs/<account>`.
-- It has search, the collections, a song's words in large type, and its links
-  (3).
-- It works offline once opened, through the same service worker as (1).
-
-**What "public" covers.**
-- The account chooses which collections are public ("Choir"). Anyone with the
-  address can read those songs and nothing else.
-- Publishing a collection is a setting on it, so the page has nothing to show
-  until a church turns one on.
-- The server needs one read-only endpoint. It returns only the songs of public
-  collections, and only their words, credits and links: no schedules, Bibles,
-  media or settings.
-- The full access model (who may change what) can wait until there is a need.
+**The plan, as written before:** an address per church
+(`/presenter/songs/<account>`), with each church choosing which collections to
+publish. That was dropped when the app stayed with one church.
 
 **Sharing song data with another church** is a separate need: export and
 import a standard format. Two options:
@@ -235,7 +248,7 @@ first step.
 and with notes on schedule items. A planner link that can only change
 schedules is still to do.
 
-**What it means.** A page such as `/presenter/plan` for building schedules:
+**What it means.** A page at `/presenter/plan` for building schedules:
 - pick songs, scripture, media and presentations;
 - write notes;
 - reorder.
@@ -465,16 +478,21 @@ breaks sign-ins, so they stay "presenter" whatever the name.
 Taken on 28 October 2026:
 
 1. **The name:** choices above; still to pick.
-2. **Access:** public for now. The choir songs page is public and read-only,
-   for the collections a church publishes (5). The planner starts behind the
-   church's account (6), since editing can't be open to anyone.
-3. **AI:** use free or plan-included tools where possible. The research
-   (8) rules out the Claude subscription route. It points to a Claude API key
-   (a few dollars a year) or a Gemini API key on the free tier.
+2. **Access:** the app is for one church. The songs page is public with every
+   song (5); the church's account signs in there to add and edit songs. The
+   planner is behind the church's account (6), since editing can't be open to
+   anyone. The account mainly keeps people who aren't admins from changing the
+   data.
+3. **AI:** for testing, the Claude Code CLI on clawd, though the terms (8)
+   rule the subscription out for serving others. It moves to an API key (a
+   Claude key, a few dollars a year, or a Gemini key on the free tier) before
+   others use it.
 4. **Licensing (YouTube, other videos):** not a concern; the app is for local
    churches. Any link is supported (7).
 5. **Old .doc files:** not supported (4).
 6. **Lyrics for the choir:** no licence checks for now (5).
+7. **CCLI:** not needed. The CCLI number and the CCLI report are gone from the
+   app.
 
 ## Not verified
 

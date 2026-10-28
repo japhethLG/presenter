@@ -138,6 +138,16 @@ and as an Electron desktop app. Started 27 October 2026.
      pictures and videos, picking a theme's background picture or video from
      thumbnails or the computer, a Logo setting, and deleting songs (several
      at once), presentations, Bibles, media and themes. Desktop 0.2.2.
+   - the roadmap ([roadmap.md](roadmap.md), items 0 to 8), each on its own
+     branch, merged and deployed: older versions tolerate newer content
+     (desktop 0.2.3), the web version offline, History, links on songs, Word
+     and PDF import, the public songs page, the planner, videos and pages from
+     other sites, and AI plans from a sermon;
+   - then, from the user's notes: addresses for the pages (`/plan`, `/songs`,
+     `/songs/<song>`); the songs page made public with every song, adding and
+     editing songs there; CCLI taken out; History moved under the schedule,
+     recording the slides shown, one entry per showing, with delete, clear
+     and date filters.
 2. **Renderer and output.**
    - Renders a slide from its elements, with positions as fractions of the
      slide:
@@ -169,7 +179,7 @@ and as an Electron desktop app. Started 27 October 2026.
    - the stage display;
    - clocks and countdowns;
    - a phone remote served over the local network;
-   - song usage reports.
+   - song usage reports (dropped: CCLI reports aren't needed).
 
 ## Checking against the original
 

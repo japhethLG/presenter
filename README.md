@@ -361,20 +361,39 @@ and accounts `e2e-1`, `e2e-2`…. Each browser context signs in to its own.
     edits and deletes go both ways, a change made offline is sent later, and
     signing out takes the library off the computer;
   - a fit sweep: every one of the 223 demo songs, and the longest passages,
-    must fit their text boxes.
+    must fit their text boxes;
+  - records from a newer version: an unknown item type is shown, not a crash,
+    and fields this version doesn't know survive an edit;
+  - offline: with the tab closed and no internet, the app, its output and
+    stage windows open, and a new version is offered and loaded;
+  - History: what went live, with its slides, one entry per showing;
+    previewed, dragged in, taken live again; changed and deleted songs; the
+    date filters, a delete, clearing it;
+  - links on songs; Word and PDF imports (songs, slides, passages, pages);
+  - the songs page on a phone: every song, its addresses, a reload, offline,
+    and a song added and edited after signing in, reaching the operator;
+  - the planner: no Live, a song and a note reaching the operator, the
+    output untouched by a planner in the same browser;
+  - videos from other sites (stand-in players): played, paused, Clear and
+    Black; a picture link downloaded; a page;
+  - a plan from a sermon, with a stand-in for Claude.
 
-  It also fails on any page error or failed request.
+  It also fails on any page error or failed request. It takes over ten
+  minutes; run it in the background.
 - **`tools/e2e/layout.mjs`** checks the operator window at 1280×720,
   1366×768, 1600×1000 and 1920×1080:
   - no control in a bar is clipped, pushed off screen or overlapping another;
   - Preview and Live always show their selected slide's thumbnail whole;
   - the editors (with the picture picker open), the menu, the popovers, the
-    account settings and the selected-songs bar fit.
+    account settings and the selected-songs bar fit;
+  - a song row's buttons line up;
+  - History opens at half the schedule panel, and closed sits at its bottom.
 - **`tools/e2e/desktop.mjs`** runs the Electron app the same way:
   - `app://` serving;
-  - import;
+  - import, and a PDF page by page (pdf.js from `app://`);
   - the output window and where it is placed;
   - Black;
+  - a song's link handed to the system's browser, never opened as a window;
   - signing in to sync: the library goes to the server, and stays after
     signing out.
 
@@ -406,6 +425,9 @@ beside it:
   `claude -p` (signed in there) with no tools, over a Unix socket the API
   container mounts (`~/.local/share/presenter-ai/ai.sock`). The deploy
   installs and restarts it. To see it: `ssh clawd systemctl --user status presenter-ai`.
+- The songs page shows the songs of the account named with
+  `ssh clawd docker exec presenter-api node /app/server.js songs-account <name>`
+  (`japheth` there), else of the only account.
 - Accounts: `ssh clawd docker exec presenter-api node /app/server.js add-user <name>`
   prints a password. Also `passwd <name>`, `remove-user <name>` and `users`.
 - `tools/e2e/live.sh` runs the browser tests against the live copy, with

@@ -171,6 +171,15 @@ Progress:
     collections and Delete.
   - Presentations, Bibles (the menu beside the Bible list) and themes have
     Delete in their menus.
+  - The schedule panel has a History section at its bottom, as VS Code's
+    Outline and Timeline sit under its files. It's collapsible, opens at half
+    the panel, and can be resized. Its entries work like library items.
+  - Schedule items can carry a note, shown under the title.
+  - The top bar has **Update ready** when a new web version is waiting; the
+    planner shows a **Planner** label and no live controls.
+  - Song rows' buttons (+, edit, ⋯) are one aligned line.
+  - The Media tab has **Add a link…** and a **Links** filter; Live has
+    **Play** and **Pause** for a video from another site.
 
 Each phase lands with `npm run check` passing, and with before and after
 screenshots taken from `tools/e2e/out`.

@@ -62,6 +62,8 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - `output.html` is the audience screen, and `stage.html` the stage display;
     the operator opens both.
   - `songs.html` is the public songs page, at `/songs` and `/songs/<song>`.
+  - `office.html` is LibreOffice, in a hidden frame of the operator window
+    (see "LibreOffice in the browser").
   - `render.html` is used only by the render check.
 
   How the addresses reach the pages is under "Pages and their addresses".
@@ -72,9 +74,9 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - `Library.tsx` is the library's tabs, `SongEditor.tsx` and
     `ThemeEditor.tsx` the editors, `SlidePanel.tsx` Preview and Live;
   - `History.tsx` is the History section under the schedule;
-    `DocumentImport.tsx`, `LinkDialog.tsx` and `SermonPlan.tsx` are the
-    dialogs for importing a document, adding a link and planning from a
-    sermon;
+    `DocumentImport.tsx`, `LyricSheetImport.tsx`, `LinkDialog.tsx` and
+    `SermonPlan.tsx` are the dialogs for importing a document, songs from a
+    lyric sheet, adding a link and planning from a sermon;
   - `mount.tsx` starts the operator window or the planner;
   - `MediaPicker.tsx` picks a picture or video from the library or adds one
     from the computer, for a theme's background and for the logo;
@@ -102,8 +104,10 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     synced.
   - Pictures and videos added in the app go under `Images/` and `Videos/`,
     the paths the Media tab shows. A name another file has gets a number.
-    Pictures from PowerPoint files are kept under `PowerPoint/` and go with
-    their presentation when it is deleted.
+    Pictures from PowerPoint files are kept under `PowerPoint/`, and a
+    document's pages and its kept original under `Documents/`. They go with
+    their presentation when it is deleted, or when the same file is imported
+    again.
   - Every change also goes into an outbox: the `outbox` store for the large
     records, `presenter.pending` for the small ones.
 - **AI planning** (`SermonPlan.tsx`, `POST /api/ai/plan`, `apps/server/ai-helper.mjs`):
@@ -133,7 +137,8 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     YouTube carry a `Referer` (YouTube's error 153 refuses players without
     one).
 - **Pages and their addresses.** Each window is its own page (`index.html`,
-  `plan.html`, `songs.html`, `output.html`, `stage.html`). The pages people
+  `plan.html`, `songs.html`, `output.html`, `stage.html`, and LibreOffice's
+  hidden frame, `office.html`). The pages people
   open by address have routes: `/plan`, `/songs` and `/songs/<song>`. These
   are rewritten to their page by the site's Caddy (`deploy/Caddyfile`), by
   the dev and test servers (`pageRoutes` in `vite.config.ts`), and by the
@@ -162,12 +167,43 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     songs straight on the server (`sendSong`). It keeps no library of its own.
     An edit first reads the whole record (`GET /api/docs/songs/<id>`), so
     fields the page doesn't show are kept.
-- **Documents** (`core/document.ts`, `documents.ts`, `DocumentImport.tsx`):
-  the browser reads a `.docx` (mammoth.js) or a PDF (pdf.js) into paragraphs
-  marked heading, bold or text. Core turns them into songs, slides, or the
-  references they name. The readers load only when a document is imported.
-  PDF pages drawn as pictures are kept under `PDF/`, and go with their
-  presentation when it is deleted.
+- **Documents** (`core/document.ts`, `core/pages.ts`, `documents.ts`,
+  `DocumentImport.tsx`, `LyricSheetImport.tsx`):
+  - **Pages, as they are.** A PDF's pages are drawn by pdf.js, 2880 pixels
+    across, as WebP. A Word or PowerPoint file is first made a PDF by
+    LibreOffice (below). Each page is a slide with a `page`: a portrait page
+    fills the screen's width, top first, and Live scrolls and zooms it
+    (`pageRect`, `LiveState.pageView`); a landscape page shows whole. The
+    slide also holds the whole page as an ordinary picture, for versions
+    without pages. The original file is kept with the presentation unless
+    the operator says not to (`Presentation.source`), to download again.
+  - **Slides and passages.** The browser reads a `.docx` (mammoth.js) or a
+    PDF (pdf.js) into paragraphs marked heading, bold or text; core makes
+    slides of them, or finds the references they name.
+  - **A PowerPoint file** is imported as slides to edit (`core/pptx.ts`) or
+    as pages.
+  - **Lyric sheets** are their own import, under Songs ("From a lyric
+    sheet…"), not a choice for documents: core reads a song for each bold
+    line or heading.
+  - The readers load only when a document is imported.
+- **LibreOffice in the browser** (`src/office/`, `apps/web/office.json`):
+  ZetaOffice's WebAssembly build of LibreOffice, driven by zetajs.
+  - It runs in a hidden frame, `office.html`, opened for one conversion and
+    removed after. It needs `SharedArrayBuffer`, so the frame is served with
+    `Document-Isolation-Policy: isolate-and-credentialless` (Chrome 137 and
+    later). That isolates the frame alone: the usual COOP/COEP headers would
+    isolate the whole operator window and block its video players. Firefox
+    and Safari don't have the header yet, and are asked for Chrome or a PDF.
+  - Its files (`soffice.*`, 260 MB, 52 MB compressed) aren't in git or in a
+    build. `tools/office-files.mjs` downloads the pinned version once into
+    `.cache/office/<version>/`, checks each file's SHA-256 and compresses it.
+    The dev and test servers serve them from there, and `tools/deploy.sh`
+    puts them beside the site, which sends them compressed as stored.
+  - The offline copy keeps them in a cache of their own, the first time
+    they're used, and keeps that cache across builds until the version
+    changes.
+  - The desktop app gives the frame the same header. It downloads the files
+    from the website the first time, into its profile.
 - **History** (`core/history.ts`, `History.tsx`): an entry is written when an
   item goes live, with every slide's words, and again when it leaves Live,
   with the slides that were shown. The history then compares those words with

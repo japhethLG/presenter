@@ -6,8 +6,14 @@
 // A new build is fetched in the background and waits: it takes over when the
 // operator chooses "Update ready" (the app posts "update"), or once no window
 // of the old one is open. Never in the middle of a service.
-/* global VERSION, FILES */
+//
+// LibreOffice for the browser (office/<OFFICE>/soffice.*, about 60 MB to
+// download) isn't part of a build: it is kept, in a cache of its own, the first
+// time a Word or PowerPoint file is drawn as pages, and builds share it until
+// its version changes (apps/web/office.json).
+/* global VERSION, FILES, OFFICE */
 const CACHE = `presenter-${VERSION}`;
+const OFFICE_CACHE = `presenter-office-${OFFICE}`;
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));
@@ -16,7 +22,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("presenter-") && k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("presenter-") && k !== CACHE && k !== OFFICE_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -29,6 +35,19 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   // the sync server's answers are never kept here
   if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.includes("/api/")) return;
+  if (url.pathname.startsWith(new URL(`office/${OFFICE}/`, self.registration.scope).pathname)) {
+    e.respondWith(
+      caches.open(OFFICE_CACHE).then(async (cache) => {
+        const kept = await cache.match(url.href, { ignoreVary: true });
+        if (kept) return kept;
+        const res = await fetch(url.href);
+        // kept as it arrives, without holding the page up
+        if (res.status === 200) e.waitUntil(cache.put(url.href, res.clone()));
+        return res;
+      }),
+    );
+    return;
+  }
   // a page (the folder means index.html; /plan and /songs/… are pages too) or a file of this build:
   // from the copy, so they always match. By address alone: module scripts ask with an Origin header
   // the stored copy may vary on.

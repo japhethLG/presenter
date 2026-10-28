@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import type { SlideContent, Theme, Transition } from "@ewport/core";
+import { PAGE_VIEW, scrollPage, zoomPage, type PageView, type SlideContent, type Theme, type Transition } from "@ewport/core";
 import type { OutputMode } from "../platform.ts";
-import { SlideView } from "../SlideView.tsx";
+import { PageViewContext, SlideView, STAGE_W } from "../SlideView.tsx";
 import { TransitionStage } from "../TransitionStage.tsx";
 
 function useSize<T extends HTMLElement>() {
@@ -50,10 +50,16 @@ export interface SlidePanelProps {
   empty: string;
   /** Animate the monitor (Live only). */
   transition?: Transition;
+  /** A document's page on the monitor, and how it is scrolled and zoomed (Live only): the wheel scrolls it, a drag moves it, a pinch zooms it. */
+  page?: { width: number; height: number };
+  pageView?: PageView;
+  onPageView?(view: PageView): void;
+  /** Controls over the monitor's corner (a live page's scroll and zoom). */
+  monitorTools?: ReactNode;
 }
 
 /** A monitor showing one slide, a bar of controls, and thumbnails of all the slides: the Preview and Live panels. */
-export function SlidePanel({ kind, title, slides, theme, index, mode, logo, onSelect, onActivate, bar, empty, transition }: SlidePanelProps) {
+export function SlidePanel({ kind, title, slides, theme, index, mode, logo, onSelect, onActivate, bar, empty, transition, page, pageView, onPageView, monitorTools }: SlidePanelProps) {
   const [bodyRef, body] = useSize<HTMLDivElement>();
   const list = useRef<HTMLOListElement>(null);
   const current = slides[index] ?? null;
@@ -68,6 +74,10 @@ export function SlidePanel({ kind, title, slides, theme, index, mode, logo, onSe
   }, [index, slides]);
 
   const name = kind === "live" ? "Live" : "Preview";
+  // the monitor's pixels in the stage's units
+  const toStage = width ? STAGE_W / width : 1;
+  const drag = useRef<{ x: number; y: number } | null>(null);
+  const movable = page && pageView && onPageView ? { page, view: pageView, set: onPageView } : null;
   return (
     <section className={`panel slide-panel ${kind}`} aria-label={name}>
       <header className="panel-head">
@@ -77,13 +87,35 @@ export function SlidePanel({ kind, title, slides, theme, index, mode, logo, onSe
       </header>
       <div className="slide-body" ref={bodyRef}>
         <div className="monitor-wrap">
-          <div className={`monitor ${title ? "on-air" : ""}`} data-testid="monitor" style={{ width, height: (width * 9) / 16 }}>
-            {width > 0 &&
-              (transition ? (
-                <TransitionStage state={{ slide: current, theme, mode: mode ?? "normal", logo, transition }} transition={transition} width={width} />
-              ) : (
-                <SlideView slide={current} theme={theme} mode={mode} logo={logo} width={width} />
-              ))}
+          <div
+            className={`monitor ${title ? "on-air" : ""}${movable ? " movable" : ""}`}
+            data-testid="monitor"
+            style={{ width, height: (width * 9) / 16 }}
+            title={movable ? "Scroll or drag to move the page; pinch or Ctrl-scroll to zoom" : undefined}
+            onWheel={movable ? (e) => movable.set(e.ctrlKey ? zoomPage(movable.page, movable.view, Math.exp(-e.deltaY / 200)) : scrollPage(movable.page, movable.view, e.deltaX * toStage, e.deltaY * toStage)) : undefined}
+            onPointerDown={movable ? (e) => (e.currentTarget.setPointerCapture(e.pointerId), (drag.current = { x: e.clientX, y: e.clientY })) : undefined}
+            onPointerMove={movable ? (e) => {
+              if (!drag.current) return;
+              // the page follows the pointer
+              movable.set(scrollPage(movable.page, movable.view, (drag.current.x - e.clientX) * toStage, (drag.current.y - e.clientY) * toStage));
+              drag.current = { x: e.clientX, y: e.clientY };
+            } : undefined}
+            onPointerUp={movable ? () => (drag.current = null) : undefined}
+          >
+            <PageViewContext.Provider value={pageView ?? PAGE_VIEW}>
+              {width > 0 &&
+                (transition ? (
+                  <TransitionStage state={{ slide: current, theme, mode: mode ?? "normal", logo, transition }} transition={transition} width={width} />
+                ) : (
+                  <SlideView slide={current} theme={theme} mode={mode} logo={logo} width={width} />
+                ))}
+            </PageViewContext.Provider>
+            {monitorTools && (
+              // its clicks are the tools', not a drag of the page under them
+              <div className="monitor-tools" onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
+                {monitorTools}
+              </div>
+            )}
           </div>
         </div>
         <div className="slide-bar">{bar}</div>

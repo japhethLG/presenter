@@ -4,8 +4,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gunzipSync, gzipSync } from "fflate";
 import {
-  DEFAULT_TRANSITION, contentKey, defaultTheme, embedOf, embedSlide, mediaSlide, snapshotSlides, openBible, presentationSlides, readEwScheduleFile, readPptx, readZefania, packSchedule, unpackSchedule, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
-  type DocSong, type EwBible, type EwImport, type HistoryEntry, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
+  DEFAULT_TRANSITION, PAGE_VIEW, contentKey, pageSlide, defaultTheme, embedOf, embedSlide, mediaSlide, snapshotSlides, openBible, presentationSlides, readEwScheduleFile, readPptx, readZefania, packSchedule, unpackSchedule, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
+  type DocSong, type EwBible, type PageView, type EwImport, type HistoryEntry, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
 } from "@ewport/core";
 import { desktop, forgetMediaUrl, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
 import { device, doc, docs, dropUnusedFiles, get, getAll, putAll, putDoc, putFile, remove, removeAll, saveDevice, saveSettings as storeSettings, settings as loadSettings, upgraded, type Collection, type SavedSchedule, type Settings, type StoredMedia } from "../store.ts";
@@ -19,6 +19,9 @@ import type { Tone } from "./ui.tsx";
 const MIME: Record<string, string> = {
   jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", bmp: "image/bmp", svg: "image/svg+xml", webp: "image/webp", avif: "image/avif",
   mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm", mp3: "audio/mpeg",
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 };
 const mimeOf = (path: string) => MIME[path.split(".").pop()!.toLowerCase()] ?? "application/octet-stream";
 /** Pictures and videos the app can add: the ones browsers show. */
@@ -47,6 +50,16 @@ async function storeMedia(files: { path: string; bytes: Uint8Array }[]): Promise
   }
   return out;
 }
+
+/** Every library file a presentation shows or keeps: its pictures, its pages and its original. */
+const presentationFiles = (p: Presentation) => [
+  ...p.slides.flatMap((s) => [
+    ...s.images.map((i) => i.file),
+    ...(s.page ? [s.page.file] : []),
+    ...[s.background, ...s.texts.map((t) => t.box.fill)].flatMap((f) => (f && (f.kind === "image" || f.kind === "video") ? [f.file] : [])),
+  ]),
+  ...(p.source ? [p.source] : []),
+];
 
 export interface Shown {
   item: ScheduleItem;
@@ -96,8 +109,9 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   const loadHistory = useCallback(() => void getAll("history").then((all) => setHistory(all.sort((a, b) => b.at - a.at))), []);
   useEffect(loadHistory, [loadHistory]);
   const [planOpen, setPlanOpen] = useState(false);
-  // Word and PDF files waiting for the operator to say what they are (DocumentImport.tsx)
-  const [documents, setDocuments] = useState<{ name: string; bytes: ArrayBuffer }[]>([]);
+  // documents waiting for the operator to say what to make of them: Word, PDF and PowerPoint
+  // files (DocumentImport.tsx), and lyric sheets, chosen as such, for songs (LyricSheetImport.tsx)
+  const [documents, setDocuments] = useState<{ name: string; bytes: ArrayBuffer; as?: "lyrics" }[]>([]);
 
   // ---- loading and importing
 
@@ -159,8 +173,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     const done: string[] = [];
     const pictures = Array.from(files).filter((f) => MEDIA_FILES.test(f.name));
     if (pictures.length) done.push((await addMedia(pictures)).report);
-    // Word and PDF: asked about one by one (songs, slides or passages)
-    const papers = Array.from(files).filter((f) => /\.(docx|pdf)$/i.test(f.name));
+    // Word, PDF and PowerPoint: asked about one by one (pages, slides or passages)
+    const papers = Array.from(files).filter((f) => /\.(docx|pdf|pptx)$/i.test(f.name));
     if (papers.length) {
       const read = await Promise.all(papers.map(async (f) => ({ name: f.name, bytes: await f.arrayBuffer() })));
       setDocuments((queue) => [...queue, ...read]);
@@ -181,16 +195,6 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
           const packed = gzipSync(new TextEncoder().encode(JSON.stringify(bible)), { level: 9 });
           await putAll("bibles", [{ id: bible.abbrev, name: bible.name, abbrev: bible.abbrev, hash: await putFile(packed, "application/gzip"), format: "json" }]);
           done.push(`${file.name}: ${bible.name}`);
-        } catch (e) {
-          done.push(`${file.name}: ${(e as Error).message}`);
-        }
-      } else if (/\.pptx$/i.test(file.name)) {
-        try {
-          // the same file imported again replaces its earlier copy
-          const { presentation, media, skipped } = readPptx(bytes, `pptx:${file.name}`, file.name.replace(/\.pptx$/i, ""));
-          await putAll("media", await storeMedia(media));
-          await putAll("presentations", [presentation]);
-          done.push(`${file.name}: ${presentation.slides.length} slides${skipped.length ? ` (left out: ${skipped.join(", ")})` : ""}`);
         } catch (e) {
           done.push(`${file.name}: ${(e as Error).message}`);
         }
@@ -220,20 +224,59 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     setStatus(`Added the presentation "${p.title}": ${p.slides.length} ${p.slides.length === 1 ? "slide" : "slides"}`);
   }
 
-  /** A PDF shown page by page: each page a picture on a slide, as large as fits. */
-  async function addPdfPages(name: string, bytes: ArrayBuffer) {
-    const { pdfPages } = await import("../documents.ts");
-    const pages = await pdfPages(bytes, (n, of) => setStatus(`Drawing page ${n} of ${of}…`));
-    const id = `pdf:${name}`;
-    const folder = `PDF/${id.replace(/[^\w.-]+/g, "-")}`;
-    await putAll("media", await storeMedia(pages.map((p, i) => ({ path: `${folder}/page-${i + 1}.png`, bytes: p.png }))));
-    const wide = 16 / 9;
-    const slides = pages.map((p, i) => {
-      const aspect = p.width / p.height;
-      const rect = aspect > wide ? { x: 0, y: (1 - wide / aspect) / 2, width: 1, height: wide / aspect } : { x: (1 - aspect / wide) / 2, y: 0, width: aspect / wide, height: 1 };
-      return { label: `Page ${i + 1}`, background: { kind: "color" as const, color: "#000000" }, texts: [], images: [{ rect, file: `${folder}/page-${i + 1}.png` }] };
-    });
-    await addDocumentSlides({ id, title: name.replace(/\.pdf$/i, ""), slides, looping: false });
+  /** Lyric sheets chosen as such ("Songs from a lyric sheet…"), for LyricSheetImport.tsx. */
+  async function importLyricSheets(files: FileList) {
+    const read = await Promise.all(Array.from(files).map(async (f) => ({ name: f.name, bytes: await f.arrayBuffer(), as: "lyrics" as const })));
+    setDocuments((queue) => [...queue, ...read]);
+  }
+
+  /**
+   * Stores a presentation made from a document, with its files, and the
+   * original when it is kept. The same file imported again replaces its
+   * earlier copy, and the files only that copy used go with it.
+   */
+  async function addDocumentPresentation(p: Presentation, files: { path: string; bytes: Uint8Array }[], original?: { name: string; bytes: ArrayBuffer }) {
+    const folder = `Documents/${p.id.replace(/[^\w.-]+/g, "-")}`;
+    const source = original ? `${folder}/${original.name}` : undefined;
+    const before = presentations.find((x) => x.id === p.id);
+    await putAll("media", await storeMedia([...files, ...(original && source ? [{ path: source, bytes: new Uint8Array(original.bytes) }] : [])]));
+    const made = source ? { ...p, source } : p;
+    await putAll("presentations", [made]);
+    if (before) await dropFilesOf(before, [made]);
+    await reload();
+    setStatus(`Added the presentation "${p.title}": ${p.slides.length} ${p.slides.length === 1 ? "slide" : "slides"}`);
+  }
+
+  /** A document shown as it is: each page a picture on a slide. A Word or PowerPoint file is made a PDF by LibreOffice first. */
+  async function addPages(name: string, bytes: ArrayBuffer, keep: boolean) {
+    const d = await import("../documents.ts");
+    const pdf = d.OFFICE_FILES.test(name) ? await d.officeToPdf(name, bytes, setStatus) : bytes;
+    const pages = await d.pdfPages(pdf, (n, of) => setStatus(`Drawing page ${n} of ${of}…`));
+    const id = `pages:${name}`;
+    const folder = `Documents/${id.replace(/[^\w.-]+/g, "-")}`;
+    const files = pages.map((page, i) => ({ path: `${folder}/page-${i + 1}.${page.type === "image/webp" ? "webp" : "png"}`, bytes: page.bytes }));
+    const slides = pages.map((page, i) => pageSlide(files[i]!.path, page.width, page.height, `Page ${i + 1}`));
+    await addDocumentPresentation({ id, title: name.replace(/\.(pdf|docx|pptx)$/i, ""), slides, looping: false }, files, keep ? { name, bytes } : undefined);
+  }
+
+  /** A PowerPoint file as slides to show and edit: its text boxes, pictures and backgrounds. */
+  async function addPptxSlides(name: string, bytes: ArrayBuffer, keep: boolean) {
+    const { presentation, media, skipped } = readPptx(new Uint8Array(bytes), `pptx:${name}`, name.replace(/\.pptx$/i, ""));
+    await addDocumentPresentation(presentation, media, keep ? { name, bytes } : undefined);
+    if (skipped.length) setStatus(`Added the presentation "${presentation.title}": ${presentation.slides.length} slides (left out: ${skipped.join(", ")}; show it as pages to keep them)`);
+  }
+
+  /** The original document a presentation was made from, saved to the computer. */
+  async function downloadOriginal(p: Presentation) {
+    if (!p.source) return;
+    const record = (await getAll("media")).find((m) => m.path === p.source);
+    const blob = record && (await getFile(record.hash));
+    if (!blob) return setStatus(`The original of "${p.title}" isn't on this computer yet`, "error");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = p.source.split("/").pop()!;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
   }
 
   /**
@@ -411,17 +454,23 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     setStatus(`Deleted ${what}`);
   }
 
+  /**
+   * Removes the files only `p` used (its pictures, pages and original), not the
+   * media tab's, nor any another presentation, or one of `kept`, uses.
+   */
+  async function dropFilesOf(p: Presentation, kept: Presentation[] = []) {
+    const others = new Set([...presentations.filter((x) => x.id !== p.id), ...kept].flatMap(presentationFiles));
+    const stored = new Map((await getAll("media")).map((m) => [m.path, m.hash]));
+    const own = [...new Set(presentationFiles(p))].filter((f) => !/^(Images|Videos)\//.test(f) && !others.has(f) && stored.has(f));
+    for (const f of own) await remove("media", f);
+    await dropUnusedFiles(own.map((f) => stored.get(f)!));
+  }
+
   async function deletePresentation(p: Presentation) {
     const uses = (x: ScheduleItem) => x.type === "presentation" && x.presentationId === p.id;
     if (isLive(uses, `"${p.title}"`) || !confirm(`Delete the presentation "${p.title}"?${scheduleUses(uses)}`)) return;
     await remove("presentations", p.id);
-    // its pictures go with it, unless the media tab shows them or another presentation uses them
-    const filesOf = (x: Presentation) => x.slides.flatMap((s) => [...s.images.map((i) => i.file), ...[s.background, ...s.texts.map((t) => t.box.fill)].flatMap((f) => (f && (f.kind === "image" || f.kind === "video") ? [f.file] : []))]);
-    const others = new Set(presentations.filter((x) => x.id !== p.id).flatMap(filesOf));
-    const stored = new Map((await getAll("media")).map((m) => [m.path, m.hash]));
-    const own = [...new Set(filesOf(p))].filter((f) => !/^(Images|Videos)\//.test(f) && !others.has(f) && stored.has(f));
-    for (const f of own) await remove("media", f);
-    await dropUnusedFiles(own.map((f) => stored.get(f)!));
+    await dropFilesOf(p);
     setPresentations((all) => all.filter((x) => x.id !== p.id));
     if (preview && uses(preview.item)) setPreview(null);
     setStatus(`Deleted the presentation "${p.title}"`);
@@ -816,6 +865,11 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   const liveEmbed = liveSlides[Math.max(0, live?.index ?? 0)]?.embed?.url;
   useEffect(() => setEmbedPlaying(true), [live?.item.id, liveEmbed]);
 
+  // a document's page, scrolled and zoomed under Live (core/pages.ts); each page starts full width, at its top
+  const [pageView, setPageView] = useState<PageView>(PAGE_VIEW);
+  const livePage = mode === "normal" || mode === "clear" ? liveSlides[liveIndex]?.custom?.page : undefined;
+  useEffect(() => setPageView(PAGE_VIEW), [live?.item.id, liveIndex]);
+
   const liveState: LiveState = {
     // clamped: the live song may have lost slides in the editor
     slide: liveSlides[Math.min(live?.index ?? -1, liveSlides.length - 1)] ?? null,
@@ -829,6 +883,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     stageMessage,
     timerEndsAt,
     embedPlaying,
+    ...(livePage ? { pageView } : {}),
   };
   const liveRef = useRef(liveState);
   liveRef.current = liveState;
@@ -971,8 +1026,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     remote, remoteOpen, setRemoteOpen, switchRemote, helpOpen, setHelpOpen, settingsOpen, setSettingsOpen, history, historyItem, deleteHistory, currentSlides, openWindows, openWindow,
     importFiles, importProfile, saveSong, saveTheme, deleteTheme,
     uploadMedia, deleteSongs, deletePresentation, deleteBible, deleteMedia,
-    documents, setDocuments, addDocumentSongs, addDocumentSlides, addPdfPages,
-    links, addLink, linkItem, downloadLink, deleteLink, embedPlaying, setEmbedPlaying,
+    documents, setDocuments, importLyricSheets, addDocumentSongs, addDocumentSlides, addPages, addPptxSlides, downloadOriginal,
+    links, addLink, linkItem, downloadLink, deleteLink, embedPlaying, setEmbedPlaying, livePage, pageView, setPageView,
     slidesOf, themeOf, previewSong, previewSlides, liveSlides, liveState,
     planner, setNote, planOpen, setPlanOpen, applyPlan,
     saveSchedule, addToSchedule, addAllToSchedule, moveItem, removeItem, dropOnSchedule, applyTheme, newSchedule, downloadSchedule, openSchedule, saveSettings,

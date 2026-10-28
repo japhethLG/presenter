@@ -1,8 +1,10 @@
 // The desktop shell: the web build in a window, plus what a browser can't do
 // well: putting the output window full screen on the second display.
 import { app, BrowserWindow, ipcMain, net, protocol, screen, session, shell } from "electron";
-import { existsSync } from "node:fs";
+import { createWriteStream, existsSync, mkdirSync, renameSync } from "node:fs";
 import { join, normalize } from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRemote } from "./remote.js";
 // shared with the web version; in the packaged app it sits next to this file
@@ -45,6 +47,35 @@ function windowBounds(which, choice, operatorWindow) {
     : { bounds: { ...mine.workArea, width: 960, height: 540 }, fullscreen: false };
 }
 
+// LibreOffice for the browser (apps/web/office.json) is too large to ship in the
+// app: it is downloaded from the website the first time a document is drawn as
+// pages, and kept in the profile. PRESENTER_OFFICE_DIR (the tests) has it already.
+const SITE = "https://bigclawdprojects.crabdance.com/presenter/";
+const OFFICE_TYPES = { js: "text/javascript", wasm: "application/wasm", metadata: "application/json" };
+const downloading = new Map();
+async function officeFile(version, name) {
+  const local = process.env.PRESENTER_OFFICE_DIR && join(process.env.PRESENTER_OFFICE_DIR, version, name);
+  const kept = join(app.getPath("userData"), "office", version, name);
+  const file = local && existsSync(local) ? local : kept;
+  if (file === kept && !existsSync(kept)) {
+    if (!downloading.has(kept))
+      downloading.set(kept, (async () => {
+        const res = await net.fetch(`${SITE}office/${version}/${name}`);
+        if (!res.ok) throw new Error(`${res.status}`);
+        mkdirSync(join(kept, ".."), { recursive: true });
+        await pipeline(Readable.fromWeb(res.body), createWriteStream(`${kept}.part`));
+        renameSync(`${kept}.part`, kept);
+      })().finally(() => downloading.delete(kept)));
+    try {
+      await downloading.get(kept);
+    } catch (e) {
+      return new Response(`LibreOffice couldn't be downloaded: ${e.message}`, { status: 502 });
+    }
+  }
+  const res = await net.fetch(pathToFileURL(file).toString());
+  return new Response(res.body, { status: res.status, headers: { "Content-Type": OFFICE_TYPES[name.split(".").pop()] ?? "application/octet-stream" } });
+}
+
 app.whenReady().then(() => {
   // YouTube refuses to play in a page that doesn't say where it is (its error 153), and
   // app:// pages send no Referer: its requests say they come from the app's website
@@ -52,10 +83,17 @@ app.whenReady().then(() => {
     if (!details.requestHeaders.Referer) details.requestHeaders.Referer = "https://bigclawdprojects.crabdance.com/";
     callback({ requestHeaders: details.requestHeaders });
   });
-  protocol.handle("app", (request) => {
+  protocol.handle("app", async (request) => {
     const path = normalize(decodeURIComponent(new URL(request.url).pathname)).replace(/^([/\\])+/, "");
     if (path.startsWith("..")) return new Response("not found", { status: 404 });
-    return net.fetch(pathToFileURL(join(web, path || "index.html")).toString());
+    const office = /^office[/\\]([\w.-]+)[/\\](soffice\.[\w.]+)$/.exec(path);
+    if (office) return officeFile(office[1], office[2]);
+    const res = await net.fetch(pathToFileURL(join(web, path || "index.html")).toString());
+    if (path !== "office.html") return res;
+    // LibreOffice's frame, isolated alone (apps/web/src/office/main.ts)
+    const headers = new Headers(res.headers);
+    headers.set("Document-Isolation-Policy", "isolate-and-credentialless");
+    return new Response(res.body, { status: res.status, headers });
   });
 
   const main = new BrowserWindow({

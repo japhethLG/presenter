@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { DEFAULT_FONT_SIZE, type Fill, type SlideContent, type TextBox, type Theme } from "@ewport/core";
+import { DEFAULT_FONT_SIZE, PAGE_VIEW, pageRect, type Fill, type PageView, type SlideContent, type TextBox, type Theme } from "@ewport/core";
 import { knownMediaUrl, mediaUrl, type OutputMode } from "./platform.ts";
 import { EmbedLayer } from "./Embed.tsx";
 
@@ -14,6 +14,8 @@ export interface StageSize {
   h: number;
 }
 const StageSizeContext = createContext<StageSize>({ w: STAGE_W, h: STAGE_H });
+/** How a live document page is zoomed and scrolled (core/pages.ts); everywhere else it shows full width, at its top. */
+export const PageViewContext = createContext<PageView>(PAGE_VIEW);
 
 function useMediaUrl(path: string | undefined) {
   const [url, setUrl] = useState(() => (path ? knownMediaUrl(path) : undefined));
@@ -184,12 +186,24 @@ export function SlideText({ slide, theme, mode = "normal" }: Pick<SlideViewProps
   );
 }
 
-/** A presentation slide's own pictures and text boxes, in their order. */
+/** A document's page: full width or whole (core/pages.ts), where the operator has scrolled it. */
+function PageImage({ page }: { page: NonNullable<NonNullable<SlideContent["custom"]>["page"]> }) {
+  const stage = useContext(StageSizeContext);
+  const r = pageRect(page, useContext(PageViewContext), stage.w, stage.h);
+  return (
+    <div className="slide-image page-image" data-testid="page-image" style={{ left: r.x, top: r.y, width: r.width, height: r.height }}>
+      <Background fill={{ kind: "image", file: page.file }} />
+    </div>
+  );
+}
+
+/** A presentation slide's own pictures and text boxes, in their order; a document's page instead of its pictures. */
 function CustomSlide({ parts }: { parts: NonNullable<SlideContent["custom"]> }) {
   const stage = useContext(StageSizeContext);
   return (
     <>
-      {parts.images.map((img, i) => (
+      {parts.page && <PageImage page={parts.page} />}
+      {!parts.page && parts.images.map((img, i) => (
         <div key={`i${i}`} className="slide-image" style={{ left: img.rect.x * stage.w, top: img.rect.y * stage.h, width: img.rect.width * stage.w, height: img.rect.height * stage.h }}>
           <Background fill={{ kind: "image", file: img.file }} />
         </div>

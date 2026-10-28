@@ -7,11 +7,12 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { _electron, chromium } from "playwright-core";
 import { expect, expectEqual, out, outputState, ref, root, run, startApi, TEST_PASSWORD, watchErrors } from "./lib.mjs";
-import { pdf } from "../../packages/core/test/documentSamples.ts";
+import { docx, pdf } from "../../packages/core/test/documentSamples.ts";
 
 const profile = mkdtempSync(`${tmpdir()}/presenter-e2e-`);
 // the remote on a port the system picks, so a test never clashes with a running app
-const env = { ...process.env, PRESENTER_TEST: "1", PRESENTER_USER_DATA: profile, PRESENTER_REMOTE_PORT: "0", PRESENTER_REMOTE_HOST: "127.0.0.1" };
+// LibreOffice from this repository's .cache (tools/office-files.mjs), not downloaded from the website
+const env = { ...process.env, PRESENTER_TEST: "1", PRESENTER_USER_DATA: profile, PRESENTER_REMOTE_PORT: "0", PRESENTER_REMOTE_HOST: "127.0.0.1", PRESENTER_OFFICE_DIR: `${root}.cache/office` };
 const packagedApp = process.env.E2E_APP;
 const launch = packagedApp
   ? { executablePath: `${packagedApp}/Contents/MacOS/Presenter`, args: [], env }
@@ -142,6 +143,15 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
     await main.getByText('Added the presentation "Bulletin": 2 slides').waitFor({ timeout: 30_000 });
   }],
 
+  ["a Word file drawn as pages by LibreOffice, in its own isolated frame of app://", async () => {
+    const name = "Notes.docx";
+    await main.setInputFiles('input[aria-label="Import files"]', { name, mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: Buffer.from(docx([{ text: "Grace", style: "heading" }, { text: "Saved through faith" }])) });
+    const dialog = main.getByRole("dialog", { name: `Import ${name}` });
+    await dialog.getByRole("button", { name: "Add the presentation" }).click();
+    await main.getByText('Added the presentation "Notes": 1 slide').waitFor({ timeout: 120_000 });
+    expectEqual(await main.evaluate(() => crossOriginIsolated), false, "the operator window itself isn't isolated (its video players keep working)");
+  }],
+
   ["a song's link opens in the system's browser, never as an app window", async () => {
     // the system's browser is stood in for: nothing really opens
     await app.evaluate(({ shell }) => {
@@ -182,8 +192,8 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
         ({ seq: since, more } = page);
       }
       const count = (store) => docs.filter((d) => d.store === store && d.data).length;
-      // media: the demo's 9, and the 2 pages of the PDF imported above
-      expectEqual([count("songs"), count("bibles"), count("media")], [223, 1, 11], "songs, Bibles and media on the server");
+      // media: the demo's 9; the PDF imported above, its 2 pages and its original; the Word file's page and its original
+      expectEqual([count("songs"), count("bibles"), count("media")], [223, 1, 14], "songs, Bibles and media on the server");
       const hashes = docs.filter((d) => d.store === "media" || d.store === "bibles").map((d) => d.data.hash);
       const { missing } = await (await fetch(`${server}api/files/missing`, { method: "POST", headers: auth, body: JSON.stringify({ hashes }) })).json();
       expectEqual(missing, [], "files the server lacks");

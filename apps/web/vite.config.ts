@@ -1,8 +1,10 @@
 import react from "@vitejs/plugin-react";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
+import office from "./office.json" with { type: "json" };
 
 // The sync server (apps/server) runs beside the dev and preview servers.
 const api = { "/api": `http://127.0.0.1:${process.env.PRESENTER_API_PORT ?? 8790}` };
@@ -11,7 +13,7 @@ const api = { "/api": `http://127.0.0.1:${process.env.PRESENTER_API_PORT ?? 8790
  * Writes sw.js, the offline copy (sw.js beside this file), with the list of
  * this build's files and a version that changes whenever any of them does.
  */
-const PAGES = ["index", "plan", "output", "stage", "songs"];
+const PAGES = ["index", "plan", "output", "stage", "songs", "office"];
 
 /** The pages people open by address: /plan, /songs, /songs/<song> (deploy/Caddyfile does the same on the site). */
 export function routePage(path: string): string | null {
@@ -37,6 +39,54 @@ function pageRoutes(): Plugin {
   };
 }
 
+/**
+ * LibreOffice for the browser (src/office/main.ts): its frame gets the header
+ * that isolates it, zetajs's scripts and the frame's worker script go into the
+ * build under office/, and the dev and test servers serve LibreOffice itself
+ * (office/<version>/soffice.*) from .cache/office (tools/office-files.mjs). The
+ * site serves those files from beside the build (tools/deploy.sh).
+ */
+export const OFFICE_ISOLATION = "isolate-and-credentialless";
+function officeFiles(): Plugin {
+  const zetajs = dirname(createRequire(import.meta.url).resolve("zetajs/zeta.js"));
+  const scripts: Record<string, string> = {
+    "office/zeta.js": resolve(zetajs, "zeta.js"),
+    "office/zetaHelper.js": resolve(zetajs, "zetaHelper.js"),
+    "office/LICENSE-zetajs.txt": resolve(zetajs, "../LICENSE"),
+    "office/thread.js": resolve(import.meta.dirname, "src/office/thread.js"),
+  };
+  const binaries = resolve(import.meta.dirname, "../../.cache/office", office.version);
+  const types: Record<string, string> = { js: "text/javascript", wasm: "application/wasm", metadata: "application/json", txt: "text/plain" };
+  const serve = (req: { url?: string; headers: Record<string, string | string[] | undefined> }, res: import("node:http").ServerResponse, next: () => void) => {
+    const path = (req.url ?? "").split("?")[0]!.replace(/^\//, "");
+    if (path === "office.html") res.setHeader("Document-Isolation-Policy", OFFICE_ISOLATION);
+    const own = `office/${office.version}/`;
+    let file = scripts[path] ?? (path.startsWith(own) && /^soffice\.[\w.]+$/.test(path.slice(own.length)) ? resolve(binaries, path.slice(own.length)) : undefined);
+    if (!file) return next();
+    if (!existsSync(file)) {
+      res.statusCode = 404;
+      return res.end("LibreOffice's files aren't here yet: run node tools/office-files.mjs");
+    }
+    res.setHeader("Content-Type", types[file.split(".").pop()!] ?? "application/octet-stream");
+    if (String(req.headers["accept-encoding"] ?? "").includes("br") && existsSync(`${file}.br`)) {
+      file += ".br";
+      res.setHeader("Content-Encoding", "br");
+    }
+    res.setHeader("Content-Length", statSync(file).size);
+    createReadStream(file).pipe(res);
+  };
+  let building = false;
+  return {
+    name: "office-files",
+    configResolved: (config) => void (building = config.command === "build"),
+    configureServer: (server) => void server.middlewares.use(serve),
+    configurePreviewServer: (server) => void server.middlewares.use(serve),
+    buildStart() {
+      if (building) for (const [fileName, from] of Object.entries(scripts)) this.emitFile({ type: "asset", fileName, source: readFileSync(from) });
+    },
+  };
+}
+
 function offlineCopy(): Plugin {
   return {
     name: "offline-copy",
@@ -46,7 +96,7 @@ function offlineCopy(): Plugin {
       // the pages are added to the bundle after this runs; their scripts and styles are in it already
       const files = [
         ...PAGES.map((p) => `${p}.html`),
-        ...Object.keys(bundle).filter((f) => f.startsWith("assets/") && !f.startsWith("assets/render-")),
+        ...Object.keys(bundle).filter((f) => (f.startsWith("assets/") && !f.startsWith("assets/render-")) || f.startsWith("office/")),
         ...readdirSync(publicDir),
       ].sort();
       const hash = createHash("sha256");
@@ -59,7 +109,7 @@ function offlineCopy(): Plugin {
       this.emitFile({
         type: "asset",
         fileName: "sw.js",
-        source: `const VERSION = ${JSON.stringify(hash.digest("hex").slice(0, 12))};\nconst FILES = ${JSON.stringify(files)};\n${source}`,
+        source: `const VERSION = ${JSON.stringify(hash.digest("hex").slice(0, 12))};\nconst FILES = ${JSON.stringify(files)};\nconst OFFICE = ${JSON.stringify(office.version)};\n${source}`,
       });
     },
   };
@@ -68,7 +118,7 @@ function offlineCopy(): Plugin {
 // Pages: the operator console and the output and stage windows it opens.
 export default defineConfig({
   base: "./",
-  plugins: [react(), offlineCopy(), pageRoutes()],
+  plugins: [react(), officeFiles(), offlineCopy(), pageRoutes()],
   server: { proxy: api },
   preview: { proxy: api },
   build: {
@@ -81,6 +131,8 @@ export default defineConfig({
         stage: resolve(import.meta.dirname, "stage.html"),
         // the choir's songs page (no sign-in)
         songs: resolve(import.meta.dirname, "songs.html"),
+        // LibreOffice, in a hidden frame of the operator window
+        office: resolve(import.meta.dirname, "office.html"),
         // test-only: tools/e2e/render.mjs compares it with EasyWorship's renders
         render: resolve(import.meta.dirname, "render.html"),
       },

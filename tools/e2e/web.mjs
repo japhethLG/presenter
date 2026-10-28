@@ -543,7 +543,10 @@ const ok = await run("web e2e", [
 
   ["imports a PowerPoint file and shows its slides live", async () => {
     await page.setInputFiles('input[aria-label="Import files"]', { name: "Sunday.pptx", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", buffer: Buffer.from(deck()) });
-    await page.getByText("Sunday.pptx: 2 slides (left out: 1 EMF picture, 1 chart)").waitFor();
+    let dialog = page.getByRole("dialog", { name: "Import Sunday.pptx" });
+    expectEqual(await dialog.getByRole("radio").allInnerTexts(), ["Slides to edit", "Pages, as they are"], "a PowerPoint file's choices");
+    await dialog.getByRole("button", { name: "Add the presentation" }).click();
+    await page.getByText('Added the presentation "Sunday": 2 slides (left out: 1 EMF picture, 1 chart; show it as pages to keep them)').waitFor();
     await tab(page, "Presentations");
     await page.getByTestId("presentation-item").filter({ hasText: "Sunday" }).click();
     expectEqual(await thumbLabels(page, "Preview"), ["Slide 1", "Slide 3"], "its slides");
@@ -567,7 +570,9 @@ const ok = await run("web e2e", [
     expectEqual(onTop, "Welcome & Worship", "the title is visible, not covered");
     // importing the same file again replaces it
     await page.setInputFiles('input[aria-label="Import files"]', { name: "Sunday.pptx", mimeType: "application/octet-stream", buffer: Buffer.from(deck()) });
-    await page.getByText("Sunday.pptx: 2 slides", { exact: false }).waitFor();
+    dialog = page.getByRole("dialog", { name: "Import Sunday.pptx" });
+    await dialog.getByRole("button", { name: "Add the presentation" }).click();
+    await page.getByText('Added the presentation "Sunday": 2 slides', { exact: false }).waitFor();
     expectEqual(await page.getByTestId("presentation-item").filter({ hasText: "Sunday" }).count(), 1, "one copy");
     await tab(page, "Songs");
   }],
@@ -1247,9 +1252,9 @@ const ok = await run("web e2e", [
     const pptxMedia = await page.evaluate(async () => {
       const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));
       const all = await new Promise((r) => (db.transaction("media").objectStore("media").getAll().onsuccess = (e) => r(e.target.result)));
-      return all.filter((m) => m.path.startsWith("PowerPoint/pptx-Sunday.pptx/")).length;
+      return all.filter((m) => m.path.startsWith("PowerPoint/pptx-Sunday.pptx/") || m.path.startsWith("Documents/pptx-Sunday.pptx/")).length;
     });
-    expectEqual(pptxMedia, 0, "the presentation's pictures went with it");
+    expectEqual(pptxMedia, 0, "the presentation's pictures and its original went with it");
 
     // a Bible: not while a passage from it is live
     await scheduleItem(page, "Juan 3:16 (RVA)").dblclick();
@@ -1574,8 +1579,9 @@ const ok = await run("web e2e", [
     await page.getByRole("menuitem", { name: "Delete song" }).click();
     await asked;
     await search.fill("");
-    await page.waitForFunction(() => document.querySelector("[data-testid=history-entry][data-status=deleted]"));
     const gone = history.getByTestId("history-entry").filter({ has: page.getByTestId("history-title").getByText("History Song", { exact: true }) }).first();
+    // this entry: an older one may already show "deleted"
+    await gone.and(page.locator("[data-status=deleted]")).waitFor({ timeout: 10_000 }).catch(() => {});
     expectEqual(await gone.getAttribute("data-status"), "deleted", "deleted since");
     expect(await gone.getByRole("button", { name: "Add to schedule" }).isDisabled(), "can't be added again");
     expectEqual(await gone.getAttribute("draggable"), "false", "nor dragged in");
@@ -1664,7 +1670,7 @@ const ok = await run("web e2e", [
     await context.unroute(/^https:\/\/(www\.youtube\.com|example\.org)\//);
   }],
 
-  ["documents: a lyric sheet as songs, notes as slides or as the passages they name, a PDF page by page; an old .doc refused", async () => {
+  ["documents: a lyric sheet as songs (its own import); a Word file as pages through LibreOffice, scrolled and zoomed live, its original kept; notes as slides or passages; a PDF page by page; an old .doc refused", async () => {
     const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
     const importDoc = async (name, bytes, mimeType = DOCX) => {
       await page.setInputFiles('input[aria-label="Import files"]', { name, mimeType, buffer: Buffer.from(bytes) });
@@ -1674,30 +1680,81 @@ const ok = await run("web e2e", [
     };
     const chosen = (dialog) => dialog.getByRole("radio", { checked: true }).innerText();
 
-    // a choir's lyric sheet: a bold title or a heading starts each song
-    let dialog = await importDoc("Choir Sheet.docx", docx([
+    // a choir's lyric sheet, chosen as one under Songs: a bold title or a heading starts each song
+    await tab(page, "Songs");
+    await page.getByRole("button", { name: "From a lyric sheet…" }).waitFor();
+    await page.setInputFiles('input[aria-label="Import lyric sheets"]', { name: "Choir Sheet.docx", mimeType: DOCX, buffer: Buffer.from(docx([
       { text: "Doc Hymn One", style: "bold" }, { text: "1. First verse line\nSecond line of it" }, { text: "Chorus:\nThe chorus line" },
       { text: "Doc Hymn Two", style: "heading" }, { text: "Only verse here" },
-    ]));
-    expectEqual(await chosen(dialog), "Songs", "taken for a lyric sheet");
+    ])) });
+    let dialog = page.getByRole("dialog", { name: "Songs from Choir Sheet.docx" });
+    await dialog.locator(".document-item-title").first().waitFor();
     expectEqual(await dialog.locator(".document-item-title").allInnerTexts(), ["Doc Hymn One", "Doc Hymn Two"], "the songs found");
     await page.screenshot({ path: `${out}/document-import-songs.png` });
     await dialog.getByRole("button", { name: "Add 2 songs" }).click();
     await page.getByText('Added 2 songs in the collection "Choir Sheet"').waitFor();
-    await tab(page, "Songs");
     await page.getByTestId("collection").filter({ hasText: "Choir Sheet" }).waitFor();
     await page.getByPlaceholder("Search titles and lyrics").fill("Doc Hymn One");
     await songRows(page).first().click();
     expectEqual(await thumbLabels(page, "Preview"), ["Verse 1", "Chorus"], "its parts, as the sheet labelled them");
     await page.getByPlaceholder("Search titles and lyrics").fill("");
 
-    // sermon notes: a slide each
+    // a Word file as it is: LibreOffice, in this browser, draws its pages
     const notes = docx([{ text: "Grace", style: "heading" }, { text: "Saved through faith (Ephesians 2:8)" }, { text: "Read John 3:16-18 and Rom 8:28." }]);
     dialog = await importDoc("Sermon Notes.docx", notes);
-    expectEqual(await chosen(dialog), "Slides", "taken for notes");
+    expectEqual(await chosen(dialog), "Pages, as they are", "a document is shown as it is unless asked otherwise");
+    expectEqual(await dialog.getByRole("radio").allInnerTexts(), ["Pages, as they are", "Slides", "Bible passages"], "no songs here: lyric sheets are their own import");
+    expect(await dialog.getByLabel("Keep the original file with it, to download again").isChecked(), "the original kept unless asked otherwise");
+    await page.screenshot({ path: `${out}/document-import-pages.png` });
     await dialog.getByRole("button", { name: "Add the presentation" }).click();
+    await page.getByText('Added the presentation "Sermon Notes": 1 slide').waitFor({ timeout: 300_000 });
+    expectEqual(await page.locator('iframe[title="LibreOffice"]').count(), 0, "LibreOffice's frame is gone once it has drawn the pages");
     await tab(page, "Presentations");
-    expectEqual(await page.getByTestId("presentation-item").filter({ hasText: "Sermon Notes" }).getByTestId("slide-count").innerText(), "3 slides", "a slide per heading and paragraph");
+    const pages = page.getByTestId("presentation-item").filter({ hasText: "Sermon Notes" });
+    await pages.click();
+    await page.getByRole("button", { name: "Go live", exact: true }).click();
+    const live = panel(page, "Live");
+    await live.getByTestId("page-zoom").waitFor();
+    const outputPage = () => output.evaluate(() => {
+      const r = document.querySelector(".track-layer:not(.leaving) [data-testid=page-image]").getBoundingClientRect();
+      return { top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), screen: innerWidth };
+    });
+    await output.waitForFunction(() => document.querySelector(".track-layer:not(.leaving) [data-testid=page-image] .layer")?.style.background.includes("url("));
+    let shown = await outputPage();
+    expectEqual([shown.top, shown.width === shown.screen, shown.height > shown.width], [0, true, true], "a portrait page fills the output's width, top first");
+    expectEqual(await live.getByTestId("page-zoom").innerText(), "100%", "at full width");
+    await live.getByRole("button", { name: "Scroll the page down" }).click();
+    await output.waitForFunction(() => document.querySelector(".track-layer:not(.leaving) [data-testid=page-image]").getBoundingClientRect().top < -10);
+    await live.getByTestId("monitor").hover();
+    await page.mouse.wheel(0, 120);
+    await page.waitForTimeout(300);
+    const scrolled = await outputPage();
+    expect(scrolled.top < shown.top - 10, `scrolled down on the output (${scrolled.top})`);
+    await live.getByRole("button", { name: "Whole page" }).click();
+    await output.waitForFunction(() => {
+      const r = document.querySelector(".track-layer:not(.leaving) [data-testid=page-image]").getBoundingClientRect();
+      return Math.abs(r.height - innerHeight) < 2 && r.width < innerWidth / 2;
+    });
+    expect(Number((await live.getByTestId("page-zoom").innerText()).replace("%", "")) < 60, "the whole page, zoomed out");
+    await live.getByRole("button", { name: "Zoom in" }).click();
+    await live.getByRole("button", { name: "Full width" }).click();
+    await output.waitForFunction(() => document.querySelector(".track-layer:not(.leaving) [data-testid=page-image]").getBoundingClientRect().width >= innerWidth - 1);
+    await page.screenshot({ path: `${out}/document-pages-live.png` });
+    await output.screenshot({ path: `${out}/output-document-page.png` });
+    // the original, kept with it
+    await pages.hover();
+    await pages.getByRole("button", { name: "Actions for Sermon Notes" }).click();
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: /^Download the original/ }).click()]);
+    expectEqual(download.suggestedFilename(), "Sermon Notes.docx", "the original, as it was imported");
+    expectEqual(Buffer.compare(readFileSync(await download.path()), Buffer.from(notes)), 0, "byte for byte");
+
+    // the same notes as slides: a slide each
+    dialog = await importDoc("Sermon Notes.docx", notes);
+    await dialog.getByRole("radio", { name: "Slides" }).click();
+    expectEqual(await dialog.getByLabel("Keep the original file with it, to download again").count(), 0, "nothing to keep it with");
+    await dialog.getByRole("button", { name: "Add the presentation" }).click();
+    await page.getByText('Added the presentation "Sermon Notes": 3 slides').waitFor();
+    expectEqual(await page.getByTestId("presentation-item").filter({ hasText: "Sermon Notes" }).getByTestId("slide-count").allInnerTexts().then((c) => c.sort()), ["1 slide", "3 slides"], "a slide per heading and paragraph, beside the pages");
 
     // the same notes: the passages they name, for the schedule
     dialog = await importDoc("Sermon Notes.docx", notes);
@@ -1708,9 +1765,10 @@ const ok = await run("web e2e", [
     await dialog.getByRole("button", { name: "Add 2 passages to the schedule" }).click();
     expectEqual((await scheduleTitles(page)).slice(-2), ["Ephesians 2:8 (KJV)", "John 3:16-18 (KJV)"], "added to the schedule");
 
-    // a PDF: each page a picture on a slide
+    // a PDF: each page a picture on a slide, sharp enough to zoom
     dialog = await importDoc("Bulletin.pdf", pdf([["Welcome to worship"], ["Announcements"]]), "application/pdf");
-    expectEqual(await chosen(dialog), "Slides (each page)", "a PDF shown page by page");
+    expectEqual(await chosen(dialog), "Pages, as they are", "a PDF shown page by page");
+    expectEqual(await dialog.getByRole("radio").allInnerTexts(), ["Pages, as they are", "Bible passages"], "a PDF's choices");
     await dialog.getByRole("button", { name: "Add the presentation" }).click();
     await page.getByText('Added the presentation "Bulletin": 2 slides').waitFor({ timeout: 30_000 });
     await page.getByTestId("presentation-item").filter({ hasText: "Bulletin" }).click();
@@ -1720,9 +1778,10 @@ const ok = await run("web e2e", [
       const img = new Image();
       img.src = url;
       await img.decode();
-      return img.naturalWidth;
+      return { width: img.naturalWidth, type: (await (await fetch(url)).blob()).type };
     });
-    expectEqual(drawn, 1920, "the page drawn 1920 pixels across");
+    expectEqual(drawn, { width: 2880, type: "image/webp" }, "the page drawn 2880 pixels across, as WebP");
+    expectEqual(await panel(page, "Preview").getByTestId("monitor").getByTestId("page-image").count(), 1, "shown as a page");
     await page.waitForFunction(() => [...document.querySelectorAll("[aria-label=Preview] [data-testid=slide-thumb] .slide-image .layer")].filter((l) => getComputedStyle(l).backgroundImage.startsWith("url(")).length === 2);
     await page.screenshot({ path: `${out}/document-pdf.png` });
 

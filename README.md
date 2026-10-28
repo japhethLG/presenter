@@ -221,8 +221,12 @@ History: **History** at the bottom of the schedule panel lists what went live,
 newest first: Today, Yesterday, then by date. It is there to show things again
 quickly. Click its header to open it; it opens at half the panel, and the line
 above it drags to size it. Closed, it waits at the bottom.
-- Click an entry to preview it, or double-click to take it live. Drag it into
-  the schedule, or use its **+**.
+- Each entry is one showing of a song, passage, file or presentation, with
+  the slides that were shown, in order ("Verse 1 · Verse 2 · Chorus").
+  Moving between its slides adds nothing. Showing something else and coming
+  back makes a new entry.
+- Click an entry to preview it, or double-click to take it live, at the slide
+  that was on screen when it left. Drag it into the schedule, or use its **+**.
 - A song changed since shows as it is now (an amber dot). One deleted since
   (a red dot) still shows the words it showed then. It can't go back into the
   schedule, where it would only show as missing.

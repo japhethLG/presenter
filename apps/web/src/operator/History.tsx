@@ -5,7 +5,7 @@
 // changed since shows as it is now, and says so.
 import { useMemo, useState } from "react";
 import { BookOpen, ChevronDown, ChevronRight, Film, ImageIcon, MonitorPlay, Music, Plus, Presentation, Trash2, X } from "lucide-react";
-import { historyStatus, type HistoryEntry, type NewScheduleItem, type ScheduleItem } from "@ewport/core";
+import { historyStatus, lastShown, shownLabels, type HistoryEntry, type NewScheduleItem, type ScheduleItem } from "@ewport/core";
 import { startDrag } from "./drag.ts";
 import { ICON, IconButton } from "./ui.tsx";
 import type { Operator } from "./useOperator.ts";
@@ -103,6 +103,7 @@ export function HistorySection({ op, open, onToggle }: { op: Operator; open: boo
                     const Icon = iconOf(e.item);
                     const { id: _, ...item } = e.item;
                     const isPreview = op.preview?.item.id === `history:${e.id}`;
+                    const labels = shownLabels(e);
                     return (
                       <li
                         key={e.id}
@@ -113,12 +114,16 @@ export function HistorySection({ op, open, onToggle }: { op: Operator; open: boo
                         draggable={status !== "deleted"}
                         title={status === "deleted" ? "Deleted since: shows the words it showed then" : status === "changed" ? "Changed since: shows as it is now" : undefined}
                         onDragStart={(ev) => startDrag(ev, { kind: "new", item: item as NewScheduleItem })}
-                        onClick={() => op.setPreview({ item: op.historyItem(e), index: 0 })}
-                        onDoubleClick={() => op.goLive(op.historyItem(e), 0)}
+                        // again at the slide that was on screen when it left Live
+                        onClick={() => op.setPreview({ item: op.historyItem(e), index: lastShown(e) })}
+                        onDoubleClick={() => op.goLive(op.historyItem(e), lastShown(e))}
                       >
                         <span className="history-time">{time(e.at)}</span>
                         <Icon className="item-icon" size={14} strokeWidth={1.75} aria-hidden />
-                        <span className="history-title" data-testid="history-title">{e.item.title}</span>
+                        <span className="history-text">
+                          <span className="history-title" data-testid="history-title">{e.item.title}</span>
+                          {labels.length > 0 && <span className="history-slides" data-testid="history-slides" title={labels.join(" · ")}>{labels.join(" · ")}</span>}
+                        </span>
                         {status !== "same" && <span className={`history-mark ${status}`} aria-label={status === "changed" ? "Changed since" : "Deleted since"} />}
                         <span className="item-actions">
                           <IconButton

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { historyStatus, snapshotSlides, type HistoryEntry, type SlideContent } from "../src/index.ts";
+import { contentKey, historyStatus, lastShown, shownLabels, snapshotSlides, type HistoryEntry, type SlideContent } from "../src/index.ts";
 
 const slides: SlideContent[] = [
   { label: "Verse 1", lines: ["Amazing grace, how sweet the sound"], caption: "Amazing Grace" },
@@ -25,5 +25,23 @@ describe("history", () => {
     expect(historyStatus(entry(), [{ ...slides[0]!, lines: ["Amazing grace! How sweet the sound"] }, slides[1]!])).toBe("changed");
     expect(historyStatus(entry(), null)).toBe("deleted");
     expect(historyStatus(entry(), [])).toBe("deleted");
+  });
+
+  it("one entry per thing shown: by what it shows, not where it was taken live from", () => {
+    const song = { type: "song" as const, songId: "g", title: "Amazing Grace" };
+    expect(contentKey({ ...song, id: "in-a-schedule" })).toBe(contentKey({ ...song, id: "library", themeId: "dark" }));
+    expect(contentKey({ ...song, id: "history:1" })).toBe("song:g");
+    expect(contentKey({ id: "x", type: "scripture", bibleId: "KJV", passage: "John 3:16", title: "" })).toBe("scripture:KJV:John 3:16");
+    expect(contentKey({ id: "x", type: "scripture", bibleId: "KJV", passage: "John 3:17", title: "" })).not.toBe("scripture:KJV:John 3:16");
+  });
+
+  it("the slides shown, in order, and the one to show it again at", () => {
+    const e = entry({ slides: [{ label: "Verse 1", lines: [], caption: "" }, { label: "Chorus", lines: [], caption: "" }, { label: "Verse 2", lines: [], caption: "" }], shown: [0, 1, 2], last: 1 });
+    expect(shownLabels(e)).toEqual(["Verse 1", "Chorus", "Verse 2"]);
+    expect(lastShown(e)).toBe(1);
+    // entries from before `last`: the last of those shown
+    expect(lastShown({ ...e, last: undefined })).toBe(2);
+    // one slide: nothing to name
+    expect(shownLabels(entry({ slides: [{ label: "Sky.jpg", lines: [], caption: "" }], shown: [0] }))).toEqual([]);
   });
 });

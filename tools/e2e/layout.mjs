@@ -277,6 +277,13 @@ const ok = await run("layout", [
     await page.screenshot({ path: `${out}/layout-settings-account.png` });
     await page.keyboard.press("Escape");
     await page.getByPlaceholder("Search titles and lyrics").fill("");
+    // a song row's buttons: one line, the same size
+    await page.getByTestId("song-row").first().hover();
+    const buttons = await page.getByTestId("song-row").first().locator(".row-buttons button").evaluateAll((els) => els.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { middle: Math.round(r.top + r.height / 2), height: Math.round(r.height) };
+    }));
+    expect(buttons.length === 3 && buttons.every((b) => Math.abs(b.middle - buttons[0].middle) <= 1 && b.height === buttons[0].height), `the row's buttons aligned: ${JSON.stringify(buttons)}`);
     await page.getByTestId("song-row").nth(1).click();
     await page.getByTestId("song-row").nth(3).click({ modifiers: ["Shift"] });
     await page.getByRole("toolbar", { name: "Selected songs" }).waitFor();

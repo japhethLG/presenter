@@ -1535,6 +1535,11 @@ const ok = await run("web e2e", [
     await output.getByText("First words").waitFor();
     await press(page, "ArrowRight");
     await output.getByText("Second words").waitFor();
+    // back to its first slide from Live's thumbnails, and on again: still the same showing
+    await thumbs(page, "Live").first().click();
+    await output.getByText("First words").waitFor();
+    await press(page, "ArrowRight");
+    await output.getByText("Second words").waitFor();
     // something else goes live: the entry is complete
     await scheduleItem(page, "Amazing Grace").dblclick();
     await output.getByText("Amazing grace", { exact: false }).first().waitFor();
@@ -1550,11 +1555,13 @@ const ok = await run("web e2e", [
     if ((await history.getByRole("button", { name: /^History/ }).getAttribute("aria-expanded")) !== "true") await history.getByRole("button", { name: /^History/ }).click();
     const entry = history.getByTestId("history-entry").filter({ has: page.getByTestId("history-title").getByText("History Song", { exact: true }) }).first();
     expectEqual(await entry.getAttribute("data-status"), "changed", "changed since");
+    expectEqual(await history.getByTestId("history-entry").filter({ has: page.getByTestId("history-title").getByText("History Song", { exact: true }) }).count(), 1, "one entry for the whole showing, through its slides");
+    expectEqual(await entry.getByTestId("history-slides").innerText(), "Verse 1 · Verse 2", "the slides it showed, in order");
     expect((await history.getByTestId("history-entry").filter({ hasText: "Amazing Grace" }).count()) > 0, "Amazing Grace is there too");
-    // a click previews it again, as it is now
+    // a click previews it again, as it is now, at the slide it was on last
     await entry.click();
     expectEqual(await thumbLabels(page, "Preview"), ["Verse 1", "Verse 2", "Verse 3"], "previewed");
-    await panel(page, "Preview").getByText("Changed words").first().waitFor();
+    expectEqual(await currentLabel(page, "Preview"), "Verse 2", "at the slide shown last");
     await page.screenshot({ path: `${out}/history.png` });
     // dragged into the schedule
     await entry.dragTo(page.getByTestId("schedule-list"));
@@ -1573,7 +1580,7 @@ const ok = await run("web e2e", [
     expect(await gone.getByRole("button", { name: "Add to schedule" }).isDisabled(), "can't be added again");
     expectEqual(await gone.getAttribute("draggable"), "false", "nor dragged in");
     await gone.dblclick();
-    await output.getByText("First words").waitFor();
+    await output.getByText("Second words").waitFor();
     await scheduleItem(page, "Amazing Grace").first().dblclick();
 
     // kept on the server, for the other computers

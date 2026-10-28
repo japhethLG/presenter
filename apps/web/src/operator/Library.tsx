@@ -253,6 +253,7 @@ function Songs(props: LibraryProps) {
                   <td>{s.author}</td>
                   <td>{s.copyright}</td>
                   <td className="row-actions">
+                    <div className="row-buttons">
                     <IconButton icon={Plus} label="Add to schedule" onClick={(e) => (e.stopPropagation(), onAdd(songItem(s)))} />
                     <IconButton icon={Pencil} label="Edit song" onClick={(e) => (e.stopPropagation(), onEditSong(s))} />
                     <span onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
@@ -272,6 +273,7 @@ function Songs(props: LibraryProps) {
                         ]}
                       />
                     </span>
+                    </div>
                   </td>
                 </tr>
               ))}

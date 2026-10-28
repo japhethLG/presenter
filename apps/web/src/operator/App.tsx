@@ -18,7 +18,6 @@ import { OfficeEditor } from "./OfficeEditor.tsx";
 import { Library, MEDIA_ACCEPT } from "./Library.tsx";
 import { SongEditor } from "./SongEditor.tsx";
 import { ThemeEditor } from "./ThemeEditor.tsx";
-import { PresentationEditor } from "./PresentationEditor.tsx";
 import { SlidePanel } from "./SlidePanel.tsx";
 import { accepts, startDrag } from "./drag.ts";
 import { Empty, ICON, IconButton, Kbd, Menu, Popover, Toast, type MenuEntry } from "./ui.tsx";
@@ -98,7 +97,7 @@ export function App({ planner = false }: { planner?: boolean }) {
   const { preview, live } = op;
   const [pickerOpen, setPickerOpen] = useState(false);
   // an editor takes the library's place, with more of the height
-  const editorOpen = Boolean(op.editing || op.editingTheme || op.editingPresentation);
+  const editorOpen = Boolean(op.editing || op.editingTheme);
   const top = editorOpen ? Math.min(layout.top, 0.45) : layout.top;
 
   return (
@@ -151,7 +150,7 @@ export function App({ planner = false }: { planner?: boolean }) {
                     </button>
                   )}
                   {op.previewPresentation && (
-                    <button type="button" onClick={() => op.setEditingPresentation(op.previewPresentation!)}>
+                    <button type="button" onClick={() => void op.editPresentation(op.previewPresentation!)}>
                       <Pencil {...ICON} aria-hidden /> Edit presentation
                     </button>
                   )}
@@ -222,17 +221,6 @@ export function App({ planner = false }: { planner?: boolean }) {
               onClose={() => op.setEditing(null)}
             />
           )}
-          {op.editingPresentation && !op.editing && !op.editingTheme && (
-            <PresentationEditor
-              key={op.editingPresentation.id}
-              presentation={op.editingPresentation}
-              templates={op.templates}
-              media={op.media}
-              onUpload={op.uploadMedia}
-              onSave={(p) => void op.savePresentation(p)}
-              onClose={() => op.setEditingPresentation(null)}
-            />
-          )}
           {op.editingTheme && !op.editing && (
             <ThemeEditor
               key={op.editingTheme.theme.id}
@@ -259,9 +247,12 @@ export function App({ planner = false }: { planner?: boolean }) {
             onDeleteSongs={(list) => void op.deleteSongs(list)}
             onDeletePresentation={(p) => void op.deletePresentation(p)}
             onDownloadOriginal={(p) => void op.downloadOriginal(p)}
-            onEditOriginal={(p) => void op.openOriginal(p)}
-            onEditPresentation={(p) => op.setEditingPresentation(p)}
-            onNewPresentation={op.newPresentation}
+            onEditPresentation={(p) => void op.editPresentation(p)}
+            onRenamePresentation={(p) => {
+              const title = prompt("The presentation's name", p.title);
+              if (title) void op.renamePresentation(p, title);
+            }}
+            onNewPresentation={() => void op.newPresentation()}
             onDeleteBible={(id) => void op.deleteBible(id)}
             onDeleteMedia={(path) => void op.deleteMedia(path)}
             onDeleteTheme={(t) => confirm(isBuiltIn(t) ? `Reset "${t.title}" to the original? Your changes to it are lost.` : `Delete the theme "${t.title}"?`) && void op.deleteTheme(t)}
@@ -299,8 +290,8 @@ export function App({ planner = false }: { planner?: boolean }) {
       </main>
 
       {op.helpOpen && <Shortcuts onClose={() => op.setHelpOpen(false)} />}
-      {op.editingOriginal && (
-        <OfficeEditor op={op} presentation={op.editingOriginal.presentation} original={op.editingOriginal.original} onClose={() => op.setEditingOriginal(null)} />
+      {op.editingFile && (
+        <OfficeEditor op={op} {...op.editingFile} onClose={() => op.setEditingFile(null)} />
       )}
       {op.aiTemplateOpen && <TemplateAiDialog op={op} onClose={() => op.setAiTemplateOpen(false)} />}
       {op.aiDocument && <DocumentSlidesDialog op={op} doc={op.aiDocument.doc} onClose={() => op.setAiDocument(null)} />}

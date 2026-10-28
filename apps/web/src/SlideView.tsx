@@ -143,7 +143,7 @@ export interface SlideViewProps {
 /**
  * The theme's text and caption boxes. A scripture theme without a caption box
  * puts the reference in the bottom of the text box; a song theme without one
- * shows no credit (turned off in the editor, or hidden in EasyWorship).
+ * shows no credit (turned off in the theme editor, or hidden in EasyWorship).
  */
 function textLayout(theme: Theme | null, caption: boolean): [TextBox | null, TextBox | null] {
   const text = theme?.text ?? null;

@@ -72,7 +72,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - `App.tsx` lays it out;
   - `ui.tsx` has the small shared parts (menu, popover, toast, icon button);
   - `Library.tsx` is the library's tabs; `SongEditor.tsx`,
-    `ThemeEditor.tsx` and `PresentationEditor.tsx` are the editors, and
+    `ThemeEditor.tsx` are the editors, `OfficeEditor.tsx` is LibreOffice's, and
     `SlidePanel.tsx` is Preview and Live;
   - `History.tsx` is the History section under the schedule;
     `DocumentImport.tsx`, `LyricSheetImport.tsx`, `LinkDialog.tsx` and
@@ -111,31 +111,41 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     again.
   - Every change also goes into an outbox: the `outbox` store for the large
     records, `presenter.pending` for the small ones.
-- **The presentation editor** (`PresentationEditor.tsx`,
-  `core/presentationEdit.ts`): any presentation, as in PowerPoint. The
-  slides are down the side (add, copy, move, delete, drag to reorder), and
-  the slide is large in the middle. A box is clicked to select it (Tab goes
-  to the next, the way to one under another), dragged to move it, pulled by
-  a handle to resize it, and a text box double-clicked to type in it. The
-  right side has the selected text box's font, size, colour, alignment and
-  words, a picture's file, and the slide's background. Undo and redo cover
-  every change; a drag or a run of typing is one step. Like the other
-  editors it takes the library's place, so Live stays in view, and a saved
-  presentation shows at once in Preview and on the output. A slide made by
-  AI that is changed is marked `edited`: it no longer holds only the
-  document's words. A document's page can be moved or deleted, not drawn on.
+- **Presentations are files** (`core/pptxWrite.ts`, `core/pptx.ts`,
+  `OfficeEditor.tsx`): a presentation's slides are read from its PowerPoint
+  file (`source`), and it is edited as that file in LibreOffice (below);
+  there is no editor of the app's own. Save keeps the file and reads the
+  slides again (`saveDeck`).
+  - The app writes a PowerPoint file only where there is none yet: slides
+    made by AI, a new presentation (a title slide in the default template),
+    and an EasyWorship presentation the first time it is edited.
+    `writePptx` writes each slide as what it shows: a background, then text
+    boxes and pictures of its own.
+  - What LibreOffice would lose on its save is kept where it keeps it, tried
+    on its saves: a picture's library path in its description, a text
+    shadow in the box's name, a video background as a shape named after the
+    video, a slide with no background of its own (the app's theme shows) by
+    the theme's name, and Push, Cover and Reveal from the left or right written
+    mirrored (its save mirrors them back). An auto-advance needs a
+    transition to survive, so a slide without one gets the default fade.
+    Push, Cover, Reveal and Wipe come back at LibreOffice's 0.5 s.
+  - On save, a picture is the library's own file again by that path, else
+    by its content (SHA-256), so saving doesn't copy pictures.
+  - A presentation of a document's pages is edited as the document, when
+    it was kept: its pages are drawn again from the PDF LibreOffice saves
+    with it.
 - **Slide templates** (`core/templates.ts`, the Themes tab, `TemplateAi.tsx`,
   `POST /api/ai/template`): a template is a theme of kind `presentation`, as
   EasyWorship's presentation themes import. It has a background, and its
   caption box is the heading and its text box the body (a theme without a
   heading gets one from the top of its text box).
-  - A slide made from a document, or in a templated presentation, knows its
-    kind (title, point, text) and which text is its heading and which its
-    body. `templateSlide` lays it out, and `applyTemplate` lays a whole
-    presentation out again with another template, keeping the words, extra
-    boxes and pictures. A PowerPoint deck's slides keep their own look.
-  - There are four built-in templates (Plain, Light, Deep blue, Warm), which
-    can be copied but not changed. A default in Settings (`presentationTemplateId`)
+  - A slide made from a document knows its kind (title, point, text) and
+    which text is its heading and which its body; `templateSlide` lays it
+    out. Written as a PowerPoint file, its look is LibreOffice's to change.
+  - There are four built-in templates (Plain, Light, Deep blue, Warm). Like
+    the Default song and scripture themes, they can be edited: the edit is
+    kept in the library under the same id (`themesOf`), and "Reset to
+    original" takes it away. A default in Settings (`presentationTemplateId`)
     is the one AI slides and new presentations start with.
   - Templates come from the theme editor, from a PowerPoint deck's look
     (`templateFromSlides`: its top text box is the heading, its largest other
@@ -251,13 +261,15 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     changes.
   - The desktop app gives the frame the same header. It downloads the files
     from the website the first time, into its profile.
-  - **Editing a kept original** (`OfficeEditor.tsx`, `office.html?edit`):
-    the same frame, shown, is LibreOffice's own Writer or Impress with its
-    menus and toolbars, filling nearly the whole window. The app's Save asks
-    it to save the file in its own format and as a PDF. The file replaces the
-    kept original, and the presentation is made from it again: a document's
-    pages are drawn from the PDF, a PowerPoint deck's slides are read again,
-    and slides made by AI are left as they are.
+  - **Editing a presentation's file** (`OfficeEditor.tsx`,
+    `office.html?edit`): the same frame, shown, is LibreOffice's own Impress
+    or Writer, filling nearly the whole window. The app's Save asks it to
+    save the file in its own format (and as a PDF, for a document's pages).
+    The file LibreOffice has open is a copy in its memory, so its own Save
+    (menu, toolbar, Cmd/Ctrl+S) is routed to the app's, through a dispatch
+    interceptor, and its other file commands (New, Open, Save As, Export,
+    Print, Close…) are taken out of the document's menus and toolbar and do
+    nothing.
 - **History** (`core/history.ts`, `History.tsx`): an entry is written when an
   item goes live, with every slide's words, and again when it leaves Live,
   with the slides that were shown. The history then compares those words with

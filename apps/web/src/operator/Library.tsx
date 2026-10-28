@@ -43,12 +43,11 @@ export interface LibraryProps {
   onCopyTheme(theme: Theme): void;
   onDeleteSongs(songs: Song[]): void;
   onDeletePresentation(presentation: Presentation): void;
-  /** Opens a presentation in its editor, or a new one. */
+  /** Opens a presentation's file in LibreOffice (a new one's too): a deck's PowerPoint file, or the document its pages show. */
   onEditPresentation(presentation: Presentation): void;
+  onRenamePresentation(presentation: Presentation): void;
   onNewPresentation(): void;
-  /** Opens a presentation's kept Word or PowerPoint original in LibreOffice. */
-  onEditOriginal(presentation: Presentation): void;
-  /** Saves the document a presentation was made from to the computer. */
+  /** Saves a presentation's file to the computer. */
   onDownloadOriginal(presentation: Presentation): void;
   onDeleteBible(id: string): void;
   onDeleteMedia(path: string): void;
@@ -536,7 +535,7 @@ function Scripture({ bibles, onPreview, onAdd, onImport, onDeleteBible }: Librar
 
 // ---- presentations
 
-function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePresentation, onDownloadOriginal, onEditOriginal, onEditPresentation, onNewPresentation, onTemplateFrom }: LibraryProps) {
+function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePresentation, onDownloadOriginal, onEditPresentation, onRenamePresentation, onNewPresentation, onTemplateFrom }: LibraryProps) {
   if (!presentations.length)
     return (
       <Empty icon={PresentationIcon} title="No presentations yet">
@@ -568,12 +567,13 @@ function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePres
                 <CardMenu
                   label={`Actions for ${p.title}`}
                   entries={[
-                    { label: "Edit", icon: Pencil, onSelect: () => onEditPresentation(p) },
-                    // a PowerPoint deck's look, for slides made later
+                    // in LibreOffice: a deck's PowerPoint file; a document's pages, the document, when it was kept
+                    ...(!p.slides.some((s) => s.page) || (p.source && /\.(docx|pptx)$/i.test(p.source)) ? [{ label: "Edit in LibreOffice", icon: Pencil, onSelect: () => onEditPresentation(p) }] : []),
+                    { label: "Rename…", icon: FilePen, onSelect: () => onRenamePresentation(p) },
+                    // a deck's look, for slides made later
                     ...(p.slides.some((s) => !s.kind && !s.page && s.texts.length) ? [{ label: "Make a template from its look", icon: Palette, onSelect: () => onTemplateFrom(p) }] : []),
-                    // a kept Word or PowerPoint original, edited in LibreOffice: the presentation is made from it again
-                    ...(p.source && /\.(docx|pptx)$/i.test(p.source) ? [{ label: "Edit the original in LibreOffice", icon: FilePen, onSelect: () => onEditOriginal(p) }] : []),
-                    ...(p.source ? [{ label: "Download the original", icon: FileDown, hint: p.source.split(".").pop()!.toUpperCase(), onSelect: () => onDownloadOriginal(p) }, "separator" as const] : []),
+                    ...(p.source ? [{ label: "Download the file", icon: FileDown, hint: p.source.split(".").pop()!.toUpperCase(), onSelect: () => onDownloadOriginal(p) }] : []),
+                    "separator",
                     { label: "Delete", icon: Trash2, danger: true, onSelect: () => onDeletePresentation(p) },
                   ]}
                 />
@@ -812,7 +812,7 @@ function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme, onEditTheme
           <button type="button" onClick={onTemplateByAi}><Sparkles {...ICON} aria-hidden /> Make one with AI…</button>
           <button type="button" onClick={() => onEditTheme("presentation")}><Plus {...ICON} aria-hidden /> New template</button>
         </header>
-        <p className="muted section-note">The look of slides made from a document, and of new presentations: change it in the presentation editor at any time.</p>
+        <p className="muted section-note">The look of slides made from a document, and of new presentations. Once made, a presentation's look is changed in LibreOffice.</p>
         <ul className="card-grid">
           {templates.map((t) => {
             return (

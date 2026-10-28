@@ -1,10 +1,9 @@
 // Slide templates: the look of a presentation made from a document (core/
-// document.ts slidesFromPlan) or in the presentation editor: a background, and
-// a heading and a body, each with its font, colours and place. A template is a
-// theme of kind "presentation", as EasyWorship's presentation themes import:
-// its caption box is the heading, its text box the body. A slide knows its kind
-// (title, point, text) and which text is its heading and which its body, so a
-// template can lay it out again at any time without touching its words.
+// document.ts slidesFromPlan) and of a new one: a background, and a heading and
+// a body, each with its font, colours and place. A template is a theme of kind
+// "presentation", as EasyWorship's presentation themes import: its caption box
+// is the heading, its text box the body. The slides are then written as a
+// PowerPoint file (pptxWrite.ts), whose look LibreOffice changes from there.
 import type { Fill, Presentation, PresentationSlide, Rect, TextBox, Theme } from "./model.ts";
 import { defaultTheme } from "./slides.ts";
 
@@ -78,26 +77,6 @@ export function templateSlide(t: Theme, kind: "title" | "point" | "text", headin
     ],
     images: [],
     kind,
-  };
-}
-
-/**
- * A presentation in a template's look. Slides that know their kind (made from
- * a document, or in the editor) are laid out again, keeping their words and
- * their own pictures and extra text boxes; other slides (from PowerPoint) keep
- * their own look.
- */
-export function applyTemplate(p: Presentation, t: Theme): Presentation {
-  return {
-    ...p,
-    templateId: t.id,
-    slides: p.slides.map((s) => {
-      if (!s.kind) return s;
-      const heading = s.texts.find((x) => x.role === "heading")?.lines ?? [];
-      const body = s.texts.find((x) => x.role === "body")?.lines ?? [];
-      const laid = templateSlide(t, s.kind, heading, body);
-      return { ...s, background: laid.background, texts: [...laid.texts, ...s.texts.filter((x) => !x.role)] };
-    }),
   };
 }
 

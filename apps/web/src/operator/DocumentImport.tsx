@@ -1,8 +1,8 @@
 // A Word, PDF or PowerPoint file, imported: the operator says what to make of
 // it. Pages (the document as it is, each page a picture); a PowerPoint file's
-// slides, to edit; or, for Word and PDF, slides and verses chosen by AI
-// (DocumentSlides.tsx), in the document's own words. Songs from a lyric sheet
-// are a separate import (LyricSheetImport.tsx).
+// slides, the file kept to edit in LibreOffice; or, for Word and PDF, slides
+// and verses chosen by AI (DocumentSlides.tsx), in the document's own words.
+// Songs from a lyric sheet are a separate import (LyricSheetImport.tsx).
 import { useEffect, useState } from "react";
 import { Sparkles, X } from "lucide-react";
 import { ICON, IconButton } from "./ui.tsx";
@@ -34,7 +34,7 @@ export function DocumentImport({ op, doc, onDone }: { op: Operator; doc: { name:
     try {
       if (chosen === "ai") op.setAiDocument({ doc });
       else if (chosen === "pages") await op.addPages(doc.name, doc.bytes, keep);
-      else await op.addPptxSlides(doc.name, doc.bytes, keep);
+      else await op.addPptxSlides(doc.name, doc.bytes);
       onDone();
     } catch (e) {
       op.setStatus(`${doc.name}: ${(e as Error).message}`, "error");
@@ -86,9 +86,9 @@ export function DocumentImport({ op, doc, onDone }: { op: Operator; doc: { name:
                   schedule, and, for a sermon, suggests songs. You see them all before anything is added.
                 </p>
               )}
-              {chosen !== "ai" && (
+              {chosen === "pages" && (
                 <label className="check">
-                  <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Keep the original file with it, to download again
+                  <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Keep the original file with it, to edit and download
                 </label>
               )}
             </div>

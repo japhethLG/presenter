@@ -126,10 +126,8 @@ export interface PresentationSlide {
    * holds the same picture whole, for versions without pages.
    */
   page?: { file: string; width: number; height: number };
-  /** What a slide made from a document is: its title, a point, or a passage of its text. */
+  /** What a slide made from a document is, until it is written as a PowerPoint file: its title, a point, or a passage of its text. */
   kind?: "title" | "point" | "text";
-  /** Changed in the presentation editor: a slide made from a document no longer holds only its words. */
-  edited?: boolean;
 }
 
 export interface Presentation {

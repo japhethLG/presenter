@@ -671,45 +671,9 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .settings-section .segmented { align-self: flex-start; }
 .settings-section .segmented button { height: 26px; font-size: var(--fs-md); }
 
-/* ---- the presentation editor: slides | the slide | what is selected */
-.panel-title-input { flex: 1; min-width: 0; height: 26px; padding: 0 6px; border: 1px solid transparent; background: transparent; color: var(--text-1); font: inherit; font-weight: 600; }
-.panel-title-input:hover { border-color: var(--border); }
-.panel-title-input:focus { border-color: var(--accent); background: var(--surface-0); }
-.pe-toolbar { flex: none; display: flex; align-items: center; gap: 4px; padding: 6px 12px; border-bottom: 1px solid var(--surface-0); }
-.pe-toolbar > button:not(.icon-btn) { gap: 6px; }
-.pe-toolbar .sep, .pe-slides-bar .sep { width: 1px; height: 18px; margin: 0 4px; background: var(--border); }
-.pe-hint { font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.editor-body.pe-body { grid-template-columns: 180px minmax(0, 1fr) minmax(260px, 300px); gap: 0; padding: 0; }
-.pe-slides { min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--surface-0); }
-.pe-slides-bar { flex: none; display: flex; gap: 1px; padding: 6px 8px; border-bottom: 1px solid var(--surface-0); }
-.pe-thumbs { list-style: none; margin: 0; padding: 8px; flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
-.pe-thumbs .thumb { position: relative; width: auto; display: flex; gap: 6px; align-items: flex-start; }
-.pe-num { width: 14px; flex: none; text-align: right; font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; padding-top: 2px; }
-.pe-thumbs .thumb[aria-current="true"] .pe-num { color: var(--text-1); }
-.pe-canvas:focus { outline: none; }
-.pe-canvas { min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 8px; background: var(--monitor-well); overflow: hidden; }
-.pe-stage { position: relative; flex: none; box-shadow: 0 0 0 1px var(--border-strong), 0 6px 24px rgb(0 0 0 / 0.35); }
-.pe-box { position: absolute; cursor: move; touch-action: none; outline: 1px dashed transparent; outline-offset: 0; }
-.pe-box:hover { outline-color: rgb(255 255 255 / 0.45); }
-.pe-box.selected { outline: 1.5px solid var(--accent); z-index: 1; }
-.pe-handle { position: absolute; width: 9px; height: 9px; margin: -5px 0 0 -5px; background: #fff; border: 1.5px solid var(--accent); border-radius: 2px; }
-.pe-handle.nw { left: 0; top: 0; cursor: nwse-resize; }
-.pe-handle.n { left: 50%; top: 0; cursor: ns-resize; }
-.pe-handle.ne { left: 100%; top: 0; cursor: nesw-resize; }
-.pe-handle.e { left: 100%; top: 50%; cursor: ew-resize; }
-.pe-handle.se { left: 100%; top: 100%; cursor: nwse-resize; }
-.pe-handle.s { left: 50%; top: 100%; cursor: ns-resize; }
-.pe-handle.sw { left: 0; top: 100%; cursor: nesw-resize; }
-.pe-handle.w { left: 0; top: 50%; cursor: ew-resize; }
-.pe-typing { position: absolute; inset: 0; width: 100%; height: 100%; resize: none; padding: 4px; border: 0; outline: 2px solid var(--accent); background: rgb(0 0 0 / 0.5); line-height: 1.2; cursor: text; }
-.pe-inspector { padding: 12px; border-left: 1px solid var(--surface-0); }
-.pe-inspector textarea { width: 100%; resize: vertical; font: inherit; font-size: var(--fs-md); padding: 6px 8px; }
-.pe-style { width: 28px; padding: 0; justify-content: center; }
-.pe-style[aria-pressed="true"], .pe-inspector .icon-btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--text-1); }
-
 .theme-section .section-note { margin: 0 0 10px; font-size: var(--fs-sm); }
 
-/* a kept original in LibreOffice's own editor: nearly the whole window */
+/* a presentation's file in LibreOffice's own editor: nearly the whole window */
 .modal.office-editor { width: calc(100vw - 32px); height: calc(100vh - 32px); max-width: none; max-height: none; }
 .office-editor header { gap: 10px; }
 .office-editor header .muted, .office-editor header .form-error { font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }

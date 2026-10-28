@@ -1,6 +1,6 @@
 import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { parseXml, readPptx } from "../src/index.ts";
+import { parseXml, readPptx, writePptx, type Presentation, type TextBox } from "../src/index.ts";
 import { deck } from "./pptxDeck.ts";
 
 describe("parseXml", () => {
@@ -73,5 +73,78 @@ describe("readPptx", () => {
   it("refuses what isn't a presentation", () => {
     expect(() => readPptx(new Uint8Array([1, 2, 3]), "x", "x")).toThrow("not a PowerPoint file (not a ZIP file)");
     expect(() => readPptx(zipSync({ "a.txt": new Uint8Array([1]) }), "x", "x")).toThrow("no ppt/presentation.xml");
+  });
+});
+
+describe("writing a presentation as a .pptx", () => {
+  const box = (over: Partial<TextBox>): TextBox => ({
+    rect: { x: 0.1, y: 0.2, width: 0.8, height: 0.3 },
+    margins: { left: 0.01, right: 0.01, top: 0.02, bottom: 0.02 },
+    align: "center",
+    valign: "middle",
+    fontSize: 104,
+    autoFit: true,
+    shadow: true,
+    outline: false,
+    color: "#f4d6a0",
+    font: "Georgia",
+    bold: true,
+    italic: false,
+    ...over,
+  });
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+  const presentation: Presentation = {
+    id: "p",
+    title: "Saved by grace",
+    looping: false,
+    slides: [
+      {
+        label: "1",
+        background: { kind: "gradient", angle: 160, stops: [{ color: "#4a2814", at: 0 }, { color: "#140b06", at: 1 }] },
+        texts: [
+          { box: box({}), lines: ["Saved by grace"] },
+          { box: box({ align: "left", valign: "top", fontSize: 84, shadow: false, outline: true, bold: false, italic: true, color: "#ffffff", font: undefined, fill: { kind: "color", color: "#000000" }, fillOpacity: 0.4 }), lines: ["Through faith, & that", "not of yourselves"] },
+        ],
+        images: [{ rect: { x: 0.7, y: 0.05, width: 0.2, height: 0.2 }, file: "Images/Logo.png" }],
+        transition: { kind: "cover", direction: "left", durationMs: 750 },
+        advanceMs: 5000,
+      },
+      { label: "2", background: { kind: "video", file: "Videos/Waves.mp4", loop: true }, texts: [], images: [] },
+      { label: "3", background: null, texts: [], images: [{ rect: { x: 0, y: 0, width: 1, height: 1 }, file: "Images/Gone.png" }] },
+    ],
+  };
+  const library = new Set(["Images/Logo.png", "Videos/Waves.mp4"]);
+  const bytes = writePptx(presentation, (path) => (path === "Images/Logo.png" ? png : undefined));
+  const { presentation: back, media } = readPptx(bytes, "p", "Saved by grace", (path) => library.has(path));
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.001;
+
+  it("reads back as it was written: backgrounds, text and its look, pictures, transitions", () => {
+    const [one, two, three] = back.slides;
+    expect(one!.background).toEqual({ kind: "gradient", angle: 160, stops: [{ color: "#4a2814", at: 0 }, { color: "#140b06", at: 1 }] });
+    expect(one!.texts.map((t) => t.lines)).toEqual([["Saved by grace"], ["Through faith, & that", "not of yourselves"]]);
+    const [h, b] = one!.texts.map((t) => t.box);
+    expect([h!.font, h!.color, h!.align, h!.valign, h!.bold, h!.italic, h!.shadow, h!.outline]).toEqual(['"Georgia", sans-serif', "#f4d6a0", "center", "middle", true, false, true, false]);
+    expect(near(h!.fontSize!, 104) && near(b!.fontSize!, 84)).toBe(true);
+    expect([b!.font, b!.align, b!.valign, b!.bold, b!.italic, b!.shadow, b!.outline, b!.fillOpacity]).toEqual(['"Tahoma", sans-serif', "left", "top", false, true, false, true, 0.4]);
+    expect(b!.fill).toEqual({ kind: "color", color: "#000000" });
+    for (const k of ["x", "y", "width", "height"] as const) expect(near(h!.rect[k], presentation.slides[0]!.texts[0]!.box.rect[k])).toBe(true);
+    expect(near(h!.margins.left, 0.01) && near(h!.margins.top, 0.02)).toBe(true);
+    // written mirrored for LibreOffice, whose save mirrors it back (pptxWrite.ts)
+    expect(one!.transition).toEqual({ kind: "cover", direction: "right", durationMs: 750 });
+    expect(one!.advanceMs).toBe(5000);
+    // a picture this app wrote is the library's own file again, not a copy
+    expect(one!.images.map((i) => i.file)).toEqual(["Images/Logo.png"]);
+    expect(media).toEqual([]);
+    expect(two!.background).toEqual({ kind: "video", file: "Videos/Waves.mp4", loop: true });
+    expect(two!.texts).toEqual([]);
+    // no background of its own: still none (the app's theme shows); a picture that isn't there is left out
+    expect(three!.background).toBeNull();
+    expect(three!.images).toEqual([]);
+  });
+
+  it("a picture no longer in the library comes back as a copy from the file", () => {
+    const { presentation: again, media: copies } = readPptx(bytes, "p", "Saved by grace");
+    expect(again.slides[0]!.images[0]!.file).toMatch(/^PowerPoint\/p\/image1\.png$/);
+    expect(copies.map((m) => m.path)).toEqual(["PowerPoint/p/image1.png"]);
   });
 });

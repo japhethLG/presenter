@@ -106,7 +106,7 @@ zeta.thrPort.onmessage = (e) => {
     } else if (cmd === "save") {
       if (!editing) throw new Error("nothing is open");
       save(editing, e.data.to, e.data.filter);
-      save(editing, e.data.pdf, e.data.pdfFilter);
+      if (e.data.pdf) save(editing, e.data.pdf, e.data.pdfFilter);
     } else return;
     zetajs.mainPort.postMessage({ cmd: "done", id, ok: true });
   } catch (err) {

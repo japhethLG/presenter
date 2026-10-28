@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { findReferences, slidesFromDocument, slidesFromOutline, songsFromDocument, type BibleBook, type DocParagraph } from "../src/index.ts";
-import { BOOK_NAMES } from "../src/openBible.ts";
+import { documentBlocks, slidesFromPlan, songsFromDocument, type DocParagraph } from "../src/index.ts";
 
 const p = (text: string, kind: DocParagraph["kind"] = "text"): DocParagraph => ({ text, kind });
-// every book with 50 chapters of 50 verses: enough to parse any reference
-const bible = (lang: string): BibleBook[] => BOOK_NAMES[lang]!.map(([name, abbrev], i) => ({ number: i + 1, name, abbrev, chapters: Array(i === 64 ? 1 : 50).fill(50) }));
 
 describe("songs from a lyric sheet", () => {
   it("a bold line or heading starts a song; paragraphs of lines split at blank ones; labels as sheets write them", () => {
@@ -32,31 +29,51 @@ describe("songs from a lyric sheet", () => {
   });
 });
 
-describe("slides from notes", () => {
-  it("a slide per heading and paragraph, headings in bold", () => {
-    const deck = slidesFromDocument([p("Grace", "heading"), p(""), p("Saved by grace\nthrough faith")], "docx:Notes.docx", "Notes");
-    expect(deck.slides.map((s) => [s.label, s.texts[0]!.lines, s.texts[0]!.box.bold])).toEqual([["Grace", ["Grace"], true], ["Slide 2", ["Saved by grace", "through faith"], false]]);
-  });
-});
+describe("a document for the AI, and its slides", () => {
+  const doc = [
+    p("Saved by Grace", "heading"),
+    p("We are saved through faith. It is not by works! Gi-ingon ni Pablo nga gasa kini sa Dios."),
+    p("Item\tCost", "table"),
+    p(""),
+    p("Faith\nNot by sight"),
+  ];
 
-describe("slides from an outline", () => {
-  it("one slide per point: its heading in bold above its lines, or alone in the middle", () => {
-    const deck = slidesFromOutline([{ heading: "Saved by grace", lines: ["Not by works"] }, { heading: "Through faith", lines: [] }, { heading: " ", lines: [] }], "ai:x", "Grace");
-    expect(deck.slides.map((s) => s.texts.map((t) => [t.lines, t.box.bold]))).toEqual([[[["Saved by grace"], true], [["Not by works"], false]], [[["Through faith"], true]]]);
-  });
-});
-
-describe("references in a text", () => {
-  it("finds them in prose, in order, once, named as the Bible names them", () => {
-    const text = "Turn with me to John 3:16-18. Then Rom 8:28, and 1 Cor 13:4; again John 3:16-18. Read Psalm 23 tonight, and Jude 3 (Ephesians 2:8) “Gen 1:1”.";
-    expect(findReferences(text, bible("en"))).toEqual(["John 3:16-18", "Romans 8:28", "1 Corinthians 13:4", "Psalms 23", "Jude 3", "Ephesians 2:8", "Genesis 1:1"]);
-  });
-
-  it("doesn't take ordinary words for books", () => {
-    expect(findReferences("See page 3, chapter 5 and verse 2. In 2023 we met 12 times; the 3 of us went to room 4:15.", bible("en"))).toEqual([]);
+  it("numbers each heading and bold line whole, and each sentence of other lines; tables left out", () => {
+    expect(documentBlocks(doc)).toEqual([
+      { id: 1, line: 0, text: "Saved by Grace", kind: "heading" },
+      { id: 2, line: 1, text: "We are saved through faith.", kind: "text" },
+      { id: 3, line: 1, text: "It is not by works!", kind: "text" },
+      { id: 4, line: 1, text: "Gi-ingon ni Pablo nga gasa kini sa Dios.", kind: "text" },
+      { id: 5, line: 2, text: "Faith", kind: "text" },
+      { id: 6, line: 3, text: "Not by sight", kind: "text" },
+    ]);
   });
 
-  it("Cebuano names in a Cebuano Bible, English ones too", () => {
-    expect(findReferences("Basaha ang Juan 3:16 ug Mga Salmo 23:1, ug John 1:1.", bible("ceb"))).toEqual(["Juan 3:16", "Mga Salmo 23:1", "Juan 1:1"]);
+  it("makes slides of the blocks chosen, in their own words: a line's sentences together, the heading above", () => {
+    const blocks = documentBlocks(doc);
+    const deck = slidesFromPlan({ slides: [{ kind: "title", heading: 1, from: 1, to: 1 }, { kind: "point", heading: 2, from: 2, to: 4 }, { kind: "text", heading: null, from: 5, to: 6 }] }, blocks, "ai:x", "Grace");
+    expect(deck.slides.map((s) => [s.kind, s.texts.map((t) => [t.role, t.lines])])).toEqual([
+      ["title", [["heading", ["Saved by Grace"]]]],
+      ["point", [["heading", ["We are saved through faith."]], ["body", ["It is not by works! Gi-ingon ni Pablo nga gasa kini sa Dios."]]]],
+      ["text", [["body", ["Faith", "Not by sight"]]]],
+    ]);
+    expect(deck.slides[1]!.label).toBe("We are saved through faith.");
+  });
+
+  it("puts a long run of text on as many slides as it needs, the heading on each", () => {
+    const long = [p("Point", "heading"), p(Array.from({ length: 12 }, (_, i) => `Sentence number ${i + 1} is here, with a few more words to make it long.`).join(" "))];
+    const blocks = documentBlocks(long);
+    const deck = slidesFromPlan({ slides: [{ kind: "point", heading: 1, from: 1, to: 13 }] }, blocks, "ai:y", "Long");
+    expect(deck.slides.length).toBeGreaterThan(2);
+    for (const s of deck.slides) {
+      expect(s.texts[0]!.lines).toEqual(["Point"]);
+      expect(s.texts[1]!.lines.join(" ").length).toBeLessThanOrEqual(320);
+    }
+    // every sentence, once, in order
+    expect(deck.slides.flatMap((s) => s.texts[1]!.lines).join(" ")).toBe(long[1]!.text);
+  });
+
+  it("a table's lines are never titles of songs", () => {
+    expect(songsFromDocument([p("Song", "bold"), p("Item", "table"), p("la la")], "x").map((s) => s.title)).toEqual(["Song"]);
   });
 });

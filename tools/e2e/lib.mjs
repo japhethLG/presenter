@@ -96,8 +96,32 @@ export async function startApi(port) {
   const data = openData(dir);
   for (let i = 1; i <= TEST_ACCOUNTS; i++) addUser(data, `e2e-${i}`, TEST_PASSWORD);
   // the tests' pictures are on this machine: links to it may be fetched here.
-  // And a stand-in for Claude: the references it was given (and one no Bible has), the library's first song, two slides.
+  // And a stand-in for Claude. For a document (/api/ai/slides), by its numbered blocks: a title slide, a point
+  // for each heading with the blocks under it, and one slide with a number the document hasn't (the server drops
+  // it); each "Book 1:2" written as cited, "God so loved the world" as quoted, and one no Bible has; the library's
+  // first song for a sermon. For the first plan (/api/ai/plan): the references it was given, and two slides.
   const ai = async ({ prompt }) => {
+    if (prompt.includes("<document>")) {
+      const blocks = [...prompt.matchAll(/^\[(\d+)\](?: \((heading|bold)\))? (.*)$/gm)].map((m) => ({ id: Number(m[1]), kind: m[2] ?? "text", text: m[3] }));
+      const last = blocks.length;
+      const heads = blocks.filter((b) => b.kind === "heading");
+      const slides = heads.length
+        ? [{ kind: "title", heading: heads[0].id, from: heads[0].id, to: heads[0].id }, ...heads.map((h, i) => ({ kind: "point", heading: h.id, from: h.id + 1, to: (heads[i + 1]?.id ?? last + 1) - 1 })).filter((s) => s.from <= s.to)]
+        : [{ kind: "text", heading: null, from: 1, to: last }];
+      const passages = blocks.flatMap((b) => [
+        ...[...b.text.matchAll(/((?:[1-3] )?[A-Z][a-z]+) (\d+:\d+(?:-\d+)?)/g)].map((m) => ({ ref: `${m[1]} ${m[2]}`, at: b.id, how: "cited" })),
+        ...(/God so loved the world/.test(b.text) ? [{ ref: "John 3:16", at: b.id, how: "quoted" }] : []),
+      ]);
+      const song = /The church's songs[^\n]*\n([^ |]+) \|/.exec(prompt)?.[1];
+      const sermon = !/budget/i.test(prompt);
+      return {
+        title: heads[0]?.text ?? "Untitled",
+        kind: sermon ? "sermon" : "other",
+        slides: [...slides, { kind: "text", heading: null, from: last + 5, to: last + 6 }],
+        passages: [...passages, { ref: "Hezekiah 1:1", at: last, how: "named" }],
+        songs: sermon && song ? [{ id: song, when: "opening", reason: "A stand-in" }] : [],
+      };
+    }
     const refs = /References already found in it: (.*)/.exec(prompt)?.[1];
     const song = /The church's songs[^\n]*\n([^ |]+) \|/.exec(prompt)?.[1];
     return {

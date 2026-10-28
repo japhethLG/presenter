@@ -113,7 +113,8 @@ export interface PresentationSlide {
   label: string;
   /** Null: the slide has no background of its own. */
   background: Fill | null;
-  texts: { box: TextBox; lines: string[] }[];
+  /** A text's role on a slide made from a document (core/document.ts), so a template can lay it out again. */
+  texts: { box: TextBox; lines: string[]; role?: "heading" | "body" }[];
   images: { rect: Rect; file: string }[];
   /** The slide's own transition in (EasyWorship's TransitionIn). */
   transition?: Transition;
@@ -125,6 +126,8 @@ export interface PresentationSlide {
    * holds the same picture whole, for versions without pages.
    */
   page?: { file: string; width: number; height: number };
+  /** What a slide made from a document is: its title, a point, or a passage of its text. */
+  kind?: "title" | "point" | "text";
 }
 
 export interface Presentation {

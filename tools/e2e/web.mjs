@@ -1670,7 +1670,7 @@ const ok = await run("web e2e", [
     await context.unroute(/^https:\/\/(www\.youtube\.com|example\.org)\//);
   }],
 
-  ["documents: a lyric sheet as songs (its own import); a Word file as pages through LibreOffice, scrolled and zoomed live, its original kept; notes as slides or passages; a PDF page by page; an old .doc refused", async () => {
+  ["documents: a lyric sheet as songs (its own import); a Word file as pages through LibreOffice, scrolled and zoomed live, its original kept; the same notes as slides and verses by AI (a stand-in), in their own words; a PDF page by page; an old .doc refused", async () => {
     const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
     const importDoc = async (name, bytes, mimeType = DOCX) => {
       await page.setInputFiles('input[aria-label="Import files"]', { name, mimeType, buffer: Buffer.from(bytes) });
@@ -1700,10 +1700,10 @@ const ok = await run("web e2e", [
     await page.getByPlaceholder("Search titles and lyrics").fill("");
 
     // a Word file as it is: LibreOffice, in this browser, draws its pages
-    const notes = docx([{ text: "Grace", style: "heading" }, { text: "Saved through faith (Ephesians 2:8)" }, { text: "Read John 3:16-18 and Rom 8:28." }]);
+    const notes = docx([{ text: "Grace", style: "heading" }, { text: "Saved through faith (Ephesians 2:8)" }, { text: "Read John 3:16-18 and Romans 8:28. All things work together for good." }]);
     dialog = await importDoc("Sermon Notes.docx", notes);
     expectEqual(await chosen(dialog), "Pages, as they are", "a document is shown as it is unless asked otherwise");
-    expectEqual(await dialog.getByRole("radio").allInnerTexts(), ["Pages, as they are", "Slides", "Bible passages"], "no songs here: lyric sheets are their own import");
+    expectEqual(await dialog.getByRole("radio").allInnerTexts(), ["Pages, as they are", "Slides and verses (AI)"], "no songs here (lyric sheets are their own import), and no guessed slides");
     expect(await dialog.getByLabel("Keep the original file with it, to download again").isChecked(), "the original kept unless asked otherwise");
     await page.screenshot({ path: `${out}/document-import-pages.png` });
     await dialog.getByRole("button", { name: "Add the presentation" }).click();
@@ -1748,27 +1748,33 @@ const ok = await run("web e2e", [
     expectEqual(download.suggestedFilename(), "Sermon Notes.docx", "the original, as it was imported");
     expectEqual(Buffer.compare(readFileSync(await download.path()), Buffer.from(notes)), 0, "byte for byte");
 
-    // the same notes as slides: a slide each
+    // the same notes, as slides and verses by AI: its sentences chosen by number, so in its own words
     dialog = await importDoc("Sermon Notes.docx", notes);
-    await dialog.getByRole("radio", { name: "Slides" }).click();
-    expectEqual(await dialog.getByLabel("Keep the original file with it, to download again").count(), 0, "nothing to keep it with");
-    await dialog.getByRole("button", { name: "Add the presentation" }).click();
-    await page.getByText('Added the presentation "Sermon Notes": 3 slides').waitFor();
-    expectEqual(await page.getByTestId("presentation-item").filter({ hasText: "Sermon Notes" }).getByTestId("slide-count").allInnerTexts().then((c) => c.sort()), ["1 slide", "3 slides"], "a slide per heading and paragraph, beside the pages");
-
-    // the same notes: the passages they name, for the schedule
-    dialog = await importDoc("Sermon Notes.docx", notes);
-    await dialog.getByRole("radio", { name: "Bible passages" }).click();
-    await dialog.getByLabel("Bible", { exact: true }).selectOption({ label: "King James Version" });
-    expectEqual(await dialog.getByTestId("found-reference").allInnerTexts(), ["Ephesians 2:8", "John 3:16-18", "Romans 8:28"], "the references, in order");
-    await dialog.getByRole("checkbox").nth(2).uncheck();
-    await dialog.getByRole("button", { name: "Add 2 passages to the schedule" }).click();
-    expectEqual((await scheduleTitles(page)).slice(-2), ["Ephesians 2:8 (KJV)", "John 3:16-18 (KJV)"], "added to the schedule");
+    await dialog.getByRole("radio", { name: "Slides and verses (AI)" }).click();
+    await dialog.getByRole("button", { name: "Continue" }).click();
+    const ai = page.getByRole("dialog", { name: "Slides and verses from a document" });
+    // the document, numbered by sentence, once it is read
+    await ai.getByTestId("document-source").getByText("Sermon Notes.docx · 4 sentences and headings").waitFor();
+    await ai.getByRole("button", { name: "Make slides" }).click();
+    await ai.getByTestId("plan-passage").first().waitFor({ timeout: 30_000 });
+    await ai.getByLabel("Bible", { exact: true }).selectOption({ label: "King James Version" });
+    expectEqual(await ai.getByTestId("plan-passage").allInnerTexts(), ["Ephesians 2:8", "John 3:16-18", "Romans 8:28", "Hezekiah 1:1"], "the passages, in the order the notes come to them");
+    expectEqual(await ai.getByTestId("plan-passage-how").allInnerTexts(), ["reference given", "reference given", "reference given", "not in this Bible"], "how each came up");
+    expect(await ai.locator(".passage-sentence").first().innerText().then((s) => s.includes("Saved through faith (Ephesians 2:8)")), "with the sentence it came from");
+    const words = await ai.locator(".document-slides .text-fit").allInnerTexts();
+    expectEqual(words.map((w) => w.replace(/\n/g, " ")), ["Grace", "Grace", "Saved through faith (Ephesians 2:8) Read John 3:16-18 and Romans 8:28. All things work together for good."], "the slides hold only the notes' own words");
+    await page.screenshot({ path: `${out}/document-ai-slides.png` });
+    const aiSong = await ai.getByTestId("plan-song").innerText();
+    const before = (await scheduleTitles(page)).length;
+    await ai.getByRole("button", { name: "Add to this schedule" }).click();
+    await page.getByText("Added the plan to the schedule").waitFor();
+    expectEqual((await scheduleTitles(page)).slice(before), [aiSong, "Ephesians 2:8 (KJV)", "John 3:16-18 (KJV)", "Romans 8:28 (KJV)", "Grace"], "a song, the verses as schedule items, then the slides");
+    expectEqual(await page.getByTestId("presentation-item").filter({ has: page.getByText("Grace", { exact: true }) }).getByTestId("slide-count").innerText(), "2 slides", "the slides (a number the notes haven't was dropped), beside the pages");
 
     // a PDF: each page a picture on a slide, sharp enough to zoom
     dialog = await importDoc("Bulletin.pdf", pdf([["Welcome to worship"], ["Announcements"]]), "application/pdf");
     expectEqual(await chosen(dialog), "Pages, as they are", "a PDF shown page by page");
-    expectEqual(await dialog.getByRole("radio").allInnerTexts(), ["Pages, as they are", "Bible passages"], "a PDF's choices");
+    expectEqual(await dialog.getByRole("radio").allInnerTexts(), ["Pages, as they are", "Slides and verses (AI)"], "a PDF's choices");
     await dialog.getByRole("button", { name: "Add the presentation" }).click();
     await page.getByText('Added the presentation "Bulletin": 2 slides').waitFor({ timeout: 30_000 });
     await page.getByTestId("presentation-item").filter({ hasText: "Bulletin" }).click();
@@ -2050,33 +2056,34 @@ const ok = await run("web e2e", [
     await tab(page, "Songs");
   }],
 
-  ["plan from a sermon (AI; a stand-in here): references found here, slides and songs suggested, a new schedule in order", async () => {
+  ["a sermon, by AI (a stand-in here): slides in its own words, verses with where they came up (a quoted one too), a song, a new schedule in order", async () => {
     // the deployed copy asks the real Claude: that is checked by hand
     if (process.env.E2E_URL) return;
     await page.getByRole("button", { name: "Main menu" }).click();
-    await page.getByRole("menuitem", { name: /^Plan from a sermon/ }).click();
-    const dialog = page.getByRole("dialog", { name: "Plan from a sermon" });
-    await dialog.locator('input[aria-label="Sermon file"]').setInputFiles({
+    await page.getByRole("menuitem", { name: /^Slides and verses from a document/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Slides and verses from a document" });
+    await dialog.locator('input[aria-label="Document file"]').setInputFiles({
       name: "Grace.docx",
       mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      buffer: Buffer.from(docx([{ text: "Saved by Grace", style: "heading" }, { text: "We are saved through faith (Ephesians 2:8)." }, { text: "And all things work together for good: Romans 8:28." }])),
+      buffer: Buffer.from(docx([{ text: "Saved by Grace", style: "heading" }, { text: "We are saved through faith (Ephesians 2:8). For God so loved the world." }, { text: "Good", style: "heading" }, { text: "And all things work together for good: Romans 8:28." }])),
     });
-    await dialog.getByText("Grace.docx").waitFor();
-    expect((await dialog.getByRole("textbox", { name: "Sermon" }).inputValue()).includes("Ephesians 2:8"), "the sermon read from the file");
-    await dialog.getByLabel("Bible", { exact: true }).selectOption({ label: "King James Version" });
-    await dialog.getByRole("button", { name: "Make a plan" }).click();
+    await dialog.getByText("Grace.docx · 5 sentences and headings").waitFor();
+    await dialog.getByRole("button", { name: "Make slides" }).click();
     await dialog.getByTestId("plan-passage").first().waitFor({ timeout: 30_000 });
-    expectEqual(await dialog.getByTestId("plan-passage").allInnerTexts(), ["Ephesians 2:8", "Romans 8:28", "Hezekiah 1:1"], "the passages");
-    expect(await dialog.getByRole("checkbox").nth(2).isDisabled(), "one no Bible has can't be chosen");
+    await dialog.getByLabel("Bible", { exact: true }).selectOption({ label: "King James Version" });
+    expectEqual(await dialog.getByTestId("plan-passage").allInnerTexts(), ["Ephesians 2:8", "John 3:16", "Romans 8:28", "Hezekiah 1:1"], "the passages, in order");
+    expectEqual(await dialog.getByTestId("plan-passage-how").allInnerTexts(), ["reference given", "quoted, no reference", "reference given", "not in this Bible"], "how each came up");
+    expect(await dialog.locator(".passage-check").nth(3).getByRole("checkbox").isDisabled(), "one no Bible has can't be chosen");
     const song = await dialog.getByTestId("plan-song").innerText();
-    await dialog.getByText("Slides for the sermon · 2").waitFor();
+    await dialog.getByText("Slides · 3").waitFor();
+    expectEqual(await dialog.getByLabel("Title", { exact: true }).inputValue(), "Saved by Grace", "titled");
     await page.screenshot({ path: `${out}/sermon-plan.png` });
     await dialog.getByRole("button", { name: "Make a new schedule" }).click();
-    await page.getByText('Made the schedule "Saved by Grace": 4 items').waitFor();
+    await page.getByText('Made the schedule "Saved by Grace": 5 items').waitFor();
     expectEqual(await page.getByLabel("Schedule title").inputValue(), "Saved by Grace", "the new schedule");
-    expectEqual(await scheduleTitles(page), [song, "Ephesians 2:8 (KJV)", "Romans 8:28 (KJV)", "Saved by Grace"], "in a service's order");
+    expectEqual(await scheduleTitles(page), [song, "Ephesians 2:8 (KJV)", "John 3:16 (KJV)", "Romans 8:28 (KJV)", "Saved by Grace"], "in a service's order");
     await scheduleItem(page, "Saved by Grace").click();
-    expectEqual((await thumbs(page, "Preview").count()), 2, "the sermon's slides");
+    expectEqual(await thumbs(page, "Preview").count(), 3, "the sermon's slides");
     await openSaved(page, "Sunday Service");
   }],
 

@@ -442,6 +442,11 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 }
 .button-like:hover { background: var(--surface-3); }
 .eyebrow-check { display: inline-flex; align-items: center; gap: 6px; }
+/* a passage the AI found: how the document gave it, and the sentence it came from */
+.passage-how { flex: none; font-size: var(--fs-xs); padding: 1px 6px; border-radius: var(--r-1); background: var(--surface-3); color: var(--text-2); }
+.passage-how.named, .passage-how.quoted { background: var(--accent-soft); color: var(--text-1); }
+.passage-check .passage-sentence { flex: 1; }
+.plan-result .document-slides { max-height: 260px; overflow: auto; }
 
 /* adding a link */
 .modal.link-dialog { width: min(680px, 94vw); }

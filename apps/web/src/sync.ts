@@ -7,6 +7,7 @@
 // The web version always has an account on its own server. The desktop app
 // keeps its library to itself until it is signed in to one.
 import { cursor, forgetLibrary, getAll, keepFile, localFile, outbox, queueEverything, receive, sent, setCursor, smallOutbox, whenChanged, type Change, type Store } from "./store.ts";
+import type { DocBlock, DocumentPlan } from "@ewport/core";
 
 export interface Account {
   /** The server's address, ending in "/": the site the web version is served from. */
@@ -207,21 +208,18 @@ export async function linkInfo(url: string): Promise<{ title?: string; thumbnail
 
 // ---- AI: a service plan from a sermon (the server asks Claude: apps/server/server.js aiPlan)
 
-export interface SermonPlan {
-  title: string;
-  summary: string;
-  slides: { heading: string; lines: string[] }[];
-  passages: string[];
-  songs: { id: string; when: string; reason: string }[];
-}
-
-/** Asks the server for a plan; throws with what went wrong, in words. */
-export async function planFromSermon(body: { sermon: string; references: string[]; songs: { id: string; title: string; tags: string; first: string }[] }): Promise<SermonPlan> {
+/**
+ * Slides, Bible passages and songs for a document, by AI (`/api/ai/slides`):
+ * it gets the document's numbered blocks (core documentBlocks) and answers
+ * with their numbers, so the slides keep the document's own words.
+ */
+export async function slidesByAi(body: { blocks: Pick<DocBlock, "id" | "text" | "kind">[]; songs: { id: string; title: string; tags: string; first: string }[] }): Promise<DocumentPlan> {
   try {
-    return await (await api("ai/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+    return await (await api("ai/slides", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
   } catch (e) {
-    if (e instanceof SignedOut) throw new Error("Sign in to an account to plan with AI.");
-    throw new Error((e as Error).message.replace(/^ai\/plan: \d+\s*/, "") || "the server didn't answer");
+    if (e instanceof SignedOut) throw new Error("Sign in to an account to make slides with AI.");
+    if (!navigator.onLine) throw new Error("Making slides with AI needs the internet.");
+    throw new Error((e as Error).message.replace(/^ai\/slides: \d+\s*/, "") || "the server didn't answer");
   }
 }
 

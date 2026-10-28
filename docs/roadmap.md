@@ -19,7 +19,7 @@ rough: **S** is about a day, **M** a few days, **L** a week or more.
 | 7 | Picture and video links | Done |
 | 8 | AI planning from a sermon | Done, on the Claude Code CLI on clawd for testing; it moves to an API key before others use it |
 | 9 | Listening for verses | Not started: it waits on recordings of sermons to test with |
-| 10 | Documents as they are; AI slides in the document's own words; editors; templates | A and E done (pages, LibreOffice in the browser, keeping the original); B, C and D next |
+| 10 | Documents as they are; AI slides in the document's own words; editors; templates | A, B and E done (pages, LibreOffice in the browser, AI slides and verses, keeping the original); C and D next |
 | — | A new name | Waiting on a choice |
 
 The desktop apps are still 0.2.3: they don't have items 1 to 8 yet.
@@ -541,6 +541,21 @@ small to read. So:
 - Landscape pages (slides saved as PDF) are shown whole.
 
 ### B. The AI builds slides around the document's words (M)
+
+**Done** (28 October, `feature/ai-slides`), as planned below:
+- Word and PDF imports offer two choices: pages, or "Slides and verses
+  (AI)". The main menu has "Slides and verses from a document…" for a file
+  or pasted text.
+- The AI answers with block numbers only, and the server drops numbers the
+  document hasn't. Headings are sentences from the text.
+- Each verse shows the sentence it came from and how it came up. Verses go
+  into the schedule as scripture items, in the order mentioned.
+- Removed: the slide guesser (`slidesFromDocument`), the verse finder
+  (`findReferences`), and the "Bible passages" choice.
+- Tried on 28 October with the real Claude, on a Cebuano and English sermon
+  without headings. It took 13 seconds, every slide was word for word, and it
+  found Romans 8:38-39 (named), Romans 5:8 and Psalm 23:4 (quoted, one of
+  them in Cebuano) and John 13:34 (cited).
 
 **Exact wording, by construction.**
 1. The browser splits the document into numbered blocks: each paragraph, and

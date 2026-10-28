@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addUser, createApi, openData, PLAN_SCHEMA, removeUser, setPassword, setSongsAccount, socketAi, songsAccount } from "./server.js";
+import { addUser, createApi, openData, PLAN_SCHEMA, removeUser, SLIDES_SCHEMA, setPassword, setSongsAccount, socketAi, songsAccount } from "./server.js";
 
 let dir, data, server, base;
 
@@ -244,6 +244,53 @@ describe("server", () => {
     // without AI on the server, and with its helper not running
     expect((await call("/ai/plan", { token: await login("bob", "new-bob-password"), method: "POST", body: { sermon: "x" } })).status).toBe(503);
     await expect(socketAi(join(dir, "no-helper.sock"))({ system: "", prompt: "", schema: {} })).rejects.toThrow("AI isn't set up on this server");
+  });
+
+  it("slides from a document: Claude sees numbered blocks and answers with numbers; numbers the document hasn't are dropped", async () => {
+    const asked = [];
+    let answer;
+    const ai = async (job) => (asked.push(job), answer);
+    const api = createServer(createApi(data, { ai }));
+    await new Promise((r) => api.listen(0, "127.0.0.1", r));
+    const token = await login("alice", "alice-password");
+    const slides = (body) => fetch(`http://127.0.0.1:${api.address().port}/api/ai/slides`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+    const blocks = [{ id: 1, text: "Saved by Grace", kind: "heading" }, { id: 2, text: "We are saved through faith.", kind: "text" }, { id: 3, text: "Sama sa giingon sa Roma 8:28.", kind: "text" }];
+    const library = [{ id: "s1", title: "Amazing Grace", tags: "Hymn", first: "Amazing grace how sweet the sound" }];
+    try {
+      answer = {
+        title: "Grace",
+        kind: "sermon",
+        slides: [
+          { kind: "title", heading: 1, from: 1, to: 1 },
+          { kind: "point", heading: 1, from: 2, to: 3 },
+          { kind: "point", heading: 9, from: 2, to: 2 },
+          { kind: "text", heading: null, from: 3, to: 2 },
+          { kind: "text", heading: null, from: 3, to: 40 },
+        ],
+        passages: [{ ref: "Romans 8:28", at: 3, how: "cited" }, { ref: "John 3:16", at: 99, how: "quoted" }],
+        songs: [{ id: "s1", when: "opening", reason: "About grace" }, { id: "made-up", when: "closing", reason: "x" }],
+      };
+      const res = await slides({ blocks, songs: library });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({
+        title: "Grace",
+        kind: "sermon",
+        slides: [{ kind: "title", heading: 1, from: 1, to: 1 }, { kind: "point", heading: 1, from: 2, to: 3 }],
+        passages: [{ ref: "Romans 8:28", at: 3, how: "cited" }],
+        songs: [{ id: "s1", when: "opening", reason: "About grace" }],
+      });
+      expect(asked[0].schema).toEqual(SLIDES_SCHEMA);
+      expect(asked[0].prompt).toContain("<document>\n[1] (heading) Saved by Grace\n[2] We are saved through faith.\n[3] Sama sa giingon sa Roma 8:28.\n</document>");
+      expect(asked[0].prompt).toContain("s1 | Amazing Grace | Hymn | Amazing grace how sweet the sound");
+      // not a sermon: no songs
+      answer = { ...answer, kind: "other" };
+      expect((await (await slides({ blocks, songs: library })).json()).songs).toEqual([]);
+      expect((await slides({ blocks: [] })).status).toBe(400);
+      expect((await slides({ blocks: [{ id: 2, text: "out of order" }] })).status).toBe(400);
+      expect((await slides({ blocks: [{ id: 1, text: "x".repeat(60_001) }] })).status).toBe(413);
+    } finally {
+      api.close();
+    }
   });
 
   it("removing an account removes its records, and the files no one else has", async () => {

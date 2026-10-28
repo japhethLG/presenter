@@ -97,6 +97,8 @@ async function colourIn(locator) {
 }
 /** Waits for a confirmation, answers yes, and returns what it asked. */
 const confirmed = (page) => new Promise((resolve) => page.once("dialog", (d) => (resolve(d.message()), void d.accept())));
+const declined = (page) => new Promise((resolve) => page.once("dialog", (d) => (resolve(d.message()), void d.dismiss())));
+const LIVE_NOTE = "It is live: deleting it takes it off the output.";
 const syncNow = async (q) => {
   await q.getByRole("button", { name: /^Sync:/ }).click();
   await q.getByRole("button", { name: "Sync now" }).click();
@@ -331,12 +333,12 @@ const ok = await run("web e2e", [
     expect(await page.getByTestId("theme-card").and(page.locator("[data-default]")).filter({ hasText: "Fall Skies 1" }).count() === 1, "default song theme survives a reload");
   }],
 
-  ["takes a song live in the output window, on a video background", async () => {
-    [output] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Open output" }).click()]);
+  ["takes a song live: the output window opens with it, on a video background", async () => {
+    await scheduleItem(page, "Amazing Grace").click();
+    // Go live opens the output (Settings, Screens), its first time
+    [output] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Go live", exact: true }).click()]);
     watchErrors(output, errors);
     await output.setViewportSize({ width: 960, height: 540 });
-    await scheduleItem(page, "Amazing Grace").click();
-    await page.getByRole("button", { name: "Go live", exact: true }).click();
     await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
     await output.waitForFunction(() => {
       const v = document.querySelector("video");
@@ -370,7 +372,7 @@ const ok = await run("web e2e", [
     expectEqual(await currentLabel(page, "Live"), lastSlide, "back on the last slide of Amazing Grace");
   }],
 
-  ["Black, Clear and Logo toggle, and survive slide changes", async () => {
+  ["Black, Clear and Logo toggle, and survive slide changes; Take off empties Live", async () => {
     await press(page, "c");
     await output.waitForFunction(() => !document.querySelector(".text-box"));
     expect((await outputState(output)).video, "Clear keeps the background");
@@ -393,6 +395,12 @@ const ok = await run("web e2e", [
     await output.screenshot({ path: `${out}/output-logo.png` });
     await press(page, "l");
     await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
+
+    // Take off: Live is empty and the output shows nothing, without showing something else first
+    await panel(page, "Live").getByRole("button", { name: "Take off" }).click();
+    await output.waitForFunction(() => !document.querySelector(".track-layer:not(.leaving) .text-box"));
+    expectEqual(await thumbs(page, "Live").count(), 0, "Live is empty");
+    expect(await panel(page, "Live").getByRole("button", { name: "Take off" }).isDisabled(), "nothing left to take off");
   }],
 
   ["keys after a mouse click: Space steps, menus keep their arrows, the toast goes", async () => {
@@ -711,9 +719,10 @@ const ok = await run("web e2e", [
     await output.getByText("be clear, let it be").waitFor();
     await scheduleItem(page, "E2E Test Song").click();
     await panel(page, "Preview").getByRole("button", { name: "Edit song" }).click();
-    // not while it is live
+    // while it is live, the question says deleting takes it off the output
+    let asked = declined(page);
     await page.getByRole("button", { name: "Delete song" }).click();
-    await page.getByText('"E2E Test Song" is live. Take it off the output first.').waitFor();
+    expect((await asked).includes(LIVE_NOTE), `the question says it is live: ${await asked}`);
     await scheduleItem(page, "Amazing Grace").dblclick();
     await output.getByText("Amazing grace", { exact: false }).first().waitFor();
     page.once("dialog", (d) => d.accept());
@@ -1339,17 +1348,19 @@ const ok = await run("web e2e", [
     themesDefault = wasDefault;
   }],
 
-  ["deletes: not what is live; a picture, a presentation, a Bible, several songs, a theme; another computer follows", async () => {
-    // what is live, or behind it, stays
+  ["deletes: what is live only when asked (it comes off the output); a picture, a presentation, a Bible, several songs, a theme; another computer follows", async () => {
+    // what is live, or behind it: the question says so, and No keeps it
     await tab(page, "Media");
+    let live = declined(page);
     await mediaAction(page, "E2E Green.png", "Delete");
-    await page.getByText('"E2E Green.png" is the background of what is live. Take it off the output first.').waitFor();
+    expect((await live).includes(LIVE_NOTE), `the background of what is live: ${await live}`);
     await tab(page, "Songs");
     const search = page.getByPlaceholder("Search titles and lyrics");
     await search.fill("Alleluia Alleluia");
     await songRows(page).first().getByRole("button", { name: /^Actions for/ }).click();
+    live = declined(page);
     await page.getByRole("menuitem", { name: "Delete song" }).click();
-    await page.getByText('"Alleluia Alleluia" is live. Take it off the output first.').waitFor();
+    expect((await live).includes(LIVE_NOTE), `a live song: ${await live}`);
 
     // a picture: the question says what uses it; the logo goes with it
     await tab(page, "Media");
@@ -1390,8 +1401,9 @@ const ok = await run("web e2e", [
       await page.getByRole("button", { name: "Bible actions" }).click();
       await page.getByRole("menuitem", { name: "Delete Reina-Valera Antigua" }).click();
     };
+    live = declined(page);
     await deleteBible();
-    await page.getByText("A passage from Reina-Valera Antigua is live. Take it off the output first.").waitFor();
+    expect((await live).includes(LIVE_NOTE), `a live passage from it: ${await live}`);
     await scheduleItem(page, "Alleluia Alleluia").dblclick();
     asked = confirmed(page);
     await deleteBible();
@@ -1616,9 +1628,11 @@ const ok = await run("web e2e", [
     await songRows(q).filter({ hasText: "Offline Song" }).waitFor();
     await q.getByRole("button", { name: "Sync: Offline" }).waitFor({ timeout: 15_000 });
     await songRows(q).first().dblclick();
+    // taken live, the output opens with it; the stage display by its button
+    const opened = { output: q.waitForEvent("popup"), stage: null };
     await scheduleItem(q, "Offline Song").dblclick();
     for (const [button, page] of [["Open output", "output"], ["Open stage display", "stage"]]) {
-      const [popup] = await Promise.all([q.waitForEvent("popup"), q.getByRole("button", { name: button }).click()]);
+      const [popup] = opened[page] ? [await opened[page]] : await Promise.all([q.waitForEvent("popup"), q.getByRole("button", { name: button }).click()]);
       await popup.getByText("Sung without the internet").first().waitFor();
       expect(popup.url().includes(`${page}.html`), `the ${page} window: ${popup.url()}`);
       await popup.screenshot({ path: `${out}/offline-${page}.png` });
@@ -2216,13 +2230,13 @@ const ok = await run("web e2e", [
       await card.getByRole("button", { name: "Actions for Welcome Video" }).click();
       await page.getByRole("menuitem", { name: "Delete" }).click();
     };
-    await deleteIt();
-    await page.getByText('"Welcome Video" is live. Take it off the output first.').waitFor();
-    await scheduleItem(page, "Amazing Grace").dblclick();
+    // deleted while live, as asked: it comes off the output
     const asked = confirmed(page);
     await deleteIt();
-    await asked;
+    expect((await asked).includes(LIVE_NOTE), `the question says it is live: ${await asked}`);
     await card.waitFor({ state: "detached" });
+    await output.waitForFunction(() => !document.querySelector("iframe"));
+    expectEqual(await thumbs(page, "Live").count(), 0, "nothing live");
     await context.unroute(/^https:\/\/www\.youtube\.com\/embed\//);
     await context.unroute(/^https:\/\/i\.ytimg\.com\//);
     await tab(page, "Songs");
@@ -2296,6 +2310,7 @@ const ok = await run("web e2e", [
     await p.getByRole("button", { name: "Settings" }).click();
     await p.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Screens", exact: true }).click();
     expectEqual(await p.getByLabel("Output (the audience screen)").locator("option").first().innerText(), "Automatic: Projector (1920×1080)", "automatic, named");
+    expectEqual([await p.getByLabel("Open the output when something goes live").isChecked(), await p.getByLabel("Open the stage display when something goes live").isChecked()], [true, false], "going live opens the output, not the stage display, unless set otherwise");
     await two.close();
   }],
 

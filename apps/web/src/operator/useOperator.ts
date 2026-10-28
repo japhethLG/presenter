@@ -562,7 +562,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
 
   async function deleteLink(l: StoredMedia) {
     const uses = (x: ScheduleItem) => x.type === "embed" && x.url === l.url;
-    if (isLive(uses, `"${l.title}"`) || !confirm(`Delete the link "${l.title}"?${scheduleUses(uses)}`)) return;
+    if (!confirm(`Delete the link "${l.title}"?${liveNote(uses)}${scheduleUses(uses)}`)) return;
+    takeOff(uses);
     await remove("media", l.path);
     setLinks((all) => all.filter((x) => x.path !== l.path));
     setStatus(`Deleted the link "${l.title}"`);
@@ -575,19 +576,17 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     const n = docs("schedules").filter((s) => s.items.some(uses)).length;
     return n ? ` It is in ${n === 1 ? "a schedule" : `${n} schedules`}, which will show it as missing.` : "";
   };
-  /** Something on the output can't be deleted: the output would go blank mid-service. */
-  const isLive = (uses: (x: ScheduleItem) => boolean, what: string) => {
-    if (!live || !uses(live.item)) return false;
-    setStatus(`${what} is live. Take it off the output first.`, "error");
-    return true;
-  };
+  /** Something deleted while it is live is taken off the output: the confirmation says so. */
+  const liveNote = (uses: (x: ScheduleItem) => boolean) => (live && uses(live.item) ? " It is live: deleting it takes it off the output." : "");
+  const takeOff = (uses: (x: ScheduleItem) => boolean) => live && uses(live.item) && setLive(null);
 
   async function deleteSongs(list: Song[]) {
     const ids = new Set(list.map((s) => s.id));
     const uses = (x: ScheduleItem) => x.type === "song" && ids.has(x.songId);
-    if (!list.length || isLive(uses, list.length === 1 ? `"${list[0]!.title}"` : "One of these songs")) return;
+    if (!list.length) return;
     const what = list.length === 1 ? `"${list[0]!.title}"` : `${list.length} songs`;
-    if (!confirm(`Delete ${what}?${scheduleUses(uses)}`)) return;
+    if (!confirm(`Delete ${what}?${liveNote(uses)}${scheduleUses(uses)}`)) return;
+    takeOff(uses);
     for (const s of list) await remove("songs", s.id);
     for (const c of docs("collections")) if (c.songIds.some((id) => ids.has(id))) putDoc("collections", c.id, { ...c, songIds: c.songIds.filter((id) => !ids.has(id)) });
     setCollections(docs("collections"));
@@ -611,7 +610,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
 
   async function deletePresentation(p: Presentation) {
     const uses = (x: ScheduleItem) => x.type === "presentation" && x.presentationId === p.id;
-    if (isLive(uses, `"${p.title}"`) || !confirm(`Delete the presentation "${p.title}"?${scheduleUses(uses)}`)) return;
+    if (!confirm(`Delete the presentation "${p.title}"?${liveNote(uses)}${scheduleUses(uses)}`)) return;
+    takeOff(uses);
     await remove("presentations", p.id);
     await dropFilesOf(p);
     setPresentations((all) => all.filter((x) => x.id !== p.id));
@@ -624,7 +624,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     const record = (await getAll("bibles")).find((b) => b.id === id);
     if (!bible || !record) return;
     const uses = (x: ScheduleItem) => x.type === "scripture" && x.bibleId === id;
-    if (isLive(uses, `A passage from ${bible.name}`) || !confirm(`Delete the Bible "${bible.name}"?${scheduleUses(uses)}`)) return;
+    if (!confirm(`Delete the Bible "${bible.name}"?${liveNote(uses)}${scheduleUses(uses)}`)) return;
+    takeOff(uses);
     await remove("bibles", id);
     await dropUnusedFiles([record.hash]);
     setBibles((all) => new Map([...all].filter(([k]) => k !== id)));
@@ -636,15 +637,17 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     const name = path.split("/").pop()!;
     const uses = (x: ScheduleItem) => x.type === "media" && x.path === path;
     const background = (t: Theme | null) => (t?.background?.kind === "image" || t?.background?.kind === "video") && t.background.file === path;
-    if (isLive(uses, `"${name}"`)) return;
-    if (live && background(themeOf(live.item))) return setStatus(`"${name}" is the background of what is live. Take it off the output first.`, "error");
+    // shown, or the background of what is shown
+    const onLive = (x: ScheduleItem) => uses(x) || background(themeOf(x));
     const inThemes = themes.filter(background).map((t) => `"${t.title}"`);
     const notes = [
       inThemes.length && ` It is the background of ${inThemes.length === 1 ? "the theme" : "the themes"} ${inThemes.join(", ")}, which will have none.`,
       settings.logo === path && " It is the logo.",
+      liveNote(onLive),
       scheduleUses(uses),
     ].filter(Boolean).join("");
     if (!confirm(`Delete "${name}"?${notes}`)) return;
+    takeOff(onLive);
     const record = (await getAll("media")).find((m) => m.path === path);
     await remove("media", path);
     forgetMediaUrl(path);
@@ -913,7 +916,18 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   // ---- live output
 
   // Black, Clear and Logo are toggles: they stay on while slides change underneath.
-  const goLive = (item: ScheduleItem, index: number) => setLive({ item, index });
+  /**
+   * Something taken live by the operator. The output window opens with it, and
+   * the stage display when asked (Settings, Screens): in a browser only while
+   * the click or key still counts, as pop-ups need one.
+   */
+  const goLive = (item: ScheduleItem, index: number) => {
+    setLive({ item, index });
+    if (!desktop && !navigator.userActivation?.isActive) return;
+    const d = device();
+    for (const kind of ["output", "stage"] as const)
+      if ((kind === "output" ? d.outputOnLive !== false : d.stageOnLive) && popups.current[kind]?.closed !== false) void openWindow(kind);
+  };
 
   const step = useCallback(
     (by: number) => {
@@ -1139,9 +1153,9 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     if (desktop) {
       // the desktop app places it (apps/desktop/main.js), told the choice in the address
       w = open(`${kind}.html${choice ? `?screen=${encodeURIComponent(choice)}` : ""}`, `presenter-${kind}`, "popup,width=960,height=540");
-    } else if (!canPlace() || !severalScreens()) {
-      // nowhere else to put it: opened at once, while the click still counts (Safari and
-      // Firefox block a pop-up opened after an await)
+    } else if (!canPlace() || (!severalScreens() && !choice)) {
+      // nowhere else to put it, and no screen chosen: opened at once, while the click still
+      // counts (Safari and Firefox block a pop-up opened after an await)
       w = open(`${kind}.html`, `presenter-${kind}`, "popup,width=960,height=540");
     } else {
       // the browser asks the operator once, and only when there is another screen to use

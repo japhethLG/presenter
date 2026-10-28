@@ -75,8 +75,8 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     `ThemeEditor.tsx` the editors, `SlidePanel.tsx` Preview and Live;
   - `History.tsx` is the History section under the schedule;
     `DocumentImport.tsx`, `LyricSheetImport.tsx`, `LinkDialog.tsx` and
-    `SermonPlan.tsx` are the dialogs for importing a document, songs from a
-    lyric sheet, adding a link and planning from a sermon;
+    `DocumentSlides.tsx` are the dialogs for importing a document, songs from
+    a lyric sheet, adding a link, and slides and verses from a document by AI;
   - `mount.tsx` starts the operator window or the planner;
   - `MediaPicker.tsx` picks a picture or video from the library or adds one
     from the computer, for a theme's background and for the logo;
@@ -110,12 +110,26 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     again.
   - Every change also goes into an outbox: the `outbox` store for the large
     records, `presenter.pending` for the small ones.
-- **AI planning** (`SermonPlan.tsx`, `POST /api/ai/plan`, `apps/server/ai-helper.mjs`):
-  - The browser finds the sermon's references itself (`findReferences`) and
-    sends the sermon, the references and the song list.
-  - The server asks Claude for a plan against a JSON schema (`PLAN_SCHEMA`).
-    It keeps only songs the library has, and trims the text. It allows at
-    most 60,000 characters and 20 plans per account a day.
+- **Slides and verses by AI** (`DocumentSlides.tsx`, `POST /api/ai/slides`,
+  `apps/server/ai-helper.mjs`):
+  - The browser numbers the document into blocks (`documentBlocks`): each
+    heading and bold line, and each sentence of the other lines
+    (`Intl.Segmenter`). Tables are left out; the document's pages show them.
+  - The server asks Claude, against a JSON schema (`SLIDES_SCHEMA`), for
+    slides as block numbers only: a kind (title, point, text), a heading
+    block, and the first and last block of the text. It also asks for the
+    Bible passages, each with the block it came up in and how (a reference
+    given, named in words, or quoted with none), and for a sermon, songs from
+    the library. The server drops any number the document hasn't and any song
+    the library hasn't.
+  - The browser makes the slides from those blocks (`slidesFromPlan`), so
+    they hold only the document's own words. A long run of text goes on as
+    many slides as it needs, with its heading on each. The verse text always
+    comes from the church's Bible; the passages go into the schedule as
+    scripture items.
+  - At most 60,000 characters, and 20 requests per account a day.
+    `POST /api/ai/plan`, the first planner, which let Claude write slide
+    text, stays only for copies of the app still open on an older version.
   - Claude is a function the API is given (`createApi(data, { ai })`). Today
     it's `socketAi`: the helper on the host, which runs the signed-in Claude
     Code CLI with `--tools ""`, no MCP servers or skills, in an empty folder,
@@ -177,9 +191,10 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     slide also holds the whole page as an ordinary picture, for versions
     without pages. The original file is kept with the presentation unless
     the operator says not to (`Presentation.source`), to download again.
-  - **Slides and passages.** The browser reads a `.docx` (mammoth.js) or a
-    PDF (pdf.js) into paragraphs marked heading, bold or text; core makes
-    slides of them, or finds the references they name.
+  - **Slides and verses, by AI.** The browser reads a `.docx` (mammoth.js)
+    or a PDF (pdf.js) into paragraphs marked heading, bold, text or table,
+    for the AI (below). Nothing guesses at a document's structure or its
+    verses without it.
   - **A PowerPoint file** is imported as slides to edit (`core/pptx.ts`) or
     as pages.
   - **Lyric sheets** are their own import, under Songs ("From a lyric

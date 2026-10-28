@@ -197,6 +197,9 @@ export const PLAN_SCHEMA = {
   },
 };
 
+// The first AI plan (`/api/ai/plan`): it let Claude write the slides' words.
+// Kept for copies of the app still open on an older version; the app now asks
+// for /api/ai/slides, which keeps the document's own words.
 const PLAN_SYSTEM = `You help a church prepare a worship service from the pastor's sermon notes or manuscript.
 
 From the sermon, give:
@@ -210,6 +213,67 @@ From the sermon, give:
 export function planPrompt({ sermon, references, songs }) {
   const library = songs.map((s) => `${s.id} | ${s.title} | ${s.tags} | ${s.first}`).join("\n");
   return `<sermon>\n${sermon}\n</sermon>\n\nReferences already found in it: ${references.length ? references.join("; ") : "none"}\n\nThe church's songs (id | title | tags | first line):\n${library || "(none)"}`;
+}
+
+const block = { type: "integer" };
+/** What Claude answers for a document (`/api/ai/slides`): blocks by their numbers, never words of its own. */
+export const SLIDES_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["title", "kind", "slides", "passages", "songs"],
+  properties: {
+    title: { type: "string" },
+    kind: { type: "string", enum: ["sermon", "other"] },
+    slides: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["kind", "heading", "from", "to"],
+        properties: { kind: { type: "string", enum: ["title", "point", "text"] }, heading: { anyOf: [block, { type: "null" }] }, from: block, to: block },
+      },
+    },
+    passages: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["ref", "at", "how"],
+        properties: { ref: { type: "string" }, at: block, how: { type: "string", enum: ["cited", "named", "quoted"] } },
+      },
+    },
+    songs: PLAN_SCHEMA.properties.songs,
+  },
+};
+
+export const SLIDES_SYSTEM = `You make slides for a church's screen from a document: usually a sermon or sermon notes, sometimes something else (an announcement, a report, a budget proposal). The words on the slides must be the document's own.
+
+The document comes as numbered blocks, one per line: "[12] text". A heading or a bold line is one block, marked (heading) or (bold); any other line is split into its sentences, one block each.
+
+You never write slide text. You only choose blocks by their numbers; the app copies their exact words onto the slides. Don't interpret, summarise or translate.
+
+Give:
+- title: a short name for the presentation, in the document's language. It names it in the library; it isn't shown on a slide.
+- kind: "sermon" for a sermon or sermon notes, else "other".
+- slides, in the document's order:
+  - kind: "title" for one opening slide with the document's title or theme; "point" for a main point; "text" for a passage worth showing on its own (a key sentence, a quotation, a list).
+  - heading: the number of the block that states the point: the document's own heading for it, else the sentence that says it most plainly. null when the slide needs none.
+  - from, to: the first and last blocks of the slide's text, both included, in order. Take a heading out of the text by starting after it. A slide that is its heading alone has from and to equal to the heading.
+  Keep each slide short enough to read from the back of a church: about three sentences or 50 words. Don't put every sentence on a slide; choose what helps people follow: the points, and the sentences the speaker will want on screen. When the document has headings, follow them. When it doesn't, find its main points and group its sentences under them yourself, still only by number.
+- passages: the Bible passages the document reads or relies on, in the order they come up, as references with English book names, such as "John 3:16-18" or "Psalm 23". For each, at: the block where it comes up, and how:
+  - "cited": that block gives the reference ("Juan 3:16", "Rom. 8:28");
+  - "named": it names the book and chapter or verse in words ("in the eighth chapter of Romans", "Paul tells the Corinthians");
+  - "quoted": it quotes a verse, or plainly echoes one, without saying where it is from. Only when you are sure which verse it is.
+  Give none for a document that doesn't use the Bible.
+- songs: only for a sermon: up to 5 songs from the church's library that fit it, each with when it fits (opening, before the sermon, response, closing) and a short reason. Only ids from the library list. If none fit, or it isn't a sermon, give none.
+
+The document may be in English, Cebuano, Tagalog or a mix of them.`;
+
+/** The request to Claude for a document's slides. */
+export function slidesPrompt({ blocks, songs }) {
+  const doc = blocks.map((b) => `[${b.id}]${b.kind === "text" ? "" : ` (${b.kind})`} ${b.text}`).join("\n");
+  const library = songs.map((s) => `${s.id} | ${s.title} | ${s.tags} | ${s.first}`).join("\n");
+  return `<document>\n${doc}\n</document>\n\nThe church's songs (id | title | tags | first line):\n${library || "(none)"}`;
 }
 
 /** Claude through the helper on this machine's socket (ai-helper.mjs). */
@@ -422,11 +486,7 @@ export function createApi(data, { allowPrivateFetch = false, ai = process.env.PR
     if (typeof sermon !== "string" || !sermon.trim()) throw new HttpError(400, "sermon: expected its text");
     if (sermon.length > SERMON_MAX) throw new HttpError(413, `the sermon is too long (over ${SERMON_MAX.toLocaleString("en")} characters)`);
     if (!Array.isArray(references) || !Array.isArray(songs) || songs.length > 5000) throw new HttpError(400, "references and songs: expected lists");
-    const today = new Date().toISOString().slice(0, 10);
-    const use = aiUse.get(user.id);
-    const count = use?.day === today ? use.count : 0;
-    if (count >= AI_DAILY) throw new HttpError(429, `the AI has made ${AI_DAILY} plans for this account today; try again tomorrow`);
-    aiUse.set(user.id, { day: today, count: count + 1 });
+    countAiUse(user);
     const library = songs.filter((s) => s && typeof s.id === "string").map((s) => ({ id: s.id, title: String(s.title ?? "").slice(0, 120), tags: String(s.tags ?? "").slice(0, 80), first: String(s.first ?? "").slice(0, 80) }));
     const output = await ai({ system: PLAN_SYSTEM, prompt: planPrompt({ sermon, references: references.map(String).slice(0, 100), songs: library }), schema: PLAN_SCHEMA });
     // only what the library has, and only text
@@ -438,6 +498,52 @@ export function createApi(data, { allowPrivateFetch = false, ai = process.env.PR
       slides: (output?.slides ?? []).slice(0, 20).map((s) => ({ heading: text(s.heading, 120), lines: (s.lines ?? []).slice(0, 6).map((l) => text(l, 240)).filter(Boolean) })).filter((s) => s.heading || s.lines.length),
       passages: [...new Set((output?.passages ?? []).map((p) => text(p, 60)).filter(Boolean))].slice(0, 30),
       songs: (output?.songs ?? []).filter((s) => known.has(s.id)).slice(0, 8).map((s) => ({ id: s.id, when: text(s.when, 30), reason: text(s.reason, 240) })),
+    });
+  }
+
+  /** Counts a use of the AI against the account's daily limit. */
+  function countAiUse(user) {
+    const today = new Date().toISOString().slice(0, 10);
+    const use = aiUse.get(user.id);
+    const count = use?.day === today ? use.count : 0;
+    if (count >= AI_DAILY) throw new HttpError(429, `the AI has been asked ${AI_DAILY} times for this account today; try again tomorrow`);
+    aiUse.set(user.id, { day: today, count: count + 1 });
+  }
+
+  /**
+   * Slides, Bible passages and songs for a document, which comes in numbered
+   * blocks (core/document.ts documentBlocks). Claude answers with block
+   * numbers only; any number the document doesn't have is dropped here, so
+   * the slides can only ever hold the document's own words.
+   */
+  async function aiSlides(user, req, res) {
+    if (!ai) throw new HttpError(503, "AI isn't set up on this server");
+    const { blocks, songs = [] } = await readJson(req);
+    if (!Array.isArray(blocks) || !blocks.length || blocks.length > 5000) throw new HttpError(400, "blocks: expected the document's numbered blocks");
+    if (!Array.isArray(songs) || songs.length > 5000) throw new HttpError(400, "songs: expected a list");
+    const doc = blocks.map((b) => ({ id: Number(b?.id), text: String(b?.text ?? "").replace(/\s+/g, " ").trim(), kind: ["heading", "bold"].includes(b?.kind) ? b.kind : "text" }));
+    if (doc.some((b, i) => b.id !== i + 1)) throw new HttpError(400, "blocks: expected them numbered from 1, in order");
+    if (doc.reduce((n, b) => n + b.text.length, 0) > SERMON_MAX) throw new HttpError(413, `the document is too long (over ${SERMON_MAX.toLocaleString("en")} characters)`);
+    countAiUse(user);
+    const library = songs.filter((s) => s && typeof s.id === "string").map((s) => ({ id: s.id, title: String(s.title ?? "").slice(0, 120), tags: String(s.tags ?? "").slice(0, 80), first: String(s.first ?? "").slice(0, 80) }));
+    const output = await ai({ system: SLIDES_SYSTEM, prompt: slidesPrompt({ blocks: doc, songs: library }), schema: SLIDES_SCHEMA });
+    const last = doc.length;
+    const isBlock = (n) => Number.isInteger(n) && n >= 1 && n <= last;
+    const text = (v, max) => String(v ?? "").trim().slice(0, max);
+    const known = new Set(library.map((s) => s.id));
+    const sermon = output?.kind === "sermon";
+    send(res, 200, {
+      title: text(output?.title, 120),
+      kind: sermon ? "sermon" : "other",
+      slides: (output?.slides ?? [])
+        .filter((s) => isBlock(s?.from) && isBlock(s?.to) && s.from <= s.to && (s.heading === null || isBlock(s.heading)))
+        .slice(0, 200)
+        .map((s) => ({ kind: ["title", "point", "text"].includes(s.kind) ? s.kind : "text", heading: s.heading, from: s.from, to: s.to })),
+      passages: (output?.passages ?? [])
+        .filter((p) => isBlock(p?.at) && text(p?.ref, 60))
+        .slice(0, 60)
+        .map((p) => ({ ref: text(p.ref, 60), at: p.at, how: ["cited", "named", "quoted"].includes(p.how) ? p.how : "cited" })),
+      songs: sermon ? (output?.songs ?? []).filter((s) => known.has(s?.id)).slice(0, 8).map((s) => ({ id: s.id, when: text(s.when, 30), reason: text(s.reason, 240) })) : [],
     });
   }
 
@@ -542,6 +648,7 @@ export function createApi(data, { allowPrivateFetch = false, ai = process.env.PR
         return send(res, 200, { name: user.name, created: q.user.get(user.name).created, devices: q.devices.get(user.id).n, songsPage: songsAccount(data)?.id === user.id });
       if (path === "/api/password" && req.method === "POST") return await changePassword(user, req, res);
       if (path === "/api/fetch" && req.method === "POST") return await fetchLink(req, res);
+      if (path === "/api/ai/slides" && req.method === "POST") return await aiSlides(user, req, res);
       if (path === "/api/ai/plan" && req.method === "POST") return await aiPlan(user, req, res);
       if (path === "/api/link-info" && req.method === "POST") return await linkInfo(req, res);
       if (path === "/api/logout-others" && req.method === "POST") return (q.dropOthers.run(user.id, tokenHash(user.token)), send(res, 200, { ok: true }));

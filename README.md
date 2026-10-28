@@ -374,15 +374,17 @@ and accounts `e2e-1`, `e2e-2`…. Each browser context signs in to its own.
     date filters, a delete, clearing it;
   - links on songs; documents: a lyric sheet as songs (its own import), a
     Word file drawn as pages by LibreOffice, then scrolled and zoomed on the
-    output, its original downloaded again; notes as slides or passages; a
-    PDF's pages; a PowerPoint file as slides to edit;
+    output, its original downloaded again; the same notes as slides and
+    verses by AI, in their own words; a PDF's pages; a PowerPoint file as
+    slides to edit;
   - the songs page on a phone: every song, its addresses, a reload, offline,
     and a song added and edited after signing in, reaching the operator;
   - the planner: no Live, a song and a note reaching the operator, the
     output untouched by a planner in the same browser;
   - videos from other sites (stand-in players): played, paused, Clear and
     Black; a picture link downloaded; a page;
-  - a plan from a sermon, with a stand-in for Claude.
+  - slides and verses from a sermon by AI (a stand-in for Claude): its own
+    words, where each verse came up, a song, a new schedule in order.
 
   It also fails on any page error or failed request. It takes over ten
   minutes; run it in the background.

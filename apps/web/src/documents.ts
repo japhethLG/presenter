@@ -5,7 +5,7 @@
 import type { DocParagraph } from "@ewport/core";
 import type { OfficeReply, OfficeRequest } from "./office/main.ts";
 
-/** A .docx as paragraphs: headings, lines all in bold, and text, with line breaks inside a paragraph as "\n". */
+/** A .docx as paragraphs: headings, lines all in bold, text, and table cells, with line breaks inside a paragraph as "\n". */
 export async function readDocx(bytes: ArrayBuffer): Promise<DocParagraph[]> {
   const mammoth = await import("mammoth");
   // empty paragraphs are kept: in a lyric sheet they end a slide
@@ -16,7 +16,7 @@ export async function readDocx(bytes: ArrayBuffer): Promise<DocParagraph[]> {
     if (el.tagName === "P" && el.closest("li")) continue;
     for (const br of el.querySelectorAll("br")) br.replaceWith("\n");
     const text = el.textContent ?? "";
-    out.push({ text, kind: /^H\d$/.test(el.tagName) ? "heading" : allBold(el, text) ? "bold" : "text" });
+    out.push({ text, kind: el.closest("td, th") ? "table" : /^H\d$/.test(el.tagName) ? "heading" : allBold(el, text) ? "bold" : "text" });
   }
   return out;
 }

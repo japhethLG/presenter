@@ -1,18 +1,20 @@
-import { BOOK_NAMES } from "./openBible.ts";
-import { findBook, parsePassage } from "./scripture.ts";
 import { defaultTheme } from "./slides.ts";
 import { isSectionLabel } from "./ew/songs.ts";
-import type { BibleBook, Presentation, SongSection, TextBox } from "./model.ts";
+import type { Presentation, PresentationSlide, SongSection, TextBox } from "./model.ts";
 import { textToSections } from "./songText.ts";
 
-// Word and PDF documents as songs, slides or Bible passages. The browser reads
-// the file (apps/web/src/documents.ts) into paragraphs; this decides what they
-// are.
+// Word and PDF documents: songs from a lyric sheet, read here because a
+// lyric sheet is laid out on purpose; and slides made by AI, which chooses
+// the document's own sentences by number (documentBlocks, slidesFromPlan).
+// The browser reads the file (apps/web/src/documents.ts) into paragraphs.
 
-/** A paragraph of a document: a heading, a line all in bold (how lyric sheets set titles), or text. Line breaks inside it are "\n". */
+/**
+ * A paragraph of a document: a heading, a line all in bold (how lyric sheets
+ * set titles), text, or a paragraph in a table. Line breaks inside it are "\n".
+ */
 export interface DocParagraph {
   text: string;
-  kind: "heading" | "bold" | "text";
+  kind: "heading" | "bold" | "text" | "table";
 }
 
 export interface DocSong {
@@ -47,7 +49,7 @@ export function songsFromDocument(paragraphs: DocParagraph[], fallbackTitle: str
   const songs: { title: string; paragraphs: string[] }[] = [];
   for (const p of paragraphs) {
     const text = p.text.trim();
-    if (p.kind !== "text" && text && !text.includes("\n") && !label(text)) {
+    if ((p.kind === "heading" || p.kind === "bold") && text && !text.includes("\n") && !label(text)) {
       songs.push({ title: text, paragraphs: [] });
       continue;
     }
@@ -64,84 +66,107 @@ export function songsFromDocument(paragraphs: DocParagraph[], fallbackTitle: str
     .filter((s) => s.sections.length > 0);
 }
 
-/** Sermon notes as a presentation: a slide for each heading and each paragraph, the headings in bold. */
-export function slidesFromDocument(paragraphs: DocParagraph[], id: string, title: string): Presentation {
-  const body = defaultTheme("song").text!;
-  const box = (heading: boolean): TextBox => ({ ...body, rect: { x: 0.04, y: 0.06, width: 0.92, height: 0.88 }, bold: heading, ...(heading ? {} : { fontSize: 96 }) });
-  const slides = paragraphs
-    .filter((p) => p.text.trim())
-    .map((p, i) => ({
-      label: p.kind === "text" ? `Slide ${i + 1}` : p.text.trim().slice(0, 40),
-      background: { kind: "color" as const, color: "#000000" },
-      texts: [{ box: box(p.kind !== "text"), lines: p.text.trim().split("\n") }],
-      images: [],
-    }));
-  return { id, title, slides, looping: false };
+/**
+ * A numbered piece of a document, for the AI: a heading, a bold line, or one
+ * sentence of a paragraph. `line` says which line of the document it is on,
+ * so the sentences of one line join again on a slide.
+ */
+export interface DocBlock {
+  id: number;
+  line: number;
+  text: string;
+  kind: "heading" | "bold" | "text";
 }
-
-/** An outline as slides (a planned sermon's points): each a heading in bold above its lines. */
-export function slidesFromOutline(outline: { heading: string; lines: string[] }[], id: string, title: string): Presentation {
-  const body = defaultTheme("song").text!;
-  const heading: TextBox = { ...body, rect: { x: 0.04, y: 0.08, width: 0.92, height: 0.26 }, bold: true, fontSize: 110 };
-  const lines: TextBox = { ...body, rect: { x: 0.04, y: 0.36, width: 0.92, height: 0.56 }, bold: false, fontSize: 88 };
-  const slides = outline
-    .filter((s) => s.heading.trim() || s.lines.some((l) => l.trim()))
-    .map((s) => ({
-      label: s.heading.trim().slice(0, 40) || "Slide",
-      background: { kind: "color" as const, color: "#000000" },
-      // a slide with no lines has its heading in the middle
-      texts: s.lines.length ? [{ box: heading, lines: [s.heading.trim()] }, { box: lines, lines: s.lines }] : [{ box: { ...heading, rect: { x: 0.04, y: 0.06, width: 0.92, height: 0.88 } }, lines: [s.heading.trim()] }],
-      images: [],
-    }));
-  return { id, title, slides, looping: false };
-}
-
-/** A word of a book's name: letters, with an apostrophe, dot or hyphen ("Taga-Roma"). */
-const NAME_WORDS = /^[\p{L}][\p{L}'’.-]*$/u;
 
 /**
- * The Bible references in a text, in order, without repeats, as the Bible
- * names them ("John 3:16-18"). A chapter alone ("Psalm 23") needs the book's
- * name or abbreviation; with a verse ("Jn 3:16") shorter forms count too.
+ * A document in numbered blocks: each heading and bold line whole, every
+ * other line split into its sentences. The AI answers with these numbers,
+ * never with words, so slides keep the document's own wording. Tables aren't
+ * blocks: the AI leaves them to the document's pages.
  */
-export function findReferences(text: string, books: BibleBook[]): string[] {
-  const out: string[] = [];
-  // each number (a chapter, or chapter:verse, or chapter:verse-verse) after a space, and the words just before it
-  const re = /(?<=[ \t])(\d{1,3})(?:[ \t]*[:.][ \t]*(\d{1,3})(?:[ \t]*[-–—][ \t]*(\d{1,3}))?)?(?![\d:])/gu;
-  for (const m of text.matchAll(re)) {
-    // brackets and quotes around a word are not part of it: "(Ephesians 2:8)", "“John 3:16”"
-    const words = text.slice(Math.max(0, m.index! - 48), m.index!).trimEnd().split(/\s+/).slice(-4).map((w) => w.replace(/^[(\[{“"‘']+/, ""));
-    const verse = m[2];
-    // the name is the last few words: "turn with me to 1 John 3:16"
-    for (let n = words.length; n >= 1; n--) {
-      const parts = words.slice(-n);
-      const name = parts.join(" ").replace(/[.,;]$/, "");
-      if (!parts.every((w, i) => NAME_WORDS.test(w.replace(/[.,;]$/, "")) || (i === 0 && /^[1-3]$/.test(w)))) continue;
-      // looser forms ("Jn", "1 Jn") only for one word, or a numbered book, followed by a verse
-      const loose = verse && (n === 1 || (n === 2 && /^[1-3]$/.test(parts[0]!)));
-      const book = loose ? findBook(name, books) : strictBook(name, books);
-      if (!book) continue;
-      const ref = `${book.name} ${m[1]}${verse ? `:${verse}` : ""}${verse && m[3] ? `-${m[3]}` : ""}`;
-      if (parsePassage(ref, books)) {
-        if (!out.includes(ref)) out.push(ref);
-        break;
-      }
+export function documentBlocks(paragraphs: DocParagraph[]): DocBlock[] {
+  const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
+  const out: DocBlock[] = [];
+  let line = 0;
+  for (const p of paragraphs) {
+    if (p.kind === "table") continue;
+    for (const raw of p.text.split("\n")) {
+      const text = raw.replace(/\s+/g, " ").trim();
+      if (!text) continue;
+      const parts = p.kind === "text" ? [...sentences.segment(text)].map((s) => s.segment.trim()).filter(Boolean) : [text];
+      for (const t of parts) out.push({ id: out.length + 1, line, text: t, kind: p.kind });
+      line++;
     }
   }
   return out;
 }
 
-const squash = (s: string) => s.toLowerCase().replace(/[\s.]/g, "");
+/** What the AI chose (apps/server/server.js, `/api/ai/slides`): blocks by number, never words. */
+export interface DocumentPlan {
+  title: string;
+  kind: "sermon" | "other";
+  slides: { kind: "title" | "point" | "text"; heading: number | null; from: number; to: number }[];
+  passages: { ref: string; at: number; how: "cited" | "named" | "quoted" }[];
+  songs: { id: string; when: string; reason: string }[];
+}
 
-/** A book by its name, abbreviation, or a start of its name of three letters or more: no looser guesses. */
-function strictBook(name: string, books: BibleBook[]): BibleBook | undefined {
-  const q = squash(name);
-  if (q.replace(/^\d/, "").length < 2) return undefined;
-  const english = BOOK_NAMES.en!;
-  for (const b of books) {
-    const names = [b.name, b.name.replace(/^(\d\s*)?(mga\s+(taga-)?|ang\s+)/i, "$1"), english[b.number - 1]?.[0] ?? ""].map(squash);
-    const abbrevs = [b.abbrev, english[b.number - 1]?.[1] ?? ""].map(squash);
-    if (abbrevs.includes(q) || names.includes(q) || (q.replace(/^\d/, "").length >= 3 && names.some((x) => x.startsWith(q)))) return b;
+/** About what a slide holds before the app goes on to another with the same heading: three or four sentences. */
+const SLIDE_CHARS = 300;
+
+/** The blocks' words as lines: sentences of one line of the document together again. */
+function linesOf(blocks: DocBlock[]): string[] {
+  const out: string[] = [];
+  let last = -1;
+  for (const b of blocks) {
+    if (b.line === last) out[out.length - 1] += ` ${b.text}`;
+    else out.push(b.text);
+    last = b.line;
   }
-  return undefined;
+  return out;
+}
+
+/** Blocks in runs of about SLIDE_CHARS, at least one block each. */
+function runs(blocks: DocBlock[]): DocBlock[][] {
+  const out: DocBlock[][] = [];
+  let size = Infinity;
+  for (const b of blocks) {
+    if (size + b.text.length > SLIDE_CHARS) (out.push([]), (size = 0));
+    out.at(-1)!.push(b);
+    size += b.text.length + 1;
+  }
+  return out;
+}
+
+// The plain look AI slides start with: white on black, the heading above.
+const PLAIN = defaultTheme("song").text!;
+const box = (y: number, height: number, fontSize: number, bold: boolean): TextBox => ({ ...PLAIN, rect: { x: 0.06, y, width: 0.88, height }, fontSize, bold });
+const LAYOUT = {
+  title: { heading: box(0.24, 0.32, 128, true), body: box(0.58, 0.24, 72, false) },
+  point: { heading: box(0.07, 0.24, 104, true), body: box(0.34, 0.58, 84, false) },
+  text: { heading: box(0.07, 0.24, 104, true), body: box(0.1, 0.8, 88, false) },
+};
+
+/**
+ * The AI's plan as a presentation, in the document's own words: each slide's
+ * heading and text are the blocks it chose. A long run of text goes on as many
+ * slides as it needs, with the heading on each.
+ */
+export function slidesFromPlan(plan: Pick<DocumentPlan, "slides">, blocks: DocBlock[], id: string, title: string): Presentation {
+  const byId = new Map(blocks.map((b) => [b.id, b]));
+  const slides: PresentationSlide[] = [];
+  for (const s of plan.slides) {
+    const heading = s.heading === null ? undefined : byId.get(s.heading)?.text;
+    const body = blocks.filter((b) => b.id >= s.from && b.id <= s.to && b.id !== s.heading);
+    const kind = s.kind === "text" && heading ? "point" : s.kind;
+    const layout = LAYOUT[kind];
+    for (const run of body.length ? runs(body) : heading ? [[]] : []) {
+      const lines = linesOf(run);
+      const texts: PresentationSlide["texts"] = [
+        ...(heading ? [{ box: lines.length || kind === "title" ? layout.heading : box(0.08, 0.84, 120, true), lines: [heading], role: "heading" as const }] : []),
+        ...(lines.length ? [{ box: heading ? layout.body : LAYOUT.text.body, lines, role: "body" as const }] : []),
+      ];
+      slides.push({ label: (heading ?? lines[0] ?? "").slice(0, 40), background: { kind: "color", color: "#000000" }, texts, images: [], kind });
+    }
+  }
+  return { id, title, slides, looping: false };
 }

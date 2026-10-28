@@ -1,57 +1,40 @@
 // A Word, PDF or PowerPoint file, imported: the operator says what to make of
-// it, sees what it will make, and adds it. Pages (the document as it is, each
-// page a picture), slides, or the Bible passages it names, for the schedule.
-// Songs from a lyric sheet are a separate import (LyricSheetImport.tsx).
-import { useEffect, useMemo, useState } from "react";
-import { X } from "lucide-react";
-import { findReferences, presentationSlides, slidesFromDocument, type DocParagraph, type NewScheduleItem } from "@ewport/core";
-import { SlideView } from "../SlideView.tsx";
-import { IconButton } from "./ui.tsx";
+// it. Pages (the document as it is, each page a picture); a PowerPoint file's
+// slides, to edit; or, for Word and PDF, slides and verses chosen by AI
+// (DocumentSlides.tsx), in the document's own words. Songs from a lyric sheet
+// are a separate import (LyricSheetImport.tsx).
+import { useEffect, useState } from "react";
+import { Sparkles, X } from "lucide-react";
+import { ICON, IconButton } from "./ui.tsx";
 import type { Operator } from "./useOperator.ts";
 
-type Choice = "pages" | "slides" | "passages";
+type Choice = "pages" | "slides" | "ai";
 
 export function DocumentImport({ op, doc, onDone }: { op: Operator; doc: { name: string; bytes: ArrayBuffer }; onDone(): void }) {
   const kind = /\.pdf$/i.test(doc.name) ? "pdf" : /\.pptx$/i.test(doc.name) ? "pptx" : "docx";
   const title = doc.name.replace(/\.(docx|pdf|pptx)$/i, "");
-  const [read, setRead] = useState<{ paragraphs: DocParagraph[]; pages?: number } | { error: string } | null>(kind === "pptx" ? { paragraphs: [] } : null);
+  // a PDF's pages are counted, to say how many slides it makes; a Word file is checked that it opens
+  const [read, setRead] = useState<{ pages?: number } | { error: string } | null>(kind === "pptx" ? {} : null);
   const [choice, setChoice] = useState<Choice | null>(null);
   const [keep, setKeep] = useState(true);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (kind === "pptx") return;
     void import("../documents.ts")
-      .then((d) => (kind === "pdf" ? d.readPdf(doc.bytes) : d.readDocx(doc.bytes).then((paragraphs) => ({ paragraphs }))))
+      .then((d) => (kind === "pdf" ? d.readPdf(doc.bytes).then(({ pages }) => ({ pages })) : d.readDocx(doc.bytes).then(() => ({}))))
       .then(setRead, (e: Error) => setRead({ error: e.message }));
   }, [doc, kind]);
 
-  const paragraphs = read && "paragraphs" in read ? read.paragraphs : [];
-  const deck = useMemo(() => slidesFromDocument(paragraphs, `docx:${doc.name}`, title), [paragraphs, doc.name, title]);
-  const bibleIds = [...op.bibles.keys()];
-  const [bibleId, setBibleId] = useState(bibleIds[0] ?? "");
-  const bible = op.bibles.get(bibleId) ?? op.bibles.get(bibleIds[0] ?? "");
-  const refs = useMemo(() => (bible ? findReferences(paragraphs.map((p) => p.text).join("\n"), bible.books) : []), [paragraphs, bible]);
-  const [left, setLeft] = useState<Set<string>>(new Set());
-
-  const choices: Choice[] = kind === "pptx" ? ["slides", "pages"] : kind === "pdf" ? ["pages", "passages"] : ["pages", "slides", "passages"];
-  const label: Record<Choice, string> = { pages: "Pages, as they are", slides: kind === "pptx" ? "Slides to edit" : "Slides", passages: "Bible passages" };
+  const choices: Choice[] = kind === "pptx" ? ["slides", "pages"] : ["pages", "ai"];
+  const label: Record<Choice, string> = { pages: "Pages, as they are", slides: "Slides to edit", ai: "Slides and verses (AI)" };
   const chosen = choice ?? choices[0]!;
-  const kept = refs.filter((r) => !left.has(r));
-  const toggle = (key: string) => setLeft((s) => (s.has(key) ? (s.delete(key), new Set(s)) : new Set(s.add(key))));
-  // the original is worth keeping with what is made from the file itself, not with a list of passages
-  const keepable = chosen === "pages" || (chosen === "slides" && kind === "pptx");
 
   async function add() {
     setBusy(true);
     try {
-      if (chosen === "pages") await op.addPages(doc.name, doc.bytes, keep);
-      else if (chosen === "slides" && kind === "pptx") await op.addPptxSlides(doc.name, doc.bytes, keep);
-      else if (chosen === "slides") await op.addDocumentSlides(deck);
-      else if (bible) {
-        const items = kept.map((r): NewScheduleItem => ({ type: "scripture", bibleId: bible.abbrev, passage: r, title: `${r} (${bible.abbrev})` }));
-        op.addAllToSchedule(items);
-        op.setStatus(`Added ${items.length} ${items.length === 1 ? "passage" : "passages"} from ${doc.name} to the schedule`);
-      }
+      if (chosen === "ai") op.setAiDocument({ doc });
+      else if (chosen === "pages") await op.addPages(doc.name, doc.bytes, keep);
+      else await op.addPptxSlides(doc.name, doc.bytes, keep);
       onDone();
     } catch (e) {
       op.setStatus(`${doc.name}: ${(e as Error).message}`, "error");
@@ -59,7 +42,7 @@ export function DocumentImport({ op, doc, onDone }: { op: Operator; doc: { name:
     }
   }
 
-  const action = chosen === "passages" ? `Add ${kept.length} ${kept.length === 1 ? "passage" : "passages"} to the schedule` : "Add the presentation";
+  const action = chosen === "ai" ? <><Sparkles {...ICON} aria-hidden /> Continue</> : "Add the presentation";
 
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && !busy && onDone()}>
@@ -97,43 +80,13 @@ export function DocumentImport({ op, doc, onDone }: { op: Operator; doc: { name:
                   kept: import it as pages to show them exactly.
                 </p>
               )}
-              {chosen === "slides" && kind !== "pptx" && (
-                <>
-                  <p className="muted">A slide for each heading and paragraph, as a presentation called "{title}".</p>
-                  <ol className="document-slides">
-                    {presentationSlides(deck).slice(0, 12).map((s, i) => (
-                      <li key={i}><SlideView slide={s} theme={null} width={168} still /></li>
-                    ))}
-                  </ol>
-                  <p className="muted">{deck.slides.length} {deck.slides.length === 1 ? "slide" : "slides"}{deck.slides.length > 12 ? ", the first 12 shown" : ""}.</p>
-                </>
+              {chosen === "ai" && (
+                <p className="muted">
+                  Claude (Anthropic) chooses which of its sentences go on each slide, in its own words, finds the Bible passages it uses for the
+                  schedule, and, for a sermon, suggests songs. You see them all before anything is added.
+                </p>
               )}
-              {chosen === "passages" && (
-                bible ? (
-                  <>
-                    <div className="document-choice">
-                      <span className="muted">From</span>
-                      <select aria-label="Bible" value={bible.abbrev} onChange={(e) => setBibleId(e.target.value)}>
-                        {bibleIds.map((id) => <option key={id} value={id}>{op.bibles.get(id)!.name}</option>)}
-                      </select>
-                    </div>
-                    <ul className="document-list">
-                      {refs.map((r) => (
-                        <li key={r}>
-                          <label className="check">
-                            <input type="checkbox" checked={!left.has(r)} onChange={() => toggle(r)} />
-                            <span className="document-item-title" data-testid="found-reference">{r}</span>
-                          </label>
-                        </li>
-                      ))}
-                    </ul>
-                    {!refs.length && <p className="muted">No Bible references found in it.</p>}
-                  </>
-                ) : (
-                  <p className="muted">There are no Bibles in the library yet: import one first.</p>
-                )
-              )}
-              {keepable && (
+              {chosen !== "ai" && (
                 <label className="check">
                   <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Keep the original file with it, to download again
                 </label>
@@ -145,7 +98,7 @@ export function DocumentImport({ op, doc, onDone }: { op: Operator; doc: { name:
           {busy && <span className="muted">Adding…</span>}
           <span className="spacer" />
           <button type="button" onClick={onDone} disabled={busy}>Cancel</button>
-          <button type="button" className="primary" disabled={busy || !read || "error" in read || (chosen === "passages" && (!bible || kept.length === 0))} onClick={() => void add()}>{action}</button>
+          <button type="button" className="primary" disabled={busy || !read || "error" in read} onClick={() => void add()}>{action}</button>
         </footer>
       </div>
     </div>

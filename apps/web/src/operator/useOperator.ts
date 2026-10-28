@@ -108,7 +108,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const loadHistory = useCallback(() => void getAll("history").then((all) => setHistory(all.sort((a, b) => b.at - a.at))), []);
   useEffect(loadHistory, [loadHistory]);
-  const [planOpen, setPlanOpen] = useState(false);
+  // slides and verses by AI (DocumentSlides.tsx): open, with the document it was opened for, if any
+  const [aiDocument, setAiDocument] = useState<{ doc?: { name: string; bytes: ArrayBuffer } } | null>(null);
   // documents waiting for the operator to say what to make of them: Word, PDF and PowerPoint
   // files (DocumentImport.tsx), and lyric sheets, chosen as such, for songs (LyricSheetImport.tsx)
   const [documents, setDocuments] = useState<{ name: string; bytes: ArrayBuffer; as?: "lyrics" }[]>([]);
@@ -218,11 +219,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     setStatus(`Added ${made.length} ${made.length === 1 ? "song" : "songs"}${collection ? ` in the collection "${collection}"` : ""}`);
   }
 
-  async function addDocumentSlides(p: Presentation) {
-    await putAll("presentations", [p]);
-    await reload();
-    setStatus(`Added the presentation "${p.title}": ${p.slides.length} ${p.slides.length === 1 ? "slide" : "slides"}`);
-  }
+
 
   /** Lyric sheets chosen as such ("Songs from a lyric sheet…"), for LyricSheetImport.tsx. */
   async function importLyricSheets(files: FileList) {
@@ -694,7 +691,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     if (s) openSaved(s);
   };
 
-  /** A planned service (SermonPlan.tsx): as a new schedule, or added to the open one. */
+  /** A planned service (DocumentSlides.tsx): as a new schedule, or added to the open one. */
   function applyPlan(title: string, items: NewScheduleItem[], asNew: boolean) {
     const full = items.map((item) => ({ ...item, id: crypto.randomUUID() }) as ScheduleItem);
     if (asNew) openSaved({ ...blankSchedule(), title, items: full });
@@ -1026,10 +1023,10 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     remote, remoteOpen, setRemoteOpen, switchRemote, helpOpen, setHelpOpen, settingsOpen, setSettingsOpen, history, historyItem, deleteHistory, currentSlides, openWindows, openWindow,
     importFiles, importProfile, saveSong, saveTheme, deleteTheme,
     uploadMedia, deleteSongs, deletePresentation, deleteBible, deleteMedia,
-    documents, setDocuments, importLyricSheets, addDocumentSongs, addDocumentSlides, addPages, addPptxSlides, downloadOriginal,
+    documents, setDocuments, importLyricSheets, addDocumentSongs, addDocumentPresentation, addPages, addPptxSlides, downloadOriginal,
     links, addLink, linkItem, downloadLink, deleteLink, embedPlaying, setEmbedPlaying, livePage, pageView, setPageView,
     slidesOf, themeOf, previewSong, previewSlides, liveSlides, liveState,
-    planner, setNote, planOpen, setPlanOpen, applyPlan,
+    planner, setNote, aiDocument, setAiDocument, applyPlan,
     saveSchedule, addToSchedule, addAllToSchedule, moveItem, removeItem, dropOnSchedule, applyTheme, newSchedule, downloadSchedule, openSchedule, saveSettings,
     openScheduleById, duplicateSchedule, deleteSchedule,
     goLive, step, setStatus, newSong,

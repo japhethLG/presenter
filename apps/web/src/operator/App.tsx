@@ -12,7 +12,7 @@ import { Settings } from "./Settings.tsx";
 import { HistorySection } from "./History.tsx";
 import { DocumentImport } from "./DocumentImport.tsx";
 import { LyricSheetImport } from "./LyricSheetImport.tsx";
-import { SermonPlanDialog } from "./SermonPlan.tsx";
+import { DocumentSlidesDialog } from "./DocumentSlides.tsx";
 import { Library, MEDIA_ACCEPT } from "./Library.tsx";
 import { SongEditor } from "./SongEditor.tsx";
 import { ThemeEditor } from "./ThemeEditor.tsx";
@@ -275,7 +275,7 @@ export function App({ planner = false }: { planner?: boolean }) {
       </main>
 
       {op.helpOpen && <Shortcuts onClose={() => op.setHelpOpen(false)} />}
-      {op.planOpen && <SermonPlanDialog op={op} onClose={() => op.setPlanOpen(false)} />}
+      {op.aiDocument && <DocumentSlidesDialog op={op} doc={op.aiDocument.doc} onClose={() => op.setAiDocument(null)} />}
       {op.documents[0] &&
         (op.documents[0].as === "lyrics" ? (
           <LyricSheetImport key={op.documents[0].name} op={op} doc={op.documents[0]} onDone={() => op.setDocuments((q) => q.slice(1))} />
@@ -368,7 +368,7 @@ function TopBar({ op, onImport, onImportFolder, onOpenSchedule, onSchedules }: {
                 { label: "Open the songs page", icon: BookOpenText, hint: isDesktop && !account() ? "sign in first" : "for the choir", disabled: isDesktop && !account(), onSelect: () => openLink(songsPageUrl()) },
                 "separator",
               ] satisfies MenuEntry[])),
-          { label: "Plan from a sermon…", icon: Sparkles, hint: "AI", onSelect: () => op.setPlanOpen(true) },
+          { label: "Slides and verses from a document…", icon: Sparkles, hint: "AI", onSelect: () => op.setAiDocument({}) },
           { label: "Settings…", icon: SettingsIcon, onSelect: () => op.setSettingsOpen(true) },
           { label: "Keyboard shortcuts", icon: Keyboard, hint: "?", onSelect: () => op.setHelpOpen(true) },
         ]}

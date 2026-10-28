@@ -1,9 +1,8 @@
-// What went live, day by day: with the words it showed then, whether its song,
-// passage or file has changed or gone since, and the songs' usage for CCLI
-// reporting. The entries are recorded in useOperator.ts (core/history.ts).
+// What went live, day by day: with the words it showed then, and whether its
+// song, passage or file has changed or gone since. The entries are recorded in useOperator.ts (core/history.ts).
 import { useEffect, useMemo, useState } from "react";
-import { BookOpen, ChevronDown, ChevronRight, Download, Film, ImageIcon, MonitorPlay, Music, Plus, Presentation, X } from "lucide-react";
-import { historyStatus, songUsage, usageCsv, type HistoryEntry, type NewScheduleItem, type ScheduleItem } from "@ewport/core";
+import { BookOpen, ChevronDown, ChevronRight, Film, ImageIcon, MonitorPlay, Music, Plus, Presentation, X } from "lucide-react";
+import { historyStatus, type HistoryEntry, type NewScheduleItem, type ScheduleItem } from "@ewport/core";
 import { getAll } from "../store.ts";
 import { onRemoteChange } from "../sync.ts";
 import { Empty, ICON, IconButton } from "./ui.tsx";
@@ -48,17 +47,6 @@ export function History({ op, onClose }: { op: Operator; onClose(): void }) {
     return out;
   }, [shown]);
 
-  function downloadReport() {
-    const rows = songUsage(entries ?? [], since, Date.now());
-    if (!rows.length) return op.setStatus("No songs went live in this period.", "error");
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([usageCsv(rows)], { type: "text/csv" }));
-    a.download = `song-usage-${period === "all" ? "all" : new Date(since).toISOString().slice(0, 10)}-to-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-    op.setStatus(`Saved the song report: ${rows.length} ${rows.length === 1 ? "song" : "songs"}`);
-  }
-
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal history" role="dialog" aria-label="History" onKeyDown={(e) => e.key === "Escape" && onClose()}>
@@ -72,9 +60,6 @@ export function History({ op, onClose }: { op: Operator; onClose(): void }) {
             {PERIODS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
           <input className="search" type="search" aria-label="Search the history" placeholder="Search titles and words" value={query} onChange={(e) => setQuery(e.target.value)} />
-          <button type="button" onClick={downloadReport} title="The songs shown in this period, with their CCLI numbers and how often: for CCLI reporting">
-            <Download {...ICON} aria-hidden /> Song report (CSV)
-          </button>
         </div>
         <div className="history-body">
           {entries && !shown.length ? (

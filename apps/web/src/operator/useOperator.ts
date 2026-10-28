@@ -758,7 +758,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
       const item = live.item;
       const entry: HistoryEntry = { id: crypto.randomUUID(), at: Date.now(), scheduleId: schedule.id, scheduleTitle: schedule.title, item, slides: snapshotSlides(liveSlides), shown: [live.index] };
       const song = songOf(item);
-      if (song) entry.song = { title: song.title, author: song.author, copyright: song.copyright, ccli: song.ccli };
+      if (song) entry.song = { title: song.title, author: song.author, copyright: song.copyright };
       const bible = item.type === "scripture" ? bibles.get(item.bibleId) : undefined;
       if (bible) entry.bible = { name: bible.name, abbrev: bible.abbrev };
       const written = (async () => {

@@ -22,7 +22,6 @@ const FIELDS = [
   ["author", "Author"],
   ["copyright", "Copyright"],
   ["administrator", "Administrator"],
-  ["ccli", "CCLI number"],
   ["tags", "Tags"],
 ] as const;
 

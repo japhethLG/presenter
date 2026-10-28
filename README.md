@@ -222,8 +222,6 @@ with the slides it showed and which schedule it was in.
 - The words are kept as they were shown. A song edited since is marked
   **Changed since**, and one deleted since **Deleted**; both still show their
   words.
-- **Song report (CSV)** lists the songs shown in the period, with their CCLI
-  numbers and how often, for CCLI reporting.
 - It is the account's, so every computer has it.
 
 Account: **Settings → Account** (or **Account…** in the sync button's
@@ -246,8 +244,10 @@ on a phone, with no sign-in.
 - Each song has its own address, `/presenter/songs/<song>`, to send or
   bookmark.
 - **Sign in to add songs** (at the bottom) with the church's account gives
-  **Add a song**: title, credits, lyrics, a link and a collection. It goes
-  straight into the library, and the operator's computers get it as they sync.
+  **Add a song**, and **Edit** on each song: title, credits, lyrics, links and
+  collections. Changes go straight into the library, and the operator's
+  computers get them as they sync. An edit keeps what the page doesn't show,
+  such as the song's tags.
 - It shows the songs of the church's account: the only account on the
   server, or the one named with `node server.js songs-account <name>`.
 

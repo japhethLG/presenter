@@ -143,8 +143,10 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     opens without internet.
   - It routes in the page: `/songs` is the list and `/songs/<song>` a song,
     with the history API.
-  - Signed in as that account (`/api/me` says `songsPage`), it adds songs
-    straight to the server (`sendSong`). It keeps no library of its own.
+  - Signed in as that account (`/api/me` says `songsPage`), it adds and edits
+    songs straight on the server (`sendSong`). It keeps no library of its own.
+    An edit first reads the whole record (`GET /api/docs/songs/<id>`), so
+    fields the page doesn't show are kept.
 - **Documents** (`core/document.ts`, `documents.ts`, `DocumentImport.tsx`):
   the browser reads a `.docx` (mammoth.js) or a PDF (pdf.js) into paragraphs
   marked heading, bold or text. Core turns them into songs, slides, or the

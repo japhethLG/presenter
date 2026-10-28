@@ -32,7 +32,7 @@ self.addEventListener("fetch", (e) => {
   // a page (the folder means index.html; /plan and /songs/… are pages too) or a file of this build:
   // from the copy, so they always match. By address alone: module scripts ask with an Origin header
   // the stored copy may vary on.
-  const key = e.request.mode === "navigate" ? pageOf(url) : url.href;
+  const key = e.request.mode === "navigate" ? pageOf(url) : fileOf(url);
   e.respondWith(
     caches.open(CACHE).then(async (cache) => (await cache.match(key, { ignoreSearch: e.request.mode === "navigate", ignoreVary: true })) ?? fetch(e.request)),
   );
@@ -45,4 +45,11 @@ function pageOf(url) {
   if (/^plan\/?$/.test(path)) return new URL("plan.html", scope).href;
   if (/^songs(\/.*)?$/.test(path)) return new URL("songs.html", scope).href;
   return url.pathname.endsWith("/") ? new URL("index.html", url).href : url.href;
+}
+
+/** A file of this build, also when asked for one folder down from a routed page (/songs/assets/… is /assets/…). */
+function fileOf(url) {
+  const scope = new URL(self.registration.scope);
+  const nested = /^(?:songs|plan)\/((?:assets\/|icon|manifest\.webmanifest).*)$/.exec(url.pathname.slice(scope.pathname.length));
+  return nested ? new URL(nested[1], scope).href : url.href;
 }

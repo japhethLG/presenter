@@ -1716,6 +1716,10 @@ const ok = await run("web e2e", [
     await p.goto(url);
     await p.getByTestId("choir-song").first().waitFor();
     expectEqual(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "no sideways scrolling on a phone");
+    // a page's files asked for one folder down (as a browser's preload scanner may) are the real ones
+    const css = await p.evaluate(() => document.querySelector('link[rel="stylesheet"]').getAttribute("href"));
+    const nested = await p.evaluate(async (href) => (await fetch(new URL(`songs/${href.replace(/^\.\//, "")}`, document.baseURI))).headers.get("content-type"), css);
+    expect(nested?.startsWith("text/css"), `a stylesheet asked for under /songs/: ${nested}`);
     if (!live) {
       await tab(page, "Songs");
       const library = Number((await page.getByText(/^\d+ songs$/).innerText()).split(" ")[0]);

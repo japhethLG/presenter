@@ -39,6 +39,9 @@ export interface LibraryProps {
   onCopyTheme(theme: Theme): void;
   onDeleteSongs(songs: Song[]): void;
   onDeletePresentation(presentation: Presentation): void;
+  /** Opens a presentation in its editor, or a new one. */
+  onEditPresentation(presentation: Presentation): void;
+  onNewPresentation(): void;
   /** Saves the document a presentation was made from to the computer. */
   onDownloadOriginal(presentation: Presentation): void;
   onDeleteBible(id: string): void;
@@ -527,18 +530,24 @@ function Scripture({ bibles, onPreview, onAdd, onImport, onDeleteBible }: Librar
 
 // ---- presentations
 
-function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePresentation, onDownloadOriginal }: LibraryProps) {
+function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePresentation, onDownloadOriginal, onEditPresentation, onNewPresentation }: LibraryProps) {
   if (!presentations.length)
     return (
       <Empty icon={PresentationIcon} title="No presentations yet">
-        Import PowerPoint, Word or PDF files, or an EasyWorship package or profile.
+        Import PowerPoint, Word or PDF files, or an EasyWorship package or profile, or make one.
         <span className="empty-actions">
           <button type="button" className="primary" onClick={onImport}><Download {...ICON} aria-hidden /> Import files…</button>
+          <button type="button" onClick={onNewPresentation}><Plus {...ICON} aria-hidden /> New presentation</button>
         </span>
       </Empty>
     );
   return (
     <div className="library-body">
+      <div className="library-toolbar">
+        <span className="muted count">{presentations.length} {presentations.length === 1 ? "presentation" : "presentations"}</span>
+        <span className="spacer" />
+        <button type="button" onClick={onNewPresentation}><Plus {...ICON} aria-hidden /> New presentation</button>
+      </div>
       <ul className="card-grid">
         {presentations.map((p) => (
           <Card
@@ -553,6 +562,7 @@ function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePres
                 <CardMenu
                   label={`Actions for ${p.title}`}
                   entries={[
+                    { label: "Edit", icon: Pencil, onSelect: () => onEditPresentation(p) },
                     ...(p.source ? [{ label: "Download the original", icon: FileDown, hint: p.source.split(".").pop()!.toUpperCase(), onSelect: () => onDownloadOriginal(p) }, "separator" as const] : []),
                     { label: "Delete", icon: Trash2, danger: true, onSelect: () => onDeletePresentation(p) },
                   ]}

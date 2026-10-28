@@ -358,6 +358,9 @@ and accounts `e2e-1`, `e2e-2`…. Each browser context signs in to its own.
     themes, refusing what is live, and the deletes reaching another computer;
   - account settings: signing out the other computers, changing the
     password, and the logo added from Settings on an empty library;
+  - the presentation editor: a box dragged, resized and typed in, its
+    colour, a slide added and undone, a picture added and deleted, saved and
+    shown on the output at once;
   - an output window opened late;
   - saved schedules;
   - two computers on one account: the library, Bibles and files arrive,
@@ -392,7 +395,8 @@ and accounts `e2e-1`, `e2e-2`…. Each browser context signs in to its own.
   1366×768, 1600×1000 and 1920×1080:
   - no control in a bar is clipped, pushed off screen or overlapping another;
   - Preview and Live always show their selected slide's thumbnail whole;
-  - the editors (with the picture picker open), the menu, the popovers, the
+  - the song, theme and presentation editors (with the picture picker
+    open), the menu, the popovers, the
     account settings and the selected-songs bar fit;
   - a song row's buttons line up;
   - History opens at half the schedule panel, and closed sits at its bottom.

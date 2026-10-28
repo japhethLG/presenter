@@ -71,8 +71,9 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - `useOperator.ts` holds all its state and logic;
   - `App.tsx` lays it out;
   - `ui.tsx` has the small shared parts (menu, popover, toast, icon button);
-  - `Library.tsx` is the library's tabs, `SongEditor.tsx` and
-    `ThemeEditor.tsx` the editors, `SlidePanel.tsx` Preview and Live;
+  - `Library.tsx` is the library's tabs; `SongEditor.tsx`,
+    `ThemeEditor.tsx` and `PresentationEditor.tsx` are the editors, and
+    `SlidePanel.tsx` is Preview and Live;
   - `History.tsx` is the History section under the schedule;
     `DocumentImport.tsx`, `LyricSheetImport.tsx`, `LinkDialog.tsx` and
     `DocumentSlides.tsx` are the dialogs for importing a document, songs from
@@ -110,6 +111,19 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     again.
   - Every change also goes into an outbox: the `outbox` store for the large
     records, `presenter.pending` for the small ones.
+- **The presentation editor** (`PresentationEditor.tsx`,
+  `core/presentationEdit.ts`): any presentation, as in PowerPoint. The
+  slides are down the side (add, copy, move, delete, drag to reorder), and
+  the slide is large in the middle. A box is clicked to select it (Tab goes
+  to the next, the way to one under another), dragged to move it, pulled by
+  a handle to resize it, and a text box double-clicked to type in it. The
+  right side has the selected text box's font, size, colour, alignment and
+  words, a picture's file, and the slide's background. Undo and redo cover
+  every change; a drag or a run of typing is one step. Like the other
+  editors it takes the library's place, so Live stays in view, and a saved
+  presentation shows at once in Preview and on the output. A slide made by
+  AI that is changed is marked `edited`: it no longer holds only the
+  document's words. A document's page can be moved or deleted, not drawn on.
 - **Slides and verses by AI** (`DocumentSlides.tsx`, `POST /api/ai/slides`,
   `apps/server/ai-helper.mjs`):
   - The browser numbers the document into blocks (`documentBlocks`): each

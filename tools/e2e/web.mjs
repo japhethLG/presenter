@@ -577,6 +577,68 @@ const ok = await run("web e2e", [
     await tab(page, "Songs");
   }],
 
+  ["the presentation editor: a box dragged, resized and typed in, its colour, a slide added and undone, a picture added and deleted; saved, and the output shows it", async () => {
+    await tab(page, "Presentations");
+    const sunday = page.getByTestId("presentation-item").filter({ hasText: "Sunday" });
+    await sunday.hover();
+    await sunday.getByRole("button", { name: "Actions for Sunday" }).click();
+    await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+    const ed = page.getByRole("form", { name: "Presentation editor" });
+    await ed.getByTestId("editor-canvas").waitFor();
+    expectEqual(await ed.getByTestId("editor-slide").count(), 2, "its slides down the side");
+    const title = ed.getByRole("button", { name: "Text box 2", exact: true });
+    const at = () => title.evaluate((e) => [e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight]);
+    const [x0, y0, , h0] = await at();
+    // dragged by its middle
+    let b = await title.boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2 - 30, b.y + b.height / 2 + 20, { steps: 6 });
+    await page.mouse.up();
+    const [x1, y1] = await at();
+    expectEqual([Math.round(x1 - x0), Math.round(y1 - y0)], [-30, 20], "moved with the pointer");
+    // resized by its bottom handle
+    b = await ed.locator(".pe-handle.s").boundingBox();
+    await page.mouse.move(b.x + 4, b.y + 4);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 4, b.y + 24, { steps: 4 });
+    await page.mouse.up();
+    expectEqual(Math.round((await at())[3] - h0), 20, "taller by what was pulled");
+    // typed in where it is
+    await title.dblclick();
+    await ed.getByRole("textbox", { name: "Text", exact: true }).fill("Welcome, all");
+    await page.keyboard.press("Escape");
+    await ed.getByLabel("Text colour").fill("#ffcc00");
+    // a slide added, undone, redone, undone
+    await ed.getByRole("button", { name: "New slide" }).click();
+    expectEqual(await ed.getByTestId("editor-slide").count(), 3, "a new slide");
+    await ed.getByRole("button", { name: /^Undo/ }).click();
+    expectEqual(await ed.getByTestId("editor-slide").count(), 2, "undone");
+    await ed.getByRole("button", { name: /^Redo/ }).click();
+    expectEqual(await ed.getByTestId("editor-slide").count(), 3, "redone");
+    await page.keyboard.press(`${process.platform === "darwin" ? "Meta" : "Control"}+z`);
+    expectEqual(await ed.getByTestId("editor-slide").count(), 2, "undone with the keyboard");
+    // a picture from the library, then deleted with the Delete key
+    await ed.getByTestId("editor-slide").first().click();
+    await ed.getByRole("button", { name: "Picture", exact: true }).click();
+    const pictures = ed.getByRole("group", { name: "Library pictures" });
+    if (!(await pictures.isVisible())) await ed.getByRole("button", { name: "Choose…" }).click();
+    await pictures.getByRole("button").first().click();
+    const added = ed.getByRole("button", { name: "Picture 2", exact: true });
+    await added.waitFor();
+    expectEqual(await added.getAttribute("aria-pressed"), "true", "the new picture, selected");
+    await page.screenshot({ path: `${out}/presentation-editor.png` });
+    await page.keyboard.press("Delete");
+    await added.waitFor({ state: "detached" });
+    await ed.getByRole("button", { name: /^Save/ }).click();
+    await page.getByText('Saved the presentation "Sunday"').waitFor();
+    await ed.waitFor({ state: "detached" });
+    // it is live: the output shows the change at once
+    await output.getByText("Welcome, all").waitFor();
+    expectEqual(await output.evaluate(() => getComputedStyle([...document.querySelectorAll(".track-layer:not(.leaving) .text-fit")].find((e) => e.innerText === "Welcome, all")).color), "rgb(255, 204, 0)", "in its new colour");
+    await tab(page, "Songs");
+  }],
+
   ["an output window opened later shows what is live", async () => {
     await scheduleItem(page, "Amazing Grace").dblclick();
     await output.close();
@@ -1758,18 +1820,28 @@ const ok = await run("web e2e", [
     await ai.getByRole("button", { name: "Make slides" }).click();
     await ai.getByTestId("plan-passage").first().waitFor({ timeout: 30_000 });
     await ai.getByLabel("Bible", { exact: true }).selectOption({ label: "King James Version" });
-    expectEqual(await ai.getByTestId("plan-passage").allInnerTexts(), ["Ephesians 2:8", "John 3:16-18", "Romans 8:28", "Hezekiah 1:1"], "the passages, in the order the notes come to them");
-    expectEqual(await ai.getByTestId("plan-passage-how").allInnerTexts(), ["reference given", "reference given", "reference given", "not in this Bible"], "how each came up");
+    // the deployed copy asks the real Claude: the passages it must find, and slides of nothing but the notes' sentences
+    const real = Boolean(process.env.E2E_URL);
+    const found = await ai.getByTestId("plan-passage").allInnerTexts();
+    if (real) expectEqual(found.filter((r) => r !== "Hezekiah 1:1"), ["Ephesians 2:8", "John 3:16-18", "Romans 8:28"], "the passages the notes give, in order");
+    else {
+      expectEqual(found, ["Ephesians 2:8", "John 3:16-18", "Romans 8:28", "Hezekiah 1:1"], "the passages, in the order the notes come to them");
+      expectEqual(await ai.getByTestId("plan-passage-how").allInnerTexts(), ["reference given", "reference given", "reference given", "not in this Bible"], "how each came up");
+    }
     expect(await ai.locator(".passage-sentence").first().innerText().then((s) => s.includes("Saved through faith (Ephesians 2:8)")), "with the sentence it came from");
-    const words = await ai.locator(".document-slides .text-fit").allInnerTexts();
-    expectEqual(words.map((w) => w.replace(/\n/g, " ")), ["Grace", "Grace", "Saved through faith (Ephesians 2:8) Read John 3:16-18 and Romans 8:28. All things work together for good."], "the slides hold only the notes' own words");
+    const words = (await ai.locator(".document-slides .text-fit").allInnerTexts()).flatMap((w) => w.split("\n"));
+    const sentences = ["Grace", "Saved through faith (Ephesians 2:8)", "Read John 3:16-18 and Romans 8:28.", "All things work together for good."];
+    expect(words.length > 0 && words.every((line) => line.split(/(?<=[.!?)]) /).every((s) => sentences.some((x) => x.includes(s.trim())))), `the slides hold only the notes' own words: ${JSON.stringify(words)}`);
+    if (!real) expectEqual(words, ["Grace", "Grace", "Saved through faith (Ephesians 2:8)", "Read John 3:16-18 and Romans 8:28. All things work together for good."], "as the stand-in chose them");
     await page.screenshot({ path: `${out}/document-ai-slides.png` });
-    const aiSong = await ai.getByTestId("plan-song").innerText();
+    const aiSongs = await ai.getByTestId("plan-song").allInnerTexts();
+    const aiTitle = await ai.getByLabel("Title", { exact: true }).inputValue();
     const before = (await scheduleTitles(page)).length;
     await ai.getByRole("button", { name: "Add to this schedule" }).click();
     await page.getByText("Added the plan to the schedule").waitFor();
-    expectEqual((await scheduleTitles(page)).slice(before), [aiSong, "Ephesians 2:8 (KJV)", "John 3:16-18 (KJV)", "Romans 8:28 (KJV)", "Grace"], "a song, the verses as schedule items, then the slides");
-    expectEqual(await page.getByTestId("presentation-item").filter({ has: page.getByText("Grace", { exact: true }) }).getByTestId("slide-count").innerText(), "2 slides", "the slides (a number the notes haven't was dropped), beside the pages");
+    const added = (await scheduleTitles(page)).slice(before);
+    expectEqual(added.filter((x) => !aiSongs.includes(x)), ["Ephesians 2:8 (KJV)", "John 3:16-18 (KJV)", "Romans 8:28 (KJV)", aiTitle], "the verses as schedule items, then the slides");
+    if (!real) expectEqual(await page.getByTestId("presentation-item").filter({ has: page.getByText("Grace", { exact: true }) }).getByTestId("slide-count").innerText(), "2 slides", "the slides (a number the notes haven't was dropped), beside the pages");
 
     // a PDF: each page a picture on a slide, sharp enough to zoom
     dialog = await importDoc("Bulletin.pdf", pdf([["Welcome to worship"], ["Announcements"]]), "application/pdf");

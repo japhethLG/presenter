@@ -27,16 +27,16 @@ interface Layout {
   schedule: number;
   /** Share of the height for Preview and Live; the library gets the rest. */
   top: number;
-  /** The schedule panel's History: open or not, and its height, px. */
+  /** The schedule panel's History: open or not, and its share of the panel's height. */
   history: boolean;
-  historyHeight: number;
+  historyShare: number;
 }
 const LAYOUT_KEY = "presenter.layout";
 function loadLayout(): Layout {
   try {
-    return { schedule: 248, top: 0.58, history: false, historyHeight: 260, ...JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "{}") };
+    return { schedule: 248, top: 0.58, history: false, historyShare: 0.5, ...JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "{}") };
   } catch {
-    return { schedule: 248, top: 0.58, history: false, historyHeight: 260 };
+    return { schedule: 248, top: 0.58, history: false, historyShare: 0.5 };
   }
 }
 
@@ -571,11 +571,13 @@ function SchedulePanel({ op, onImportFile, pickerOpen, setPickerOpen, layout, sa
           label="Resize the history"
           onMove={(e) => {
             const r = panel.current!.getBoundingClientRect();
-            saveLayout({ ...layout, historyHeight: Math.round(Math.min(r.height - 160, Math.max(120, r.bottom - e.clientY))) });
+            // between 120 px for each, as a share of the panel (so it holds when the window is resized)
+            const height = Math.min(r.height - 120, Math.max(120, r.bottom - e.clientY));
+            saveLayout({ ...layout, historyShare: Math.round((height / r.height) * 1000) / 1000 });
           }}
         />
       )}
-      <div className="history-holder" style={layout.history ? { height: layout.historyHeight } : undefined}>
+      <div className="history-holder" style={layout.history ? { height: `${layout.historyShare * 100}%` } : undefined}>
         <HistorySection op={op} open={layout.history} onToggle={() => saveLayout({ ...layout, history: !layout.history })} />
       </div>
     </section>

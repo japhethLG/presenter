@@ -4,7 +4,7 @@
 // showed (core/history.ts), so a song deleted since still shows them; one
 // changed since shows as it is now, and says so.
 import { useMemo, useState } from "react";
-import { BookOpen, ChevronDown, ChevronRight, Film, ImageIcon, MonitorPlay, Music, Plus, Presentation } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronRight, Film, ImageIcon, MonitorPlay, Music, Plus, Presentation, Trash2, X } from "lucide-react";
 import { historyStatus, type HistoryEntry, type NewScheduleItem, type ScheduleItem } from "@ewport/core";
 import { startDrag } from "./drag.ts";
 import { ICON, IconButton } from "./ui.tsx";
@@ -20,14 +20,38 @@ function dayOf(t: number) {
   const ago = Math.round((day(new Date()) - day(new Date(t))) / 86_400_000);
   return ago === 0 ? "Today" : ago === 1 ? "Yesterday" : new Date(t).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: ago > 300 ? "numeric" : undefined });
 }
-/** The newest this many are listed; a search looks through all. */
+/** The newest this many are listed; a search or a date looks through all. */
 const SHOWN = 300;
+
+type When = "all" | "today" | "yesterday" | "7d" | "30d" | "date";
+const WHEN: [When, string][] = [["all", "All dates"], ["today", "Today"], ["yesterday", "Yesterday"], ["7d", "Last 7 days"], ["30d", "Last 30 days"], ["date", "A date…"]];
+/** The span of time a date filter means, as [from, to) in ms since 1970. */
+function span(when: When, date: string): [number, number] | null {
+  const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const today = midnight(new Date());
+  const DAY = 86_400_000;
+  if (when === "today") return [today, Infinity];
+  if (when === "yesterday") return [today - DAY, today];
+  if (when === "7d") return [today - 6 * DAY, Infinity];
+  if (when === "30d") return [today - 29 * DAY, Infinity];
+  if (when === "date" && date) {
+    const [y, m, d] = date.split("-").map(Number);
+    const from = new Date(y!, m! - 1, d!).getTime();
+    return [from, from + DAY];
+  }
+  return null;
+}
 
 export function HistorySection({ op, open, onToggle }: { op: Operator; open: boolean; onToggle(): void }) {
   const [query, setQuery] = useState("");
+  const [when, setWhen] = useState<When>("all");
+  const [date, setDate] = useState("");
   const days = useMemo(() => {
     const q = plain(query.trim());
-    const list = q ? op.history.filter((e) => plain(e.item.title).includes(q) || e.slides.some((s) => s.lines.some((l) => plain(l).includes(q)))) : op.history.slice(0, SHOWN);
+    const range = span(when, date);
+    const matches = (e: HistoryEntry) =>
+      (!range || (e.at >= range[0] && e.at < range[1])) && (!q || plain(e.item.title).includes(q) || e.slides.some((s) => s.lines.some((l) => plain(l).includes(q))));
+    const list = q || range ? op.history.filter(matches) : op.history.slice(0, SHOWN);
     const out: { day: string; entries: HistoryEntry[] }[] = [];
     for (const e of list) {
       const d = dayOf(e.at);
@@ -35,19 +59,36 @@ export function HistorySection({ op, open, onToggle }: { op: Operator; open: boo
       out.at(-1)!.entries.push(e);
     }
     return out;
-  }, [op.history, query]);
+  }, [op.history, query, when, date]);
 
   return (
     <section className="side-section history-section" aria-label="History" data-open={open || undefined}>
-      <button type="button" className="side-section-head" aria-expanded={open} onClick={onToggle}>
-        {open ? <ChevronDown {...ICON} aria-hidden /> : <ChevronRight {...ICON} aria-hidden />}
-        <span className="eyebrow">History</span>
-        {op.history.length > 0 && <span className="filter-count">{op.history.length}</span>}
-      </button>
+      <div className="side-section-head">
+        <button type="button" className="side-section-toggle" aria-expanded={open} onClick={onToggle}>
+          {open ? <ChevronDown {...ICON} aria-hidden /> : <ChevronRight {...ICON} aria-hidden />}
+          <span className="eyebrow">History</span>
+          {op.history.length > 0 && <span className="filter-count">{op.history.length}</span>}
+        </button>
+        {open && op.history.length > 0 && (
+          <IconButton
+            icon={Trash2}
+            label="Clear history"
+            onClick={() => confirm(`Clear all ${op.history.length} ${op.history.length === 1 ? "entry" : "entries"} of the history? Every computer on the account loses them.`) && void op.deleteHistory(op.history.map((e) => e.id))}
+          />
+        )}
+      </div>
       {open && (
         <div className="side-section-body">
           {op.history.length > 0 && (
-            <input className="history-search" type="search" aria-label="Search the history" placeholder="Search what was shown" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <div className="history-filters">
+              <input className="history-search" type="search" aria-label="Search the history" placeholder="Search what was shown" value={query} onChange={(e) => setQuery(e.target.value)} />
+              <div className="history-dates">
+                <select aria-label="When" value={when} onChange={(e) => setWhen(e.target.value as When)}>
+                  {WHEN.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                </select>
+                {when === "date" && <input type="date" aria-label="Date" value={date} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setDate(e.target.value)} />}
+              </div>
+            </div>
           )}
           <div className="history-list">
             {!op.history.length && <p className="history-empty">What goes live is listed here, to show again.</p>}
@@ -86,6 +127,7 @@ export function HistorySection({ op, open, onToggle }: { op: Operator; open: boo
                             disabled={status === "deleted"}
                             onClick={(ev) => (ev.stopPropagation(), op.addToSchedule(item as NewScheduleItem))}
                           />
+                          <IconButton icon={X} label="Delete from the history" onClick={(ev) => (ev.stopPropagation(), void op.deleteHistory([e.id]))} />
                         </span>
                       </li>
                     );

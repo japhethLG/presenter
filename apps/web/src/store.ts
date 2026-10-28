@@ -156,9 +156,18 @@ export async function putAll<S extends BigStore>(store: S, values: BigStores[S][
 }
 
 export async function remove(store: BigStore, key: string): Promise<void> {
+  return removeAll(store, [key]);
+}
+
+/** Deletes records here and queues the deletes for the server, in one write. */
+export async function removeAll(store: BigStore, keys: string[]): Promise<void> {
+  if (!keys.length) return;
   const tx = (await db()).transaction([store, "outbox"], "readwrite");
-  tx.objectStore(store).delete(key);
-  tx.objectStore("outbox").put({ store, id: key, updated: Date.now(), data: null } satisfies Change, outboxKey(store, key));
+  const updated = Date.now();
+  for (const key of keys) {
+    tx.objectStore(store).delete(key);
+    tx.objectStore("outbox").put({ store, id: key, updated, data: null } satisfies Change, outboxKey(store, key));
+  }
   await committed(tx);
   onChange();
 }

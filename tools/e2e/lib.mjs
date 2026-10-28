@@ -101,6 +101,9 @@ export async function startApi(port) {
   // it); each "Book 1:2" written as cited, "God so loved the world" as quoted, and one no Bible has; the library's
   // first song for a sermon. For the first plan (/api/ai/plan): the references it was given, and two slides.
   const ai = async ({ prompt }) => {
+    // a template: maroon and gold, whatever was asked
+    if (prompt.startsWith("<description>"))
+      return { title: "Maroon and gold", background: { colors: ["#5a1020", "#1e0508"], angle: 160 }, heading: { font: "Georgia", color: "#f2c45a", align: "center" }, body: { font: "Georgia", color: "#fff4dc", align: "center" }, layout: "heading above", shadow: true };
     if (prompt.includes("<document>")) {
       const blocks = [...prompt.matchAll(/^\[(\d+)\](?: \((heading|bold)\))? (.*)$/gm)].map((m) => ({ id: Number(m[1]), kind: m[2] ?? "text", text: m[3] }));
       const last = blocks.length;

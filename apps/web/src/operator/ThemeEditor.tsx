@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { clampRect, defaultTheme, presetOf, TEXT_PRESETS, type Fill, type SlideContent, type TextBox, type Theme } from "@ewport/core";
+import { clampRect, defaultTheme, presentationSlides, presetOf, templateParts, templateSlide, TEXT_PRESETS, type Fill, type SlideContent, type TextBox, type Theme } from "@ewport/core";
 import { SlideView } from "../SlideView.tsx";
 import { MediaPicker } from "./MediaPicker.tsx";
 import { IconButton, Kbd, MOD } from "./ui.tsx";
@@ -34,12 +34,12 @@ function Percent({ label, value, onChange }: { label: string; value: number; onC
   return (
     <label className="field small">
       <span>{label}</span>
-      <input type="number" min={0} max={100} step={1} value={Math.round(value * 1000) / 10} onChange={(e) => onChange(Number(e.target.value) / 100)} />
+      <input type="number" min={0} max={100} step="any" value={Math.round(value * 1000) / 10} onChange={(e) => onChange(Number(e.target.value) / 100)} />
     </label>
   );
 }
 
-function TextControls({ box, onChange, withPosition }: { box: TextBox; onChange(b: TextBox): void; withPosition: boolean }) {
+function TextControls({ box, onChange, withPosition, name = withPosition ? "Text" : "Credit" }: { box: TextBox; onChange(b: TextBox): void; withPosition: boolean; name?: string }) {
   const set = (patch: Partial<TextBox>) => onChange({ ...box, ...patch });
   const setRect = (patch: Partial<TextBox["rect"]>) => set({ rect: clampRect({ ...box.rect, ...patch }) });
   const preset = presetOf(box.rect) ?? "custom";
@@ -49,7 +49,7 @@ function TextControls({ box, onChange, withPosition }: { box: TextBox; onChange(
         <>
           <label className="field">
             <span>Position</span>
-            <select aria-label="Text position" value={preset} onChange={(e) => e.target.value !== "custom" && set({ rect: { ...TEXT_PRESETS[e.target.value]!.rect } })}>
+            <select aria-label={`${name} position`} value={preset} onChange={(e) => e.target.value !== "custom" && set({ rect: { ...TEXT_PRESETS[e.target.value]!.rect } })}>
               {Object.entries(TEXT_PRESETS).map(([k, p]) => (
                 <option key={k} value={k}>{p.title}</option>
               ))}
@@ -67,7 +67,7 @@ function TextControls({ box, onChange, withPosition }: { box: TextBox; onChange(
       <div className="row">
         <label className="field">
           <span>Align</span>
-          <select aria-label={withPosition ? "Text align" : "Credit align"} value={box.align} onChange={(e) => set({ align: e.target.value as TextBox["align"] })}>
+          <select aria-label={`${name} align`} value={box.align} onChange={(e) => set({ align: e.target.value as TextBox["align"] })}>
             <option value="left">Left</option>
             <option value="center">Centre</option>
             <option value="right">Right</option>
@@ -75,22 +75,22 @@ function TextControls({ box, onChange, withPosition }: { box: TextBox; onChange(
         </label>
         <label className="field">
           <span>Font</span>
-          <select aria-label={withPosition ? "Text font" : "Credit font"} value={box.font ?? ""} onChange={(e) => set({ font: e.target.value || undefined })}>
-            {FONTS.map((f) => (
+          <select aria-label={`${name} font`} value={box.font ?? ""} onChange={(e) => set({ font: e.target.value || undefined })}>
+            {[...FONTS, ...(box.font && !FONTS.includes(box.font) ? [box.font] : [])].map((f) => (
               <option key={f} value={f}>{f || "Default (Tahoma)"}</option>
             ))}
           </select>
         </label>
         <label className="field small">
           <span>Colour</span>
-          <input aria-label={withPosition ? "Text colour" : "Credit colour"} type="color" value={hex(box.color, "#ffffff")} onChange={(e) => set({ color: e.target.value })} />
+          <input aria-label={`${name} colour`} type="color" value={hex(box.color, "#ffffff")} onChange={(e) => set({ color: e.target.value })} />
         </label>
       </div>
       <div className="row">
         <label className="field small">
           <span>Size</span>
           <input
-            aria-label={withPosition ? "Text size" : "Credit size"}
+            aria-label={`${name} size`}
             type="number"
             min={8}
             step={2}
@@ -167,6 +167,8 @@ export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, o
     <form
       className="panel editor theme-editor"
       aria-label="Theme editor"
+      // its fields are checked here, not by the browser: an imported box at 6.9% must not block Save
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
         if (draft.title.trim() && !unchosen) onSave({ ...draft, title: draft.title.trim(), edited: true });
@@ -177,13 +179,19 @@ export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, o
       }}
     >
       <header className="panel-head">
-        <span className="eyebrow">{isNew ? `New ${draft.kind} theme` : `Edit ${draft.kind} theme`}</span>
+        <span className="eyebrow">{draft.kind === "presentation" ? (isNew ? "New slide template" : "Edit slide template") : isNew ? `New ${draft.kind} theme` : `Edit ${draft.kind} theme`}</span>
         <span className="panel-title">{draft.title || "Untitled"}</span>
         <IconButton icon={X} label="Close the editor" onClick={close} />
       </header>
       <div className="editor-body theme-editor-body">
         <div className="theme-preview" ref={previewRef}>
-          {previewWidth > 0 && <SlideView slide={SAMPLES[draft.kind] ?? SAMPLES.song!} theme={draft} width={previewWidth} />}
+          {previewWidth > 0 &&
+            (draft.kind === "presentation" ? (
+              // a slide template: a point slide as it lays one out
+              <SlideView slide={presentationSlides({ id: draft.id, title: draft.title, looping: false, slides: [templateSlide(draft, "point", ["Saved by grace"], ["Through faith, and that not of yourselves: it is the gift of God."])] })[0]!} theme={null} width={previewWidth} />
+            ) : (
+              <SlideView slide={SAMPLES[draft.kind] ?? SAMPLES.song!} theme={draft} width={previewWidth} />
+            ))}
         </div>
         <div className="theme-controls">
           <label className="field">
@@ -220,8 +228,14 @@ export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, o
             )}
           </fieldset>
 
+          {draft.kind === "presentation" && (
+            <fieldset>
+              <legend>Heading</legend>
+              <TextControls box={templateParts(draft).heading} withPosition name="Heading" onChange={(caption) => update({ caption })} />
+            </fieldset>
+          )}
           <fieldset>
-            <legend>{draft.kind === "scripture" ? "Verse text" : "Lyrics"}</legend>
+            <legend>{draft.kind === "scripture" ? "Verse text" : draft.kind === "presentation" ? "Text" : "Lyrics"}</legend>
             <TextControls box={draft.text ?? fallback.text!} withPosition onChange={(text) => update({ text })} />
           </fieldset>
 
@@ -239,8 +253,8 @@ export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, o
       </div>
       <footer className="editor-foot">
         {!isNew && (
-          <button type="button" className="danger" onClick={() => confirm(`Delete the theme "${theme.title}"?`) && onDelete(theme)}>
-            Delete theme
+          <button type="button" className="danger" onClick={() => confirm(`Delete the ${theme.kind === "presentation" ? "template" : "theme"} "${theme.title}"?`) && onDelete(theme)}>
+            {theme.kind === "presentation" ? "Delete template" : "Delete theme"}
           </button>
         )}
         <span className="spacer" />

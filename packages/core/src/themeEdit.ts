@@ -1,10 +1,13 @@
 import type { Rect, TextBox, Theme, ThemeKind } from "./model.ts";
 import { defaultTheme } from "./slides.ts";
+import { BUILT_IN_TEMPLATES } from "./templates.ts";
 
 // Helpers for the theme editor: new themes, copies, and the text box presets.
 
-export function newTheme(kind: ThemeKind, title = "New theme"): Theme {
-  return { ...defaultTheme(kind), id: `theme-${crypto.randomUUID()}`, title, edited: true };
+/** A new theme; a new slide template starts as a copy of Plain. */
+export function newTheme(kind: ThemeKind, title = kind === "presentation" ? "New template" : "New theme"): Theme {
+  const base = kind === "presentation" ? structuredClone(BUILT_IN_TEMPLATES[0]!) : defaultTheme(kind);
+  return { ...base, id: `theme-${crypto.randomUUID()}`, title, edited: true };
 }
 
 export function copyTheme(theme: Theme): Theme {

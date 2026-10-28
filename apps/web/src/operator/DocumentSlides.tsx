@@ -7,7 +7,7 @@
 // added until the operator chooses what to keep.
 import { useEffect, useMemo, useState } from "react";
 import { Sparkles, Upload, X } from "lucide-react";
-import { documentBlocks, parsePassage, presentationSlides, slidesFromPlan, type DocParagraph, type DocumentPlan, type NewScheduleItem } from "@ewport/core";
+import { documentBlocks, parsePassage, presentationSlides, slidesFromPlan, templateOf, type DocParagraph, type DocumentPlan, type NewScheduleItem } from "@ewport/core";
 import { SlideView } from "../SlideView.tsx";
 import { slidesByAi } from "../sync.ts";
 import { ICON, IconButton } from "./ui.tsx";
@@ -39,6 +39,8 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
   const [bibleId, setBibleId] = useState(bibleIds[0] ?? "");
   const bible = op.bibles.get(bibleId) ?? op.bibles.get(bibleIds[0] ?? "");
   const pastedId = useMemo(() => `ai:${crypto.randomUUID()}`, []);
+  const [templateId, setTemplateId] = useState(() => templateOf(op.settings.presentationTemplateId, op.themes).id);
+  const template = templateOf(templateId, op.themes);
 
   async function choose(name: string, bytes: ArrayBuffer) {
     setError("");
@@ -69,7 +71,7 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
     }
   }
 
-  const deck = useMemo(() => (plan?.slides.length ? slidesFromPlan(plan, blocks, source ? `ai:${source.name}` : pastedId, title || plan.title) : null), [plan, blocks, source, pastedId, title]);
+  const deck = useMemo(() => (plan?.slides.length ? slidesFromPlan(plan, blocks, source ? `ai:${source.name}` : pastedId, title || plan.title, template) : null), [plan, blocks, source, pastedId, title, template]);
   // in the order the document comes to them, each once, with the sentence it came from
   const passages = useMemo(() => {
     if (!plan || !bible) return [];
@@ -138,9 +140,15 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
             </label>
             {deck && (
               <section aria-label="Slides">
-                <label className="check eyebrow-check">
-                  <input type="checkbox" checked={withSlides} onChange={(e) => setWithSlides(e.target.checked)} /> <span className="eyebrow">Slides · {deck.slides.length}</span>
-                </label>
+                <div className="plan-row">
+                  <label className="check eyebrow-check">
+                    <input type="checkbox" checked={withSlides} onChange={(e) => setWithSlides(e.target.checked)} /> <span className="eyebrow">Slides · {deck.slides.length}</span>
+                  </label>
+                  <span className="spacer" />
+                  <select aria-label="Template" title="The slides' look" value={template.id} onChange={(e) => setTemplateId(e.target.value)}>
+                    {op.templates.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+                  </select>
+                </div>
                 <ol className="document-slides">
                   {presentationSlides(deck).map((s, i) => <li key={i}><SlideView slide={s} theme={null} width={168} still /></li>)}
                 </ol>

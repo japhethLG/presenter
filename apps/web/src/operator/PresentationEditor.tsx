@@ -10,8 +10,8 @@ import {
   AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, BringToFront, Copy, ImagePlus, Plus, Redo2, SendToBack, Trash2, Type, Undo2, X,
 } from "lucide-react";
 import {
-  DEFAULT_FONT_SIZE, edited, moveRect, moveSlide, newSlide, newTextBox, presentationSlides, resizeRect, slideLabel,
-  type Fill, type Handle, type Presentation, type PresentationSlide, type Rect, type TextBox,
+  applyTemplate, DEFAULT_FONT_SIZE, edited, moveRect, moveSlide, newSlide, newTextBox, presentationSlides, resizeRect, slideLabel,
+  type Fill, type Handle, type Presentation, type PresentationSlide, type Rect, type TextBox, type Theme,
 } from "@ewport/core";
 import { mediaUrl } from "../platform.ts";
 import { SlideView, STAGE_W } from "../SlideView.tsx";
@@ -20,6 +20,8 @@ import { IconButton, Kbd, MOD } from "./ui.tsx";
 
 interface Props {
   presentation: Presentation;
+  /** The slide templates to choose from (core/templates.ts). */
+  templates: Theme[];
   /** Library media paths (Images/…, Videos/…), for pictures and backgrounds. */
   media: string[];
   onUpload(files: File[]): Promise<string[]>;
@@ -57,7 +59,7 @@ async function aspectOf(path: string): Promise<number> {
   return img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 16 / 9;
 }
 
-export function PresentationEditor({ presentation, media, onUpload, onSave, onClose }: Props) {
+export function PresentationEditor({ presentation, templates, media, onUpload, onSave, onClose }: Props) {
   // the draft, with what came before it (undo) and after it (redo)
   const [hist, setHist] = useState({ past: [] as Presentation[], now: presentation, future: [] as Presentation[] });
   const draft = hist.now;
@@ -77,6 +79,8 @@ export function PresentationEditor({ presentation, media, onUpload, onSave, onCl
   const at = Math.min(index, draft.slides.length - 1);
   const slide = draft.slides[at];
   const dirty = draft !== presentation;
+  // slides that know their kind take a template; a PowerPoint deck's keep their own look
+  const templated = draft.slides.some((s) => s.kind);
   // a box selected: the keys (Delete, the arrows, Tab) go to the slide, unless a field is being typed in
   useEffect(() => {
     if (sel && !document.activeElement?.closest("input, textarea, select")) canvasRef.current?.focus({ preventScroll: true });
@@ -103,7 +107,8 @@ export function PresentationEditor({ presentation, media, onUpload, onSave, onCl
   // ---- slides
 
   function addSlide() {
-    commit({ ...draft, slides: [...draft.slides.slice(0, at + 1), newSlide(slide), ...draft.slides.slice(at + 1)] });
+    const template = draft.templateId ? templates.find((t) => t.id === draft.templateId) : undefined;
+    commit({ ...draft, slides: [...draft.slides.slice(0, at + 1), newSlide(slide, template), ...draft.slides.slice(at + 1)] });
     selectSlide(at + 1);
   }
   function duplicateSlide() {
@@ -207,6 +212,8 @@ export function PresentationEditor({ presentation, media, onUpload, onSave, onCl
     <form
       className="panel editor presentation-editor"
       aria-label="Presentation editor"
+      // its fields are checked here, not by the browser: an imported size of 87 must not block Save
+      noValidate
       onSubmit={(e) => (e.preventDefault(), save())}
       onKeyDown={(e) => {
         const field = (e.target as HTMLElement).closest("input, textarea, select");
@@ -244,6 +251,20 @@ export function PresentationEditor({ presentation, media, onUpload, onSave, onCl
         <span className="sep" />
         <IconButton icon={Undo2} label={`Undo (${MOD}Z)`} disabled={!hist.past.length} onClick={undo} />
         <IconButton icon={Redo2} label={`Redo (${MOD}⇧Z)`} disabled={!hist.future.length} onClick={redo} />
+        <span className="sep" />
+        <select
+          aria-label="Template"
+          title={templated ? "The look of the slides made from a document or here" : "Only slides made from a document or in a template take one; these keep their own look"}
+          disabled={!templated}
+          value={draft.templateId ?? ""}
+          onChange={(e) => {
+            const t = templates.find((x) => x.id === e.target.value);
+            if (t) commit(applyTemplate(draft, t));
+          }}
+        >
+          {!draft.templateId && <option value="">Their own look</option>}
+          {templates.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+        </select>
         <span className="sep" />
         <IconButton icon={BringToFront} label="Bring to front" disabled={!sel} onClick={() => arrange(true)} />
         <IconButton icon={SendToBack} label="Send to back" disabled={!sel} onClick={() => arrange(false)} />
@@ -330,7 +351,7 @@ export function PresentationEditor({ presentation, media, onUpload, onSave, onCl
                 <label className="field">
                   <span>Font</span>
                   <select aria-label="Font" value={text.box.font ?? ""} onChange={(e) => setBox({ font: e.target.value || undefined })}>
-                    {FONTS.map((f) => <option key={f} value={f}>{f || "Default (Tahoma)"}</option>)}
+                    {[...FONTS, ...(text.box.font && !FONTS.includes(text.box.font) ? [text.box.font] : [])].map((f) => <option key={f} value={f}>{f || "Default (Tahoma)"}</option>)}
                   </select>
                 </label>
                 <label className="field small">

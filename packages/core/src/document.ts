@@ -1,6 +1,6 @@
-import { defaultTheme } from "./slides.ts";
 import { isSectionLabel } from "./ew/songs.ts";
-import type { Presentation, PresentationSlide, SongSection, TextBox } from "./model.ts";
+import type { Presentation, PresentationSlide, SongSection, Theme } from "./model.ts";
+import { BUILT_IN_TEMPLATES, templateSlide } from "./templates.ts";
 import { textToSections } from "./songText.ts";
 
 // Word and PDF documents: songs from a lyric sheet, read here because a
@@ -137,36 +137,19 @@ function runs(blocks: DocBlock[]): DocBlock[][] {
   return out;
 }
 
-// The plain look AI slides start with: white on black, the heading above.
-const PLAIN = defaultTheme("song").text!;
-const box = (y: number, height: number, fontSize: number, bold: boolean): TextBox => ({ ...PLAIN, rect: { x: 0.06, y, width: 0.88, height }, fontSize, bold });
-const LAYOUT = {
-  title: { heading: box(0.24, 0.32, 128, true), body: box(0.58, 0.24, 72, false) },
-  point: { heading: box(0.07, 0.24, 104, true), body: box(0.34, 0.58, 84, false) },
-  text: { heading: box(0.07, 0.24, 104, true), body: box(0.1, 0.8, 88, false) },
-};
-
 /**
  * The AI's plan as a presentation, in the document's own words: each slide's
  * heading and text are the blocks it chose. A long run of text goes on as many
  * slides as it needs, with the heading on each.
  */
-export function slidesFromPlan(plan: Pick<DocumentPlan, "slides">, blocks: DocBlock[], id: string, title: string): Presentation {
+export function slidesFromPlan(plan: Pick<DocumentPlan, "slides">, blocks: DocBlock[], id: string, title: string, template: Theme = BUILT_IN_TEMPLATES[0]!): Presentation {
   const byId = new Map(blocks.map((b) => [b.id, b]));
   const slides: PresentationSlide[] = [];
   for (const s of plan.slides) {
     const heading = s.heading === null ? undefined : byId.get(s.heading)?.text;
     const body = blocks.filter((b) => b.id >= s.from && b.id <= s.to && b.id !== s.heading);
     const kind = s.kind === "text" && heading ? "point" : s.kind;
-    const layout = LAYOUT[kind];
-    for (const run of body.length ? runs(body) : heading ? [[]] : []) {
-      const lines = linesOf(run);
-      const texts: PresentationSlide["texts"] = [
-        ...(heading ? [{ box: lines.length || kind === "title" ? layout.heading : box(0.08, 0.84, 120, true), lines: [heading], role: "heading" as const }] : []),
-        ...(lines.length ? [{ box: heading ? layout.body : LAYOUT.text.body, lines, role: "body" as const }] : []),
-      ];
-      slides.push({ label: (heading ?? lines[0] ?? "").slice(0, 40), background: { kind: "color", color: "#000000" }, texts, images: [], kind });
-    }
+    for (const run of body.length ? runs(body) : heading ? [[]] : []) slides.push(templateSlide(template, kind, heading ? [heading] : [], linesOf(run)));
   }
-  return { id, title, slides, looping: false };
+  return { id, title, slides, looping: false, templateId: template.id };
 }

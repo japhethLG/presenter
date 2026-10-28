@@ -140,6 +140,8 @@ export interface Presentation {
   looping: boolean;
   /** The document it was made from, kept in the library's media to download again. */
   source?: string;
+  /** The template its slides were last laid out with (core/templates.ts). */
+  templateId?: string;
 }
 
 /** What one slide says; the theme decides how it looks. */

@@ -22,3 +22,4 @@ export * from "./links.ts";
 export * from "./document.ts";
 export * from "./pages.ts";
 export * from "./presentationEdit.ts";
+export * from "./templates.ts";

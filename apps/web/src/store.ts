@@ -39,6 +39,8 @@ export interface StoredMedia {
 export interface Settings {
   songThemeId?: string;
   scriptureThemeId?: string;
+  /** The slide template new presentations and AI slides start with (core/templates.ts). */
+  presentationTemplateId?: string;
   /** Media path shown by the Logo button. */
   logo?: string;
   /** Between live slides; Black, Clear and Logo fade with its duration. */

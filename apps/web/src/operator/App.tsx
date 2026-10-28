@@ -13,6 +13,7 @@ import { HistorySection } from "./History.tsx";
 import { DocumentImport } from "./DocumentImport.tsx";
 import { LyricSheetImport } from "./LyricSheetImport.tsx";
 import { DocumentSlidesDialog } from "./DocumentSlides.tsx";
+import { TemplateAiDialog } from "./TemplateAi.tsx";
 import { Library, MEDIA_ACCEPT } from "./Library.tsx";
 import { SongEditor } from "./SongEditor.tsx";
 import { ThemeEditor } from "./ThemeEditor.tsx";
@@ -224,6 +225,7 @@ export function App({ planner = false }: { planner?: boolean }) {
             <PresentationEditor
               key={op.editingPresentation.id}
               presentation={op.editingPresentation}
+              templates={op.templates}
               media={op.media}
               onUpload={op.uploadMedia}
               onSave={(p) => void op.savePresentation(p)}
@@ -276,7 +278,9 @@ export function App({ planner = false }: { planner?: boolean }) {
             onPreview={(item) => op.setPreview({ item: { ...item, id: "library" } as ScheduleItem, index: 0 })}
             onAdd={op.addToSchedule}
             onAddAll={op.addAllToSchedule}
-            onSetDefaultTheme={(t) => op.saveSettings(t.kind === "scripture" ? { ...op.settings, scriptureThemeId: t.id } : { ...op.settings, songThemeId: t.id })}
+            onSetDefaultTheme={(t) => op.saveSettings(t.kind === "presentation" ? { ...op.settings, presentationTemplateId: t.id } : t.kind === "scripture" ? { ...op.settings, scriptureThemeId: t.id } : { ...op.settings, songThemeId: t.id })}
+            onTemplateByAi={() => op.setAiTemplateOpen(true)}
+            onTemplateFrom={(p) => void op.templateFromPresentation(p)}
             onApplyTheme={(t) => {
               if (!preview || preview.item.id === "library") return op.setStatus("Select a schedule item first.", "error");
               op.applyTheme(preview.item.id, t.id);
@@ -293,6 +297,7 @@ export function App({ planner = false }: { planner?: boolean }) {
       </main>
 
       {op.helpOpen && <Shortcuts onClose={() => op.setHelpOpen(false)} />}
+      {op.aiTemplateOpen && <TemplateAiDialog op={op} onClose={() => op.setAiTemplateOpen(false)} />}
       {op.aiDocument && <DocumentSlidesDialog op={op} doc={op.aiDocument.doc} onClose={() => op.setAiDocument(null)} />}
       {op.documents[0] &&
         (op.documents[0].as === "lyrics" ? (

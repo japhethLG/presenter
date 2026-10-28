@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { BookOpen, Download, Ellipsis, FileDown, FilePen, FileText, ExternalLink, Link2, Film, FolderInput, FolderMinus, FolderPlus, ImageIcon, Library as LibraryIcon, ListMusic, Music, Palette, Pencil, Plus, Presentation as PresentationIcon, Sparkles, Star, Tag, Trash2, Upload, X } from "lucide-react";
+import { BookOpen, Download, Ellipsis, FileDown, FilePen, FileText, ExternalLink, Link2, Film, FolderInput, FolderMinus, FolderPlus, ImageIcon, Library as LibraryIcon, ListMusic, Music, Palette, Pencil, Plus, Presentation as PresentationIcon, RotateCcw, Sparkles, Star, Tag, Trash2, Upload, X } from "lucide-react";
 import {
-  BUILT_IN_TEMPLATES, defaultTheme, embedSlide, findBook, mediaSlide, parsePassage, presentationSlides, templateOf, templateSlide,
+  embedSlide, findBook, isBuiltIn, mediaSlide, parsePassage, presentationSlides, templateOf, templateSlide, themesOf,
   type BibleBook, type EwBible, type NewScheduleItem, type Presentation, type Song, type Theme,
 } from "@ewport/core";
 import type { Collection, Settings, StoredMedia } from "../store.ts";
@@ -745,12 +745,18 @@ const SAMPLE = { label: "", lines: ["Amazing grace, how sweet the sound", "That 
 const templatePreview = (t: Theme) => presentationSlides({ id: t.id, title: t.title, looping: false, slides: [templateSlide(t, "point", ["Saved by grace"], ["Through faith, and that not of yourselves: it is the gift of God."])] })[0]!;
 
 function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme, onEditTheme, onCopyTheme, onDeleteTheme, onTemplateByAi }: LibraryProps) {
-  const templates = [...BUILT_IN_TEMPLATES, ...themes.filter((t) => t.kind === "presentation")];
+  const templates = themesOf("presentation", themes);
+  const edited = (t: Theme) => isBuiltIn(t) && themes.some((x) => x.id === t.id);
+  /** Delete, or for a built-in one, back to how it came. */
+  const removeEntry = (t: Theme): MenuEntry =>
+    isBuiltIn(t)
+      ? { label: "Reset to original", icon: RotateCcw, disabled: !edited(t), onSelect: () => onDeleteTheme(t) }
+      : { label: "Delete", icon: Trash2, danger: true, onSelect: () => onDeleteTheme(t) };
   const currentTemplate = templateOf(settings.presentationTemplateId, themes).id;
   return (
     <div className="library-body">
       {(["song", "scripture"] as const).map((kind) => {
-        const list = [defaultTheme(kind), ...themes.filter((t) => t.kind === kind)];
+        const list = themesOf(kind, themes);
         const current = (kind === "song" ? settings.songThemeId : settings.scriptureThemeId) ?? `default-${kind}`;
         return (
           <section key={kind} className="theme-section">
@@ -762,7 +768,6 @@ function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme, onEditTheme
             </header>
             <ul className="card-grid">
               {list.map((t) => {
-                const builtIn = t.id.startsWith("default-");
                 return (
                   <Card
                     key={t.id}
@@ -782,17 +787,16 @@ function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme, onEditTheme
                           { label: "Set as default", disabled: t.id === current, onSelect: () => onSetDefaultTheme(t) },
                           { label: "Apply to selected item", onSelect: () => onApplyTheme(t) },
                           "separator",
-                          // the built-in defaults can be copied, not changed
-                          { label: "Edit", disabled: builtIn, onSelect: () => onEditTheme(t) },
+                          { label: "Edit", onSelect: () => onEditTheme(t) },
                           { label: "Duplicate", onSelect: () => onCopyTheme(t) },
                           "separator",
-                          { label: "Delete", icon: Trash2, danger: true, disabled: builtIn, onSelect: () => onDeleteTheme(t) },
+                          removeEntry(t),
                         ]}
                       />
                     }
                     draggable
                     onDragStart={(e) => startDrag(e, { kind: "theme", id: t.id })}
-                    onDoubleClick={() => !builtIn && onEditTheme(t)}
+                    onDoubleClick={() => onEditTheme(t)}
                   />
                 );
               })}
@@ -811,14 +815,13 @@ function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme, onEditTheme
         <p className="muted section-note">The look of slides made from a document, and of new presentations: change it in the presentation editor at any time.</p>
         <ul className="card-grid">
           {templates.map((t) => {
-            const builtIn = t.id.startsWith("template-");
             return (
               <Card
                 key={t.id}
                 testId="template-card"
                 selected={t.id === currentTemplate}
                 title={t.title}
-                meta={t.id === currentTemplate ? "Default" : builtIn ? "Built in" : undefined}
+                meta={t.id === currentTemplate ? "Default" : isBuiltIn(t) ? (edited(t) ? "Built in, edited" : "Built in") : undefined}
                 thumb={<SlideView slide={templatePreview(t)} theme={null} width={CARD_W} still />}
                 actions={
                   <Menu
@@ -829,14 +832,14 @@ function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme, onEditTheme
                     entries={[
                       { label: "Set as default", disabled: t.id === currentTemplate, onSelect: () => onSetDefaultTheme(t) },
                       "separator",
-                      { label: "Edit", disabled: builtIn, onSelect: () => onEditTheme(t) },
+                      { label: "Edit", onSelect: () => onEditTheme(t) },
                       { label: "Duplicate", onSelect: () => onCopyTheme(t) },
                       "separator",
-                      { label: "Delete", icon: Trash2, danger: true, disabled: builtIn, onSelect: () => onDeleteTheme(t) },
+                      removeEntry(t),
                     ]}
                   />
                 }
-                onDoubleClick={() => !builtIn && onEditTheme(t)}
+                onDoubleClick={() => onEditTheme(t)}
               />
             );
           })}

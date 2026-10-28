@@ -17,7 +17,7 @@ function template(id: string, title: string, background: Fill, heading: Partial<
   return { id, kind: "presentation", title, background, caption: box(HEADING, 104, true, heading), text: box(BODY, 84, false, body) };
 }
 
-/** The templates every library has; they can be copied, not changed. */
+/** The templates every library has; an edited one is kept in the library under the same id (themeEdit.ts). */
 export const BUILT_IN_TEMPLATES: Theme[] = [
   template("template-plain", "Plain", { kind: "color", color: "#000000" }, { shadow: true }, { shadow: true }),
   template("template-light", "Light", { kind: "color", color: "#f4f1ea" }, { color: "#1f2a44", font: "Georgia", shadow: false }, { color: "#2b2b2b", font: "Georgia", shadow: false }),
@@ -27,9 +27,10 @@ export const BUILT_IN_TEMPLATES: Theme[] = [
 
 export const DEFAULT_TEMPLATE_ID = "template-plain";
 
-/** A template among the library's (and the built-in ones) by its id, else Plain. */
+/** A template among the library's (and the built-in ones, as edited there) by its id, else Plain. */
 export function templateOf(id: string | undefined, themes: Theme[]): Theme {
-  return [...BUILT_IN_TEMPLATES, ...themes].find((t) => t.id === id && t.kind === "presentation") ?? BUILT_IN_TEMPLATES[0]!;
+  const all = [...themes.filter((t) => t.kind === "presentation"), ...BUILT_IN_TEMPLATES];
+  return all.find((t) => t.id === id) ?? all.find((t) => t.id === DEFAULT_TEMPLATE_ID)!;
 }
 
 /** A template's heading and body. A theme without a heading (EasyWorship's) gets one: the top of its text box, in bold. */

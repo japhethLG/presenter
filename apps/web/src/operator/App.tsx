@@ -3,7 +3,7 @@ import {
   ArrowDown, ArrowUp, BookOpen, BookOpenText, CalendarRange, CircleHelp, MonitorPlay, Pause, Play, Sparkles, StickyNote, ExternalLink, Link2, ChevronLeft, ChevronRight, Copy, Download, FileDown, FilePlus, FileUp, Film, FolderOpen, FolderInput, ImageIcon, Keyboard, ListMusic, Megaphone,
   Menu as MenuIcon, Monitor, MonitorUp, MoreHorizontal, Music, Pencil, Plus, Presentation, Settings as SettingsIcon, MoveHorizontal, Scan, Smartphone, Trash2, TriangleAlert, X, ZoomIn, ZoomOut,
 } from "lucide-react";
-import { copyTheme, defaultTheme, embedOf, isKnownItem, linkName, linkSite, MAX_ZOOM, newTheme, pageRect, scrollPage, TRANSITIONS, wholePageZoom, zoomPage, type PageView, type ScheduleItem, type TransitionKind } from "@ewport/core";
+import { copyTheme, embedOf, isBuiltIn, isKnownItem, linkName, linkSite, MAX_ZOOM, newTheme, pageRect, scrollPage, themesOf, TRANSITIONS, wholePageZoom, zoomPage, type PageView, type ScheduleItem, type TransitionKind } from "@ewport/core";
 import { desktop, openLink, type OutputMode } from "../platform.ts";
 import { SyncButton } from "./Account.tsx";
 import { applyUpdate, useUpdateReady } from "../offline.ts";
@@ -215,7 +215,7 @@ export function App({ planner = false }: { planner?: boolean }) {
               key={op.editing.song.id}
               song={op.editing.song}
               isNew={op.editing.isNew}
-              theme={op.themes.find((t) => t.id === op.settings.songThemeId) ?? defaultTheme("song")}
+              theme={op.themes.find((t) => t.id === op.settings.songThemeId) ?? themesOf("song", op.themes)[0]!}
               onSave={(s) => void op.saveSong(s)}
               // asks first, and refuses while the song is live
               onDelete={(s) => void op.deleteSongs([s])}
@@ -264,7 +264,7 @@ export function App({ planner = false }: { planner?: boolean }) {
             onNewPresentation={op.newPresentation}
             onDeleteBible={(id) => void op.deleteBible(id)}
             onDeleteMedia={(path) => void op.deleteMedia(path)}
-            onDeleteTheme={(t) => confirm(`Delete the theme "${t.title}"?`) && void op.deleteTheme(t)}
+            onDeleteTheme={(t) => confirm(isBuiltIn(t) ? `Reset "${t.title}" to the original? Your changes to it are lost.` : `Delete the theme "${t.title}"?`) && void op.deleteTheme(t)}
             onUploadMedia={op.uploadMedia}
             links={op.links}
             linkItem={op.linkItem}

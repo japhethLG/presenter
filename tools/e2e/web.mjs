@@ -1520,13 +1520,12 @@ const ok = await run("web e2e", [
     await computer.close();
   }],
 
-  ["history: what went live with the words it showed; a song changed or deleted since keeps them; the song report", async () => {
+  ["history: what went live with the words it showed; a song changed or deleted since keeps them", async () => {
     await tab(page, "Songs");
     await page.getByRole("button", { name: "New song" }).click();
     const editor = page.getByRole("form", { name: "Song editor" });
     await editor.getByLabel("Title").fill("History Song");
     await editor.getByLabel("Author").fill("E2E Author");
-    await editor.getByLabel("CCLI number").fill("7654321");
     await editor.getByLabel(/^Lyrics/).fill("Verse 1\nFirst words\n\nVerse 2\nSecond words\n\nVerse 3\nThird words");
     await editor.getByRole("button", { name: /^Save/ }).click();
     const search = page.getByPlaceholder("Search titles and lyrics");
@@ -1561,11 +1560,6 @@ const ok = await run("web e2e", [
     expect((await dialog.getByTestId("history-entry").filter({ hasText: "Amazing Grace" }).count()) > 0, "Amazing Grace is there too");
     await page.screenshot({ path: `${out}/history.png` });
 
-    // the song report, for CCLI
-    const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "Song report (CSV)" }).click()]);
-    const csv = readFileSync(await download.path(), "utf8");
-    expect(csv.startsWith("Title,Author,Copyright,CCLI song number,Times shown,Last shown"), `the report's columns: ${csv.slice(0, 80)}`);
-    expect(csv.includes("History Song,E2E Author,,7654321,1,"), `the song in it: ${csv}`);
     await page.keyboard.press("Escape");
 
     // deleted: still listed, with its words, but not to be added again
@@ -1767,7 +1761,7 @@ const ok = await run("web e2e", [
       const form = p.getByRole("form", { name: "Add a song" });
       await form.getByLabel("Title").fill("Phone Song");
       await form.getByLabel(/^Lyrics/).fill("Verse 1\nAdded on a phone\n\nChorus\nSung by the choir");
-      await form.getByLabel("Collection").selectOption({ label: "Advent" });
+      await form.getByRole("checkbox", { name: "Advent" }).check();
       await p.screenshot({ path: `${out}/choir-add.png` });
       await form.getByRole("button", { name: "Add the song" }).click();
       await p.getByRole("heading", { name: "Phone Song", level: 1 }).waitFor();
@@ -1778,6 +1772,27 @@ const ok = await run("web e2e", [
       expectEqual(await thumbLabels(page, "Preview"), ["Verse 1", "Chorus"], "its parts");
       await page.getByPlaceholder("Search titles and lyrics").fill("");
       expectEqual(await page.getByTestId("collection").filter({ hasText: "Advent" }).locator(".filter-count").textContent(), "3", "in the Advent collection");
+
+      // edited from the phone: what the page doesn't show (the tags) is kept
+      await p.getByRole("button", { name: "‹ Songs" }).click();
+      await p.getByTestId("choir-song").filter({ hasText: "Amazing Grace" }).first().click();
+      await p.getByRole("button", { name: "Edit" }).click();
+      const editForm = p.getByRole("form", { name: "Edit the song" });
+      await editForm.getByLabel("Copyright").fill("Public Domain (1779)");
+      await editForm.getByRole("button", { name: "+ Add a link" }).click();
+      await editForm.getByLabel("Link 3 label").fill("Choir part");
+      await editForm.getByLabel("Link 3 address").fill("example.org/choir-part.mp3");
+      await p.screenshot({ path: `${out}/choir-edit.png`, fullPage: true });
+      await editForm.getByRole("button", { name: "Save" }).click();
+      await p.getByText("Public Domain (1779)", { exact: false }).waitFor();
+      expectEqual(await p.getByRole("navigation", { name: "Links" }).getByRole("link").count(), 3, "the link added");
+      await syncNow(page);
+      await page.waitForFunction(async () => {
+        const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));
+        const all = await new Promise((r) => (db.transaction("songs").objectStore("songs").getAll().onsuccess = (e) => r(e.target.result)));
+        const song = all.find((s) => s.title === "Amazing Grace");
+        return song?.copyright === "Public Domain (1779)" && song.tags === "Hymn, Grace" && song.links.length === 3;
+      }, null, { timeout: 15_000 });
     }
     await phone.close();
   }],

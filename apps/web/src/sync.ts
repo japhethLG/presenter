@@ -133,10 +133,15 @@ export function songsPageUrl(): string {
   return new URL("songs", account()?.server ?? ownServer()).href;
 }
 
-/** A song saved straight to the server (the songs page, which keeps no library of its own). */
-export async function sendSong(song: import("@ewport/core").Song, collection?: { id: string; title: string; songIds: string[] }): Promise<void> {
+/** One record of the account, whole (the songs page edits a song without losing what it doesn't show). */
+export async function getRecord<T>(store: Store, id: string): Promise<T> {
+  return ((await (await api(`docs/${store}/${encodeURIComponent(id)}`)).json()) as { data: T }).data;
+}
+
+/** A song saved straight to the server, with the collections it changed (the songs page, which keeps no library of its own). */
+export async function sendSong(song: import("@ewport/core").Song, collections: { id: string; title: string; songIds: string[] }[] = []): Promise<void> {
   const updated = Date.now();
-  const docs = [{ store: "songs", id: song.id, updated, data: song }, ...(collection ? [{ store: "collections", id: collection.id, updated, data: collection }] : [])];
+  const docs = [{ store: "songs", id: song.id, updated, data: song }, ...collections.map((c) => ({ store: "collections", id: c.id, updated, data: c }))];
   await api("docs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ docs }) });
 }
 

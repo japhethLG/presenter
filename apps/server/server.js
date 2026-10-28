@@ -296,6 +296,7 @@ export function createApi(data, { allowPrivateFetch = false, ai = process.env.PR
     dropToken: db.prepare("DELETE FROM tokens WHERE hash = ?"),
     changes: db.prepare("SELECT store, id, data, updated, seq FROM docs WHERE user_id = ? AND seq > ? ORDER BY seq LIMIT ?"),
     doc: db.prepare("SELECT updated FROM docs WHERE user_id = ? AND store = ? AND id = ?"),
+    record: db.prepare("SELECT data, updated FROM docs WHERE user_id = ? AND store = ? AND id = ? AND data IS NOT NULL"),
     next: db.prepare("UPDATE counter SET n = n + 1 RETURNING n"),
     put: db.prepare(`INSERT INTO docs (user_id, store, id, data, updated, seq) VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT (user_id, store, id) DO UPDATE SET data = excluded.data, updated = excluded.updated, seq = excluded.seq`),
@@ -357,13 +358,12 @@ export function createApi(data, { allowPrivateFetch = false, ai = process.env.PR
     const rows = q.choirDocs.all(user.id).map((r) => ({ store: r.store, id: r.id, data: JSON.parse(r.data) }));
     const songs = rows
       .filter((r) => r.store === "songs")
-      .map(({ id, data: s }) => ({ id, title: s.title ?? "", author: s.author ?? "", copyright: s.copyright ?? "", ccli: s.ccli ?? "", sections: s.sections ?? [], links: s.links ?? [] }))
+      .map(({ id, data: s }) => ({ id, title: s.title ?? "", author: s.author ?? "", copyright: s.copyright ?? "", sections: s.sections ?? [], links: s.links ?? [] }))
       .sort((a, b) => a.title.localeCompare(b.title));
     const known = new Set(songs.map((s) => s.id));
     const collections = rows
       .filter((r) => r.store === "collections")
       .map((r) => ({ id: r.id, title: String(r.data.title ?? ""), songIds: (r.data.songIds ?? []).filter((id) => known.has(id)) }))
-      .filter((c) => c.songIds.length)
       .sort((a, b) => a.title.localeCompare(b.title));
     send(res, 200, { account: user.name, collections, songs });
   }
@@ -548,6 +548,13 @@ export function createApi(data, { allowPrivateFetch = false, ai = process.env.PR
       if (path === "/api/logout" && req.method === "POST") return (q.dropToken.run(tokenHash(user.token)), send(res, 200, { ok: true }));
       if (path === "/api/changes" && req.method === "GET") return changes(user, url, res);
       if (path === "/api/docs" && req.method === "POST") return await putDocs(user, req, res);
+      // one record of the account, whole (the songs page edits a song without losing what it doesn't show)
+      const one = /^\/api\/docs\/(\w+)\/(.+)$/.exec(path);
+      if (one && req.method === "GET") {
+        const row = STORES.includes(one[1]) && q.record.get(user.id, one[1], decodeURIComponent(one[2]));
+        if (!row) throw new HttpError(404, "no such record");
+        return send(res, 200, { data: JSON.parse(row.data), updated: row.updated });
+      }
       if (path === "/api/files/missing" && req.method === "POST") return await missingFiles(user, req, res);
       const file = /^\/api\/files\/([0-9a-f]{64})$/.exec(path);
       if (file && req.method === "PUT") return await putFile(user, file[1], req, res);

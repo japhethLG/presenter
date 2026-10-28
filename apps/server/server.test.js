@@ -135,11 +135,17 @@ describe("server", () => {
     expect(res.status).toBe(200);
     const page = await res.json();
     expect(page.account).toBe("grace");
-    expect(page.collections).toEqual([{ id: "choir", title: "Choir", songIds: ["s1", "s2"] }]);
+    // an empty collection too: a song can be put in it
+    expect(page.collections).toEqual([{ id: "choir", title: "Choir", songIds: ["s1", "s2"] }, { id: "empty", title: "Empty", songIds: [] }]);
     expect(page.songs.map((s) => s.title)).toEqual(["Also shared", "Shared"]);
-    expect(page.songs[1]).toEqual({ id: "s1", title: "Shared", author: "A", copyright: "PD", ccli: "1", sections: [{ label: "Verse 1", lines: ["Shared"] }], links: [{ label: "Recording", url: "https://example.org/r" }] });
+    expect(page.songs[1]).toEqual({ id: "s1", title: "Shared", author: "A", copyright: "PD", sections: [{ label: "Verse 1", lines: ["Shared"] }], links: [{ label: "Recording", url: "https://example.org/r" }] });
     expect(JSON.stringify(page)).not.toContain("secret admin");
     expect(JSON.stringify(page)).not.toContain("Sunday");
+    // one record, whole, for the account only
+    expect(await (await call("/docs/songs/s1", { token })).json()).toEqual({ data: song("s1", "Shared", { links: [{ label: "Recording", url: "https://example.org/r" }] }), updated: 1 });
+    expect((await call("/docs/songs/s1", { token: await login("alice", "alice-password") })).status).toBe(404);
+    expect((await call("/docs/songs/s1")).status).toBe(401);
+    expect((await call("/docs/nope/s1", { token })).status).toBe(404);
     // the account knows it is the one shown
     expect(await (await call("/me", { token })).json()).toMatchObject({ songsPage: true });
     expect(await (await call("/me", { token: await login("alice", "alice-password") })).json()).toMatchObject({ songsPage: false });

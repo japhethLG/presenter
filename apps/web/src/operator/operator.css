@@ -298,9 +298,11 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .list tbody tr[aria-selected="true"] { background: var(--accent-soft); }
 .list tr[draggable] { cursor: grab; }
 .list .row-actions { width: 112px; text-align: right; padding-right: 6px; }
-.list .row-actions > span { display: inline-flex; vertical-align: middle; }
-.list .row-actions > * { opacity: 0; }
-.list tr:hover .row-actions > *, .list tr:focus-within .row-actions > *, .list .row-actions > :has([aria-expanded="true"]) { opacity: 1; }
+/* a row's buttons, in one line, the same size, shown on hover */
+.list .row-buttons { display: flex; align-items: center; justify-content: flex-end; gap: 2px; opacity: 0; }
+.list .row-buttons > span { display: flex; }
+.list tr:hover .row-buttons, .list tr:focus-within .row-buttons, .list .row-buttons:has([aria-expanded="true"]) { opacity: 1; }
+.list .row-buttons .icon-btn, .list .row-buttons .menu-trigger { width: 26px; height: 26px; }
 
 /* several songs selected */
 .selection-bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--accent-soft); border-bottom: 1px solid var(--surface-0); }
@@ -476,7 +478,10 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .history-row:hover .history-mark, .history-row:focus-within .history-mark { visibility: hidden; }
 .history-row[aria-selected="true"] .item-actions { background: linear-gradient(to right, transparent, var(--selected-fade) 12px); }
 .history-time { flex: none; width: 52px; font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.history-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.history-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-slides { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-3); margin-top: -1px; }
+.history-row:has(.history-slides) { height: auto; min-height: 28px; padding-top: 3px; padding-bottom: 3px; }
 .history-mark { flex: none; width: 6px; height: 6px; border-radius: 3px; }
 .history-mark.changed { background: var(--warn); }
 .history-mark.deleted { background: var(--danger-text); }
@@ -533,7 +538,7 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .library-toolbar .count { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .hint.warn { color: var(--warn); }
 .match { color: var(--text-3); }
-.list .row-actions .icon-btn { width: 26px; height: 26px; }
+
 
 .segmented { display: flex; padding: 2px; gap: 2px; border-radius: var(--r-1); background: var(--field); border: 1px solid var(--border-strong); }
 .segmented button { height: 22px; padding: 0 10px; border: 0; background: transparent; color: var(--text-2); font-size: var(--fs-sm); }

@@ -158,6 +158,10 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   with the slides that were shown. The history then compares those words with
   the item's slides now to say "changed since" or "deleted". It's a large
   store, `history`, synced like the others.
+  - One entry lasts while the same thing stays live: `contentKey` (the song,
+    passage, file, presentation or link) ignores which schedule, library or
+    history it was taken live from. `shown` keeps the slides in the order
+    first shown, and `last` the one on screen when it left.
   - The schedule panel's History section lists it.
   - An entry previewed or taken live is its item with the id
     `history:<entry>`. `slidesOf` shows the item as it is now, or, when its

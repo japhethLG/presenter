@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gunzipSync, gzipSync } from "fflate";
 import {
-  DEFAULT_TRANSITION, defaultTheme, embedOf, embedSlide, mediaSlide, snapshotSlides, openBible, presentationSlides, readEwScheduleFile, readPptx, readZefania, packSchedule, unpackSchedule, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
+  DEFAULT_TRANSITION, contentKey, defaultTheme, embedOf, embedSlide, mediaSlide, snapshotSlides, openBible, presentationSlides, readEwScheduleFile, readPptx, readZefania, packSchedule, unpackSchedule, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
   type DocSong, type EwBible, type EwImport, type HistoryEntry, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
 } from "@ewport/core";
 import { desktop, forgetMediaUrl, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
@@ -765,37 +765,50 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
 
   // ---- history: what went live, with what it showed then (core/history.ts)
 
-  /** One entry per item while it is live: written when it goes live, and again with the slides shown when it leaves. */
-  // (`deleted`: the operator deleted its entry while it was live: it isn't written again when it leaves)
-  const showing = useRef<{ key: string; entry: HistoryEntry; shown: Set<number>; written: Promise<void>; deleted?: boolean } | null>(null);
+  /**
+   * One entry while the same thing stays live (core/history.ts contentKey), through all its slides: written
+   * when it goes live, when a slide is shown for the first time, and when it leaves Live. Taken live again
+   * after something else, it is a new entry.
+   */
+  // (`deleted`: the operator deleted its entry while it was live; writes still on their way check it as they run)
+  const showing = useRef<{ key: string; entry: HistoryEntry; written: Promise<void>; deleted?: boolean } | null>(null);
   useEffect(() => {
-    // an item from the library carries the placeholder id "library": what it is tells two apart
-    const key = live && JSON.stringify({ ...live.item, themeId: undefined });
+    // nothing on screen (a missing song, a type from a newer version): nothing to record
+    const key = live && liveSlides.length ? contentKey(live.item) : null;
     const now = showing.current;
+    // the entry as it is when the write runs (after the writes before it), with `patch`
+    const write = (s: NonNullable<typeof now>, patch: Partial<HistoryEntry> = {}) =>
+      (s.written = s.written.then(async () => {
+        if (s.deleted) return;
+        await putAll("history", [{ ...s.entry, ...patch }]);
+        loadHistory();
+      }));
     if (now && now.key !== key) {
-      const done = { ...now.entry, until: Date.now(), shown: [...now.shown].sort((a, b) => a - b) };
-      // after the first write, which may still be on its way
-      if (!now.deleted) void now.written.then(() => putAll("history", [done])).then(loadHistory);
+      write(now, { until: Date.now() });
       showing.current = null;
     }
-    // nothing on screen (a missing song, a type from a newer version): nothing to record
-    if (!live || !key || liveSlides.length === 0) return;
+    if (!live || !key) return;
     if (!showing.current) {
       const item = live.item;
-      const entry: HistoryEntry = { id: crypto.randomUUID(), at: Date.now(), scheduleId: schedule.id, scheduleTitle: schedule.title, item, slides: snapshotSlides(liveSlides), shown: [live.index] };
+      const entry: HistoryEntry = { id: crypto.randomUUID(), at: Date.now(), scheduleId: schedule.id, scheduleTitle: schedule.title, item, slides: snapshotSlides(liveSlides), shown: [live.index], last: live.index };
       const song = songOf(item);
       if (song) entry.song = { title: song.title, author: song.author, copyright: song.copyright };
       const bible = item.type === "scripture" ? bibles.get(item.bibleId) : undefined;
       if (bible) entry.bible = { name: bible.name, abbrev: bible.abbrev };
-      const written = (async () => {
+      const s = { key, entry, written: Promise.resolve() };
+      s.written = (async () => {
         const m = item.type === "media" ? await get("media", item.path) : undefined;
-        if (m) entry.file = { path: m.path, hash: m.hash };
-        await putAll("history", [entry]);
-        loadHistory();
+        if (m) s.entry = { ...s.entry, file: { path: m.path, hash: m.hash } };
       })();
-      showing.current = { key, entry, shown: new Set([live.index]), written };
+      showing.current = s;
+      write(s);
+      return;
     }
-    showing.current.shown.add(live.index);
+    // the same thing, another of its slides: the same entry
+    const s = showing.current;
+    const first = !s.entry.shown.includes(live.index);
+    s.entry = { ...s.entry, shown: first ? [...s.entry.shown, live.index] : s.entry.shown, last: live.index };
+    if (first) write(s);
   }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a video from another site starts playing when it goes live; Play and Pause under Live change that

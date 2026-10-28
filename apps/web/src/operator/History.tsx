@@ -2,7 +2,7 @@
 // passage or file has changed or gone since, and the songs' usage for CCLI
 // reporting. The entries are recorded in useOperator.ts (core/history.ts).
 import { useEffect, useMemo, useState } from "react";
-import { BookOpen, ChevronDown, ChevronRight, Download, Film, ImageIcon, Music, Plus, Presentation, X } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronRight, Download, Film, ImageIcon, MonitorPlay, Music, Plus, Presentation, X } from "lucide-react";
 import { historyStatus, songUsage, usageCsv, type HistoryEntry, type NewScheduleItem, type ScheduleItem } from "@ewport/core";
 import { getAll } from "../store.ts";
 import { onRemoteChange } from "../sync.ts";
@@ -16,7 +16,7 @@ const PERIODS = [
   { id: "all", label: "All", days: Infinity },
 ] as const;
 
-const ICONS: Record<string, typeof Music> = { song: Music, scripture: BookOpen, presentation: Presentation };
+const ICONS: Record<string, typeof Music> = { song: Music, scripture: BookOpen, presentation: Presentation, embed: MonitorPlay };
 const iconOf = (item: ScheduleItem) => (item.type === "media" ? (/\.(mp4|mov|webm|m4v)$/i.test(item.path) ? Film : ImageIcon) : (ICONS[item.type] ?? Music));
 const day = (t: number) => new Date(t).toLocaleDateString([], { weekday: "long", year: "numeric", month: "long", day: "numeric" });
 const time = (t: number) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });

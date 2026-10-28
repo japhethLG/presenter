@@ -4,6 +4,7 @@ import { outputBus, type BusMessage, type LiveState } from "../platform.ts";
 import { STAGE_H, STAGE_W } from "../SlideView.tsx";
 import { TransitionStage } from "../TransitionStage.tsx";
 import { AlertsOverlay } from "../Alerts.tsx";
+import { EmbedPlayback } from "../Embed.tsx";
 import { useFillScreen } from "../FillScreen.tsx";
 import { DEFAULT_TRANSITION } from "@ewport/core";
 import "../slides.css";
@@ -35,7 +36,9 @@ function Output() {
       onClick={fill.toggle}
     >
       <div className="output-frame" style={{ width, height: (width * STAGE_H) / STAGE_W }}>
-        <TransitionStage state={state} width={width} transition={state.transition} />
+        <EmbedPlayback.Provider value={{ play: true, playing: state.embedPlaying !== false }}>
+          <TransitionStage state={state} width={width} transition={state.transition} />
+        </EmbedPlayback.Provider>
         <AlertsOverlay alerts={state.alerts} />
       </div>
       {fill.note}

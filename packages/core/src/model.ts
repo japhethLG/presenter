@@ -137,6 +137,8 @@ export interface SlideContent {
   caption: string;
   /** A media item fills the slide instead of the theme's background. */
   media?: Fill;
+  /** A video or page from another site (core/links.ts), played on the output by the site's own player. */
+  embed?: { url: string; thumbnail?: string };
   /** A presentation slide: drawn from its own boxes instead of the theme's. */
   custom?: Pick<PresentationSlide, "background" | "texts" | "images">;
   transition?: Transition;
@@ -154,6 +156,8 @@ export type ScheduleItem = {
   | { type: "scripture"; bibleId: string; passage: string }
   | { type: "media"; path: string }
   | { type: "presentation"; presentationId: string }
+  /** A video or page on another site, played there (core/links.ts embedOf). */
+  | { type: "embed"; url: string; thumbnail?: string }
 );
 
 /**
@@ -161,7 +165,7 @@ export type ScheduleItem = {
  * may hold others: they are kept, shown as needing that version, and never
  * crash an older one.
  */
-export const ITEM_TYPES: readonly string[] = ["song", "scripture", "media", "presentation"];
+export const ITEM_TYPES: readonly string[] = ["song", "scripture", "media", "presentation", "embed"];
 export const isKnownItem = (item: { type: string }) => ITEM_TYPES.includes(item.type);
 
 /** A schedule item before it is added (no id yet). */

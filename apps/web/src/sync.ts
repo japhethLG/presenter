@@ -176,6 +176,22 @@ export async function signOutOthers(): Promise<boolean> {
   }
 }
 
+// ---- links: fetched by the server (a browser can't fetch most sites' files itself)
+
+/** A picture or video at a link, fetched through the server (signed in only). */
+export async function fetchLink(url: string): Promise<Blob> {
+  return (await api("fetch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) })).blob();
+}
+
+/** A video link's title and still, as its site describes it; nothing when it can't be had. */
+export async function linkInfo(url: string): Promise<{ title?: string; thumbnail?: string }> {
+  try {
+    return await (await api("link-info", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) })).json();
+  } catch {
+    return {};
+  }
+}
+
 // ---- the sync itself
 
 let running: Promise<void> | null = null;
@@ -217,7 +233,8 @@ async function push() {
   const changes = await outbox();
   if (!changes.length) return;
   // a record goes after the file it names, so no device ever sees one without the other
-  const named = changes.flatMap((c) => (c.data && (c.store === "media" || c.store === "bibles") ? [(c.data as { hash: string }).hash] : []));
+  // (a link in the library has no file)
+  const named = changes.flatMap((c) => (c.data && (c.store === "media" || c.store === "bibles") ? [(c.data as { hash: string }).hash] : [])).filter(Boolean);
   await upload([...new Set(named)].filter((h) => !uploaded.has(h)));
   let batch: Change[] = [];
   let size = 0;
@@ -292,7 +309,7 @@ export function getFile(hash: string): Promise<Blob | undefined> {
 
 /** Fetches every file the library names that isn't here yet, Bibles first, so a service never waits on one. */
 async function prefetch() {
-  const hashes = [...(await getAll("bibles")).map((b) => b.hash), ...(await getAll("media")).map((m) => m.hash)];
+  const hashes = [...(await getAll("bibles")).map((b) => b.hash), ...(await getAll("media")).map((m) => m.hash)].filter(Boolean);
   for (const hash of hashes) if (!(await localFile(hash))) await getFile(hash);
 }
 

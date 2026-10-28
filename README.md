@@ -157,6 +157,23 @@ MP4, WebM, MOV; up to 1 GB each). A name already used by another file gets a
 number. A card's menu (⋯) sets it as the logo, starts a song or scripture
 theme with it as the background, or deletes it.
 
+Links to videos and pages: the Media tab's **Add a link…**.
+- A picture or video file (an address ending in .jpg, .mp4…) is downloaded
+  into the library through the server, so it plays without the internet.
+- A video on YouTube, Facebook, Vimeo, Dailymotion, TikTok or Google Drive,
+  or any other page, is kept under **Links**. On the output, the site's own
+  player plays it (it needs the internet at church). Preview and Live show a
+  still picture.
+- YouTube and Vimeo videos can be paused and played again with **Pause** and
+  **Play** under Live. Other sites' players can only be shown and taken off.
+  Clear keeps a video on screen, and Black takes it off.
+- A song's video link can go straight into the schedule: **Links** in Preview,
+  **Add "…" to the schedule**.
+- Many sites don't allow being shown inside another page. If one stays blank,
+  open it in a browser instead.
+- In a browser, the output plays a video's sound only once it has been clicked
+  (browsers block sound until then); the desktop app plays it straight away.
+
 Logo: **Settings → Logo** chooses or adds the picture the **Logo** button (L)
 shows. It is the account's, so every computer has it. With none chosen, the
 Logo button opens that page.

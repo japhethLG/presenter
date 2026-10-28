@@ -265,6 +265,12 @@ The last is the simplest.
 
 ## 7. Picture and video links, played in a service
 
+**Done** (28 October, `feature/video-links`). Checked against the real YouTube
+player in Chrome (it plays, and pauses on the app's message) and in the
+desktop app's output (it starts on its own, with sound, with no error 153).
+Facebook, TikTok, Dailymotion and Google Drive are shown with their players,
+untested against the real sites.
+
 **Licensing:** not a concern for now (decided). Any link can be used.
 
 **Pictures from a link.** Download a copy into the library when the link is

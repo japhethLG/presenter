@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { DEFAULT_FONT_SIZE, type Fill, type SlideContent, type TextBox, type Theme } from "@ewport/core";
 import { knownMediaUrl, mediaUrl, type OutputMode } from "./platform.ts";
+import { EmbedLayer } from "./Embed.tsx";
 
 // Every view renders the same stage, 1920×1080 by default, and scales it, so
 // text is fitted once at stage size and wraps identically in thumbnails,
@@ -158,6 +159,8 @@ function textLayout(theme: Theme | null, caption: boolean): [TextBox | null, Tex
 export function backgroundOf({ slide, theme, mode = "normal", logo }: Pick<SlideViewProps, "slide" | "theme" | "mode" | "logo">): Fill | null {
   if (mode === "black") return null;
   if (mode === "logo") return logo ? ({ kind: /\.(mp4|mov|webm|m4v)$/i.test(logo) ? "video" : "image", file: logo, loop: true } as Fill) : null;
+  // a video from another site plays over black
+  if (slide?.embed) return { kind: "color", color: "#000000" };
   if (slide?.custom) return slide.custom.background ?? theme?.background ?? null;
   return slide?.media ?? theme?.background ?? null;
 }
@@ -168,6 +171,8 @@ export function SlideBackground({ fill, still }: { fill: Fill | null; still?: bo
 
 /** The text and caption of a slide, positioned on the stage (nothing in Black, Clear or Logo). */
 export function SlideText({ slide, theme, mode = "normal" }: Pick<SlideViewProps, "slide" | "theme" | "mode">) {
+  // like a picture, a video from another site stays through Clear
+  if (slide?.embed && (mode === "normal" || mode === "clear")) return <EmbedLayer url={slide.embed.url} title={slide.label} thumbnail={slide.embed.thumbnail} />;
   if (mode !== "normal" || !slide || slide.media) return null;
   if (slide.custom) return <CustomSlide parts={slide.custom} />;
   const [textBox, captionBox] = textLayout(theme, Boolean(slide.caption));

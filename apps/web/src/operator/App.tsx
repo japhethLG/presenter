@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
 import {
-  ArrowDown, ArrowUp, BookOpen, CalendarRange, CircleHelp, StickyNote, ExternalLink, History as HistoryIcon, Link2, ChevronLeft, ChevronRight, Copy, Download, FileDown, FilePlus, FileUp, Film, FolderOpen, FolderInput, ImageIcon, Keyboard, ListMusic, Megaphone,
+  ArrowDown, ArrowUp, BookOpen, CalendarRange, CircleHelp, MonitorPlay, Pause, Play, StickyNote, ExternalLink, History as HistoryIcon, Link2, ChevronLeft, ChevronRight, Copy, Download, FileDown, FilePlus, FileUp, Film, FolderOpen, FolderInput, ImageIcon, Keyboard, ListMusic, Megaphone,
   Menu as MenuIcon, Monitor, MonitorUp, MoreHorizontal, Music, Pencil, Plus, Presentation, Settings as SettingsIcon, Smartphone, Trash2, TriangleAlert, X,
 } from "lucide-react";
-import { copyTheme, defaultTheme, isKnownItem, linkName, linkSite, newTheme, TRANSITIONS, type ScheduleItem, type TransitionKind } from "@ewport/core";
+import { copyTheme, defaultTheme, embedOf, isKnownItem, linkName, linkSite, newTheme, TRANSITIONS, type ScheduleItem, type TransitionKind } from "@ewport/core";
 import { desktop, openLink, type OutputMode } from "../platform.ts";
 import { SyncButton } from "./Account.tsx";
 import { applyUpdate, useUpdateReady } from "../offline.ts";
@@ -142,7 +142,14 @@ export function App({ planner = false }: { planner?: boolean }) {
                       label="Links"
                       className="labelled-menu"
                       trigger={<><Link2 {...ICON} aria-hidden /> Links</>}
-                      entries={op.previewSong.links.map((l) => ({ label: linkName(l), hint: l.label.trim() ? linkSite(l.url) : undefined, icon: ExternalLink, onSelect: () => openLink(l.url) }))}
+                      entries={[
+                        ...op.previewSong.links.map((l): MenuEntry => ({ label: linkName(l), hint: l.label.trim() ? linkSite(l.url) : undefined, icon: ExternalLink, onSelect: () => openLink(l.url) })),
+                        // a video can be played on the output, from the schedule
+                        ...(op.previewSong.links.some((l) => !embedOf(l.url)?.page) ? ["separator" as const] : []),
+                        ...op.previewSong.links
+                          .filter((l) => !embedOf(l.url)?.page)
+                          .map((l): MenuEntry => ({ label: `Add “${linkName(l)}” to the schedule`, icon: MonitorPlay, onSelect: () => op.addToSchedule({ type: "embed", url: l.url, title: `${op.previewSong!.title}: ${linkName(l)}` }) })),
+                      ]}
                     />
                   ) : null}
                   {preview?.item.id === "library" && (
@@ -231,6 +238,11 @@ export function App({ planner = false }: { planner?: boolean }) {
             onDeleteMedia={(path) => void op.deleteMedia(path)}
             onDeleteTheme={(t) => confirm(`Delete the theme "${t.title}"?`) && void op.deleteTheme(t)}
             onUploadMedia={op.uploadMedia}
+            links={op.links}
+            linkItem={op.linkItem}
+            onDownloadLink={op.downloadLink}
+            onAddLink={op.addLink}
+            onDeleteLink={(l) => void op.deleteLink(l)}
             onNewThemeWith={(kind, path) =>
               op.setEditingTheme({
                 theme: { ...newTheme(kind, path.split("/").pop()!.replace(/\.[^.]+$/, "")), background: path.startsWith("Videos/") ? { kind: "video", file: path, loop: true } : { kind: "image", file: path } },
@@ -463,7 +475,7 @@ function RemoteForm({ op }: { op: Operator }) {
 
 // ---- schedule
 
-const TYPE_ICON = { song: Music, scripture: BookOpen, presentation: Presentation } as const;
+const TYPE_ICON = { song: Music, scripture: BookOpen, presentation: Presentation, embed: MonitorPlay } as const;
 const typeIcon = (item: ScheduleItem) =>
   item.type === "media" ? (/\.(mp4|mov|webm|m4v)$/i.test(item.path) ? Film : ImageIcon) : (TYPE_ICON[item.type as keyof typeof TYPE_ICON] ?? CircleHelp);
 
@@ -606,6 +618,23 @@ function SchedulePicker({ op, onImportFile, onDone }: { op: Operator; onImportFi
 
 // ---- live controls: stepping, Black/Clear/Logo, the transition
 
+/** Play and Pause for a video from another site on the output (YouTube and Vimeo players take them). */
+function EmbedControls({ op, url }: { op: Operator; url: string }) {
+  const controllable = Boolean(embedOf(url)?.control);
+  const playing = op.embedPlaying;
+  return (
+    <button
+      type="button"
+      className="embed-control"
+      disabled={!controllable}
+      title={controllable ? undefined : "This site's player can't be paused from here: take it off the output instead"}
+      onClick={() => op.setEmbedPlaying(!playing)}
+    >
+      {playing ? <Pause {...ICON} aria-hidden /> : <Play {...ICON} aria-hidden />} {playing ? "Pause" : "Play"}
+    </button>
+  );
+}
+
 function LiveControls({ op }: { op: Operator }) {
   const t = op.liveState.transition;
   return (
@@ -614,6 +643,7 @@ function LiveControls({ op }: { op: Operator }) {
         <IconButton icon={ChevronLeft} label="Previous slide" disabled={!op.live} onClick={() => op.step(-1)} />
         <IconButton icon={ChevronRight} label="Next slide" disabled={!op.live} onClick={() => op.step(1)} />
       </div>
+      {op.liveState.slide?.embed && op.mode !== "black" && op.mode !== "logo" && <EmbedControls op={op} url={op.liveState.slide.embed.url} />}
       <div className="button-group modes">
         {MODES.map(({ mode, label, key }) => (
           <button

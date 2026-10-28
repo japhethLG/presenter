@@ -184,7 +184,9 @@ export function TransitionStage({ state, width, transition }: { state: LiveState
   const bg = backgroundOf(state);
   const text = { slide: state.slide, theme: state.theme, mode: state.mode };
   const textKey = JSON.stringify(
-    state.mode === "normal" && state.slide && !state.slide.media
+    state.slide?.embed && state.mode !== "black" && state.mode !== "logo"
+      ? ["embed", state.slide.embed.url]
+      : state.mode === "normal" && state.slide && !state.slide.media
       ? state.slide.custom
         ? [state.slide.custom.texts, state.slide.custom.images]
         : [state.slide.lines, state.slide.caption, state.theme?.text, state.theme?.caption]

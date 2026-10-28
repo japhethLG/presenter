@@ -94,6 +94,21 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     their presentation when it is deleted.
   - Every change also goes into an outbox: the `outbox` store for the large
     records, `presenter.pending` for the small ones.
+- **Links** (`core/links.ts` `embedOf`, `Embed.tsx`, `LinkDialog.tsx`):
+  - A link becomes the site's player address, a still (when the address gives
+    one, else the site's oEmbed `thumbnail_url`), and whether its player takes
+    play and pause (YouTube's and Vimeo's postMessage commands).
+  - Only the output window plays it (`EmbedPlayback`); every other view shows
+    the still. Link records are media under `Links/`, with no file.
+  - The server fetches files at links for an account (`POST /api/fetch`):
+    http and https only, at most 1 GB, never to a private address. That check
+    runs in the connection's own DNS lookup, so a name can't change between
+    the check and the connection, and on each redirect.
+  - `POST /api/link-info` gives a video's title and still from its site, and
+    always answers.
+  - The desktop app's output may autoplay with sound, and its requests to
+    YouTube carry a `Referer` (YouTube's error 153 refuses players without
+    one).
 - **The planner** (`plan.html`, `src/planner/`): the operator window
   (`App.tsx`, `useOperator.ts`) with `planner` set. It has no Live panel,
   output, alerts or remote. It never posts on the output channel, because an

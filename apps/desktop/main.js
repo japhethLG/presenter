@@ -1,6 +1,6 @@
 // The desktop shell: the web build in a window, plus what a browser can't do
 // well: putting the output window full screen on the second display.
-import { app, BrowserWindow, ipcMain, net, protocol, screen, shell } from "electron";
+import { app, BrowserWindow, ipcMain, net, protocol, screen, session, shell } from "electron";
 import { existsSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -46,6 +46,12 @@ function windowBounds(which, choice, operatorWindow) {
 }
 
 app.whenReady().then(() => {
+  // YouTube refuses to play in a page that doesn't say where it is (its error 153), and
+  // app:// pages send no Referer: its requests say they come from the app's website
+  session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ["https://www.youtube.com/*", "https://www.youtube-nocookie.com/*"] }, (details, callback) => {
+    if (!details.requestHeaders.Referer) details.requestHeaders.Referer = "https://bigclawdprojects.crabdance.com/";
+    callback({ requestHeaders: details.requestHeaders });
+  });
   protocol.handle("app", (request) => {
     const path = normalize(decodeURIComponent(new URL(request.url).pathname)).replace(/^([/\\])+/, "");
     if (path.startsWith("..")) return new Response("not found", { status: 404 });
@@ -87,7 +93,11 @@ app.whenReady().then(() => {
     const { bounds, fullscreen } = windowBounds(which, choice, main);
     return {
       action: "allow",
-      overrideBrowserWindowOptions: { ...bounds, fullscreen: fullscreen && !testing, show: !testing, backgroundColor: "#000000", autoHideMenuBar: true, title: which === "output" ? "Output" : "Stage display" },
+      overrideBrowserWindowOptions: {
+        ...bounds, fullscreen: fullscreen && !testing, show: !testing, backgroundColor: "#000000", autoHideMenuBar: true, title: which === "output" ? "Output" : "Stage display",
+        // nobody clicks the output: a video from another site must still play with its sound
+        webPreferences: { autoplayPolicy: "no-user-gesture-required" },
+      },
     };
   });
   void main.loadURL("app://presenter/index.html");

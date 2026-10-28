@@ -21,7 +21,10 @@
 // their words, credits and links.
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
-import { createServer } from "node:http";
+import { lookup as dnsLookup } from "node:dns";
+import { createServer, request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
+import { isIP } from "node:net";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pipeline } from "node:stream/promises";
@@ -96,6 +99,72 @@ export function removeUser({ db, dir }, name) {
   return true;
 }
 
+// ---- fetching a link for an account (a picture or video on another site)
+
+const FETCH_MAX = 1024 * 1024 * 1024;
+const FETCH_TIMEOUT_MS = 120_000;
+
+/** Addresses a link must never reach: this machine, its private networks, the others' services beside it. */
+export function isPrivateAddress(address) {
+  if (isIP(address) === 4) {
+    const [a, b] = address.split(".").map(Number);
+    return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a >= 224;
+  }
+  const v6 = address.toLowerCase();
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(v6);
+  if (mapped) return isPrivateAddress(mapped[1]);
+  return v6 === "::" || v6 === "::1" || /^f[cd]/.test(v6) || /^fe[89ab]/.test(v6) || /^ff/.test(v6);
+}
+
+/** Resolves a host for a request, refusing private addresses: checked as the connection is made, so a name can't change in between. */
+const publicLookup = (allowPrivate) => (hostname, options, callback) => {
+  dnsLookup(hostname, { ...options, all: true }, (err, addresses) => {
+    if (err) return callback(err);
+    const bad = !allowPrivate && addresses.find((a) => isPrivateAddress(a.address));
+    if (bad) return callback(Object.assign(new Error(`${hostname} is a private address`), { code: "EPRIVATE" }));
+    if (options.all) return callback(null, addresses);
+    callback(null, addresses[0].address, addresses[0].family);
+  });
+};
+
+/** GETs a public http(s) address, following up to 3 redirects (each checked); resolves to the response. `allowPrivate` is for tests only. */
+export function fetchPublic(link, { redirects = 3, allowPrivate = false, timeout = FETCH_TIMEOUT_MS } = {}) {
+  return new Promise((resolve, reject) => {
+    let url;
+    try {
+      url = new URL(link);
+    } catch {
+      return reject(new HttpError(400, "not a web address"));
+    }
+    if (url.protocol !== "https:" && url.protocol !== "http:") return reject(new HttpError(400, "only http and https links"));
+    const literal = url.hostname.replace(/^\[|\]$/g, "");
+    if (!allowPrivate && isIP(literal) && isPrivateAddress(literal)) return reject(new HttpError(400, "a private address"));
+    const req = (url.protocol === "https:" ? httpsRequest : httpRequest)(url, { lookup: publicLookup(allowPrivate), headers: { "User-Agent": "Presenter (church presentation app)", Accept: "*/*" }, timeout }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        res.resume();
+        if (!redirects) return reject(new HttpError(502, "too many redirects"));
+        return resolve(fetchPublic(new URL(res.headers.location, url).href, { redirects: redirects - 1, allowPrivate, timeout }));
+      }
+      if (res.statusCode !== 200) {
+        res.resume();
+        return reject(new HttpError(502, `the site answered ${res.statusCode}`));
+      }
+      resolve(res);
+    });
+    req.on("timeout", () => req.destroy(new HttpError(504, "the site took too long")));
+    req.on("error", (e) => reject(e instanceof HttpError ? e : new HttpError(e.code === "EPRIVATE" ? 400 : 502, e.code === "EPRIVATE" ? "a private address" : `can't reach the site (${e.code ?? e.message})`)));
+    req.end();
+  });
+}
+
+/** Where video sites describe a link (oEmbed): its title and still picture. */
+const OEMBED = [
+  [/(^|\.)(youtube\.com|youtu\.be)$/, "https://www.youtube.com/oembed?format=json&url="],
+  [/(^|\.)vimeo\.com$/, "https://vimeo.com/api/oembed.json?url="],
+  [/(^|\.)dailymotion\.com$|^dai\.ly$/, "https://www.dailymotion.com/services/oembed?url="],
+  [/(^|\.)tiktok\.com$/, "https://www.tiktok.com/oembed?url="],
+];
+
 // ---- the HTTP API
 
 class HttpError extends Error {
@@ -125,7 +194,8 @@ async function readJson(req) {
   }
 }
 
-export function createApi(data) {
+/** `allowPrivateFetch`: links to private addresses may be fetched (the tests, which serve their pictures locally). */
+export function createApi(data, { allowPrivateFetch = false } = {}) {
   const { db, dir } = data;
   const failures = new Map();
   const q = {
@@ -206,6 +276,53 @@ export function createApi(data) {
       return { id, title: s.title ?? "", author: s.author ?? "", copyright: s.copyright ?? "", ccli: s.ccli ?? "", sections: s.sections ?? [], links: s.links ?? [] };
     });
     send(res, 200, { account: user.name, collections, songs: shared.sort((a, b) => a.title.localeCompare(b.title)) });
+  }
+
+  /** A link fetched for a signed-in account, passed on as it comes (a picture or video to keep in the library). */
+  async function fetchLink(req, res) {
+    const { url } = await readJson(req);
+    if (typeof url !== "string") throw new HttpError(400, "url: expected an address");
+    const from = await fetchPublic(url, { allowPrivate: allowPrivateFetch });
+    const size = Number(from.headers["content-length"] ?? 0);
+    if (size > FETCH_MAX) {
+      from.destroy();
+      throw new HttpError(413, "too large (over 1 GB)");
+    }
+    res.writeHead(200, { "Content-Type": from.headers["content-type"] ?? "application/octet-stream", "Cache-Control": "no-store", ...(size ? { "Content-Length": size } : {}) });
+    let seen = 0;
+    from.on("data", (chunk) => {
+      seen += chunk.length;
+      if (seen > FETCH_MAX) from.destroy(), res.destroy();
+    });
+    await pipeline(from, res);
+  }
+
+  /** A video link's title and still, from its site; always answers, with nothing when the site doesn't. */
+  async function linkInfo(req, res) {
+    const { url } = await readJson(req);
+    let host = "";
+    try {
+      host = new URL(url).hostname.replace(/^(www|m)\./, "");
+    } catch {
+      return send(res, 200, {});
+    }
+    const provider = OEMBED.find(([re]) => re.test(host));
+    if (!provider) return send(res, 200, {});
+    try {
+      const from = await fetchPublic(provider[1] + encodeURIComponent(url), { allowPrivate: allowPrivateFetch, timeout: 8000 });
+      let body = "";
+      for await (const chunk of from) {
+        body += chunk;
+        if (body.length > 1024 * 1024) throw new Error("too long");
+      }
+      const info = JSON.parse(body);
+      send(res, 200, {
+        ...(typeof info.title === "string" ? { title: info.title.slice(0, 200) } : {}),
+        ...(typeof info.thumbnail_url === "string" && info.thumbnail_url.startsWith("https://") ? { thumbnail: info.thumbnail_url } : {}),
+      });
+    } catch {
+      send(res, 200, {});
+    }
   }
 
   function changes(user, url, res) {
@@ -307,6 +424,8 @@ export function createApi(data) {
       const user = signedIn(req);
       if (path === "/api/me" && req.method === "GET") return send(res, 200, { name: user.name, created: q.user.get(user.name).created, devices: q.devices.get(user.id).n });
       if (path === "/api/password" && req.method === "POST") return await changePassword(user, req, res);
+      if (path === "/api/fetch" && req.method === "POST") return await fetchLink(req, res);
+      if (path === "/api/link-info" && req.method === "POST") return await linkInfo(req, res);
       if (path === "/api/logout-others" && req.method === "POST") return (q.dropOthers.run(user.id, tokenHash(user.token)), send(res, 200, { ok: true }));
       if (path === "/api/logout" && req.method === "POST") return (q.dropToken.run(tokenHash(user.token)), send(res, 200, { ok: true }));
       if (path === "/api/changes" && req.method === "GET") return changes(user, url, res);

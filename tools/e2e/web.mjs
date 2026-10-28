@@ -1520,7 +1520,7 @@ const ok = await run("web e2e", [
     await computer.close();
   }],
 
-  ["history: what went live with the words it showed; a song changed or deleted since keeps them", async () => {
+  ["history: what went live, under the schedule, to show again: previewed, dragged in, taken live; changed and deleted since", async () => {
     await tab(page, "Songs");
     await page.getByRole("button", { name: "New song" }).click();
     const editor = page.getByRole("form", { name: "Song editor" });
@@ -1545,34 +1545,36 @@ const ok = await run("web e2e", [
     await editor.getByRole("button", { name: /^Save/ }).click();
     await page.getByText('Saved "History Song"').waitFor();
 
-    const openHistory = async () => {
-      await page.getByRole("button", { name: "Main menu" }).click();
-      await page.getByRole("menuitem", { name: "History…" }).click();
-      return page.getByRole("dialog", { name: "History" });
-    };
-    let dialog = await openHistory();
-    let entry = dialog.getByTestId("history-entry").filter({ has: page.getByTestId("history-title").getByText("History Song", { exact: true }) }).first();
+    // History, under the schedule: open it
+    const history = page.getByRole("region", { name: "History" });
+    if ((await history.getByRole("button", { name: /^History/ }).getAttribute("aria-expanded")) !== "true") await history.getByRole("button", { name: /^History/ }).click();
+    const entry = history.getByTestId("history-entry").filter({ has: page.getByTestId("history-title").getByText("History Song", { exact: true }) }).first();
     expectEqual(await entry.getAttribute("data-status"), "changed", "changed since");
-    expect((await entry.innerText()).includes("2 of 3 slides"), `two of its three slides were shown: ${await entry.innerText()}`);
-    await entry.getByRole("button", { expanded: false }).click();
-    const words = await entry.getByRole("list", { name: "What History Song showed" }).innerText();
-    expect(words.includes("First words") && !words.includes("Changed words"), `the words as they were shown: ${words}`);
-    expect((await dialog.getByTestId("history-entry").filter({ hasText: "Amazing Grace" }).count()) > 0, "Amazing Grace is there too");
+    expect((await history.getByTestId("history-entry").filter({ hasText: "Amazing Grace" }).count()) > 0, "Amazing Grace is there too");
+    // a click previews it again, as it is now
+    await entry.click();
+    expectEqual(await thumbLabels(page, "Preview"), ["Verse 1", "Verse 2", "Verse 3"], "previewed");
+    await panel(page, "Preview").getByText("Changed words").first().waitFor();
     await page.screenshot({ path: `${out}/history.png` });
+    // dragged into the schedule
+    await entry.dragTo(page.getByTestId("schedule-list"));
+    expectEqual((await scheduleTitles(page)).at(-1), "History Song", "dragged into the schedule");
 
-    await page.keyboard.press("Escape");
-
-    // deleted: still listed, with its words, but not to be added again
+    // deleted since: still there, shown with the words it showed then, not added again
+    await search.fill("History Song");
     await songRows(page).first().getByRole("button", { name: /^Actions for/ }).click();
     const asked = confirmed(page);
     await page.getByRole("menuitem", { name: "Delete song" }).click();
     await asked;
     await search.fill("");
-    dialog = await openHistory();
-    entry = dialog.getByTestId("history-entry").filter({ has: page.getByTestId("history-title").getByText("History Song", { exact: true }) }).first();
-    expectEqual(await entry.getAttribute("data-status"), "deleted", "deleted since");
-    expect(await entry.getByRole("button", { name: "Add to schedule" }).isDisabled(), "can't be added again");
-    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.querySelector("[data-testid=history-entry][data-status=deleted]"));
+    const gone = history.getByTestId("history-entry").filter({ has: page.getByTestId("history-title").getByText("History Song", { exact: true }) }).first();
+    expectEqual(await gone.getAttribute("data-status"), "deleted", "deleted since");
+    expect(await gone.getByRole("button", { name: "Add to schedule" }).isDisabled(), "can't be added again");
+    expectEqual(await gone.getAttribute("draggable"), "false", "nor dragged in");
+    await gone.dblclick();
+    await output.getByText("First words").waitFor();
+    await scheduleItem(page, "Amazing Grace").first().dblclick();
 
     // kept on the server, for the other computers
     await syncNow(page);
@@ -1586,7 +1588,8 @@ const ok = await run("web e2e", [
       }
       return n;
     });
-    expectEqual(onServer, 1, "its entry on the server");
+    // two: the first showing, and the one from showing it again out of the history
+    expectEqual(onServer, 2, "its entries on the server");
   }],
 
   ["links on a song: typed in the editor, checked, marked in the list, opened from Preview", async () => {

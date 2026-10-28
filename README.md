@@ -217,11 +217,15 @@ a rehearsal track, a chord chart), each with an optional label. A song with
 links has a link mark in the list, and **Links** in Preview opens them in the
 browser; the desktop app opens them in the computer's browser.
 
-History: **History…** in the main menu lists what went live, day by day,
-with the slides it showed and which schedule it was in.
-- The words are kept as they were shown. A song edited since is marked
-  **Changed since**, and one deleted since **Deleted**; both still show their
-  words.
+History: **History** at the bottom of the schedule panel (click its header to
+open it, drag the line above it to size it) lists what went live, newest first:
+Today, Yesterday, then by date. It is there to show things again quickly.
+- Click an entry to preview it, or double-click to take it live. Drag it into
+  the schedule, or use its **+**.
+- A song changed since shows as it is now (an amber dot). One deleted since
+  (a red dot) still shows the words it showed then. It can't go back into the
+  schedule, where it would only show as missing.
+- **Search what was shown** looks through titles and words.
 - It is the account's, so every computer has it.
 
 Account: **Settings → Account** (or **Account…** in the sync button's

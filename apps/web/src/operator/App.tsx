@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import {
-  ArrowDown, ArrowUp, BookOpen, BookOpenText, CalendarRange, CircleHelp, MonitorPlay, Pause, Play, Sparkles, StickyNote, ExternalLink, History as HistoryIcon, Link2, ChevronLeft, ChevronRight, Copy, Download, FileDown, FilePlus, FileUp, Film, FolderOpen, FolderInput, ImageIcon, Keyboard, ListMusic, Megaphone,
+  ArrowDown, ArrowUp, BookOpen, BookOpenText, CalendarRange, CircleHelp, MonitorPlay, Pause, Play, Sparkles, StickyNote, ExternalLink, Link2, ChevronLeft, ChevronRight, Copy, Download, FileDown, FilePlus, FileUp, Film, FolderOpen, FolderInput, ImageIcon, Keyboard, ListMusic, Megaphone,
   Menu as MenuIcon, Monitor, MonitorUp, MoreHorizontal, Music, Pencil, Plus, Presentation, Settings as SettingsIcon, Smartphone, Trash2, TriangleAlert, X,
 } from "lucide-react";
 import { copyTheme, defaultTheme, embedOf, isKnownItem, linkName, linkSite, newTheme, TRANSITIONS, type ScheduleItem, type TransitionKind } from "@ewport/core";
@@ -9,7 +9,7 @@ import { SyncButton } from "./Account.tsx";
 import { applyUpdate, useUpdateReady } from "../offline.ts";
 import { account, isDesktop, plannerUrl, songsPageUrl } from "../sync.ts";
 import { Settings } from "./Settings.tsx";
-import { History } from "./History.tsx";
+import { HistorySection } from "./History.tsx";
 import { DocumentImport } from "./DocumentImport.tsx";
 import { SermonPlanDialog } from "./SermonPlan.tsx";
 import { Library, MEDIA_ACCEPT } from "./Library.tsx";
@@ -27,13 +27,16 @@ interface Layout {
   schedule: number;
   /** Share of the height for Preview and Live; the library gets the rest. */
   top: number;
+  /** The schedule panel's History: open or not, and its height, px. */
+  history: boolean;
+  historyHeight: number;
 }
 const LAYOUT_KEY = "presenter.layout";
 function loadLayout(): Layout {
   try {
-    return { schedule: 248, top: 0.58, ...JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "{}") };
+    return { schedule: 248, top: 0.58, history: false, historyHeight: 260, ...JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "{}") };
   } catch {
-    return { schedule: 248, top: 0.58 };
+    return { schedule: 248, top: 0.58, history: false, historyHeight: 260 };
   }
 }
 
@@ -118,7 +121,7 @@ export function App({ planner = false }: { planner?: boolean }) {
       }} />
 
       <main className="workspace" style={{ gridTemplateColumns: `${layout.schedule}px 1px minmax(0, 1fr)` }}>
-        <SchedulePanel op={op} onImportFile={() => scheduleInput.current?.click()} pickerOpen={pickerOpen} setPickerOpen={setPickerOpen} />
+        <SchedulePanel op={op} onImportFile={() => scheduleInput.current?.click()} pickerOpen={pickerOpen} setPickerOpen={setPickerOpen} layout={layout} saveLayout={saveLayout} />
         <Splitter axis="x" label="Resize the schedule" onMove={(e) => saveLayout({ ...layout, schedule: Math.round(Math.min(440, Math.max(180, e.clientX))) })} />
         <div className="stage-area" ref={stageArea} style={{ gridTemplateRows: `minmax(0, ${top}fr) 1px minmax(0, ${1 - top}fr)` }}>
           <div className={`monitors ${planner ? "single" : ""}`}>
@@ -153,7 +156,7 @@ export function App({ planner = false }: { planner?: boolean }) {
                       ]}
                     />
                   ) : null}
-                  {preview?.item.id === "library" && (
+                  {(preview?.item.id === "library" || (preview?.item.id.startsWith("history:") && op.currentSlides(preview.item).length > 0)) && (
                     <button type="button" onClick={() => op.addToSchedule(stripId(preview.item))}>
                       <Plus {...ICON} aria-hidden /> Add to schedule
                     </button>
@@ -260,7 +263,6 @@ export function App({ planner = false }: { planner?: boolean }) {
       </main>
 
       {op.helpOpen && <Shortcuts onClose={() => op.setHelpOpen(false)} />}
-      {op.historyOpen && <History op={op} onClose={() => op.setHistoryOpen(false)} />}
       {op.planOpen && <SermonPlanDialog op={op} onClose={() => op.setPlanOpen(false)} />}
       {op.documents[0] && <DocumentImport key={op.documents[0].name} op={op} doc={op.documents[0]} onDone={() => op.setDocuments((q) => q.slice(1))} />}
       {op.settingsOpen && (
@@ -350,7 +352,6 @@ function TopBar({ op, onImport, onImportFolder, onOpenSchedule, onSchedules }: {
                 "separator",
               ] satisfies MenuEntry[])),
           { label: "Plan from a sermon…", icon: Sparkles, hint: "AI", onSelect: () => op.setPlanOpen(true) },
-          { label: "History…", icon: HistoryIcon, onSelect: () => op.setHistoryOpen(true) },
           { label: "Settings…", icon: SettingsIcon, onSelect: () => op.setSettingsOpen(true) },
           { label: "Keyboard shortcuts", icon: Keyboard, hint: "?", onSelect: () => op.setHelpOpen(true) },
         ]}
@@ -474,8 +475,11 @@ const TYPE_ICON = { song: Music, scripture: BookOpen, presentation: Presentation
 const typeIcon = (item: ScheduleItem) =>
   item.type === "media" ? (/\.(mp4|mov|webm|m4v)$/i.test(item.path) ? Film : ImageIcon) : (TYPE_ICON[item.type as keyof typeof TYPE_ICON] ?? CircleHelp);
 
-function SchedulePanel({ op, onImportFile, pickerOpen, setPickerOpen }: { op: Operator; onImportFile(): void; pickerOpen: boolean; setPickerOpen(open: boolean): void }) {
+function SchedulePanel({ op, onImportFile, pickerOpen, setPickerOpen, layout, saveLayout }: {
+  op: Operator; onImportFile(): void; pickerOpen: boolean; setPickerOpen(open: boolean): void; layout: Layout; saveLayout(next: Layout): void;
+}) {
   const { schedule, preview, live } = op;
+  const panel = useRef<HTMLElement>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [noting, setNoting] = useState<string | null>(null);
   const pickerButton = useRef<HTMLButtonElement>(null);
@@ -484,7 +488,7 @@ function SchedulePanel({ op, onImportFile, pickerOpen, setPickerOpen }: { op: Op
     op.dropOnSchedule(e, beforeId);
   };
   return (
-    <section className="panel schedule">
+    <section className="panel schedule" ref={panel}>
       <header className="panel-head">
         <input className="schedule-title" aria-label="Schedule title" value={schedule.title} onChange={(e) => op.saveSchedule({ ...schedule, title: e.target.value })} />
         <IconButton icon={FilePlus} label="New schedule" onClick={op.newSchedule} />
@@ -561,6 +565,19 @@ function SchedulePanel({ op, onImportFile, pickerOpen, setPickerOpen }: { op: Op
       {schedule.items.length > 0 && (
         <footer className="panel-foot">{schedule.items.length} {schedule.items.length === 1 ? "item" : "items"}</footer>
       )}
+      {layout.history && (
+        <Splitter
+          axis="y"
+          label="Resize the history"
+          onMove={(e) => {
+            const r = panel.current!.getBoundingClientRect();
+            saveLayout({ ...layout, historyHeight: Math.round(Math.min(r.height - 160, Math.max(120, r.bottom - e.clientY))) });
+          }}
+        />
+      )}
+      <div className="history-holder" style={layout.history ? { height: layout.historyHeight } : undefined}>
+        <HistorySection op={op} open={layout.history} onToggle={() => saveLayout({ ...layout, history: !layout.history })} />
+      </div>
     </section>
   );
 }

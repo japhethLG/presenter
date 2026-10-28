@@ -158,6 +158,10 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   with the slides that were shown. The history then compares those words with
   the item's slides now to say "changed since" or "deleted". It's a large
   store, `history`, synced like the others.
+  - The schedule panel's History section lists it.
+  - An entry previewed or taken live is its item with the id
+    `history:<entry>`. `slidesOf` shows the item as it is now, or, when its
+    song, passage or file is gone, the words the entry kept.
 - **Offline copy** (`sw.js`, `offline.ts`): a service worker keeps every page
   and file of one build together, written by a small plugin in
   `vite.config.ts` with the build's file list and a version.

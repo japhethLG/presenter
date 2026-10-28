@@ -19,6 +19,7 @@ rough: **S** is about a day, **M** a few days, **L** a week or more.
 | 7 | Picture and video links | Done |
 | 8 | AI planning from a sermon | Done, on the Claude Code CLI on clawd for testing; it moves to an API key before others use it |
 | 9 | Listening for verses | Not started: it waits on recordings of sermons to test with |
+| 10 | Documents as they are; AI slides in the document's own words; editor; templates | Proposed, waiting on decisions 8 to 11 |
 | — | A new name | Waiting on a choice |
 
 The desktop apps are still 0.2.3: they don't have items 1 to 8 yet.
@@ -37,6 +38,7 @@ The desktop apps are still 0.2.3: they don't have items 1 to 8 yet.
 | 7  | [Picture and video links, played in a service](#7-picture-and-video-links-played-in-a-service) | M–L | Useful; needs internet at church; each site's player behaves differently | 0, 3 |
 | 8  | [AI: a schedule and slides from a sermon](#8-ai-a-schedule-and-slides-from-a-sermon) | M | Smaller than it looks once document import finds the verses | 4 (and 6 to use it from the planner) |
 | 9  | [Listening for verses](#9-listening-for-verses-an-experiment) | L | Nice to have; speech recognition for Bisaya is the open question | an experiment first |
+| 10 | [Documents as they are, and slides built around their words](#10-documents-as-they-are-and-slides-built-around-their-words) | L (A–E together) | Pages for every document, and AI slides that keep the exact wording; replaces parts of 4 and 8 | 4, 8 |
 | —  | [A new name](#a-new-name-choices) | S | Independent of the rest; cheap only if decided before more people install the app | your choice |
 
 "Multi domain" is read here as separate pages on the same server: the operator,
@@ -437,6 +439,222 @@ unverified.
 
 Build only if the numbers are good on Bisaya sermons.
 
+## 10. Documents as they are, and slides built around their words
+
+**Proposed** (28 October), not built. It replaces part of 4 and 8: how Word
+and PDF files are shown, and how the AI makes slides.
+
+**What's wrong with 4 and 8 as built.**
+- A PowerPoint is shown as its slides. A PDF can be shown page by page, but a
+  Word file can't: it is only mined for songs, slides or verses.
+- The "Slides" choice for Word guesses one slide per heading or paragraph
+  (`slidesFromDocument`). A parser can't know a document's structure.
+- The AI plan (`PLAN_SYSTEM` in `apps/server/server.js`) asks for "a short
+  heading and one to three short lines". That lets it shorten and reword the
+  sermon, which is what it must not do.
+- Verses the AI suggests come with no reason, so a reference it inferred
+  can't be checked.
+
+**What it should be.**
+1. Any document can be shown as it is, page by page, like a PowerPoint.
+2. The AI doesn't interpret the content. It only chooses which of the
+   document's own words go on which slide, and in what structure. The slide
+   text is always the document's exact words.
+3. The AI finds the verses, including ones a parser can't (a book and chapter
+   named in passing, a verse quoted without a reference), and says where in
+   the document each came from.
+4. Slides can be edited, and their look comes from templates, which the AI can
+   help make.
+5. The uploaded file is kept or only used to make slides: the operator's
+   choice.
+
+This applies to any document, not only sermons: a budget proposal, a program
+or an announcement. Songs and verses are only suggested when the document is
+a sermon.
+
+### A. Pages: every document shown as it is (M)
+
+- **PDF:** already drawn page by page with pdf.js (`addPdfPages`).
+- **Word:** converted to PDF on the server with LibreOffice, then drawn the
+  same way. The simplest route is [Gotenberg](https://gotenberg.dev/), a
+  stateless HTTP wrapper around LibreOffice (MIT). Its LibreOffice image
+  (`gotenberg/gotenberg:8-libreoffice`, about 420 MB) publishes arm64, which
+  clawd needs. One request to `/forms/libreoffice/convert` returns the PDF.
+  - On clawd, it would be one more container, reachable only from the Presenter
+    server and never from outside. It would be limited to one CPU and 1 GB of
+    memory, with one conversion at a time, so the other services aren't
+    disturbed. clawd has 4 cores, 23 GB of memory (19 GB free) and 105 GB of
+    free disk.
+  - **Offline and on the desktop:** Word pages need the server. The desktop
+    app could use LibreOffice when it is installed (`soffice --headless
+    --convert-to pdf`); otherwise it asks for the file to be saved as PDF.
+  - **Risk:** Word's fonts (Calibri, Cambria) are replaced by fonts of the
+    same widths. Lines can still wrap differently, so a page can end in a
+    slightly different place than in Word.
+- **PowerPoint as is:** the same conversion gives a .pptx's exact look as
+  pages. That covers charts, tables, SmartArt and effects, which the current
+  import (`readPptx`) leaves out. The current import stays for slides to edit.
+- **Rejected:** rendering Word in the browser with
+  [docx-preview](https://github.com/VolodymyrBaydalka/docxjs). Its pages are
+  approximate (it isn't pixel-perfect and breaks pages mostly where Word marked
+  them), and it can't do PowerPoint.
+
+**Portrait pages on a wide screen: a decision.** An A4 or Letter page shown
+whole on a 16:9 screen is a narrow column about a third of the width. Body
+text at that size can't be read from the pews. The options:
+
+| Option | How it looks | Cost |
+| ------ | ------------ | ---- |
+| **Bands** (recommended) | The page fills the width and is cut into screen-high slides. Cuts fall in the blank space between lines, found in the drawn page, so no line is split. An A4 page becomes two or three slides. | The most readable; one more step per page |
+| Whole page | Exactly the document's look | Unreadable for body text; fine for landscape pages (slides saved as PDF), which are always shown whole |
+| Zoom while live | The operator zooms and pans the page on the output | Needs a skilled operator during the service |
+
+Bands could be the default for portrait pages, with "whole page" a choice on
+any slide.
+
+### B. The AI builds slides around the document's words (M)
+
+**Exact wording, by construction.**
+1. The browser splits the document into numbered blocks: each paragraph, and
+   each sentence in it (with `Intl.Segmenter`), keeping headings, bold lines
+   and list items. Tables are kept whole and marked as tables.
+2. The AI gets the numbered blocks and answers with numbers only:
+   - the slides, in order;
+   - each slide's kind (title, point, text, verse, page);
+   - the blocks on each slide.
+3. The server rejects any number that isn't in the document. The app then
+   builds each slide's text from those blocks.
+
+The AI never writes slide text, so it can't change a word. Splitting a long
+paragraph to fit the screen is done by the app's own fitting, not by the AI.
+This works through the CLI's `--json-schema` now and the same way through the
+API later.
+- The API's Citations feature, which also quotes exactly, was considered. It
+  can't be combined with structured outputs (the API returns a 400), and the
+  CLI doesn't expose it.
+
+**Structure.** When the sermon is well structured, the AI follows its
+headings. When it isn't, the AI groups the sentences into points: it chooses
+which sentences make up each point and in what order, but not the words.
+
+**Headings: a decision.** A point with no heading of its own in the document
+needs one of these:
+- **No heading:** the slide shows only the point's sentences.
+- **A sentence from the text** (recommended): the AI picks the sentence that
+  states the point.
+- **A heading the AI writes:** marked "written by AI" in the review, and
+  editable. These would be the only words on the slides not from the
+  document.
+
+**Verses.**
+- For each verse, the AI gives the reference and the number of the sentence
+  that led to it. It also says how the verse came up: given as a reference,
+  named in passing ("Paul tells the Romans in chapter 8…"), or quoted without a
+  reference.
+- The app checks every reference with `parsePassage` against the church's
+  Bible. The verse text always comes from that Bible, never from the AI.
+- The review shows each inferred verse next to the sentence it came from, so
+  the operator can judge it.
+- `findReferences` stays as the no-AI baseline. Its references are passed to
+  the AI as found.
+
+**Where verses go: a decision.**
+- **Inside the presentation** (recommended): a verse slide is placed where the
+  sermon mentions it, and drawn from the church's Bible with the scripture
+  theme. The operator steps straight through the sermon. This needs a new
+  slide kind that holds a passage and not text.
+- **In the schedule** (as now): each verse is a scripture item around the
+  presentation.
+
+**What it replaces.**
+- The slides part of `PLAN_SYSTEM`, and the AI's free-text `slides`.
+- The "Slides" choice for Word (`slidesFromDocument`).
+- The song suggestions and the service order from 8 stay for sermons.
+- Importing a lyric sheet into songs (4) stays: there the document is
+  structured on purpose.
+
+**Tables** (a budget proposal): the Word reader flattens a table into loose
+paragraphs, so a table goes onto a page slide (A), shown as drawn, not as
+text.
+
+### C. Editing presentations (M–L)
+
+**Does LibreOffice offer this?** Yes, in two ways. Neither fits cleanly:
+- **[Collabora Online](https://www.collaboraonline.com/code/) (CODE)** is
+  LibreOffice's editor in the browser. It is a Docker image that edits Word and
+  PowerPoint files, needs about 1–1.5 GB of memory plus about 100 MB per open
+  document, and needs a WOPI host: a file-serving API we would write.
+- **[ZetaOffice](https://zetaoffice.net/)** is LibreOffice compiled to
+  WebAssembly. It runs in the browser and is a large download. Its fit for
+  this app is unverified.
+- **Why neither fits:** both edit the *file*, not this app's presentations.
+  An edited slide would have to be saved as .pptx and imported again, losing
+  what `readPptx` leaves out. It would also be a second editor, in a different
+  style, inside the app.
+
+**Recommended: an editor in the app.** A presentation slide is small: a
+background, text boxes and pictures (`PresentationSlide` in
+`packages/core/src/model.ts`). The theme editor already moves and resizes
+boxes. The editor would have two views:
+- **Outline:** each slide's text. Edit it, reorder slides, split or join
+  them, change a slide's kind.
+- **Slide:** move and resize boxes, and set the background, fonts and
+  pictures.
+
+It works on generated decks, PowerPoint imports and blank presentations.
+Edits to the text of a generated slide are kept, but that slide is then
+marked as no longer the document's exact words.
+
+### D. Templates (M)
+
+A template is the look of a deck:
+- a background (a colour, gradient, picture or video);
+- fonts and colours;
+- a layout for each slide kind: title, point, text, verse, page.
+
+Because a generated deck keeps each slide's kind and source blocks, a new
+template can be applied at any time, and the deck is laid out again without
+losing its words.
+
+**Where templates come from:**
+1. **Built in:** three or four plain ones, made here.
+2. **From the church's own PowerPoint:** `readPptx` already reads the master
+   and layouts, so a .pptx's look can become a template.
+3. **Made by the AI:** from a description ("dark blue, calm, for Advent") or
+   the church's logo. Its answer stays inside a schema: fonts from the app's
+   list, colours, a picture from the library, and the preset layouts. It
+   can't produce free-form styling. It is previewed on sample slides before
+   saving.
+
+### E. Keeping the uploaded file or not (S)
+
+A choice on every import:
+- **Keep the document** (the default when it is shown as pages):
+  - the original file is kept in the library under `Documents/`, with its
+    drawn pages;
+  - both sync to the other computers through the `media` store, which takes
+    files up to 1 GB each;
+  - the pages can be shown again later, and the slides made again with
+    another template.
+- **Only use it to make slides:**
+  - neither the file nor its pages are stored; only the generated slides are;
+  - on clawd, the AI helper keeps no copy (`--no-session-persistence`);
+  - on the API, Anthropic's retention terms apply.
+
+### Order
+
+1. **A**, pages: useful on its own, and B and D build on it.
+2. **B**, with one built-in template: the AI slides and verses.
+3. **C**, the editor.
+4. **D** in full: templates from PowerPoint, and made by the AI.
+5. **E**, alongside A: it is mostly a checkbox and a folder.
+
+**Not verified:**
+- how well Gotenberg's LibreOffice keeps Word's page breaks on real sermon
+  files;
+- how readable bands are on the church's projector;
+- ZetaOffice for this use.
+
 ## A new name: choices
 
 "Presenter" is a working title, and the product can't use "EasyWorship" (a
@@ -494,6 +712,16 @@ Taken on 28 October 2026:
 7. **CCLI:** not needed. The CCLI number and the CCLI report are gone from the
    app.
 
+Open, for 10 (proposed 28 October):
+
+8. **Portrait pages:** bands (recommended), the whole page, or zoom while live.
+9. **Headings the document doesn't have:** none, a sentence from the text
+   (recommended), or one the AI writes, marked.
+10. **Verses:** inside the presentation where they're mentioned
+    (recommended), or in the schedule as now.
+11. **Word pages:** LibreOffice (Gotenberg) on clawd (recommended); the
+    desktop app uses LibreOffice when it is installed.
+
 ## Not verified
 
 - The vendor's Cebuano word error figure for Whisper (40%), and the claims
@@ -549,6 +777,11 @@ Taken on 28 October 2026:
   [CiteVerse](https://peerpush.com/p/citeverse)
 - Documents:
   [mammoth.js](https://github.com/mwilliamson/mammoth.js),
-  [pdf.js](https://mozilla.github.io/pdf.js/)
+  [pdf.js](https://mozilla.github.io/pdf.js/),
+  [Gotenberg](https://gotenberg.dev/),
+  [docx-preview](https://github.com/VolodymyrBaydalka/docxjs),
+  [Collabora Online CODE](https://www.collaboraonline.com/code/),
+  [ZetaOffice](https://zetaoffice.net/),
+  [Claude citations](https://platform.claude.com/docs/en/build-with-claude/citations)
 - Names:
   [CBN Asia's Tanglaw](https://www.cbnasia.org/blog/2023/03/30/download-tanglaw-the-first-filipino-devotional-app-in-audio-and-text-format/)

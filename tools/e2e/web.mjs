@@ -1949,7 +1949,7 @@ const ok = await run("web e2e", [
     await tab(page, "Songs");
   }],
 
-  ["a kept original edited in LibreOffice's own editor, here in the browser: typed in, saved, its pages drawn again; a real PowerPoint file as pages", async () => {
+  ["a kept original edited in LibreOffice's own editor, here in the browser: typed in, saved with its own Save, its pages drawn again; a real PowerPoint file as pages", async () => {
     await tab(page, "Presentations");
     const notes = page.getByTestId("presentation-item").filter({ has: page.getByText("Sermon Notes", { exact: true }) });
     await notes.hover();
@@ -1965,7 +1965,8 @@ const ok = await run("web e2e", [
     await page.keyboard.type("EDITED IN LIBREOFFICE ");
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${out}/office-editor.png` });
-    await save.click();
+    // LibreOffice's own Save (Cmd+S here, Ctrl+S on Windows) is the app's Save
+    await page.keyboard.press("ControlOrMeta+s");
     await page.getByText('Added the presentation "Sermon Notes": 1 slide').waitFor({ timeout: 60_000 });
     await dialog.waitFor({ state: "detached" });
     // the original, as edited

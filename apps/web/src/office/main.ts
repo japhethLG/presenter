@@ -22,6 +22,8 @@ export type OfficeReply =
   | { type: "converted"; id: number; pdf: ArrayBuffer }
   | { type: "opened"; id: number }
   | { type: "saved"; id: number; file: ArrayBuffer; pdf: ArrayBuffer }
+  /** LibreOffice's own Save (its menu, toolbar or Ctrl+S): the app saves. */
+  | { type: "save-asked" }
   | { type: "failed"; id: number; message: string };
 
 /** The parts of zetaHelper.js this uses (zetajs ships it as plain JavaScript). */
@@ -56,6 +58,7 @@ async function start() {
   zeta.start(() => {
     zeta.thrPort.onmessage = (e: MessageEvent) => {
       if (e.data.cmd === "ready") reply({ type: "office", state: "ready" });
+      else if (e.data.cmd === "save-asked") reply({ type: "save-asked" });
       else waiting.get(e.data.id)?.(e.data);
     };
   });

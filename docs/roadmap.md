@@ -192,8 +192,11 @@ or a preview to check before saving.
 
 ## 5. Songs page for the choir (public)
 
-**Done** (28 October, `feature/choir-page`). Sharing songs with another church
-(OpenLyrics or ChordPro) is still to do.
+**Done** (28 October, `feature/choir-page`), then changed (`feature/page-routes`).
+It now has every song of the church's account, with no public collections
+(the app isn't shared with other churches). Its addresses are `/songs` and
+`/songs/<song>`, and it has adding songs once signed in. Sharing songs with
+another church (OpenLyrics or ChordPro) is still to do.
 
 **Decided:** public for now, so no sign-in and no share links.
 

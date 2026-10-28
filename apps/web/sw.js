@@ -29,10 +29,20 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   // the sync server's answers are never kept here
   if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.includes("/api/")) return;
-  // a page (the folder means index.html) or a file of this build: from the copy, so they always match.
-  // By address alone: module scripts ask with an Origin header the stored copy may vary on.
-  const key = e.request.mode === "navigate" && url.pathname.endsWith("/") ? new URL("index.html", url).href : url.href;
+  // a page (the folder means index.html; /plan and /songs/… are pages too) or a file of this build:
+  // from the copy, so they always match. By address alone: module scripts ask with an Origin header
+  // the stored copy may vary on.
+  const key = e.request.mode === "navigate" ? pageOf(url) : url.href;
   e.respondWith(
     caches.open(CACHE).then(async (cache) => (await cache.match(key, { ignoreSearch: e.request.mode === "navigate", ignoreVary: true })) ?? fetch(e.request)),
   );
 });
+
+/** The page a navigation shows: /plan, /songs and /songs/<song> are pages of their own (deploy/Caddyfile). */
+function pageOf(url) {
+  const scope = new URL(self.registration.scope);
+  const path = url.pathname.slice(scope.pathname.length);
+  if (/^plan\/?$/.test(path)) return new URL("plan.html", scope).href;
+  if (/^songs(\/.*)?$/.test(path)) return new URL("songs.html", scope).href;
+  return url.pathname.endsWith("/") ? new URL("index.html", url).href : url.href;
+}

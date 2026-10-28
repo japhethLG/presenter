@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { BookOpen, Download, Ellipsis, ExternalLink, Globe, Link2, Lock, Film, FolderInput, FolderMinus, FolderPlus, ImageIcon, Library as LibraryIcon, ListMusic, Music, Palette, Pencil, Plus, Presentation as PresentationIcon, Star, Tag, Trash2, Upload, X } from "lucide-react";
+import { BookOpen, Download, Ellipsis, ExternalLink, Link2, Film, FolderInput, FolderMinus, FolderPlus, ImageIcon, Library as LibraryIcon, ListMusic, Music, Palette, Pencil, Plus, Presentation as PresentationIcon, Star, Tag, Trash2, Upload, X } from "lucide-react";
 import {
   defaultTheme, embedSlide, findBook, mediaSlide, parsePassage, presentationSlides,
   type BibleBook, type EwBible, type NewScheduleItem, type Presentation, type Song, type Theme,
@@ -24,8 +24,6 @@ export interface LibraryProps {
   collections: Collection[];
   onSaveCollection(collection: Collection): void;
   onDeleteCollection(collection: Collection): void;
-  /** The account's choir page (the songs of public collections): copy its address, or open it. */
-  onChoirPage(action: "copy" | "open"): void;
   /** Show in Preview. */
   onPreview(item: NewItem): void;
   onAdd(item: NewItem): void;
@@ -312,7 +310,7 @@ function NameInput({ initial, label, onDone }: { initial: string; label: string;
 }
 
 /** The songs tab's left column: all songs, the collections (drop songs on them), the tags. */
-function SongFilters({ songs, collections, onSaveCollection, onDeleteCollection, onChoirPage, filter, setFilter }: LibraryProps & { filter: Filter; setFilter(f: Filter): void }) {
+function SongFilters({ songs, collections, onSaveCollection, onDeleteCollection, filter, setFilter }: LibraryProps & { filter: Filter; setFilter(f: Filter): void }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
   const tags = useMemo(() => {
@@ -367,7 +365,6 @@ function SongFilters({ songs, collections, onSaveCollection, onDeleteCollection,
             >
               <button type="button" className="filter" aria-pressed={isOn({ kind: "collection", id: c.id })} onClick={() => setFilter({ kind: "collection", id: c.id })}>
                 <ListMusic {...ICON} aria-hidden /> <span className="filter-name">{c.title}</span>
-                {c.public && <Globe size={12} strokeWidth={1.75} className="filter-public" aria-label="Public: on the choir page" />}
                 <span className="filter-count">{c.songIds.filter((id) => known.has(id)).length}</span>
               </button>
               <Menu
@@ -376,15 +373,6 @@ function SongFilters({ songs, collections, onSaveCollection, onDeleteCollection,
                 trigger={<Ellipsis {...ICON} aria-hidden />}
                 entries={[
                   { label: "Rename", icon: Pencil, onSelect: () => setEditing(c.id) },
-                  c.public
-                    ? { label: "Make private", icon: Lock, onSelect: () => onSaveCollection({ ...c, public: false }) }
-                    : { label: "Make public (choir page)", icon: Globe, onSelect: () => onSaveCollection({ ...c, public: true }) },
-                  ...(c.public
-                    ? [
-                        { label: "Copy the choir page link", icon: Link2, onSelect: () => onChoirPage("copy") },
-                        { label: "Open the choir page", icon: ExternalLink, onSelect: () => onChoirPage("open") },
-                      ]
-                    : []),
                   "separator",
                   { label: "Delete", icon: Trash2, danger: true, onSelect: () => confirm(`Delete the collection "${c.title}"? Its songs stay in the library.`) && (onDeleteCollection(c), isOn({ kind: "collection", id: c.id }) && setFilter({ kind: "all" })) },
                 ]}

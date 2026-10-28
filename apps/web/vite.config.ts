@@ -13,6 +13,27 @@ const api = { "/api": `http://127.0.0.1:${process.env.PRESENTER_API_PORT ?? 8790
  */
 const PAGES = ["index", "plan", "output", "stage", "songs"];
 
+/** The pages people open by address: /plan, /songs, /songs/<song> (deploy/Caddyfile does the same on the site). */
+export function routePage(path: string): string | null {
+  if (/^\/plan\/?$/.test(path)) return "/plan.html";
+  if (/^\/songs(\/.*)?$/.test(path)) return "/songs.html";
+  return null;
+}
+
+function pageRoutes(): Plugin {
+  const route = (req: { url?: string }, _res: unknown, next: () => void) => {
+    const [path = "", query] = (req.url ?? "").split("?");
+    const page = routePage(path);
+    if (page) req.url = page + (query ? `?${query}` : "");
+    next();
+  };
+  return {
+    name: "page-routes",
+    configureServer: (server) => void server.middlewares.use(route),
+    configurePreviewServer: (server) => void server.middlewares.use(route),
+  };
+}
+
 function offlineCopy(): Plugin {
   return {
     name: "offline-copy",
@@ -44,7 +65,7 @@ function offlineCopy(): Plugin {
 // Pages: the operator console and the output and stage windows it opens.
 export default defineConfig({
   base: "./",
-  plugins: [react(), offlineCopy()],
+  plugins: [react(), offlineCopy(), pageRoutes()],
   server: { proxy: api },
   preview: { proxy: api },
   build: {

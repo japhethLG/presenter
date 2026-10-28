@@ -91,7 +91,7 @@ export async function startApi(port) {
   const { mkdtempSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { createServer } = await import("node:http");
-  const { addUser, createApi, openData } = await import("../../apps/server/server.js");
+  const { addUser, createApi, openData, setSongsAccount } = await import("../../apps/server/server.js");
   const dir = mkdtempSync(`${tmpdir()}/presenter-e2e-`);
   const data = openData(dir);
   for (let i = 1; i <= TEST_ACCOUNTS; i++) addUser(data, `e2e-${i}`, TEST_PASSWORD);
@@ -110,12 +110,15 @@ export async function startApi(port) {
   };
   const server = createServer(createApi(data, { allowPrivateFetch: true, ai }));
   await new Promise((r) => server.listen(port, "127.0.0.1", r));
-  return () => {
+  const stop = () => {
     server.closeAllConnections();
     server.close();
     data.db.close();
     rmSync(dir, { recursive: true, force: true });
   };
+  /** Names the account the public songs page shows. */
+  stop.setSongsAccount = (name) => setSongsAccount(data, name);
+  return stop;
 }
 export const TEST_ACCOUNTS = 12;
 /** Against a deployed copy, E2E_PASSWORD is the password of its e2e-* accounts (tools/e2e/live.sh makes them). */

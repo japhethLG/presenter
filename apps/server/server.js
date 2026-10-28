@@ -16,9 +16,10 @@
 // Files (media, Bibles) are stored once, named by their SHA-256, and an
 // account can read only the files it has uploaded.
 //
-// One thing is public: the songs of the collections an account has made
-// public, for its choir page (GET /api/public/songs?u=<name>), with only
-// their words, credits and links.
+// One thing is public: the church's songs, for the songs page (GET
+// /api/public/songs), with only their words, credits and links, and the
+// collections to filter them by. The church's account is the one named with
+// `node server.js songs-account <name>`, else the only account there is.
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { lookup as dnsLookup } from "node:dns";
@@ -54,6 +55,7 @@ export function openData(dir) {
     CREATE INDEX IF NOT EXISTS docs_seq ON docs (user_id, seq);
     CREATE TABLE IF NOT EXISTS files (user_id INTEGER NOT NULL REFERENCES users ON DELETE CASCADE, hash TEXT NOT NULL, PRIMARY KEY (user_id, hash));
     CREATE TABLE IF NOT EXISTS counter (n INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     INSERT INTO counter SELECT 0 WHERE NOT EXISTS (SELECT 1 FROM counter);
   `);
   return { db, dir };
@@ -232,6 +234,21 @@ export function socketAi(socket) {
     });
 }
 
+/** Names the account whose songs the public songs page shows; null to go back to "the only account". */
+export function setSongsAccount({ db }, name) {
+  if (name === null) return void db.prepare("DELETE FROM config WHERE key = 'songs_account'").run();
+  if (!db.prepare("SELECT 1 FROM users WHERE name = ?").get(name)) throw new Error(`no user ${name}`);
+  db.prepare("INSERT INTO config (key, value) VALUES ('songs_account', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(name);
+}
+
+/** The account the songs page shows: the one named, else the only one; undefined when there is none. */
+export function songsAccount({ db }) {
+  const named = db.prepare("SELECT value FROM config WHERE key = 'songs_account'").get()?.value;
+  if (named) return db.prepare("SELECT id, name FROM users WHERE name = ?").get(named);
+  const users = db.prepare("SELECT id, name FROM users LIMIT 2").all();
+  return users.length === 1 ? users[0] : undefined;
+}
+
 // ---- the HTTP API
 
 class HttpError extends Error {
@@ -333,21 +350,22 @@ export function createApi(data, { allowPrivateFetch = false, ai = process.env.PR
     send(res, 200, { ok: true });
   }
 
-  /** The choir page's songs: those of the account's public collections, and only what a singer needs. */
-  function publicSongs(url, res) {
-    const user = q.user.get((url.searchParams.get("u") ?? "").trim());
-    if (!user) throw new HttpError(404, "no such account");
+  /** The songs page's songs: every song of the church's account, with only what a singer needs, and its collections. */
+  function publicSongs(res) {
+    const user = songsAccount(data);
+    if (!user) throw new HttpError(404, "no songs page on this server");
     const rows = q.choirDocs.all(user.id).map((r) => ({ store: r.store, id: r.id, data: JSON.parse(r.data) }));
-    const songs = new Map(rows.filter((r) => r.store === "songs").map((r) => [r.id, r.data]));
-    const collections = rows
-      .filter((r) => r.store === "collections" && r.data.public === true)
-      .map((r) => ({ id: r.id, title: String(r.data.title ?? ""), songIds: (r.data.songIds ?? []).filter((id) => songs.has(id)) }))
+    const songs = rows
+      .filter((r) => r.store === "songs")
+      .map(({ id, data: s }) => ({ id, title: s.title ?? "", author: s.author ?? "", copyright: s.copyright ?? "", ccli: s.ccli ?? "", sections: s.sections ?? [], links: s.links ?? [] }))
       .sort((a, b) => a.title.localeCompare(b.title));
-    const shared = [...new Set(collections.flatMap((c) => c.songIds))].map((id) => {
-      const s = songs.get(id);
-      return { id, title: s.title ?? "", author: s.author ?? "", copyright: s.copyright ?? "", ccli: s.ccli ?? "", sections: s.sections ?? [], links: s.links ?? [] };
-    });
-    send(res, 200, { account: user.name, collections, songs: shared.sort((a, b) => a.title.localeCompare(b.title)) });
+    const known = new Set(songs.map((s) => s.id));
+    const collections = rows
+      .filter((r) => r.store === "collections")
+      .map((r) => ({ id: r.id, title: String(r.data.title ?? ""), songIds: (r.data.songIds ?? []).filter((id) => known.has(id)) }))
+      .filter((c) => c.songIds.length)
+      .sort((a, b) => a.title.localeCompare(b.title));
+    send(res, 200, { account: user.name, collections, songs });
   }
 
   /** A link fetched for a signed-in account, passed on as it comes (a picture or video to keep in the library). */
@@ -518,9 +536,10 @@ export function createApi(data, { allowPrivateFetch = false, ai = process.env.PR
       const url = new URL(req.url, "http://x");
       const path = url.pathname.replace(/^.*?\/api\//, "/api/");
       if (path === "/api/login" && req.method === "POST") return await login(req, res);
-      if (path === "/api/public/songs" && req.method === "GET") return publicSongs(url, res);
+      if (path === "/api/public/songs" && req.method === "GET") return publicSongs(res);
       const user = signedIn(req);
-      if (path === "/api/me" && req.method === "GET") return send(res, 200, { name: user.name, created: q.user.get(user.name).created, devices: q.devices.get(user.id).n });
+      if (path === "/api/me" && req.method === "GET")
+        return send(res, 200, { name: user.name, created: q.user.get(user.name).created, devices: q.devices.get(user.id).n, songsPage: songsAccount(data)?.id === user.id });
       if (path === "/api/password" && req.method === "POST") return await changePassword(user, req, res);
       if (path === "/api/fetch" && req.method === "POST") return await fetchLink(req, res);
       if (path === "/api/ai/plan" && req.method === "POST") return await aiPlan(user, req, res);
@@ -564,10 +583,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       console.log(given ? `changed ${name}'s password` : `${name}'s new password: ${password}`);
     } else if (command === "remove-user" && name) {
       console.log(removeUser(data, name) ? `removed ${name}, their library, and files no one else has` : `no user ${name}`);
+    } else if (command === "songs-account") {
+      if (name) setSongsAccount(data, name);
+      console.log(songsAccount(data) ? `the songs page shows ${songsAccount(data).name}'s songs` : "the songs page shows nothing: name an account");
     } else if (command === "users") {
       for (const u of data.db.prepare("SELECT name, created FROM users ORDER BY name").all()) console.log(`${u.name}\t${new Date(u.created).toISOString().slice(0, 10)}`);
     } else {
-      console.log("usage: node server.js [add-user <name> [password] | passwd <name> [password] | remove-user <name> | users]");
+      console.log("usage: node server.js [add-user <name> [password] | passwd <name> [password] | remove-user <name> | users | songs-account [name]]");
       process.exitCode = 2;
     }
   } catch (e) {

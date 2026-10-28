@@ -658,7 +658,8 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .settings-section h3 { display: flex; align-items: baseline; gap: 8px; font-size: var(--fs-md); font-weight: 600; }
 .settings-section h3 .scope { font-size: var(--fs-xs); font-weight: 500; color: var(--text-3); }
 .settings-section .row > .field { flex: 1; min-width: 0; }
-.settings-section input { width: 100%; }
+.settings-section input:not([type="checkbox"]) { width: 100%; }
+.settings-section .check { align-self: flex-start; }
 .settings-facts { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; font-size: var(--fs-md); }
 .settings-facts > div { display: contents; }
 .settings-facts dt { color: var(--text-3); }

@@ -380,8 +380,8 @@ function TopBar({ op, onImport, onImportFolder, onOpenSchedule, onSchedules }: {
           ...(op.planner
             ? []
             : ([
-                { label: "Open output window", icon: Monitor, onSelect: () => void op.openWindow("output") },
-                { label: "Open stage display", icon: MonitorUp, onSelect: () => void op.openWindow("stage") },
+                { label: op.openWindows.output ? "Close output window" : "Open output window", icon: Monitor, onSelect: () => op.toggleWindow("output") },
+                { label: op.openWindows.stage ? "Close stage display" : "Open stage display", icon: MonitorUp, onSelect: () => op.toggleWindow("stage") },
                 // the desktop app's own pages can't open in a browser: the planner is the server's
                 { label: "Open the planner", icon: CalendarRange, hint: isDesktop && !account() ? "sign in first" : "for pastors", disabled: isDesktop && !account(), onSelect: () => openLink(plannerUrl()) },
                 { label: "Open the songs page", icon: BookOpenText, hint: isDesktop && !account() ? "sign in first" : "for the choir", disabled: isDesktop && !account(), onSelect: () => openLink(songsPageUrl()) },
@@ -396,10 +396,24 @@ function TopBar({ op, onImport, onImportFolder, onOpenSchedule, onSchedules }: {
       {op.planner && <span className="mode-label">Planner</span>}
       <span className="spacer" />
       {!op.planner && <>
-      <button type="button" className="bar-btn" aria-label="Open output" data-open={op.openWindows.output || undefined} title="Open the output window (the audience screen)" onClick={() => void op.openWindow("output")}>
+      <button
+        type="button"
+        className="bar-btn"
+        aria-label={op.openWindows.output ? "Close output" : "Open output"}
+        data-open={op.openWindows.output || undefined}
+        title={op.openWindows.output ? "Close the output window (what is live stays live)" : "Open the output window (the audience screen)"}
+        onClick={() => op.toggleWindow("output")}
+      >
         <Monitor {...ICON} aria-hidden /> Output <StatusDot on={op.openWindows.output} />
       </button>
-      <button type="button" className="bar-btn" aria-label="Open stage display" data-open={op.openWindows.stage || undefined} title="Open the stage display (for the band and speaker)" onClick={() => void op.openWindow("stage")}>
+      <button
+        type="button"
+        className="bar-btn"
+        aria-label={op.openWindows.stage ? "Close stage display" : "Open stage display"}
+        data-open={op.openWindows.stage || undefined}
+        title={op.openWindows.stage ? "Close the stage display" : "Open the stage display (for the band and speaker)"}
+        onClick={() => op.toggleWindow("stage")}
+      >
         <MonitorUp {...ICON} aria-hidden /> Stage <StatusDot on={op.openWindows.stage} />
       </button>
       {desktop && (

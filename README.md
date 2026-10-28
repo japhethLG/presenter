@@ -361,6 +361,8 @@ and accounts `e2e-1`, `e2e-2`…. Each browser context signs in to its own.
   - the presentation editor: a box dragged, resized and typed in, its
     colour, a slide added and undone, a picture added and deleted, saved and
     shown on the output at once;
+  - slide templates: the built-in ones, one made by AI, a default for new
+    presentations, changed in the editor, one from a PowerPoint deck's look;
   - an output window opened late;
   - saved schedules;
   - two computers on one account: the library, Bibles and files arrive,

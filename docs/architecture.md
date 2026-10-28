@@ -124,6 +124,24 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   presentation shows at once in Preview and on the output. A slide made by
   AI that is changed is marked `edited`: it no longer holds only the
   document's words. A document's page can be moved or deleted, not drawn on.
+- **Slide templates** (`core/templates.ts`, the Themes tab, `TemplateAi.tsx`,
+  `POST /api/ai/template`): a template is a theme of kind `presentation`, as
+  EasyWorship's presentation themes import. It has a background, and its
+  caption box is the heading and its text box the body (a theme without a
+  heading gets one from the top of its text box).
+  - A slide made from a document, or in a templated presentation, knows its
+    kind (title, point, text) and which text is its heading and which its
+    body. `templateSlide` lays it out, and `applyTemplate` lays a whole
+    presentation out again with another template, keeping the words, extra
+    boxes and pictures. A PowerPoint deck's slides keep their own look.
+  - There are four built-in templates (Plain, Light, Deep blue, Warm), which
+    can be copied but not changed. A default in Settings (`presentationTemplateId`)
+    is the one AI slides and new presentations start with.
+  - Templates come from the theme editor, from a PowerPoint deck's look
+    (`templateFromSlides`: its top text box is the heading, its largest other
+    one the body, and a background picture is kept under `Images/`), or from
+    the AI. The AI answers only with colours, fonts from the app's list and a
+    preset layout (`TEMPLATE_SCHEMA`, `templateFromStyle`).
 - **Slides and verses by AI** (`DocumentSlides.tsx`, `POST /api/ai/slides`,
   `apps/server/ai-helper.mjs`):
   - The browser numbers the document into blocks (`documentBlocks`): each

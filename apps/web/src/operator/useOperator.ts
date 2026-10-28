@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gunzipSync, gzipSync } from "fflate";
 import {
-  DEFAULT_TRANSITION, PAGE_VIEW, contentKey, newSlide, pageSlide, defaultTheme, embedOf, embedSlide, mediaSlide, snapshotSlides, openBible, presentationSlides, readEwScheduleFile, readPptx, readZefania, packSchedule, unpackSchedule, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
+  BUILT_IN_TEMPLATES, DEFAULT_TRANSITION, PAGE_VIEW, contentKey, pageSlide, templateFromSlides, templateOf, templateSlide, defaultTheme, embedOf, embedSlide, mediaSlide, snapshotSlides, openBible, presentationSlides, readEwScheduleFile, readPptx, readZefania, packSchedule, unpackSchedule, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
   type DocSong, type EwBible, type PageView, type EwImport, type HistoryEntry, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
 } from "@ewport/core";
 import { desktop, forgetMediaUrl, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
@@ -92,6 +92,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   const [editing, setEditing] = useState<{ song: Song; isNew: boolean } | null>(null);
   const [editingTheme, setEditingTheme] = useState<{ theme: Theme; isNew: boolean } | null>(null);
   const [editingPresentation, setEditingPresentation] = useState<Presentation | null>(null);
+  // a slide template made by AI from a description (TemplateAi.tsx)
+  const [aiTemplateOpen, setAiTemplateOpen] = useState(false);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   // alerts on the output, and a message for the stage display
   const [alerts, setAlerts] = useState<{ message?: string; nursery?: string }>({});
@@ -357,12 +359,41 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     await putAll("themes", [theme]);
     setThemes((list) => (list.some((t) => t.id === theme.id) ? list.map((t) => (t.id === theme.id ? theme : t)) : [...list, theme]));
     setEditingTheme(null);
-    setStatus(`Saved theme "${theme.title}"`);
+    setStatus(theme.kind === "presentation" ? `Saved the template "${theme.title}"` : `Saved theme "${theme.title}"`);
   }
 
   /** A new presentation, one blank slide, open in its editor: it is kept when saved. */
   function newPresentation() {
-    setEditingPresentation({ id: `new:${crypto.randomUUID()}`, title: "Untitled presentation", slides: [newSlide(undefined)], looping: false });
+    const template = templateOf(settings.presentationTemplateId, themes);
+    setEditingPresentation({ id: `new:${crypto.randomUUID()}`, title: "Untitled presentation", slides: [templateSlide(template, "title", ["Title"], [])], looping: false, templateId: template.id });
+  }
+
+  /** The templates to choose from: the built-in ones, then the library's. */
+  const templates = useMemo(() => [...BUILT_IN_TEMPLATES, ...themes.filter((t) => t.kind === "presentation")], [themes]);
+
+  /**
+   * A template from a presentation's look (a church's own PowerPoint), opened
+   * in the theme editor to name and check before it is kept. A background
+   * picture of the presentation's own is kept under Images/ too, so the
+   * template keeps it when the presentation is deleted.
+   */
+  async function templateFromPresentation(p: Presentation) {
+    const t = templateFromSlides(p, `theme-${crypto.randomUUID()}`);
+    if (!t) return;
+    const bg = t.background;
+    if (bg && (bg.kind === "image" || bg.kind === "video") && !/^(Images|Videos)\//.test(bg.file)) {
+      const record = (await getAll("media")).find((m) => m.path === bg.file);
+      if (record) {
+        const ext = bg.file.split(".").pop();
+        const taken = new Set(media);
+        let path = `${bg.kind === "image" ? "Images" : "Videos"}/${p.title} background.${ext}`;
+        for (let n = 2; taken.has(path); n++) path = path.replace(/( \(\d+\))?\.[^.]+$/, ` (${n}).${ext}`);
+        await putAll("media", [{ ...record, path }]);
+        setMedia((all) => [...all, path].sort());
+        t.background = { ...bg, file: path };
+      }
+    }
+    setEditingTheme({ theme: t, isNew: true });
   }
 
   /** A presentation saved from its editor (PresentationEditor.tsx); what is live or in Preview shows it at once. */
@@ -377,8 +408,13 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     await remove("themes", theme.id);
     setThemes((list) => list.filter((t) => t.id !== theme.id));
     // whatever used it falls back to the default theme of its kind
-    if (settings.songThemeId === theme.id || settings.scriptureThemeId === theme.id)
-      saveSettings({ ...settings, songThemeId: settings.songThemeId === theme.id ? undefined : settings.songThemeId, scriptureThemeId: settings.scriptureThemeId === theme.id ? undefined : settings.scriptureThemeId });
+    if (settings.songThemeId === theme.id || settings.scriptureThemeId === theme.id || settings.presentationTemplateId === theme.id)
+      saveSettings({
+        ...settings,
+        songThemeId: settings.songThemeId === theme.id ? undefined : settings.songThemeId,
+        scriptureThemeId: settings.scriptureThemeId === theme.id ? undefined : settings.scriptureThemeId,
+        presentationTemplateId: settings.presentationTemplateId === theme.id ? undefined : settings.presentationTemplateId,
+      });
     setEditingTheme(null);
     setStatus(`Deleted theme "${theme.title}"`);
   }
@@ -1033,7 +1069,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
 
   return {
     songs, themes, presentations, media, bibles, schedule, schedules, collections, saveCollection, deleteCollection, settings, toast, setToast,
-    preview, setPreview, live, setLive, mode, toggle, editing, setEditing, editingTheme, setEditingTheme, editingPresentation, setEditingPresentation, savePresentation, newPresentation,
+    preview, setPreview, live, setLive, mode, toggle, editing, setEditing, editingTheme, setEditingTheme, editingPresentation, setEditingPresentation, savePresentation, newPresentation, templates, templateFromPresentation, aiTemplateOpen, setAiTemplateOpen,
     alerts, setAlerts, alertsOpen, setAlertsOpen, drafts, setDrafts, stageMessage, setStageMessage, timerEndsAt, setTimerEndsAt,
     remote, remoteOpen, setRemoteOpen, switchRemote, helpOpen, setHelpOpen, settingsOpen, setSettingsOpen, history, historyItem, deleteHistory, currentSlides, openWindows, openWindow,
     importFiles, importProfile, saveSong, saveTheme, deleteTheme,

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { BookOpen, Download, Ellipsis, FileDown, FileText, ExternalLink, Link2, Film, FolderInput, FolderMinus, FolderPlus, ImageIcon, Library as LibraryIcon, ListMusic, Music, Palette, Pencil, Plus, Presentation as PresentationIcon, Star, Tag, Trash2, Upload, X } from "lucide-react";
+import { BookOpen, Download, Ellipsis, FileDown, FileText, ExternalLink, Link2, Film, FolderInput, FolderMinus, FolderPlus, ImageIcon, Library as LibraryIcon, ListMusic, Music, Palette, Pencil, Plus, Presentation as PresentationIcon, Sparkles, Star, Tag, Trash2, Upload, X } from "lucide-react";
 import {
-  defaultTheme, embedSlide, findBook, mediaSlide, parsePassage, presentationSlides,
+  BUILT_IN_TEMPLATES, defaultTheme, embedSlide, findBook, mediaSlide, parsePassage, presentationSlides, templateOf, templateSlide,
   type BibleBook, type EwBible, type NewScheduleItem, type Presentation, type Song, type Theme,
 } from "@ewport/core";
 import type { Collection, Settings, StoredMedia } from "../store.ts";
@@ -35,7 +35,11 @@ export interface LibraryProps {
   /** Opens the song editor; null for a new song. */
   onEditSong(song: Song | null): void;
   /** Opens the theme editor on a theme, or on a new one of a kind. */
-  onEditTheme(theme: Theme | "song" | "scripture"): void;
+  onEditTheme(theme: Theme | "song" | "scripture" | "presentation"): void;
+  /** Opens the dialog that makes a slide template from a description, by AI. */
+  onTemplateByAi(): void;
+  /** A slide template from a presentation's look, opened in the theme editor. */
+  onTemplateFrom(presentation: Presentation): void;
   onCopyTheme(theme: Theme): void;
   onDeleteSongs(songs: Song[]): void;
   onDeletePresentation(presentation: Presentation): void;
@@ -530,7 +534,7 @@ function Scripture({ bibles, onPreview, onAdd, onImport, onDeleteBible }: Librar
 
 // ---- presentations
 
-function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePresentation, onDownloadOriginal, onEditPresentation, onNewPresentation }: LibraryProps) {
+function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePresentation, onDownloadOriginal, onEditPresentation, onNewPresentation, onTemplateFrom }: LibraryProps) {
   if (!presentations.length)
     return (
       <Empty icon={PresentationIcon} title="No presentations yet">
@@ -563,6 +567,8 @@ function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePres
                   label={`Actions for ${p.title}`}
                   entries={[
                     { label: "Edit", icon: Pencil, onSelect: () => onEditPresentation(p) },
+                    // a PowerPoint deck's look, for slides made later
+                    ...(p.slides.some((s) => !s.kind && !s.page && s.texts.length) ? [{ label: "Make a template from its look", icon: Palette, onSelect: () => onTemplateFrom(p) }] : []),
                     ...(p.source ? [{ label: "Download the original", icon: FileDown, hint: p.source.split(".").pop()!.toUpperCase(), onSelect: () => onDownloadOriginal(p) }, "separator" as const] : []),
                     { label: "Delete", icon: Trash2, danger: true, onSelect: () => onDeletePresentation(p) },
                   ]}
@@ -731,7 +737,12 @@ function Media({ media, links, linkItem, settings, onPreview, onAdd, onSetLogo, 
 
 const SAMPLE = { label: "", lines: ["Amazing grace, how sweet the sound", "That saved a wretch like me"], caption: "Amazing Grace - John Newton\nPublic Domain" };
 
-function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme, onEditTheme, onCopyTheme, onDeleteTheme }: LibraryProps) {
+/** What a slide template looks like on a card: a point, its heading and its text. */
+const templatePreview = (t: Theme) => presentationSlides({ id: t.id, title: t.title, looping: false, slides: [templateSlide(t, "point", ["Saved by grace"], ["Through faith, and that not of yourselves: it is the gift of God."])] })[0]!;
+
+function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme, onEditTheme, onCopyTheme, onDeleteTheme, onTemplateByAi }: LibraryProps) {
+  const templates = [...BUILT_IN_TEMPLATES, ...themes.filter((t) => t.kind === "presentation")];
+  const currentTemplate = templateOf(settings.presentationTemplateId, themes).id;
   return (
     <div className="library-body">
       {(["song", "scripture"] as const).map((kind) => {
@@ -785,6 +796,48 @@ function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme, onEditTheme
           </section>
         );
       })}
+      <section className="theme-section" aria-label="Slide templates">
+        <header className="section-head">
+          <h3 className="eyebrow">Slide templates</h3>
+          <span className="muted">{templates.length}</span>
+          <span className="spacer" />
+          <button type="button" onClick={onTemplateByAi}><Sparkles {...ICON} aria-hidden /> Make one with AI…</button>
+          <button type="button" onClick={() => onEditTheme("presentation")}><Plus {...ICON} aria-hidden /> New template</button>
+        </header>
+        <p className="muted section-note">The look of slides made from a document, and of new presentations: change it in the presentation editor at any time.</p>
+        <ul className="card-grid">
+          {templates.map((t) => {
+            const builtIn = t.id.startsWith("template-");
+            return (
+              <Card
+                key={t.id}
+                testId="template-card"
+                selected={t.id === currentTemplate}
+                title={t.title}
+                meta={t.id === currentTemplate ? "Default" : builtIn ? "Built in" : undefined}
+                thumb={<SlideView slide={templatePreview(t)} theme={null} width={CARD_W} still />}
+                actions={
+                  <Menu
+                    label={`Actions for ${t.title}`}
+                    className="card-menu"
+                    trigger={<Ellipsis {...ICON} aria-hidden />}
+                    align="end"
+                    entries={[
+                      { label: "Set as default", disabled: t.id === currentTemplate, onSelect: () => onSetDefaultTheme(t) },
+                      "separator",
+                      { label: "Edit", disabled: builtIn, onSelect: () => onEditTheme(t) },
+                      { label: "Duplicate", onSelect: () => onCopyTheme(t) },
+                      "separator",
+                      { label: "Delete", icon: Trash2, danger: true, disabled: builtIn, onSelect: () => onDeleteTheme(t) },
+                    ]}
+                  />
+                }
+                onDoubleClick={() => !builtIn && onEditTheme(t)}
+              />
+            );
+          })}
+        </ul>
+      </section>
       <p className="hint">Drag a theme onto a schedule item to use it for that item only.</p>
     </div>
   );

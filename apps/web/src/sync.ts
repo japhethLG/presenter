@@ -7,7 +7,7 @@
 // The web version always has an account on its own server. The desktop app
 // keeps its library to itself until it is signed in to one.
 import { cursor, forgetLibrary, getAll, keepFile, localFile, outbox, queueEverything, receive, sent, setCursor, smallOutbox, whenChanged, type Change, type Store } from "./store.ts";
-import type { DocBlock, DocumentPlan } from "@ewport/core";
+import type { DocBlock, DocumentPlan, TemplateStyle } from "@ewport/core";
 
 export interface Account {
   /** The server's address, ending in "/": the site the web version is served from. */
@@ -220,6 +220,17 @@ export async function slidesByAi(body: { blocks: Pick<DocBlock, "id" | "text" | 
     if (e instanceof SignedOut) throw new Error("Sign in to an account to make slides with AI.");
     if (!navigator.onLine) throw new Error("Making slides with AI needs the internet.");
     throw new Error((e as Error).message.replace(/^ai\/slides: \d+\s*/, "") || "the server didn't answer");
+  }
+}
+
+/** A slide template's look from a description, by AI (`/api/ai/template`): colours, the app's fonts and a layout. */
+export async function templateByAi(description: string): Promise<TemplateStyle> {
+  try {
+    return await (await api("ai/template", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ description }) })).json();
+  } catch (e) {
+    if (e instanceof SignedOut) throw new Error("Sign in to an account to make a template with AI.");
+    if (!navigator.onLine) throw new Error("Making a template with AI needs the internet.");
+    throw new Error((e as Error).message.replace(/^ai\/template: \d+\s*/, "") || "the server didn't answer");
   }
 }
 

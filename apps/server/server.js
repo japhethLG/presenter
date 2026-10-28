@@ -276,6 +276,37 @@ export function slidesPrompt({ blocks, songs }) {
   return `<document>\n${doc}\n</document>\n\nThe church's songs (id | title | tags | first line):\n${library || "(none)"}`;
 }
 
+// A slide template's look from a description (`/api/ai/template`): colours,
+// fonts from the app's list and one of its layouts, nothing free-form
+// (core/templates.ts templateFromStyle).
+const FONTS = ["Arial", "Verdana", "Georgia", "Times New Roman", "Helvetica", "Trebuchet MS", "Gill Sans", "Tahoma"];
+const hexColor = { type: "string", pattern: "^#[0-9a-fA-F]{6}$" };
+const textLook = { type: "object", additionalProperties: false, required: ["font", "color", "align"], properties: { font: { type: "string", enum: FONTS }, color: hexColor, align: { type: "string", enum: ["left", "center", "right"] } } };
+export const TEMPLATE_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["title", "background", "heading", "body", "layout", "shadow"],
+  properties: {
+    title: { type: "string" },
+    background: { type: "object", additionalProperties: false, required: ["colors", "angle"], properties: { colors: { type: "array", items: hexColor }, angle: { type: "integer" } } },
+    heading: textLook,
+    body: textLook,
+    layout: { type: "string", enum: ["heading above", "heading left", "centered"] },
+    shadow: { type: "boolean" },
+  },
+};
+
+export const TEMPLATE_SYSTEM = `You design the look of slides for a church's screen, from what the church describes ("dark blue, calm, for Advent"; "like our logo: gold on maroon").
+
+Give:
+- title: a short name for the look, in the description's language.
+- background: one colour, or two for a gradient (from, to) with its angle in degrees.
+- heading and body: each a font from the list, a colour, and an alignment.
+- layout: "heading above" (the heading over the text), "heading left" (the heading in a column beside it) or "centered".
+- shadow: whether the text has a shadow, which helps light text on a busy background.
+
+The text must be easy to read from the back of a church: strong contrast between the text and the background (WCAG AA at least), and no more than two fonts.`;
+
 /** Claude through the helper on this machine's socket (ai-helper.mjs). */
 export function socketAi(socket) {
   return (job) =>
@@ -547,6 +578,27 @@ export function createApi(data, { allowPrivateFetch = false, ai = process.env.PR
     });
   }
 
+  /** A slide template's look from what the church describes: only colours, the app's fonts and its layouts. */
+  async function aiTemplate(user, req, res) {
+    if (!ai) throw new HttpError(503, "AI isn't set up on this server");
+    const { description } = await readJson(req);
+    if (typeof description !== "string" || !description.trim()) throw new HttpError(400, "description: expected what the look should be");
+    if (description.length > 1000) throw new HttpError(413, "the description is too long (over 1,000 characters)");
+    countAiUse(user);
+    const output = await ai({ system: TEMPLATE_SYSTEM, prompt: `<description>\n${description.trim()}\n</description>`, schema: TEMPLATE_SCHEMA });
+    const color = (v, fallback) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : fallback);
+    const look = (x, fallback) => ({ font: FONTS.includes(x?.font) ? x.font : "Arial", color: color(x?.color, fallback), align: ["left", "center", "right"].includes(x?.align) ? x.align : "center" });
+    const colors = (output?.background?.colors ?? []).map((c) => color(c, null)).filter(Boolean).slice(0, 2);
+    send(res, 200, {
+      title: String(output?.title ?? "").trim().slice(0, 60) || "New look",
+      background: { colors: colors.length ? colors : ["#000000"], angle: Number.isInteger(output?.background?.angle) ? ((output.background.angle % 360) + 360) % 360 : 135 },
+      heading: look(output?.heading, "#ffffff"),
+      body: look(output?.body, "#ffffff"),
+      layout: ["heading above", "heading left", "centered"].includes(output?.layout) ? output.layout : "heading above",
+      shadow: Boolean(output?.shadow),
+    });
+  }
+
   function changes(user, url, res) {
     const since = Number(url.searchParams.get("since") ?? 0) || 0;
     const rows = q.changes.all(user.id, since, PAGE);
@@ -649,6 +701,7 @@ export function createApi(data, { allowPrivateFetch = false, ai = process.env.PR
       if (path === "/api/password" && req.method === "POST") return await changePassword(user, req, res);
       if (path === "/api/fetch" && req.method === "POST") return await fetchLink(req, res);
       if (path === "/api/ai/slides" && req.method === "POST") return await aiSlides(user, req, res);
+      if (path === "/api/ai/template" && req.method === "POST") return await aiTemplate(user, req, res);
       if (path === "/api/ai/plan" && req.method === "POST") return await aiPlan(user, req, res);
       if (path === "/api/link-info" && req.method === "POST") return await linkInfo(req, res);
       if (path === "/api/logout-others" && req.method === "POST") return (q.dropOthers.run(user.id, tokenHash(user.token)), send(res, 200, { ok: true }));

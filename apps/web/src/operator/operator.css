@@ -433,6 +433,7 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .modal.sermon-plan { width: min(780px, 94vw); height: min(720px, 92vh); }
 .plan-body { flex: 1; min-height: 0; overflow: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
 .plan-row { display: flex; align-items: center; gap: 10px; }
+.plan-text.short { flex: none; min-height: 72px; height: 72px; }
 .plan-text { flex: 1; min-height: 220px; resize: none; font: inherit; font-size: var(--fs-md); padding: 10px; }
 .plan-result section { display: flex; flex-direction: column; gap: 6px; }
 .plan-result .field input { width: 100%; }
@@ -705,3 +706,5 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .pe-inspector textarea { width: 100%; resize: vertical; font: inherit; font-size: var(--fs-md); padding: 6px 8px; }
 .pe-style { width: 28px; padding: 0; justify-content: center; }
 .pe-style[aria-pressed="true"], .pe-inspector .icon-btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--text-1); }
+
+.theme-section .section-note { margin: 0 0 10px; font-size: var(--fs-sm); }

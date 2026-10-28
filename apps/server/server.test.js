@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addUser, createApi, openData, PLAN_SCHEMA, removeUser, SLIDES_SCHEMA, setPassword, setSongsAccount, socketAi, songsAccount } from "./server.js";
+import { addUser, createApi, openData, PLAN_SCHEMA, removeUser, SLIDES_SCHEMA, TEMPLATE_SCHEMA, setPassword, setSongsAccount, socketAi, songsAccount } from "./server.js";
 
 let dir, data, server, base;
 
@@ -288,6 +288,34 @@ describe("server", () => {
       expect((await slides({ blocks: [] })).status).toBe(400);
       expect((await slides({ blocks: [{ id: 2, text: "out of order" }] })).status).toBe(400);
       expect((await slides({ blocks: [{ id: 1, text: "x".repeat(60_001) }] })).status).toBe(413);
+    } finally {
+      api.close();
+    }
+  });
+
+  it("a template's look from a description: only colours, the app's fonts and its layouts", async () => {
+    let answer;
+    const asked = [];
+    const api = createServer(createApi(data, { ai: async (job) => (asked.push(job), answer) }));
+    await new Promise((r) => api.listen(0, "127.0.0.1", r));
+    const token = await login("alice", "alice-password");
+    const make = (body) => fetch(`http://127.0.0.1:${api.address().port}/api/ai/template`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+    try {
+      answer = { title: "Advent", background: { colors: ["#1B2A4A", "#000000", "#ffffff"], angle: 495 }, heading: { font: "Georgia", color: "#F4D6A0", align: "center" }, body: { font: "Comic Sans", color: "red", align: "justify" }, layout: "diagonal", shadow: 1 };
+      const res = await make({ description: "dark blue, calm, for Advent" });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({
+        title: "Advent",
+        background: { colors: ["#1b2a4a", "#000000"], angle: 135 },
+        heading: { font: "Georgia", color: "#f4d6a0", align: "center" },
+        body: { font: "Arial", color: "#ffffff", align: "center" },
+        layout: "heading above",
+        shadow: true,
+      });
+      expect(asked[0].schema).toEqual(TEMPLATE_SCHEMA);
+      expect(asked[0].prompt).toBe("<description>\ndark blue, calm, for Advent\n</description>");
+      expect((await make({ description: " " })).status).toBe(400);
+      expect((await make({ description: "x".repeat(1001) })).status).toBe(413);
     } finally {
       api.close();
     }

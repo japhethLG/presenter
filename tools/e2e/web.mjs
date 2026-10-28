@@ -324,6 +324,8 @@ const ok = await run("web e2e", [
     await page.reload();
     await scheduleItems(page).first().waitFor();
     await tab(page, "Themes");
+    // the cards draw once the library has loaded
+    await page.getByTestId("theme-card").and(page.locator("[data-default]")).filter({ hasText: "Fall Skies 1" }).waitFor({ timeout: 10_000 }).catch(() => {});
     expect(await page.getByTestId("theme-card").and(page.locator("[data-default]")).filter({ hasText: "Fall Skies 1" }).count() === 1, "default song theme survives a reload");
   }],
 
@@ -636,6 +638,57 @@ const ok = await run("web e2e", [
     // it is live: the output shows the change at once
     await output.getByText("Welcome, all").waitFor();
     expectEqual(await output.evaluate(() => getComputedStyle([...document.querySelectorAll(".track-layer:not(.leaving) .text-fit")].find((e) => e.innerText === "Welcome, all")).color), "rgb(255, 204, 0)", "in its new colour");
+    await tab(page, "Songs");
+  }],
+
+  ["slide templates: built in, made by AI (a stand-in here), set as default for a new presentation, changed in the editor, taken from a PowerPoint's look", async () => {
+    await tab(page, "Themes");
+    const section = page.getByRole("region", { name: "Slide templates" });
+    const titles = () => section.getByTestId("template-card").locator(".card-title").allInnerTexts();
+    expectEqual((await titles()).slice(0, 4), ["Plain", "Light", "Deep blue", "Warm"], "the built-in ones");
+    // made by AI from a description
+    if (!process.env.E2E_URL) {
+      await section.getByRole("button", { name: "Make one with AI…" }).click();
+      const dialog = page.getByRole("dialog", { name: "A slide template by AI" });
+      await dialog.getByLabel("Describe the look").fill("Gold on maroon, like our banner");
+      await dialog.getByRole("button", { name: "Make it" }).click();
+      await dialog.getByLabel("Template name").waitFor();
+      expectEqual(await dialog.getByLabel("Template name").inputValue(), "Maroon and gold", "named");
+      expectEqual(await dialog.locator(".document-slides li").count(), 3, "shown on a title, a point and a passage");
+      await page.screenshot({ path: `${out}/template-ai.png` });
+      await dialog.getByRole("button", { name: "Keep the template" }).click();
+      await page.getByText('Saved the template "Maroon and gold"').waitFor();
+      const card = section.getByTestId("template-card").filter({ hasText: "Maroon and gold" });
+      await card.hover();
+      await card.getByRole("button", { name: "Actions for Maroon and gold" }).click();
+      await page.getByRole("menuitem", { name: "Set as default" }).click();
+      await card.getByText("Default").waitFor();
+    }
+    // a new presentation starts in the default template; the editor changes it
+    await tab(page, "Presentations");
+    await page.getByRole("button", { name: "New presentation" }).first().click();
+    const ed = page.getByRole("form", { name: "Presentation editor" });
+    const backdrop = () => ed.getByTestId("editor-canvas").evaluate((el) => getComputedStyle(el.querySelector(".layer")).backgroundImage + getComputedStyle(el.querySelector(".layer")).backgroundColor);
+    if (!process.env.E2E_URL) expect((await backdrop()).includes("rgb(90, 16, 32)"), `the default template's background: ${await backdrop()}`);
+    await ed.getByLabel("Template", { exact: true }).selectOption({ label: "Light" });
+    expect((await backdrop()).includes("rgb(244, 241, 234)"), `Light's background: ${await backdrop()}`);
+    await ed.getByRole("button", { name: "New slide" }).click();
+    expectEqual(await ed.getByTestId("editor-box").count(), 2, "a new slide in the template: a heading and its text");
+    page.once("dialog", (d) => d.accept()); // discard
+    await ed.getByRole("button", { name: "Cancel" }).click();
+    await ed.waitFor({ state: "detached" });
+    // a PowerPoint deck's look, as a template
+    const sunday = page.getByTestId("presentation-item").filter({ hasText: "Sunday" });
+    await sunday.hover();
+    await sunday.getByRole("button", { name: "Actions for Sunday" }).click();
+    await page.getByRole("menuitem", { name: "Make a template from its look" }).click();
+    const themeEditor = page.getByRole("form", { name: "Theme editor" });
+    expectEqual(await themeEditor.getByLabel("Theme name").inputValue(), "Sunday look", "named after the deck");
+    expectEqual(await themeEditor.getByLabel("Heading font").inputValue(), "Georgia", "its title's font, for the heading");
+    await themeEditor.getByRole("button", { name: /^Save/ }).click();
+    await page.getByText('Saved the template "Sunday look"').waitFor();
+    await tab(page, "Themes");
+    expect((await titles()).includes("Sunday look"), "kept with the templates");
     await tab(page, "Songs");
   }],
 

@@ -1,8 +1,9 @@
 // Editing a presentation's slides (apps/web/src/operator/PresentationEditor.tsx):
 // moving and resizing their boxes, and adding, copying, moving and removing
 // slides. Pure functions over the model, so they are tested here.
-import type { Fill, Presentation, PresentationSlide, Rect, TextBox } from "./model.ts";
+import type { Fill, Presentation, PresentationSlide, Rect, TextBox, Theme } from "./model.ts";
 import { defaultTheme } from "./slides.ts";
+import { templateSlide } from "./templates.ts";
 
 /** The smallest a box can be made, as a fraction of the slide. */
 export const MIN_BOX = 0.03;
@@ -33,8 +34,13 @@ export function newTextBox(): TextBox {
   return { ...defaultTheme("song").text!, rect: { x: 0.1, y: 0.38, width: 0.8, height: 0.24 }, fontSize: 88, bold: false };
 }
 
-/** A new slide after another: its background, and one text box to type in. */
-export function newSlide(like: PresentationSlide | undefined): PresentationSlide {
+/**
+ * A new slide after another. In a presentation with a template (made from a
+ * document, or new here), a point in its look, with a heading and text to type
+ * over; otherwise the other slide's background and one text box.
+ */
+export function newSlide(like: PresentationSlide | undefined, template?: Theme): PresentationSlide {
+  if (template) return templateSlide(template, "point", ["Heading"], ["Text"]);
   const background: Fill = like?.background ?? { kind: "color", color: "#000000" };
   return { label: "", background, texts: [{ box: newTextBox(), lines: [""] }], images: [] };
 }

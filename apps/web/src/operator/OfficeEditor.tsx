@@ -2,7 +2,7 @@
 // edited in LibreOffice's own Writer or Impress, here in the browser
 // (src/office/main.ts with ?edit). Save keeps the edited file, and the
 // presentation is made from it again: its pages drawn again, or a PowerPoint
-// deck's slides read again.
+// deck's slides read again. LibreOffice's own Save (Ctrl+S too) is this Save.
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import type { Presentation } from "@ewport/core";
@@ -14,6 +14,17 @@ export function OfficeEditor({ op, presentation, original, onClose }: { op: Oper
   const frame = useRef<HTMLIFrameElement>(null);
   const [state, setState] = useState<"starting" | "open" | "saving" | { error: string }>("starting");
   const id = useRef(Date.now());
+  // what LibreOffice asks for can come twice before the state shows it saving
+  const ready = useRef(false);
+  ready.current = state === "open";
+  const save = () => {
+    if (!ready.current) return;
+    ready.current = false;
+    setState("saving");
+    frame.current?.contentWindow?.postMessage({ type: "save", id: id.current } satisfies OfficeRequest, location.origin);
+  };
+  const saveAsked = useRef(save);
+  saveAsked.current = save;
 
   useEffect(() => {
     const listen = (e: MessageEvent<OfficeReply>) => {
@@ -27,6 +38,7 @@ export function OfficeEditor({ op, presentation, original, onClose }: { op: Oper
         setState("open");
         frame.current.focus();
       } else if (m.type === "failed") setState({ error: m.message });
+      else if (m.type === "save-asked") saveAsked.current();
       else if (m.type === "saved")
         void op.saveEditedOriginal(presentation, original.name, m.file, m.pdf).then(onClose, (err: Error) => setState({ error: err.message }));
     };
@@ -34,10 +46,6 @@ export function OfficeEditor({ op, presentation, original, onClose }: { op: Oper
     return () => removeEventListener("message", listen);
   }, [op, presentation, original, onClose]);
 
-  const save = () => {
-    setState("saving");
-    frame.current?.contentWindow?.postMessage({ type: "save", id: id.current } satisfies OfficeRequest, location.origin);
-  };
   const close = () => (state !== "open" || confirm(`Close ${original.name} without saving the changes?`)) && onClose();
   const busy = state === "starting" || state === "saving";
 

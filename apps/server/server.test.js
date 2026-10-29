@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addUser, cleanFiles, createApi, FILE_GRACE_MS, openData, PLAN_SCHEMA, removeUser, SLIDES_SCHEMA, TEMPLATE_SCHEMA, setPassword, setSongsAccount, socketAi, songsAccount } from "./server.js";
+import { addUser, cleanFiles, createApi, FILE_GRACE_MS, openData, PLAN_SCHEMA, removeUser, renameUser, SLIDES_SCHEMA, TEMPLATE_SCHEMA, setPassword, setSongsAccount, socketAi, songsAccount } from "./server.js";
 
 let dir, data, server, base;
 
@@ -344,6 +344,25 @@ describe("server", () => {
     removeUser(data, "erin");
     expect(existsSync(join(dir, "files", stray))).toBe(false);
     expect(existsSync(join(dir, "files", sha(shared)))).toBe(true);
+  });
+
+  it("renames an account: its sign-ins, library and songs page stay, and a device learns the new name", async () => {
+    addUser(data, "ivy", "ivy-password");
+    const ivy = await login("ivy", "ivy-password");
+    await call("/docs", { token: ivy, method: "POST", body: { docs: [{ store: "songs", id: "i1", updated: 1, data: { id: "i1", title: "Ivy's" } }] } });
+    const before = songsAccount(data);
+    setSongsAccount(data, "ivy");
+    expect(() => renameUser(data, "ivy", "alice")).toThrow(/taken/);
+    expect(() => renameUser(data, "ivy", "not a name")).toThrow(/user name/);
+    expect(() => renameUser(data, "nobody", "x")).toThrow(/no user/);
+    renameUser(data, "ivy", "admin-ivy");
+    const page = await (await call("/changes?since=0", { token: ivy })).json();
+    expect(page.name).toBe("admin-ivy");
+    expect(page.docs.map((d) => d.id)).toEqual(["i1"]);
+    expect(songsAccount(data).name).toBe("admin-ivy");
+    expect((await call("/login", { method: "POST", body: { name: "ivy", password: "ivy-password" } })).status).toBe(403);
+    expect(await login("admin-ivy", "ivy-password")).toBeTruthy();
+    setSongsAccount(data, before?.name ?? null);
   });
 
   it("locks an address out after ten wrong passwords", async () => {

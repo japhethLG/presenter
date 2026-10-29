@@ -91,7 +91,7 @@ export async function startApi(port) {
   const { mkdtempSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { createServer } = await import("node:http");
-  const { addUser, cleanFiles, createApi, openData, setSongsAccount } = await import("../../apps/server/server.js");
+  const { addUser, cleanFiles, createApi, openData, renameUser, setSongsAccount } = await import("../../apps/server/server.js");
   const dir = mkdtempSync(`${tmpdir()}/presenter-e2e-`);
   const data = openData(dir);
   for (let i = 1; i <= TEST_ACCOUNTS; i++) addUser(data, `e2e-${i}`, TEST_PASSWORD);
@@ -147,6 +147,7 @@ export async function startApi(port) {
   stop.setSongsAccount = (name) => setSongsAccount(data, name);
   /** The server's cleanup of files no record names (it runs daily, after a day's grace). */
   stop.cleanFiles = (options) => cleanFiles(data, options);
+  stop.renameUser = (name, to) => renameUser(data, name, to);
   return stop;
 }
 export const TEST_ACCOUNTS = 12;

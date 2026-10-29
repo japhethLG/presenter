@@ -38,6 +38,18 @@ export function account(): Account | null {
 
 class SignedOut extends Error {}
 
+/**
+ * The account was renamed on the server (rename-user): this device keeps its
+ * sign-in, and its library stays the account's, under the new name, so that
+ * signing in with the new name later isn't taken for another account.
+ */
+function renamed(name: string | undefined) {
+  const a = account();
+  if (!a || !name || name === a.name) return;
+  if (localStorage.getItem(OWNER) === `${a.name}@${a.server}`) localStorage.setItem(OWNER, `${name}@${a.server}`);
+  localStorage.setItem(ACCOUNT, JSON.stringify({ ...a, name } satisfies Account));
+}
+
 async function api(path: string, init: RequestInit = {}): Promise<Response> {
   const a = account();
   if (!a) throw new SignedOut();
@@ -309,7 +321,8 @@ async function upload(hashes: string[]) {
 async function pull() {
   const changed = new Set<Store>();
   for (;;) {
-    const page = (await (await api(`changes?since=${cursor()}`)).json()) as { docs: (Change & { seq: number })[]; seq: number; more: boolean };
+    const page = (await (await api(`changes?since=${cursor()}`)).json()) as { docs: (Change & { seq: number })[]; seq: number; more: boolean; name?: string };
+    renamed(page.name);
     await receive(page.docs);
     for (const d of page.docs) changed.add(d.store);
     setCursor(page.seq);

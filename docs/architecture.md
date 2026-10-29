@@ -131,6 +131,20 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     Push, Cover, Reveal and Wipe come back at LibreOffice's 0.5 s.
   - On save, a picture is the library's own file again by that path, else
     by its content (SHA-256), so saving doesn't copy pictures.
+  - A presentation made in a template (AI slides, a new one) is written
+    with the template's master and a layout for each kind of slide: its
+    background, rules and bars, and its heading's and text's placeholders in
+    the template's type; each slide is on its kind's layout, its rules and
+    bars the layout's. LibreOffice makes each layout a master page, so a
+    slide added after a point in Impress has the point's background, rules
+    and type (tried: the deck's own slides come back as written, the added
+    one with its layout's look). The theme is named "Presenter template", so
+    such a slide's background is its layout's.
+  - Deleting a presentation with a file of its own asks whether to keep the
+    file (`DeletePresentation.tsx`). Kept, it is a media record under
+    `Files/`, listed in Media, Documents, to download, import again, delete,
+    or make slides and verses from by AI; so can a document's pages, their
+    original kept.
   - A presentation of a document's pages is edited as the document, when
     it was kept: its pages are drawn again from the PDF LibreOffice saves
     with it.
@@ -146,8 +160,12 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     bar beside points) and Minimal (type alone, wide margins). Rules and bars
     are boxes with a fill and no text, so they survive a PowerPoint file and
     LibreOffice's save (tried on one: every part comes back as written).
-  - A heading's box is sized to its text, so the rule and the text sit right
-    under it. Type is large for the back of a church; text fits by shrinking.
+  - Each slide is laid out on its layout's frame (`designFrame`: a statement
+    for the title, a section or the closing; a page for a point, text or a
+    quotation), which fixes its background, rules and bars whatever the
+    slide says, so a PowerPoint file's layouts can carry them. A heading's
+    box is sized to its text, and the text starts under it. Type is large
+    for the back of a church; text fits by shrinking.
   - `readableLook` keeps every colour readable: headings and labels at 3:1,
     text at 4.5:1 (WCAG AA) against the background and, in Bold, the accent;
     a colour that doesn't reach it turns white or near-black, and the editor

@@ -14,10 +14,11 @@ describe("slide templates", () => {
     const [title, point, text] = d.slides;
     // a title: one large statement; a point: its heading, a rule under it, its text
     expect(title!.texts.filter((t) => t.lines.length).map((t) => t.role)).toEqual(["heading"]);
-    expect(point!.texts.map((t) => t.role ?? "rule")).toEqual(["heading", "rule", "body"]);
-    expect(title!.texts[0]!.box.fontSize).toBeGreaterThan(point!.texts[0]!.box.fontSize!);
+    expect(point!.texts.map((t) => t.role ?? "rule")).toEqual(["rule", "heading", "body"]);
+    const heading = (s: typeof title) => s!.texts.find((t) => t.role === "heading")!.box.fontSize!;
+    expect(heading(title)).toBeGreaterThan(heading(point));
     // text alone: in the middle of the slide
-    expect(text!.texts.map((t) => [t.role, t.box.valign])).toEqual([["body", "middle"]]);
+    expect(text!.texts.filter((t) => t.role).map((t) => [t.role, t.box.valign])).toEqual([["body", "middle"]]);
     expect(d.slides.every((s) => s.background?.kind === "color")).toBe(true);
   });
 

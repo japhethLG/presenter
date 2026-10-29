@@ -11,7 +11,8 @@
 // it drops, in the box's name; and a video background, which PowerPoint can't
 // have, as a black background and an empty shape named after the video.
 import { zipSync } from "fflate";
-import type { Fill, Presentation, PresentationSlide, TextBox } from "./model.ts";
+import { DESIGN_LAYOUTS, designFrame, designLayout, type TemplateLook } from "./designs.ts";
+import type { Fill, Presentation, PresentationSlide, TextBox, Theme } from "./model.ts";
 import { DEFAULT_TRANSITION, type Transition } from "./transitions.ts";
 
 /** The slide, in EMU (914 400 an inch): 13.333" × 7.5", PowerPoint's 16:9. */
@@ -23,6 +24,8 @@ export const LIBRARY_MARK = "presenter:";
 export const VIDEO_BACKGROUND = "Presenter video background: ";
 /** The theme's name, which LibreOffice keeps: on a slide without a background of its own, the app's theme shows. */
 export const THEME_NAME = "Presenter";
+/** A file with a template's master and layouts: a slide without a background of its own has its layout's. */
+export const TEMPLATE_THEME_NAME = "Presenter template";
 /** The end of a text box's name when its text has a shadow. */
 export const SHADOW_MARK = " (shadow)";
 
@@ -53,9 +56,14 @@ const MIME: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg
 
 /**
  * The presentation as a .pptx. `fileOf` gives a picture's bytes by its library
- * path; a picture it doesn't have is left out.
+ * path; a picture it doesn't have is left out. With the template its slides
+ * were made in, the file's master and layouts are the template's: a layout
+ * for each kind of slide (its background, rules and bars, and its heading's
+ * and text's places and type), and each slide on its kind's layout. A slide
+ * added in LibreOffice after one then has the same look.
  */
-export function writePptx(p: Presentation, fileOf: (path: string) => Uint8Array | undefined): Uint8Array {
+export function writePptx(p: Presentation, fileOf: (path: string) => Uint8Array | undefined, template?: Theme): Uint8Array {
+  const look = template?.look && p.slides.some((s) => s.kind) ? template.look : undefined;
   const parts: Record<string, Uint8Array> = {};
   const put = (path: string, text: string) => (parts[path] = new TextEncoder().encode(text));
   const media = new Map<string, string>(); // library path → part
@@ -70,25 +78,47 @@ export function writePptx(p: Presentation, fileOf: (path: string) => Uint8Array 
     return part;
   };
 
+  /** A part's picture relationships, added as its pictures are written. */
+  const picturesOf = (list: [string, string, string][]) => (path: string) => {
+    const part = mediaPart(path);
+    if (!part) return undefined;
+    const id = `rId${list.length + 1}`;
+    list.push([id, "image", `../${part.slice("ppt/".length)}`]);
+    return id;
+  };
+  // layout 1 is blank; with a look, layouts 2 on are its kinds of slide (DESIGN_LAYOUTS)
+  const layouts = look ? DESIGN_LAYOUTS.length + 1 : 1;
+  const layoutOf = (slide: PresentationSlide) => {
+    if (!look || !slide.kind) return 1;
+    const has = (role: string) => slide.texts.some((t) => t.role === role && t.lines.length);
+    return 2 + DESIGN_LAYOUTS.findIndex((l) => l.id === designLayout(slide.kind!, has("heading"), has("body")));
+  };
+
   p.slides.forEach((slide, i) => {
-    const slideRels: [string, string, string][] = [["rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"]];
-    const picture = (path: string) => {
-      const part = mediaPart(path);
-      if (!part) return undefined;
-      const id = `rId${slideRels.length + 1}`;
-      slideRels.push([id, "image", `../${part.slice("ppt/".length)}`]);
-      return id;
-    };
-    put(`ppt/slides/slide${i + 1}.xml`, slideXml(slide, picture));
+    const layout = layoutOf(slide);
+    const slideRels: [string, string, string][] = [["rId1", "slideLayout", `../slideLayouts/slideLayout${layout}.xml`]];
+    // its layout has its rules and bars
+    put(`ppt/slides/slide${i + 1}.xml`, slideXml(slide, picturesOf(slideRels), layout > 1));
     put(`ppt/slides/_rels/slide${i + 1}.xml.rels`, rels(slideRels));
   });
+  for (let n = 1; n <= layouts; n++) {
+    const layoutRels: [string, string, string][] = [["rId1", "slideMaster", "../slideMasters/slideMaster1.xml"]];
+    const design = look && n > 1 ? DESIGN_LAYOUTS[n - 2]! : undefined;
+    put(`ppt/slideLayouts/slideLayout${n}.xml`, design ? layoutXml(design.title, designFrame(look!, design.id), design.id, picturesOf(layoutRels)) : LAYOUT);
+    put(`ppt/slideLayouts/_rels/slideLayout${n}.xml.rels`, rels(layoutRels));
+  }
+  const masterRels: [string, string, string][] = [...Array(layouts)].map((_, i): [string, string, string] => [`rId${i + 1}`, "slideLayout", `../slideLayouts/slideLayout${i + 1}.xml`]);
+  masterRels.push([`rId${layouts + 1}`, "theme", "../theme/theme1.xml"]);
+  const master = look ? masterXml(look, layouts, picturesOf(masterRels)) : MASTER;
 
   const exts = new Set([...media.values()].map((part) => part.split(".").pop()!));
   put(
     "[Content_Types].xml",
     `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>${[...exts]
       .map((e) => `<Default Extension="${e}" ContentType="${MIME[e]}"/>`)
-      .join("")}<Override PartName="/ppt/presentation.xml" ContentType="${CT}.presentation.main+xml"/><Override PartName="/ppt/presProps.xml" ContentType="${CT}.presProps+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="${CT}.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="${CT}.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>${p.slides
+      .join("")}<Override PartName="/ppt/presentation.xml" ContentType="${CT}.presentation.main+xml"/><Override PartName="/ppt/presProps.xml" ContentType="${CT}.presProps+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="${CT}.slideMaster+xml"/>${[...Array(layouts)]
+      .map((_, i) => `<Override PartName="/ppt/slideLayouts/slideLayout${i + 1}.xml" ContentType="${CT}.slideLayout+xml"/>`)
+      .join("")}<Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>${p.slides
       .map((_, i) => `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="${CT}.slide+xml"/>`)
       .join("")}</Types>`,
   );
@@ -108,17 +138,16 @@ export function writePptx(p: Presentation, fileOf: (path: string) => Uint8Array 
     rels([["rId1", "slideMaster", "slideMasters/slideMaster1.xml"], ["rId2", "theme", "theme/theme1.xml"], ["rId3", "presProps", "presProps.xml"], ...p.slides.map((_, i): [string, string, string] => [`rId${i + 4}`, "slide", `slides/slide${i + 1}.xml`])]),
   );
   put("ppt/presProps.xml", `${XML}<p:presentationPr ${NS}/>`);
-  put("ppt/slideMasters/slideMaster1.xml", MASTER);
-  put("ppt/slideMasters/_rels/slideMaster1.xml.rels", rels([["rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"], ["rId2", "theme", "../theme/theme1.xml"]]));
-  put("ppt/slideLayouts/slideLayout1.xml", LAYOUT);
-  put("ppt/slideLayouts/_rels/slideLayout1.xml.rels", rels([["rId1", "slideMaster", "../slideMasters/slideMaster1.xml"]]));
-  put("ppt/theme/theme1.xml", THEME);
+  put("ppt/slideMasters/slideMaster1.xml", master);
+  put("ppt/slideMasters/_rels/slideMaster1.xml.rels", rels(masterRels));
+  put("ppt/theme/theme1.xml", look ? THEME.replace(`name="${THEME_NAME}"`, `name="${TEMPLATE_THEME_NAME}"`) : THEME);
   return zipSync(parts);
 }
 
 const EMPTY_TREE = `<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>`;
 
-function slideXml(slide: PresentationSlide, picture: (path: string) => string | undefined): string {
+/** A slide's own shapes; with `onLayout`, without the rules and bars its layout has. */
+function slideXml(slide: PresentationSlide, picture: (path: string) => string | undefined, onLayout = false): string {
   let id = 2;
   const shapes: string[] = [];
   const bg = slide.background;
@@ -135,7 +164,7 @@ function slideXml(slide: PresentationSlide, picture: (path: string) => string | 
     if (rid)
       shapes.push(`<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="Picture ${id++}" descr="${esc(LIBRARY_MARK + image.file)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrm(image.rect)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`);
   }
-  for (const t of slide.texts) shapes.push(textXml(id++, t.box, t.lines, picture));
+  for (const t of slide.texts) if (!onLayout || t.lines.length || !t.box.fill) shapes.push(textXml(id++, t.box, t.lines, picture));
 
   return `${XML}<p:sld ${NS}><p:cSld>${bgXml ? `<p:bg><p:bgPr>${bgXml}<a:effectLst/></p:bgPr></p:bg>` : ""}<p:spTree>${EMPTY_TREE}${shapes.join("")}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${transitionXml(slide.transition, slide.advanceMs)}</p:sld>`;
 }
@@ -200,8 +229,51 @@ function transitionXml(transition: Transition | undefined, advanceMs: number | u
   return `<mc:AlternateContent><mc:Choice Requires="p14"><p:transition spd="${spd}" p14:dur="${Math.round(t.durationMs)}"${adv}>${inner}</p:transition></mc:Choice><mc:Fallback><p:transition spd="${spd}"${adv}>${inner}</p:transition></mc:Fallback></mc:AlternateContent>`;
 }
 
-// The master and its one blank layout: a black slide; every slide's text and
-// pictures are its own.
+// ---- a template's master and layouts
+
+/** Text's look as PowerPoint's defaults for a placeholder or a style level: size, weight, colour, font, alignment. */
+function levelXml(box: TextBox, tag = "a:lvl1pPr") {
+  const algn = box.align === "center" ? "ctr" : box.align === "right" ? "r" : "l";
+  const pt = box.fontSize ? box.fontSize * PT_PER_PX : DEFAULT_PT;
+  return `<${tag} marL="0" indent="0" algn="${algn}"><a:buNone/><a:defRPr sz="${Math.round(pt * 100)}" b="${box.bold === false ? 0 : 1}" i="${box.italic ? 1 : 0}"><a:solidFill><a:srgbClr val="${hex(box.color, "#ffffff")}"/></a:solidFill><a:latin typeface="${esc(family(box.font))}"/></a:defRPr></${tag}>`;
+}
+
+/** A placeholder (a title, or the text) where a box is, in its look: what Impress puts on a slide added on its layout. */
+function placeholderXml(id: number, type: "title" | "body", box: TextBox): string {
+  const anchor = box.valign === "top" ? "t" : box.valign === "bottom" ? "b" : "ctr";
+  return (
+    `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${type === "title" ? "Title" : "Text"}"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="${type}"${type === "body" ? ` idx="1"` : ""}/></p:nvPr></p:nvSpPr>` +
+    `<p:spPr>${xfrm(box.rect)}</p:spPr><p:txBody><a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0" anchor="${anchor}"><a:normAutofit/></a:bodyPr><a:lstStyle>${levelXml(box)}</a:lstStyle><a:p><a:endParaRPr lang="en-US"/></a:p></p:txBody></p:sp>`
+  );
+}
+
+/** A layout of a template: its background, rules and bars, and its heading's and text's placeholders. */
+function layoutXml(name: string, frame: ReturnType<typeof designFrame>, kind: string, picture: (path: string) => string | undefined): string {
+  const bg = fillXml(frame.background, picture);
+  let id = 2;
+  const shapes = [
+    ...frame.decorations.map((box) => textXml(id++, box, [], picture)),
+    ...(frame.heading ? [placeholderXml(id++, "title", frame.heading)] : []),
+    ...(frame.body ? [placeholderXml(id++, "body", frame.body)] : []),
+  ];
+  const type = kind === "title" ? "title" : kind === "section" || kind === "closing" ? "secHead" : "obj";
+  return `${XML}<p:sldLayout ${NS} type="${type}" preserve="1"><p:cSld name="${esc(name)}">${bg ? `<p:bg><p:bgPr>${bg}<a:effectLst/></p:bgPr></p:bg>` : ""}<p:spTree>${EMPTY_TREE}${shapes.join("")}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`;
+}
+
+/** A template's master: its background, a point's heading and text as the title and text placeholders, and their type as the styles. */
+function masterXml(look: TemplateLook, layouts: number, picture: (path: string) => string | undefined): string {
+  const point = designFrame(look, "point");
+  const bg = fillXml(look.background, picture) ?? `<a:solidFill><a:srgbClr val="000000"/></a:solidFill>`;
+  return (
+    `${XML}<p:sldMaster ${NS}><p:cSld><p:bg><p:bgPr>${bg}<a:effectLst/></p:bgPr></p:bg><p:spTree>${EMPTY_TREE}${placeholderXml(2, "title", point.heading!)}${placeholderXml(3, "body", point.body!)}</p:spTree></p:cSld>` +
+    `<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>` +
+    `<p:sldLayoutIdLst>${[...Array(layouts)].map((_, i) => `<p:sldLayoutId id="${2147483649 + i}" r:id="rId${i + 1}"/>`).join("")}</p:sldLayoutIdLst>` +
+    `<p:txStyles><p:titleStyle>${levelXml(point.heading!)}</p:titleStyle><p:bodyStyle>${levelXml(point.body!)}${levelXml({ ...point.body!, fontSize: (point.body!.fontSize ?? 66) * 0.85 }, "a:lvl2pPr")}</p:bodyStyle><p:otherStyle>${levelXml({ ...point.body!, fontSize: 36 })}</p:otherStyle></p:txStyles></p:sldMaster>`
+  );
+}
+
+// The master and its one blank layout, when there is no template: a black
+// slide; every slide's text and pictures are its own.
 const MASTER = `${XML}<p:sldMaster ${NS}><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>${EMPTY_TREE}</p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle><a:lvl1pPr><a:defRPr sz="4400"/></a:lvl1pPr></p:titleStyle><p:bodyStyle><a:lvl1pPr><a:defRPr sz="3200"/></a:lvl1pPr></p:bodyStyle><p:otherStyle><a:lvl1pPr><a:defRPr sz="1800"/></a:lvl1pPr></p:otherStyle></p:txStyles></p:sldMaster>`;
 const LAYOUT = `${XML}<p:sldLayout ${NS} type="blank" preserve="1"><p:cSld name="Blank"><p:spTree>${EMPTY_TREE}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`;
 const scheme = (name: string, color: string) => `<a:${name}><a:srgbClr val="${color}"/></a:${name}>`;

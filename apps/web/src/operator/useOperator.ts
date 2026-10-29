@@ -149,9 +149,10 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   useEffect(() => {
     void reload();
   }, [reload]);
-  // once, as the window opens: the files kept here that nothing names any more (store.ts)
+  // once, a little after the window opens (the library loads first): the files kept here that nothing names any more (store.ts)
   useEffect(() => {
-    void upgraded.then(sweepFiles);
+    const timer = setTimeout(() => void upgraded.then(sweepFiles), 10_000);
+    return () => clearTimeout(timer);
   }, []);
 
   // ---- the sync: changes from other devices

@@ -217,21 +217,22 @@ async function replacedFiles(store: string, values: unknown[]): Promise<string[]
 export async function sweepFiles(): Promise<number> {
   const named = new Set([...(await getAll("media")), ...(await getAll("bibles"))].map((r) => r.hash));
   const before = Date.now() - 60 * 60 * 1000;
-  const tx = (await db()).transaction("files", "readwrite");
-  let n = 0;
+  // looked through without holding the files up (the library is reading them), then only those taken
+  const read = (await db()).transaction("files");
+  const unnamed: string[] = [];
   await new Promise<void>((resolve, reject) => {
-    const req = tx.objectStore("files").openCursor();
+    const req = read.objectStore("files").openCursor();
     req.onerror = () => reject(req.error);
     req.onsuccess = () => {
       const c = req.result;
       if (!c) return resolve();
       const f = c.value as { hash: string; at?: number };
-      if (!named.has(f.hash) && (f.at ?? 0) < before) (c.delete(), n++);
+      if (!named.has(f.hash) && (f.at ?? 0) < before) unnamed.push(f.hash);
       c.continue();
     };
   });
-  await committed(tx);
-  return n;
+  await dropUnusedFiles(unnamed);
+  return unnamed.length;
 }
 
 /** Frees the space of files no media or Bible here names any more (after a delete or an edit). The server cleans its own later (apps/server cleanFiles). */

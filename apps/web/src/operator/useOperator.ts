@@ -290,7 +290,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
       const bytes = /\.(png|jpe?g|gif|bmp|svg|webp)$/i.test(path) ? await libraryFile(path) : undefined;
       if (bytes) pictures.set(path, bytes);
     }
-    return writePptx(p, (path) => pictures.get(path));
+    // the template its slides were made in gives the file its master and layouts, for slides added in LibreOffice
+    return writePptx(p, (path) => pictures.get(path), p.templateId ? templateOf(p.templateId, themes) : undefined);
   }
 
   /**

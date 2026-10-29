@@ -1,6 +1,7 @@
 import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { parseXml, readPptx, writePptx, type Presentation, type TextBox } from "../src/index.ts";
+import { BUILT_IN_TEMPLATES, parseXml, readPptx, templateSlide, writePptx, type Presentation, type TextBox } from "../src/index.ts";
+import { unzipSync, strFromU8 } from "fflate";
 import { deck } from "./pptxDeck.ts";
 
 describe("parseXml", () => {
@@ -146,5 +147,46 @@ describe("writing a presentation as a .pptx", () => {
     const { presentation: again, media: copies } = readPptx(bytes, "p", "Saved by grace");
     expect(again.slides[0]!.images[0]!.file).toMatch(/^PowerPoint\/p\/image1\.png$/);
     expect(copies.map((m) => m.path)).toEqual(["PowerPoint/p/image1.png"]);
+  });
+});
+
+describe("a presentation made in a template, as a .pptx", () => {
+  const ember = BUILT_IN_TEMPLATES[3]!;
+  const section = "I. Never make a decision";
+  const slides = [
+    templateSlide(ember, "title", ["Decision-Making"], ["Joshua 9:3-27"]),
+    templateSlide(ember, "section", [section], []),
+    templateSlide(ember, "point", ["A. Circumstantial evidence is often tainted."], ["(1) In Joshua’s case."], section),
+    templateSlide(ember, "quote", [], ["“Circumstantial evidence.”"], section),
+  ];
+  const bytes = writePptx({ id: "p", title: "T", looping: false, slides, templateId: ember.id }, () => undefined, ember);
+  const zip = unzipSync(bytes);
+  const xml = (path: string) => strFromU8(zip[path]!);
+
+  it("has the template's master and a layout for each kind of slide, each slide on its own", () => {
+    const names = Object.keys(zip).filter((k) => /^ppt\/slideLayouts\/slideLayout\d+\.xml$/.test(k)).map((k) => /cSld name="([^"]+)"/.exec(xml(k))![1]);
+    expect(names.sort()).toEqual(["Blank", "Closing", "Point", "Quotation", "Section", "Text", "Title"]);
+    const layoutOf = (n: number) => /cSld name="([^"]+)"/.exec(xml(`ppt/slideLayouts/${/slideLayout\d+\.xml/.exec(xml(`ppt/slides/_rels/slide${n}.xml.rels`))![0]}`))![1];
+    expect([1, 2, 3, 4].map(layoutOf)).toEqual(["Title", "Section", "Point", "Quotation"]);
+    // the master: the template's background, its type as the title and text styles
+    expect(xml("ppt/slideMasters/slideMaster1.xml")).toContain('<a:srgbClr val="17120F">');
+    expect(xml("ppt/slideMasters/slideMaster1.xml")).toMatch(/<p:titleStyle><a:lvl1pPr[^>]*><a:buNone\/><a:defRPr sz="4000" b="1"/);
+    // the rules and bars are the layout's, not the slide's
+    expect(xml("ppt/slides/slide3.xml")).not.toContain('val="B3461F"');
+    expect(xml(`ppt/slideLayouts/${/slideLayout\d+\.xml/.exec(xml("ppt/slides/_rels/slide3.xml.rels"))![0]}`)).toContain('val="B3461F"');
+  });
+
+  it("reads back as it was made: the layouts' rules and bars on its slides", () => {
+    const back = readPptx(bytes, "p", "T").presentation.slides;
+    const look = (s: (typeof slides)[number]) => ({
+      background: s.background,
+      parts: s.texts.map((t) => JSON.stringify({ lines: t.lines, fill: t.box.fill ?? null, x: t.box.rect.x.toFixed(3), y: t.box.rect.y.toFixed(3), w: t.box.rect.width.toFixed(3) })).sort(),
+    });
+    expect(back.map(look)).toEqual(slides.map(look));
+  });
+
+  it("without a template, a plain master and one blank layout, as before", () => {
+    const plain = unzipSync(writePptx({ id: "p", title: "T", looping: false, slides }, () => undefined));
+    expect(Object.keys(plain).filter((k) => /slideLayout\d+\.xml$/.test(k))).toEqual(["ppt/slideLayouts/slideLayout1.xml"]);
   });
 });

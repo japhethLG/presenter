@@ -49,6 +49,13 @@ export interface LibraryProps {
   onNewPresentation(): void;
   /** Saves a presentation's file to the computer. */
   onDownloadOriginal(presentation: Presentation): void;
+  /** Documents kept from deleted presentations (Media, Documents), and what can be done with them. */
+  files: StoredMedia[];
+  onDownloadFile(path: string): void;
+  onImportFile(path: string): void;
+  /** Slides and verses by AI from a library file (a document kept with its pages, or in Documents). */
+  onAiFromFile(path: string): void;
+  onDeleteFile(path: string): void;
   onDeleteBible(id: string): void;
   onDeleteMedia(path: string): void;
   onDeleteTheme(theme: Theme): void;
@@ -535,7 +542,7 @@ function Scripture({ bibles, onPreview, onAdd, onImport, onDeleteBible }: Librar
 
 // ---- presentations
 
-function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePresentation, onDownloadOriginal, onEditPresentation, onRenamePresentation, onNewPresentation, onTemplateFrom }: LibraryProps) {
+function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePresentation, onDownloadOriginal, onEditPresentation, onRenamePresentation, onNewPresentation, onTemplateFrom, onAiFromFile }: LibraryProps) {
   if (!presentations.length)
     return (
       <Empty icon={PresentationIcon} title="No presentations yet">
@@ -570,6 +577,8 @@ function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePres
                     // in LibreOffice: a deck's PowerPoint file; a document's pages, the document, when it was kept
                     ...(!p.slides.some((s) => s.page) || (p.source && /\.(docx|pptx)$/i.test(p.source)) ? [{ label: "Edit in LibreOffice", icon: Pencil, onSelect: () => onEditPresentation(p) }] : []),
                     { label: "Rename…", icon: FilePen, onSelect: () => onRenamePresentation(p) },
+                    // a document's pages, its original kept: its slides and verses by AI, any time
+                    ...(p.slides.some((s) => s.page) && p.source && /\.(docx|pdf)$/i.test(p.source) ? [{ label: "Slides and verses from it (AI)…", icon: Sparkles, onSelect: () => onAiFromFile(p.source!) }] : []),
                     // a deck's look, for slides made later
                     ...(p.slides.some((s) => !s.kind && !s.page && s.texts.length) ? [{ label: "Make a template from its look", icon: Palette, onSelect: () => onTemplateFrom(p) }] : []),
                     ...(p.source ? [{ label: "Download the file", icon: FileDown, hint: p.source.split(".").pop()!.toUpperCase(), onSelect: () => onDownloadOriginal(p) }] : []),
@@ -606,13 +615,14 @@ function CardMenu({ label, entries }: { label: string; entries: MenuEntry[] }) {
   );
 }
 
-function Media({ media, links, linkItem, settings, onPreview, onAdd, onSetLogo, onUploadMedia, onDeleteMedia, onNewThemeWith, onDownloadLink, onAddLink, onDeleteLink }: LibraryProps) {
-  const [filter, setFilter] = useState<"all" | "pictures" | "videos" | "links">("all");
+function Media({ media, links, linkItem, settings, onPreview, onAdd, onSetLogo, onUploadMedia, onDeleteMedia, onNewThemeWith, onDownloadLink, onAddLink, onDeleteLink, files, onDownloadFile, onImportFile, onDeleteFile, onAiFromFile }: LibraryProps) {
+  const [filter, setFilter] = useState<"all" | "pictures" | "videos" | "links" | "documents">("all");
   const [dropping, setDropping] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const shown = filter === "links" ? [] : media.filter((m) => filter === "all" || (filter === "videos") === isVideo(m));
+  const shown = filter === "links" || filter === "documents" ? [] : media.filter((m) => filter === "all" || (filter === "videos") === isVideo(m));
   const shownLinks = filter === "all" || filter === "links" ? links : [];
+  const shownFiles = filter === "all" || filter === "documents" ? files : [];
   const addLink = (
     <button type="button" onClick={() => setLinkOpen(true)}>
       <Link2 {...ICON} aria-hidden /> Add a link…
@@ -654,7 +664,7 @@ function Media({ media, links, linkItem, settings, onPreview, onAdd, onSetLogo, 
       }}
     >
       {linkDialog}
-      {!media.length && !links.length ? (
+      {!media.length && !links.length && !files.length ? (
         <Empty icon={ImageIcon} title="No pictures or videos yet">
           Add pictures and videos to show them, or to use them as theme backgrounds. You can also drop files here, or add a link to a video on YouTube, Facebook or Vimeo.
           <span className="empty-actions">{add}{addLink}</span>
@@ -663,7 +673,7 @@ function Media({ media, links, linkItem, settings, onPreview, onAdd, onSetLogo, 
         <>
           <div className="library-toolbar">
             <div className="segmented" role="radiogroup" aria-label="Show">
-              {(["all", "pictures", "videos", "links"] as const).map((f) => (
+              {(["all", "pictures", "videos", "links", ...(files.length ? (["documents"] as const) : [])] as const).map((f) => (
                 <button key={f} type="button" role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>
                   {f[0]!.toUpperCase() + f.slice(1)}
                 </button>
@@ -727,6 +737,28 @@ function Media({ media, links, linkItem, settings, onPreview, onAdd, onSetLogo, 
                   }
                   onClick={() => onPreview(linkItem(l))}
                   onDoubleClick={() => onAdd(linkItem(l))}
+                />
+              ))}
+              {shownFiles.map((f) => (
+                <Card
+                  key={f.path}
+                  testId="file-item"
+                  title={fileName(f.path)}
+                  meta={<><FileText size={12} aria-hidden /> Document</>}
+                  thumb={<div className="file-thumb"><FileText size={28} aria-hidden /><span>{f.path.split(".").pop()!.toUpperCase()}</span></div>}
+                  actions={
+                    <CardMenu
+                      label={`Actions for ${fileName(f.path)}`}
+                      entries={[
+                        { label: "Import it again…", icon: Upload, onSelect: () => onImportFile(f.path) },
+                        ...(/\.(docx|pdf)$/i.test(f.path) ? [{ label: "Slides and verses from it (AI)…", icon: Sparkles, onSelect: () => onAiFromFile(f.path) }] : []),
+                        { label: "Download", icon: FileDown, onSelect: () => onDownloadFile(f.path) },
+                        "separator",
+                        { label: "Delete", icon: Trash2, danger: true, onSelect: () => onDeleteFile(f.path) },
+                      ]}
+                    />
+                  }
+                  onDoubleClick={() => onImportFile(f.path)}
                 />
               ))}
             </ul>

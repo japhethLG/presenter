@@ -137,6 +137,13 @@ export interface PresentationSlide {
   page?: { file: string; width: number; height: number };
   /** What a slide made from a document is, until it is written as a PowerPoint file (core/document.ts). */
   kind?: SlideKind;
+  /**
+   * The slide as LibreOffice drew it from the presentation's PowerPoint file:
+   * a picture of the whole slide, and a small one for thumbnails. Shown
+   * instead of its boxes, which stay for its words (the stage display, the
+   * remote) and for where LibreOffice can't run.
+   */
+  drawn?: { file: string; thumb: string; width: number; height: number };
 }
 
 export interface Presentation {
@@ -162,7 +169,7 @@ export interface SlideContent {
   /** A video or page from another site (core/links.ts), played on the output by the site's own player. */
   embed?: { url: string; thumbnail?: string };
   /** A presentation slide: drawn from its own boxes instead of the theme's. */
-  custom?: Pick<PresentationSlide, "background" | "texts" | "images" | "page">;
+  custom?: Pick<PresentationSlide, "background" | "texts" | "images" | "page" | "drawn">;
   transition?: Transition;
   advanceMs?: number;
 }

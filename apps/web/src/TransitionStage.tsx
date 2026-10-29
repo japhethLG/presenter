@@ -188,7 +188,7 @@ export function TransitionStage({ state, width, transition }: { state: LiveState
       ? ["embed", state.slide.embed.url]
       : state.mode === "normal" && state.slide && !state.slide.media
       ? state.slide.custom
-        ? [state.slide.custom.texts, state.slide.custom.images]
+        ? [state.slide.custom.texts, state.slide.custom.images, state.slide.custom.drawn?.file]
         : [state.slide.lines, state.slide.caption, state.theme?.text, state.theme?.caption]
       : null,
   );

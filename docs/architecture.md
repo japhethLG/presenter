@@ -116,6 +116,30 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   file (`source`), and it is edited as that file in LibreOffice (below);
   there is no editor of the app's own. Save keeps the file and reads the
   slides again (`saveDeck`).
+  - **What shows is LibreOffice's drawing** of the file: each slide a
+    picture (`PresentationSlide.drawn`, 3840 wide, and 480 for thumbnails,
+    WebP, under `PowerPoint/<id>/slide-N.webp`), so what the operator sees
+    in LibreOffice is what goes on screen, mixed formatting, shapes,
+    rotation, charts, tables and SmartArt included. A save in LibreOffice
+    brings a PDF with the file, drawn at once (`drawnSlides`); an imported
+    file, AI slides or an EasyWorship presentation's first file are drawn
+    after, in a hidden LibreOffice (`drawLater`), the app's own drawing
+    shown till then.
+  - The slide's own boxes and pictures (`core/pptx.ts`) are still read:
+    for its words (the stage display, the remote, history), its
+    transition and advance, and the app's own drawing, which shows where
+    LibreOffice can't run (Firefox and Safari), until it has drawn, and for
+    a slide with a video (a PDF can't hold one). When the PDF's pages
+    aren't the deck's slides (hidden slides are left out of both), the deck
+    stays as the app draws it, and the status says why.
+  - Side by side on template decks, a real file and a slide of mixed
+    formatting (tried with the real LibreOffice): template decks were the
+    same, to a line wrapped differently; the mixed slide kept, only in
+    LibreOffice's drawing, a red bold word in a sentence, an underline, a
+    rotated box and an oval. LibreOffice has look-alikes for fonts it
+    doesn't carry (Georgia, Tahoma, Verdana); Calibri, Cambria, Arial,
+    Times and Courier have metric-compatible ones (Carlito, Caladea,
+    Liberation).
   - The app writes a PowerPoint file only where there is none yet: slides
     made by AI, a new presentation (a title slide in the default template),
     and an EasyWorship presentation the first time it is edited.
@@ -178,7 +202,10 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     (`themesOf`), and "Reset to original" takes the edit away.
   - The app carries two fonts, Inter and Source Serif 4 (`fonts.css`, Latin,
     SIL Open Font License), so slides look the same on every screen and
-    offline. LibreOffice in the browser shows look-alikes for them.
+    offline. LibreOffice in the browser has them too (`office/fonts.ts`:
+    fontsource's WOFF files made TrueType again and written into its font
+    folder before it starts), so it draws a template's slides as the app
+    does.
   - A template is edited in LibreOffice as a PowerPoint file
     (`templateFileOf`): an example slide of each kind (Decision-Making's
     words), each on a layout named after its kind, with every box the kind
@@ -329,16 +356,17 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     or a PDF (pdf.js) into paragraphs marked heading, bold, text or table,
     for the AI (below). Nothing guesses at a document's structure or its
     verses without it.
-  - **A PowerPoint file** is imported as slides to edit (`core/pptx.ts`) or
-    as pages.
+  - **A PowerPoint file** is imported as its slides, as LibreOffice draws
+    them (above); there is no choice to make.
   - **Lyric sheets** are their own import, under Songs ("From a lyric
     sheet…"), not a choice for documents: core reads a song for each bold
     line or heading.
   - The readers load only when a document is imported.
 - **LibreOffice in the browser** (`src/office/`, `apps/web/office.json`):
   ZetaOffice's WebAssembly build of LibreOffice, driven by zetajs.
-  - It runs in a hidden frame, `office.html`, opened for one conversion and
-    removed after. It needs `SharedArrayBuffer`, so the frame is served with
+  - It runs in a hidden frame, `office.html`, shared by every file drawn
+    (`documents.ts officeToPdf`): they wait their turn, and the frame is
+    removed after 30 s without one. It needs `SharedArrayBuffer`, so the frame is served with
     `Document-Isolation-Policy: isolate-and-credentialless` (Chrome 137 and
     later). That isolates the frame alone: the usual COOP/COEP headers would
     isolate the whole operator window and block its video players. Firefox
@@ -356,7 +384,10 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - **Editing a presentation's file** (`OfficeEditor.tsx`,
     `office.html?edit`): the same frame, shown, is LibreOffice's own Impress
     or Writer, filling nearly the whole window. The app's Save asks it to
-    save the file in its own format (and as a PDF, for a document's pages).
+    save the file in its own format and as a PDF, to draw its slides or
+    pages again. LibreOffice draws an opened document a moment after it
+    says so, so the frame stays hidden ("Opening…") for 1.5 s after, rather
+    than show its Start Center.
     The file LibreOffice has open is a copy in its memory, so its own Save
     (menu, toolbar, Cmd/Ctrl+S) is routed to the app's, through a dispatch
     interceptor, and its other file commands (New, Open, Save As, Export,

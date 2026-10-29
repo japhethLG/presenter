@@ -10,9 +10,12 @@ import type { OfficeReply, OfficeRequest } from "../office/main.ts";
 import { IconButton } from "./ui.tsx";
 import type { EditingFile } from "./useOperator.ts";
 
-export function OfficeEditor({ title, name, bytes, isNew, pages = false, save: keep, onClose }: EditingFile & { onClose(): void }) {
+/** How long LibreOffice takes to draw a document it has opened (about a second here, on a laptop), with room to spare. */
+const OPENING_MS = 1500;
+
+export function OfficeEditor({ title, name, bytes, isNew, pdf = false, save: keep, onClose }: EditingFile & { onClose(): void }) {
   const frame = useRef<HTMLIFrameElement>(null);
-  const [state, setState] = useState<"starting" | "open" | "saving" | { error: string }>("starting");
+  const [state, setState] = useState<"starting" | "opening" | "open" | "saving" | { error: string }>("starting");
   const id = useRef(Date.now());
   // what LibreOffice asks for can come twice before the state shows it saving
   const ready = useRef(false);
@@ -21,10 +24,13 @@ export function OfficeEditor({ title, name, bytes, isNew, pages = false, save: k
     if (!ready.current) return;
     ready.current = false;
     setState("saving");
-    frame.current?.contentWindow?.postMessage({ type: "save", id: id.current, pdf: pages } satisfies OfficeRequest, location.origin);
+    frame.current?.contentWindow?.postMessage({ type: "save", id: id.current, pdf } satisfies OfficeRequest, location.origin);
   };
   const saveAsked = useRef(save);
   saveAsked.current = save;
+
+  // the hidden LibreOffice that draws files, if it is idle: not two at once
+  useEffect(() => void import("../documents.ts").then((d) => d.closeIdleOffice()), []);
 
   useEffect(() => {
     const listen = (e: MessageEvent<OfficeReply>) => {
@@ -35,8 +41,12 @@ export function OfficeEditor({ title, name, bytes, isNew, pages = false, save: k
         const file = bytes.slice(0);
         frame.current.contentWindow!.postMessage({ type: "open", id: id.current, name, bytes: file } satisfies OfficeRequest, location.origin, [file]);
       } else if (m.type === "opened") {
-        setState("open");
-        frame.current.focus();
+        // LibreOffice draws the document's window a moment after it has it open: till then, its Start Center
+        setState("opening");
+        window.setTimeout(() => {
+          setState((s) => (s === "opening" ? "open" : s));
+          frame.current?.focus();
+        }, OPENING_MS);
       } else if (m.type === "failed") setState({ error: m.message });
       else if (m.type === "save-asked") saveAsked.current();
       else if (m.type === "saved")
@@ -47,7 +57,7 @@ export function OfficeEditor({ title, name, bytes, isNew, pages = false, save: k
   }, [keep, name, bytes, onClose]);
 
   const close = () => (state !== "open" || confirm(isNew ? `Close without keeping "${title}"?` : `Close ${name} without saving the changes?`)) && onClose();
-  const busy = state === "starting" || state === "saving";
+  const busy = state === "starting" || state === "opening" || state === "saving";
 
   return (
     <div className="modal-backdrop office-editor-backdrop">
@@ -57,7 +67,8 @@ export function OfficeEditor({ title, name, bytes, isNew, pages = false, save: k
           <span className="muted">{name}, in LibreOffice</span>
           <span className="spacer" />
           {state === "starting" && <span className="muted">Starting LibreOffice… (the first time, it downloads about 50 MB)</span>}
-          {state === "saving" && <span className="muted">{pages ? "Saving, and drawing the pages again…" : "Saving…"}</span>}
+          {state === "opening" && <span className="muted">Opening {name}…</span>}
+          {state === "saving" && <span className="muted">{pdf ? "Saving, and drawing it again…" : "Saving…"}</span>}
           {typeof state === "object" && <span className="form-error" role="alert">{state.error}</span>}
           <button type="button" onClick={close} disabled={state === "saving"}>Cancel</button>
           <button type="button" className="primary" onClick={save} disabled={state !== "open"}>Save</button>

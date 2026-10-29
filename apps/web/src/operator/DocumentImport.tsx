@@ -1,7 +1,8 @@
 // A Word, PDF or PowerPoint file, imported: the operator says what to make of
-// it. Pages (the document as it is, each page a picture); a PowerPoint file's
-// slides, the file kept to edit in LibreOffice; or, for Word and PDF, slides
-// and verses chosen by AI (DocumentSlides.tsx), in the document's own words.
+// it. A PowerPoint file is its slides, as LibreOffice draws them, the file kept
+// to edit in LibreOffice. A Word or PDF file is pages (the document as it is,
+// each page a picture), or slides and verses chosen by AI (DocumentSlides.tsx),
+// in the document's own words.
 // Songs from a lyric sheet are a separate import (LyricSheetImport.tsx).
 import { useEffect, useState } from "react";
 import { Sparkles, X } from "lucide-react";
@@ -25,7 +26,7 @@ export function DocumentImport({ op, doc, onDone }: { op: Operator; doc: { name:
       .then(setRead, (e: Error) => setRead({ error: e.message }));
   }, [doc, kind]);
 
-  const choices: Choice[] = kind === "pptx" ? ["slides", "pages"] : ["pages", "ai"];
+  const choices: Choice[] = kind === "pptx" ? ["slides"] : ["pages", "ai"];
   const label: Record<Choice, string> = { pages: "Pages, as they are", slides: "Slides to edit", ai: "Slides and verses (AI)" };
   const chosen = choice ?? choices[0]!;
 
@@ -58,14 +59,16 @@ export function DocumentImport({ op, doc, onDone }: { op: Operator; doc: { name:
           <p className="document-note form-error" role="alert">This file can't be read: {read.error}</p>
         ) : (
           <>
-            <div className="document-choice">
-              <span className="muted">Import it as</span>
-              <div className="segmented" role="radiogroup" aria-label="Import it as">
-                {choices.map((c) => (
-                  <button key={c} type="button" role="radio" aria-checked={chosen === c} onClick={() => setChoice(c)}>{label[c]}</button>
-                ))}
+            {choices.length > 1 && (
+              <div className="document-choice">
+                <span className="muted">Import it as</span>
+                <div className="segmented" role="radiogroup" aria-label="Import it as">
+                  {choices.map((c) => (
+                    <button key={c} type="button" role="radio" aria-checked={chosen === c} onClick={() => setChoice(c)}>{label[c]}</button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
             <div className="document-body">
               {chosen === "pages" && (
                 <p className="muted">
@@ -76,8 +79,9 @@ export function DocumentImport({ op, doc, onDone }: { op: Operator; doc: { name:
               )}
               {chosen === "slides" && kind === "pptx" && (
                 <p className="muted">
-                  Its slides, with their text, pictures and backgrounds, as a presentation called "{title}". Charts, tables and SmartArt aren't
-                  kept: import it as pages to show them exactly.
+                  Its slides, exactly as they look, as a presentation called "{title}", to edit in LibreOffice. LibreOffice draws them, here in the
+                  browser (the first time, it downloads about 60 MB); until then, and where it can't run, the app draws them, without charts,
+                  tables or SmartArt.
                 </p>
               )}
               {chosen === "ai" && (

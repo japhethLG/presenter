@@ -31,7 +31,7 @@ export function presentationSlides(p: Presentation): SlideContent[] {
     label: s.label,
     lines: [],
     caption: "",
-    custom: { background: s.background, texts: s.texts, images: s.images, ...(s.page ? { page: s.page } : {}) },
+    custom: { background: s.background, texts: s.texts, images: s.images, ...(s.page ? { page: s.page } : {}), ...(s.drawn ? { drawn: s.drawn } : {}) },
     ...(s.transition ? { transition: s.transition } : {}),
     ...(s.advanceMs ? { advanceMs: s.advanceMs } : {}),
   }));

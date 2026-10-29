@@ -122,6 +122,21 @@ const scheduleItem = (page, title) => scheduleItems(page).filter({ hasText: titl
 const scheduleTitles = (page) => scheduleItems(page).getByTestId("item-title").allInnerTexts();
 const panel = (page, name) => page.getByRole("region", { name, exact: true });
 const thumbs = (page, name) => panel(page, name).getByTestId("slide-thumb");
+/** Waits until LibreOffice has drawn every slide of a presentation (its status shows only a few seconds); fails with why it didn't. */
+async function drawnBy(page, title, timeout = 300_000) {
+  const why = page.getByText(`"${title}" is shown as the app draws it`, { exact: false });
+  for (const end = Date.now() + timeout; Date.now() < end; await page.waitForTimeout(500)) {
+    if (await why.isVisible()) throw new Failure(await why.innerText());
+    const done = await page.evaluate(async (title) => {
+      const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));
+      const all = await new Promise((r) => (db.transaction("presentations").objectStore("presentations").getAll().onsuccess = (e) => r(e.target.result)));
+      const p = all.find((x) => x.title === title);
+      return Boolean(p?.slides.length && p.slides.every((s) => s.drawn || s.background?.kind === "video"));
+    }, title);
+    if (done) return;
+  }
+  throw new Failure(`LibreOffice didn't draw "${title}" in ${timeout / 1000} s`);
+}
 const thumbLabels = (page, name) => thumbs(page, name).getByTestId("slide-label").allInnerTexts();
 /** The selected slide's label in Preview or Live. */
 const currentLabel = (page, name) => thumbs(page, name).and(page.locator("[aria-current=true]")).getByTestId("slide-label").innerText();
@@ -564,12 +579,13 @@ const ok = await run("web e2e", [
     await output.screenshot({ path: `${out}/output-media.png` });
   }],
 
-  ["imports a PowerPoint file and shows its slides live", async () => {
+  ["imports a PowerPoint file and shows its slides live, as the app draws them: LibreOffice can't open this one", async () => {
     await page.setInputFiles('input[aria-label="Import files"]', { name: "Sunday.pptx", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", buffer: Buffer.from(deck()) });
     let dialog = page.getByRole("dialog", { name: "Import Sunday.pptx" });
-    expectEqual(await dialog.getByRole("radio").allInnerTexts(), ["Slides to edit", "Pages, as they are"], "a PowerPoint file's choices");
+    expectEqual(await dialog.getByRole("radio").count(), 0, "a PowerPoint file is its slides: nothing to choose");
     await dialog.getByRole("button", { name: "Add the presentation" }).click();
-    await page.getByText('Added the presentation "Sunday": 2 slides (left out: 1 EMF picture, 1 chart; show it as pages to keep them)').waitFor();
+    await page.getByText('Added the presentation "Sunday": 2 slides; LibreOffice is drawing them…').waitFor();
+    // till LibreOffice has drawn them, the app does
     await tab(page, "Presentations");
     await page.getByTestId("presentation-item").filter({ hasText: "Sunday" }).click();
     expectEqual(await thumbLabels(page, "Preview"), ["Slide 1", "Slide 3"], "its slides");
@@ -591,11 +607,15 @@ const ok = await run("web e2e", [
       return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.innerText;
     });
     expectEqual(onTop, "Welcome & Worship", "the title is visible, not covered");
+    // LibreOffice can't open this deck (made by hand here, without [Content_Types].xml, so PowerPoint couldn't either): the app's drawing stays, and says why
+    const why = page.getByText(`"Sunday" is shown as the app draws it (left out: 1 EMF picture, 1 chart): LibreOffice couldn't draw it`, { exact: false });
+    await why.waitFor({ timeout: 300_000 });
     // importing the same file again replaces it
     await page.setInputFiles('input[aria-label="Import files"]', { name: "Sunday.pptx", mimeType: "application/octet-stream", buffer: Buffer.from(deck()) });
     dialog = page.getByRole("dialog", { name: "Import Sunday.pptx" });
     await dialog.getByRole("button", { name: "Add the presentation" }).click();
     await page.getByText('Added the presentation "Sunday": 2 slides', { exact: false }).waitFor();
+    await why.waitFor({ timeout: 300_000 });
     expectEqual(await page.getByTestId("presentation-item").filter({ hasText: "Sunday" }).count(), 1, "one copy");
     await tab(page, "Songs");
   }],
@@ -667,8 +687,12 @@ const ok = await run("web e2e", [
     await page.getByText('Added the presentation "New presentation": 1 slide').waitFor({ timeout: 60_000 });
     await ed.waitFor({ state: "detached" });
     await page.getByTestId("presentation-item").filter({ hasText: "New presentation" }).click();
-    if (!process.env.E2E_URL)
-      await page.waitForFunction(() => [...document.querySelectorAll("[aria-label=Preview] [data-testid=monitor] .layer")].some((l) => l.style.background.includes("rgb(90, 16, 32)")));
+    // in the default template, and shown as LibreOffice drew it (from the PDF saved with it)
+    await page.locator("[aria-label=Preview] [data-testid=monitor] [data-testid=drawn-slide]").waitFor();
+    if (!process.env.E2E_URL) {
+      const made = (await stored("presentations")).find((p) => p.title === "New presentation");
+      expectEqual([made.slides[0].background?.color, Boolean(made.slides[0].drawn)], ["#5a1020", true], "Maroon and gold's title, drawn");
+    }
     // a PowerPoint deck's look, as a template, finished in LibreOffice
     const sunday = page.getByTestId("presentation-item").filter({ hasText: "Sunday" });
     await sunday.hover();
@@ -1126,7 +1150,11 @@ const ok = await run("web e2e", [
     const now = await summary();
     expect(now.source?.endsWith("/Introduction.pptx"), `the PowerPoint file is the presentation's own now: ${now.source}`);
     expectEqual(now.slides, was.slides, "its slides as they were, through LibreOffice");
-    expectEqual((await stored("media")).map((m) => m.path).filter((p) => !mediaBefore.includes(p)), [now.source], "nothing new but the file: its pictures are the library's own");
+    // nothing new but the file and LibreOffice's drawing of its slides (not of one with a video): its pictures are the library's own
+    const intro2 = (await stored("presentations")).find((x) => x.title === "Introduction");
+    const drawnFiles = intro2.slides.flatMap((s) => (s.drawn ? [s.drawn.file, s.drawn.thumb] : []));
+    expect(intro2.slides.every((s) => Boolean(s.drawn) !== (s.background?.kind === "video")), "each slide drawn by LibreOffice, but one with a video");
+    expectEqual((await stored("media")).map((m) => m.path).filter((p) => !mediaBefore.includes(p)).sort(), [now.source, ...drawnFiles].sort(), "nothing new but the file and its slides' pictures");
 
     // renamed (the new presentation from the templates scenario)
     const fresh = page.getByTestId("presentation-item").filter({ hasText: "New presentation" });
@@ -1139,7 +1167,7 @@ const ok = await run("web e2e", [
     await tab(page, "Songs");
   }],
 
-  ["presentations: the demo's Introduction with its own transitions and auto-advance", async () => {
+  ["presentations: the demo's Introduction with its own transitions and auto-advance, drawn by LibreOffice", async () => {
     await tab(page, "Presentations");
     const row = page.getByTestId("presentation-item").filter({ hasText: "Introduction" });
     expectEqual(await row.getByTestId("slide-count").innerText(), "2 slides", "listed with its slide count");
@@ -1151,13 +1179,13 @@ const ok = await run("web e2e", [
     await page.getByRole("button", { name: "Go live", exact: true }).click();
     // the slide's own transition (Cover, 750 ms) runs although the chosen one is None
     await output.locator(".track-text .track-layer.leaving").waitFor({ timeout: 1000 });
-    await output.getByText("Speakers Name").waitFor();
-    expectEqual(await output.evaluate(() => document.querySelector(".track-layer:not(.leaving) .text-box.main .box-fill")?.style.opacity), "0.4", "its text box has a 40% background");
+    // as LibreOffice drew it (the scenario before edited it there)
+    await output.locator("[data-testid=drawn-slide]").first().waitFor();
     await output.waitForTimeout(800);
     await output.screenshot({ path: `${out}/output-presentation.png` });
-    // after 5 s it moves on by itself to the blank second slide
+    // after 5 s it moves on by itself to the second slide
     const shown = Date.now();
-    await output.waitForFunction(() => !document.querySelector(".track-layer:not(.leaving) .text-box"), null, { timeout: 8000 });
+    for (let i = 0; i < 80 && (await currentLabel(page, "Live")) !== "Slide 2"; i++) await page.waitForTimeout(100);
     const waited = Date.now() - shown;
     expect(waited > 3000, `advanced after its 5 s delay, not at once (${waited} ms)`);
     expectEqual(await currentLabel(page, "Live"), "Slide 2", "Live is on slide 2");
@@ -1947,7 +1975,8 @@ const ok = await run("web e2e", [
     await page.screenshot({ path: `${out}/document-import-pages.png` });
     await dialog.getByRole("button", { name: "Add the presentation" }).click();
     await page.getByText('Added the presentation "Sermon Notes": 1 slide').waitFor({ timeout: 300_000 });
-    expectEqual(await page.locator('iframe[title="LibreOffice"]').count(), 0, "LibreOffice's frame is gone once it has drawn the pages");
+    // one hidden LibreOffice, kept a little for the next file, then removed
+    expectEqual(await page.locator('iframe[title="LibreOffice"]').evaluateAll((fs) => fs.map((f) => f.hidden)), [true], "one LibreOffice, hidden, for every file it draws");
     await tab(page, "Presentations");
     const pages = page.getByTestId("presentation-item").filter({ hasText: "Sermon Notes" });
     await pages.click();
@@ -2026,6 +2055,8 @@ const ok = await run("web e2e", [
     await page.getByText("Added the plan to the schedule").waitFor();
     expectEqual((await scheduleTitles(page)).slice(before), ["Ephesians 2:8 (KJV)", "John 3:16-18 (KJV)", "Romans 8:28 (KJV)", aiTitle], "the verses as schedule items, then the slides");
     if (!real) expectEqual(await page.getByTestId("presentation-item").filter({ has: page.getByText("Grace", { exact: true }) }).getByTestId("slide-count").innerText(), "2 slides", "the slides (a number the notes haven't was dropped), beside the pages");
+    // LibreOffice draws the slides after, while the operator goes on
+    await drawnBy(page, aiTitle);
 
     // a PDF: each page a picture on a slide, sharp enough to zoom
     dialog = await importDoc("Bulletin.pdf", pdf([["Welcome to worship"], ["Announcements"]]), "application/pdf");
@@ -2063,7 +2094,7 @@ const ok = await run("web e2e", [
     const save = dialog.getByRole("button", { name: "Save", exact: true });
     await expectEnabled(save, 300_000);
     // Writer, in the frame: a click in the page, then typing
-    const canvas = page.frameLocator('iframe[title="LibreOffice"]').locator("canvas");
+    const canvas = dialog.frameLocator('iframe[title="LibreOffice"]').locator("canvas");
     const box = await canvas.boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.3);
     await page.keyboard.type("EDITED IN LIBREOFFICE ");
@@ -2080,12 +2111,31 @@ const ok = await run("web e2e", [
     const xml = new TextDecoder().decode(unzipSync(new Uint8Array(readFileSync(await download.path())))["word/document.xml"]);
     expect(xml.includes("EDITED IN LIBREOFFICE"), "the original holds what was typed");
 
-    // a real PowerPoint file (made by LibreOffice), as pages exactly as designed
+    // a real PowerPoint file (made by LibreOffice), its slides as LibreOffice draws them
     await page.setInputFiles('input[aria-label="Import files"]', `${root}tools/e2e/fixtures/Welcome.pptx`);
     const pptx = page.getByRole("dialog", { name: "Import Welcome.pptx" });
-    await pptx.getByRole("radio", { name: "Pages, as they are" }).click();
     await pptx.getByRole("button", { name: "Add the presentation" }).click();
-    await page.getByText('Added the presentation "Welcome": 2 slides').waitFor({ timeout: 120_000 });
+    await page.getByText('Added the presentation "Welcome": 2 slides', { exact: false }).waitFor({ timeout: 120_000 });
+    await drawnBy(page, "Welcome");
+    // each slide drawn at 4K, with a thumbnail, its words kept for the stage display and the remote
+    const welcome = await page.evaluate(async () => {
+      const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));
+      const all = await new Promise((r) => (db.transaction("presentations").objectStore("presentations").getAll().onsuccess = (e) => r(e.target.result)));
+      return all.find((x) => x.title === "Welcome").slides.map((s) => ({ ...s.drawn, words: s.texts.flatMap((t) => t.lines) }));
+    });
+    expectEqual(welcome, [
+      { file: "PowerPoint/pptx-Welcome.pptx/slide-1.webp", thumb: "PowerPoint/pptx-Welcome.pptx/slide-1-small.webp", width: 3840, height: 2160, words: ["Welcome to worship", "Grace and peace to you"] },
+      { file: "PowerPoint/pptx-Welcome.pptx/slide-2.webp", thumb: "PowerPoint/pptx-Welcome.pptx/slide-2-small.webp", width: 3840, height: 2160, words: ["Announcements", "Choir practice on Thursday"] },
+    ], "Welcome, as LibreOffice drew it");
+    // shown so: in Preview, its thumbnails, and live
+    await tab(page, "Presentations");
+    await page.getByTestId("presentation-item").filter({ has: page.getByText("Welcome", { exact: true }) }).click();
+    await page.locator("[aria-label=Preview] [data-testid=monitor] [data-testid=drawn-slide]").waitFor();
+    expectEqual(await thumbs(page, "Preview").locator("[data-testid=drawn-slide]").count(), 2, "its thumbnails, LibreOffice's too");
+    await page.getByRole("button", { name: "Go live", exact: true }).click();
+    await output.locator("[data-testid=drawn-slide]").waitFor();
+    await output.waitForFunction(() => !document.querySelector(".leaving"));
+    await output.screenshot({ path: `${out}/output-pptx-drawn.png` });
     await tab(page, "Songs");
   }],
 
@@ -2274,7 +2324,7 @@ const ok = await run("web e2e", [
     await scheduleItem(page, "Welcome Video").dblclick();
     await output.waitForFunction(() => document.querySelector("iframe.embed-frame")?.src.includes("youtube.com/embed/AbCdEfGhIjK"));
     await output.waitForFunction(() => window.told.includes("playVideo"), null, { timeout: 10_000 });
-    expectEqual(await page.locator("iframe").count(), 0, "no player in the operator window");
+    expectEqual(await page.locator('iframe:not([title="LibreOffice"])').count(), 0, "no player in the operator window");
     await panel(page, "Live").locator(".embed-poster").first().waitFor();
     await page.getByRole("button", { name: "Pause", exact: true }).click();
     await output.waitForFunction(() => window.told.includes("pauseVideo"));

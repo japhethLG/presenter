@@ -12,6 +12,7 @@
 //
 // The operator window talks to it with postMessage (OfficeRequest, OfficeReply).
 import office from "../../office.json";
+import { appFonts, FONT_DIR } from "./fonts.ts";
 
 export type OfficeRequest =
   | { type: "convert"; id: number; name: string; bytes: ArrayBuffer }
@@ -32,7 +33,7 @@ interface ZetaHelperMain {
   thrPort: MessagePort;
   start(init: () => void): void;
 }
-declare const FS: { writeFile(path: string, data: Uint8Array): void; readFile(path: string): Uint8Array; unlink(path: string): void };
+declare const FS: { mkdirTree(path: string): void; writeFile(path: string, data: Uint8Array): void; readFile(path: string): Uint8Array; unlink(path: string): void };
 
 const reply = (message: OfficeReply, transfer: Transferable[] = []) => parent.postMessage(message, location.origin, transfer);
 /** LibreOffice's filters: a file's own format, and PDF, by its extension. */
@@ -52,6 +53,15 @@ async function start() {
   const files = new URL("office/", document.baseURI).href;
   const { ZetaHelperMain } = (await import(/* @vite-ignore */ `${files}zetaHelper.js`)) as { ZetaHelperMain: new (thread: string, options: object) => ZetaHelperMain };
   const zeta = new ZetaHelperMain(`${files}thread.js`, { threadJsType: "module", wasmPkg: `url:${files}${office.version}/` });
+  // the app's fonts, where LibreOffice looks for them when it starts (fonts.ts)
+  const fonts = await appFonts();
+  const boot = (window as unknown as { Module: { preRun?: (() => void)[] } }).Module;
+  boot.preRun = [
+    () => {
+      FS.mkdirTree(FONT_DIR);
+      for (const f of fonts) FS.writeFile(`${FONT_DIR}/${f.name}`, f.bytes);
+    },
+  ];
   // LibreOffice's own log (Qt's warnings while it starts) is not this app's errors
   const module = (window as unknown as { Module: { print?(s: string): void; printErr?(s: string): void } }).Module;
   module.print = module.printErr = (s: string) => console.debug("LibreOffice:", s);

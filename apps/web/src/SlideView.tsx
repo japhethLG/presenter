@@ -172,6 +172,8 @@ export function backgroundOf({ slide, theme, mode = "normal", logo }: Pick<Slide
   if (mode === "logo") return logo ? ({ kind: /\.(mp4|mov|webm|m4v)$/i.test(logo) ? "video" : "image", file: logo, loop: true } as Fill) : null;
   // a video from another site plays over black
   if (slide?.embed) return { kind: "color", color: "#000000" };
+  // a slide LibreOffice drew is its picture, over black where it isn't 16:9
+  if (slide?.custom?.drawn) return { kind: "color", color: "#000000" };
   if (slide?.custom) return slide.custom.background ?? theme?.background ?? null;
   return slide?.media ?? theme?.background ?? null;
 }
@@ -181,10 +183,11 @@ export function SlideBackground({ fill, still }: { fill: Fill | null; still?: bo
 }
 
 /** The text and caption of a slide, positioned on the stage (nothing in Black, Clear or Logo). */
-export function SlideText({ slide, theme, mode = "normal" }: Pick<SlideViewProps, "slide" | "theme" | "mode">) {
+export function SlideText({ slide, theme, mode = "normal", still }: Pick<SlideViewProps, "slide" | "theme" | "mode" | "still">) {
   // like a picture, a video from another site stays through Clear
   if (slide?.embed && (mode === "normal" || mode === "clear")) return <EmbedLayer url={slide.embed.url} title={slide.label} thumbnail={slide.embed.thumbnail} />;
   if (mode !== "normal" || !slide || slide.media) return null;
+  if (slide.custom?.drawn) return <DrawnSlide drawn={slide.custom.drawn} still={still} />;
   if (slide.custom) return <CustomSlide parts={slide.custom} />;
   const [textBox, captionBox] = textLayout(theme, Boolean(slide.caption));
   return (
@@ -202,6 +205,18 @@ function PageImage({ page }: { page: NonNullable<NonNullable<SlideContent["custo
   return (
     <div className="slide-image page-image" data-testid="page-image" style={{ left: r.x, top: r.y, width: r.width, height: r.height }}>
       <Background fill={{ kind: "image", file: page.file }} />
+    </div>
+  );
+}
+
+/** A slide as LibreOffice drew it, whole on the stage; a thumbnail shows its small picture. */
+function DrawnSlide({ drawn, still }: { drawn: NonNullable<NonNullable<SlideContent["custom"]>["drawn"]>; still?: boolean }) {
+  const stage = useContext(StageSizeContext);
+  const scale = Math.min(stage.w / drawn.width, stage.h / drawn.height);
+  const [width, height] = [drawn.width * scale, drawn.height * scale];
+  return (
+    <div className="slide-image" data-testid="drawn-slide" style={{ left: (stage.w - width) / 2, top: (stage.h - height) / 2, width, height }}>
+      <Background fill={{ kind: "image", file: still ? drawn.thumb : drawn.file }} />
     </div>
   );
 }
@@ -242,7 +257,7 @@ export function SlideView({ slide, theme, mode = "normal", logo, width, still }:
   return (
     <Stage width={width}>
       <SlideBackground fill={backgroundOf({ slide, theme, mode, logo })} still={still} />
-      <SlideText slide={slide} theme={theme} mode={mode} />
+      <SlideText slide={slide} theme={theme} mode={mode} still={still} />
     </Stage>
   );
 }

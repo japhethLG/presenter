@@ -102,8 +102,9 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
       const songs = (when: string) => plan.songs.filter((s) => s.when === when && !left.has(`song:${s.id}`) && songOf(s.id)).map((s): NewScheduleItem => ({ type: "song", songId: s.id, title: songOf(s.id)!.title }));
       const passageItems = passages.filter((p) => p.ok && !left.has(`ref:${p.ref}`)).map((p): NewScheduleItem => ({ type: "scripture", bibleId: bible!.abbrev, passage: p.ref, title: `${p.ref} (${bible!.abbrev})` }));
       // the slides are a PowerPoint file of their own; the document, kept, is its pages
-      if (deck && withSlides) await op.addDeck(deck);
+      // (the pages first: LibreOffice draws the slides after, while the operator goes on)
       if (source && keep) await op.addPages(source.name, source.bytes, true);
+      if (deck && withSlides) await op.addDeck(deck);
       const slides: NewScheduleItem[] = deck && withSlides ? [{ type: "presentation", presentationId: deck.id, title: deck.title }] : [];
       // the order of a service: songs to begin, the readings, the sermon, songs to respond and to close
       const others = plan.songs.filter((s) => !WHEN.includes(s.when) && !left.has(`song:${s.id}`) && songOf(s.id)).map((s): NewScheduleItem => ({ type: "song", songId: s.id, title: songOf(s.id)!.title }));

@@ -13,6 +13,11 @@
 // bullets become "• ". Left out: charts, tables, SmartArt, WordArt effects,
 // rotation, cropping, animations and video, and pictures browsers can't show
 // (EMF, WMF, TIFF).
+//
+// What a deck shows is LibreOffice's drawing of the file (PresentationSlide
+// drawn, useOperator's drawnSlides); this reading gives its words, its
+// transitions and advance, and the app's own drawing where LibreOffice can't
+// run, till it has drawn, and for a slide with a video.
 import { unzipSync } from "fflate";
 import type { MediaFile } from "./ew/package.ts";
 import type { Fill, Presentation, PresentationSlide, Rect, TextBox } from "./model.ts";

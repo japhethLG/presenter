@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { BookOpen, Download, Ellipsis, FileDown, FilePen, FileText, ExternalLink, Link2, Film, FolderInput, FolderMinus, FolderPlus, ImageIcon, Library as LibraryIcon, ListMusic, Music, Palette, Pencil, Plus, Presentation as PresentationIcon, RotateCcw, Sparkles, Star, Tag, Trash2, Upload, X } from "lucide-react";
+import { BookOpen, Brush, Download, Ellipsis, FileDown, FilePen, FileText, ExternalLink, Link2, Film, FolderInput, FolderMinus, FolderPlus, ImageIcon, Library as LibraryIcon, ListMusic, Music, Palette, Pencil, Plus, Presentation as PresentationIcon, RotateCcw, Sparkles, Star, Tag, Trash2, Upload, X } from "lucide-react";
 import {
   embedSlide, findBook, isBuiltIn, mediaSlide, parsePassage, presentationSlides, templateOf, templateSlide, themesOf,
   type BibleBook, type EwBible, type NewScheduleItem, type Presentation, type Song, type Theme,
@@ -48,6 +48,8 @@ export interface LibraryProps {
   onDeletePresentation(presentation: Presentation): void;
   /** Opens a presentation's file in LibreOffice (a new one's too): a deck's PowerPoint file, or the document its pages show. */
   onEditPresentation(presentation: Presentation): void;
+  /** A deck drawn by LibreOffice: one made before that was, or one it couldn't draw then. */
+  onDrawPresentation(presentation: Presentation): void;
   onRenamePresentation(presentation: Presentation): void;
   onNewPresentation(): void;
   /** Saves a presentation's file to the computer. */
@@ -545,7 +547,7 @@ function Scripture({ bibles, onPreview, onAdd, onImport, onDeleteBible }: Librar
 
 // ---- presentations
 
-function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePresentation, onDownloadOriginal, onEditPresentation, onRenamePresentation, onNewPresentation, onTemplateFrom, onAiFromFile }: LibraryProps) {
+function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePresentation, onDownloadOriginal, onEditPresentation, onDrawPresentation, onRenamePresentation, onNewPresentation, onTemplateFrom, onAiFromFile }: LibraryProps) {
   if (!presentations.length)
     return (
       <Empty icon={PresentationIcon} title="No presentations yet">
@@ -579,6 +581,8 @@ function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePres
                   entries={[
                     // in LibreOffice: a deck's PowerPoint file; a document's pages, the document, when it was kept
                     ...(!p.slides.some((s) => s.page) || (p.source && /\.(docx|pptx)$/i.test(p.source)) ? [{ label: "Edit in LibreOffice", icon: Pencil, onSelect: () => onEditPresentation(p) }] : []),
+                    // a deck with slides LibreOffice hasn't drawn (but those with a video, which it can't)
+                    ...(p.slides.some((s) => !s.page && !s.drawn && s.background?.kind !== "video") ? [{ label: "Draw with LibreOffice", icon: Brush, onSelect: () => onDrawPresentation(p) }] : []),
                     { label: "Rename…", icon: FilePen, onSelect: () => onRenamePresentation(p) },
                     // a document's pages, its original kept: its slides and verses by AI, any time
                     ...(p.slides.some((s) => s.page) && p.source && /\.(docx|pdf)$/i.test(p.source) ? [{ label: "Slides and verses from it (AI)…", icon: Sparkles, onSelect: () => onAiFromFile(p.source!) }] : []),

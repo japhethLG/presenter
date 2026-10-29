@@ -42,6 +42,12 @@ describe("pages", () => {
     expect(presentationSlides({ id: "p", title: "P", looping: false, slides: [s] })[0]!.custom!.page).toEqual({ file: "Pages/x/page-1.webp", ...A4 });
   });
 
+  it("gives a slide's picture, drawn by LibreOffice, to what shows it", () => {
+    const drawn = { file: "PowerPoint/p/slide-1.webp", thumb: "PowerPoint/p/slide-1-small.webp", width: 3840, height: 2160 };
+    const [shown] = presentationSlides({ id: "p", title: "P", looping: false, slides: [{ label: "", background: null, texts: [], images: [], drawn }] });
+    expect(shown!.custom!.drawn).toEqual(drawn);
+  });
+
   it("scrolls by stage units, within the page", () => {
     const over = (1920 * 3508) / 2480 - 1080;
     expect(scrollPage(A4, PAGE_VIEW, 0, over / 2).y).toBeCloseTo(0.5);

@@ -1287,7 +1287,8 @@ const ok = await run("web e2e", [
     await page.reload();
     await page.getByTestId("topbar").waitFor();
     await tab(page, "Scripture");
-    expect((await bibleSelect(page).locator("option").allInnerTexts()).includes("Cebuano Ang Biblia (Bugna Version)"), "kept after a reload");
+    // the library's Bibles are opened as it loads
+    await bibleSelect(page).locator("option", { hasText: "Cebuano Ang Biblia (Bugna Version)" }).waitFor({ state: "attached", timeout: 30_000 });
     await bibleSelect(page).selectOption({ label: "King James Version" });
     await tab(page, "Songs");
   }],

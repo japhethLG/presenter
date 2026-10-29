@@ -610,8 +610,8 @@ const ok = await run("web e2e", [
     // then LibreOffice's drawing, in its place, live: its hidden slide left out, as the app leaves it out
     await drawnBy(page, "Sunday");
     await output.locator("[data-testid=drawn-slide]").waitFor();
-    expectEqual(await output.getByText("Welcome & Worship").count(), 0, "the title is in LibreOffice's picture now, not the app's text");
     await output.waitForFunction(() => !document.querySelector(".leaving"));
+    expectEqual(await output.getByText("Welcome & Worship").count(), 0, "the title is in LibreOffice's picture now, not the app's text");
     await output.screenshot({ path: `${out}/output-pptx-drawn-sunday.png` });
     // importing the same file again replaces it
     await page.setInputFiles('input[aria-label="Import files"]', { name: "Sunday.pptx", mimeType: "application/octet-stream", buffer: Buffer.from(deck()) });

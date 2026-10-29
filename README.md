@@ -455,6 +455,9 @@ beside it:
   (`japheth` there), else of the only account.
 - Accounts: `ssh clawd docker exec presenter-api node /app/server.js add-user <name>`
   prints a password. Also `passwd <name>`, `remove-user <name>` and `users`.
+- Files no record names any more are deleted once a day, after a day unused.
+  To see what would go: `ssh clawd docker exec presenter-api node /app/server.js clean-files --dry-run`
+  (without `--dry-run`, it deletes them now).
 - `tools/e2e/live.sh` runs the browser tests against the live copy, with
   throwaway accounts it makes and then removes.
 

@@ -1490,6 +1490,27 @@ const ok = await run("web e2e", [
     await output.waitForFunction(() => !document.querySelector(".leaving"));
     expectEqual(await colourIn(output.locator(".track-background")), BLUE, "and on the output");
     await scheduleItem(page, "Alleluia Alleluia").dblclick();
+
+    // deleted, the server cleaned (here without its day's wait), and the same file added again in this
+    // session: it goes back to the server, and another computer gets it
+    if (stopApi) {
+      const again = confirmed(page);
+      await mediaAction(page, "E2E Red.png", "Delete");
+      await again;
+      await mediaCard(page, "E2E Red.png").waitFor({ state: "detached" });
+      await syncNow(page);
+      const cleaned = stopApi.cleanFiles({ graceMs: 0 });
+      expect(cleaned.deleted.files > 0, `the server deleted the files no record names: ${JSON.stringify(cleaned)}`);
+      await page.setInputFiles('input[aria-label="Add pictures and videos"]', picture("E2E Red.png", BLUE));
+      await mediaCard(page, "E2E Red.png").waitFor();
+      await syncNow(page);
+      const other = await browser.newContext();
+      const p = await open(other, accounts.get(context));
+      await tab(p, "Media");
+      await p.waitForFunction(() => [...document.querySelectorAll("[data-testid=media-item]")].some((c) => c.textContent.includes("E2E Red.png")), null, { timeout: 30_000 });
+      expectEqual(await colourIn(mediaCard(p, "E2E Red.png")), BLUE, "on another computer, fetched from the server");
+      await other.close();
+    }
     await tab(page, "Songs");
   }],
 
@@ -2323,6 +2344,16 @@ const ok = await run("web e2e", [
     expectEqual(await p.getByLabel("Output (the audience screen)").locator("option").first().innerText(), "Automatic: Projector (1920×1080)", "automatic, named");
     expectEqual([await p.getByLabel("Open the output when something goes live").isChecked(), await p.getByLabel("Open the stage display when something goes live").isChecked()], [true, false], "going live opens the output, not the stage display, unless set otherwise");
     await two.close();
+  }],
+
+  ["every file kept on this computer is one the library names: deletes and edits leave none behind", async () => {
+    const unnamed = await page.evaluate(async () => {
+      const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));
+      const all = (store) => new Promise((r) => (db.transaction(store).objectStore(store).getAll().onsuccess = (e) => r(e.target.result)));
+      const named = new Set([...(await all("media")), ...(await all("bibles"))].map((r) => r.hash));
+      return (await all("files")).filter((f) => !named.has(f.hash)).map((f) => `${f.hash.slice(0, 8)} (${f.blob.type}, ${f.blob.size} bytes)`);
+    });
+    expectEqual(unnamed, [], "files kept here that nothing names");
   }],
 
   ["no page errors in either window", async () => {

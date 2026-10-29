@@ -8,7 +8,7 @@ import {
   type DocSong, type EwBible, type Fill, type PageView, type EwImport, type HistoryEntry, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
 } from "@ewport/core";
 import { desktop, forgetMediaUrl, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
-import { device, doc, docs, dropUnusedFiles, get, getAll, putAll, putDoc, putFile, remove, removeAll, saveDevice, sha256, saveSettings as storeSettings, settings as loadSettings, upgraded, type Collection, type SavedSchedule, type Settings, type StoredMedia } from "../store.ts";
+import { device, doc, docs, dropUnusedFiles, get, getAll, putAll, putDoc, putFile, remove, removeAll, saveDevice, sha256, sweepFiles, saveSettings as storeSettings, settings as loadSettings, upgraded, type Collection, type SavedSchedule, type Settings, type StoredMedia } from "../store.ts";
 import { fetchLink, getFile, linkInfo, onRemoteChange, startSync } from "../sync.ts";
 import { canPlace, getScreens, placementOf, severalScreens } from "../screens.ts";
 import type { SettingsSection } from "./Settings.tsx";
@@ -149,6 +149,10 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   useEffect(() => {
     void reload();
   }, [reload]);
+  // once, as the window opens: the files kept here that nothing names any more (store.ts)
+  useEffect(() => {
+    void upgraded.then(sweepFiles);
+  }, []);
 
   // ---- the sync: changes from other devices
 

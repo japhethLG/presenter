@@ -268,16 +268,15 @@ async function once() {
   }
 }
 
-/** Files the server has from this device already (it never forgets one). */
-const uploaded = new Set<string>();
-
 async function push() {
   const changes = await outbox();
   if (!changes.length) return;
   // a record goes after the file it names, so no device ever sees one without the other
   // (a link in the library has no file)
   const named = changes.flatMap((c) => (c.data && (c.store === "media" || c.store === "bibles") ? [(c.data as { hash: string }).hash] : [])).filter(Boolean);
-  await upload([...new Set(named)].filter((h) => !uploaded.has(h)));
+  // asked each time: the server deletes files no record names after a day (apps/server cleanFiles),
+  // and asking keeps one it has for the record that follows
+  await upload([...new Set(named)]);
   let batch: Change[] = [];
   let size = 0;
   const flush = async () => {
@@ -301,10 +300,10 @@ async function upload(hashes: string[]) {
   const { missing } = (await (await api("files/missing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hashes }) })).json()) as { missing: string[] };
   for (const hash of missing) {
     const blob = await localFile(hash);
-    // not here: it came from the server and was never fetched, so the server has it
+    // not here: it came from the server and was never fetched here, so the server had it. It
+    // can't send it back if its record was deleted elsewhere for over a day meanwhile (rare)
     if (blob) await api(`files/${hash}`, { method: "PUT", body: blob });
   }
-  for (const hash of hashes) uploaded.add(hash);
 }
 
 async function pull() {
@@ -336,7 +335,6 @@ export function getFile(hash: string): Promise<Blob | undefined> {
       try {
         const blob = await (await api(`files/${hash}`)).blob();
         await keepFile(hash, blob);
-        uploaded.add(hash);
         return blob;
       } catch {
         return undefined;

@@ -1,4 +1,4 @@
-import type { TemplateLook } from "./designs.ts";
+import type { DesignFrame, TemplateLook } from "./designs.ts";
 // The port's own data model. EasyWorship's tables map onto it in src/ew/.
 
 /** A colour as CSS hex, `#rrggbb`. */
@@ -109,6 +109,9 @@ export interface Theme {
   edited?: boolean;
   /** A slide template's design and look (core/designs.ts); without one, its caption and text boxes lay slides out. */
   look?: TemplateLook;
+  /** A slide template edited in LibreOffice: its file (a library path), and its layouts as read from its example slides (core/templateFile.ts). */
+  file?: string;
+  frames?: Partial<Record<SlideKind, DesignFrame>>;
 }
 
 /** One slide of a presentation: everything it shows is its own, not the theme's. */

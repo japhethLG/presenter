@@ -600,31 +600,45 @@ const ok = await run("web e2e", [
     await tab(page, "Songs");
   }],
 
-  ["slide templates: built in, made by AI (a stand-in here), set as default for a new presentation (made in LibreOffice), taken from a PowerPoint's look", async () => {
+  ["slide templates, edited in LibreOffice: a built-in one through it as it was, then reset; made by AI (a stand-in here), set as default for a new presentation; taken from a PowerPoint's look; a new one, renamed and deleted with its file", async () => {
     await tab(page, "Themes");
     const section = page.getByRole("region", { name: "Slide templates" });
     const titles = () => section.getByTestId("template-card").locator(".card-title").allInnerTexts();
     expectEqual((await titles()).slice(0, 4), ["Charcoal", "Paper", "Midnight", "Ember"], "the built-in ones");
-    // a template is a design for every kind of slide: its editor shows all six, and the design changes them all
-    const charcoal = section.getByTestId("template-card").filter({ hasText: "Charcoal" });
-    await charcoal.hover();
-    await charcoal.getByRole("button", { name: "Actions for Charcoal" }).click();
-    await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
-    const designer = page.getByRole("form", { name: "Theme editor" });
-    const samples = designer.getByRole("list", { name: "Every kind of slide" }).getByRole("listitem");
-    await samples.nth(5).waitFor();
-    expectEqual(await samples.count(), 6, "title, section, point, text, quotation, closing");
-    expectEqual(await designer.getByLabel("Heading font").inputValue(), "Inter", "Charcoal's headings");
-    await designer.getByLabel("Design").selectOption("bold");
-    // in Bold the title is on the accent colour
-    await page.waitForFunction(() => [...document.querySelectorAll("[aria-label='Every kind of slide'] li:first-child .layer")].some((l) => l.style.background.includes("rgb(179, 70, 31)") || l.style.background.includes("rgb(217, 164, 65)")));
-    // a colour that wouldn't read is said so (and replaced on the slides)
-    await designer.getByLabel("Text colour").fill("#202020");
-    await designer.getByRole("note").filter({ hasText: "read on the background" }).waitFor();
-    await page.screenshot({ path: `${out}/template-editor.png` });
-    page.once("dialog", (d) => d.accept()); // discard
-    await designer.getByRole("button", { name: "Cancel" }).click();
-    await designer.waitFor({ state: "detached" });
+    const stored = (store) => page.evaluate(async (store) => {
+      const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));
+      return new Promise((r) => (db.transaction(store).objectStore(store).getAll().onsuccess = (e) => r(e.target.result)));
+    }, store);
+    const card = (title) => section.getByTestId("template-card").filter({ has: page.getByText(title, { exact: true }) });
+    const menu = async (title, entry) => {
+      await card(title).hover();
+      await card(title).getByRole("button", { name: `Actions for ${title}` }).click();
+      await page.getByRole("menuitem", { name: entry, exact: true }).click();
+    };
+    /** The file open in LibreOffice, saved as it is. */
+    const saveInOffice = async (name, shot) => {
+      const ed = page.getByRole("dialog", { name: `Edit ${name}` });
+      const save = ed.getByRole("button", { name: "Save", exact: true });
+      await expectEnabled(save, 300_000);
+      if (shot) await page.screenshot({ path: `${out}/${shot}.png` });
+      await save.click();
+      await ed.waitFor({ state: "detached", timeout: 60_000 });
+    };
+    const templateFilesOf = async (id) => (await stored("media")).filter((m) => m.path.startsWith(`Templates/${id}/`)).map((m) => m.path);
+    // a template is a PowerPoint file, an example of each kind of slide, edited in LibreOffice; through it, Ember is as it was
+    await menu("Ember", "Edit in LibreOffice");
+    await saveInOffice("Ember.pptx", "office-template");
+    await page.getByText('Saved the template "Ember"', { exact: true }).waitFor();
+    await card("Ember").getByText("Built in, edited").waitFor();
+    const ember = (await stored("themes")).find((t) => t.id === "template-warm");
+    expectEqual(Object.keys(ember.frames).sort(), ["closing", "point", "quote", "section", "text", "title"], "a frame for every kind of slide, from the file");
+    expectEqual([ember.frames.point.heading.color, ember.frames.point.heading.font.split(",")[0].replace(/"/g, ""), ember.frames.point.body.color], ["#ffffff", "Inter", "#ece2d9"], "its heading and text as designed");
+    expectEqual(await templateFilesOf("template-warm"), ["Templates/template-warm/template.pptx"], "its file kept");
+    // reset: the design again, its file gone
+    page.once("dialog", (d) => d.accept());
+    await menu("Ember", "Reset to original");
+    await page.getByText('Reset "Ember" to the original').waitFor();
+    expectEqual(await templateFilesOf("template-warm"), [], "its file gone with the edit");
     // made by AI from a description
     if (!process.env.E2E_URL) {
       await section.getByRole("button", { name: "Make one with AI…" }).click();
@@ -655,18 +669,30 @@ const ok = await run("web e2e", [
     await page.getByTestId("presentation-item").filter({ hasText: "New presentation" }).click();
     if (!process.env.E2E_URL)
       await page.waitForFunction(() => [...document.querySelectorAll("[aria-label=Preview] [data-testid=monitor] .layer")].some((l) => l.style.background.includes("rgb(90, 16, 32)")));
-    // a PowerPoint deck's look, as a template
+    // a PowerPoint deck's look, as a template, finished in LibreOffice
     const sunday = page.getByTestId("presentation-item").filter({ hasText: "Sunday" });
     await sunday.hover();
     await sunday.getByRole("button", { name: "Actions for Sunday" }).click();
     await page.getByRole("menuitem", { name: "Make a template from its look" }).click();
-    const themeEditor = page.getByRole("form", { name: "Theme editor" });
-    expectEqual(await themeEditor.getByLabel("Theme name").inputValue(), "Sunday look", "named after the deck");
-    expectEqual(await themeEditor.getByLabel("Heading font").inputValue(), "Georgia", "its title's font, for the heading");
-    await themeEditor.getByRole("button", { name: /^Save/ }).click();
-    await page.getByText('Saved the template "Sunday look"').waitFor();
+    await saveInOffice("Sunday look.pptx");
+    await page.getByText('Added the template "Sunday look"', { exact: true }).waitFor();
+    const look = (await stored("themes")).find((t) => t.title === "Sunday look");
+    expectEqual(look.frames.point.heading.font.split(",")[0].replace(/"/g, ""), "Georgia", "its title's font, for the heading");
     await tab(page, "Themes");
     expect((await titles()).includes("Sunday look"), "kept with the templates");
+    // a new template: the default one's copy, in LibreOffice; renamed, then deleted with its file
+    await section.getByRole("button", { name: "New template" }).click();
+    await saveInOffice("New template.pptx");
+    await page.getByText('Added the template "New template"', { exact: true }).waitFor();
+    const made = (await stored("themes")).find((t) => t.title === "New template");
+    expectEqual((await templateFilesOf(made.id)).length, 1, "its file kept");
+    page.once("dialog", (d) => d.accept("Youth"));
+    await menu("New template", "Rename…");
+    await card("Youth").waitFor();
+    page.once("dialog", (d) => d.accept());
+    await menu("Youth", "Delete");
+    await card("Youth").waitFor({ state: "detached" });
+    expectEqual(await templateFilesOf(made.id), [], "its file gone with it");
     await tab(page, "Songs");
   }],
 

@@ -148,9 +148,10 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - A presentation of a document's pages is edited as the document, when
     it was kept: its pages are drawn again from the PDF LibreOffice saves
     with it.
-- **Slide templates** (`core/templates.ts`, `core/designs.ts`, the Themes tab,
-  `TemplateAi.tsx`, `POST /api/ai/template`): a template is a theme of kind
-  `presentation`. Today's are a design and its look (`look`): the design lays
+- **Slide templates** (`core/templates.ts`, `core/designs.ts`,
+  `core/templateFile.ts`, the Themes tab, `TemplateAi.tsx`,
+  `POST /api/ai/template`): a template is a theme of kind `presentation`,
+  edited in LibreOffice. It starts as a design and its look (`look`): the design lays
   out every kind of slide made from a document (its title, a section, a
   point with its items, text, a quotation, the closing) as one family, and
   the look gives its background, accent colour, and the fonts and colours
@@ -168,8 +169,9 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     for the back of a church; text fits by shrinking.
   - `readableLook` keeps every colour readable: headings and labels at 3:1,
     text at 4.5:1 (WCAG AA) against the background and, in Bold, the accent;
-    a colour that doesn't reach it turns white or near-black, and the editor
-    says so. A unit test checks every built-in on every kind of slide.
+    a colour that doesn't reach it turns white or near-black. A unit test
+    checks every built-in on every kind of slide. Colours a church chose in
+    LibreOffice are kept as they are.
   - The built-ins (ids older than their looks): Charcoal (Modern, dark),
     Paper (Minimal, light, a serif heading), Midnight (Classic, navy and
     gold) and Ember (Bold). Like the Default themes, they can be edited
@@ -177,17 +179,45 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - The app carries two fonts, Inter and Source Serif 4 (`fonts.css`, Latin,
     SIL Open Font License), so slides look the same on every screen and
     offline. LibreOffice in the browser shows look-alikes for them.
+  - A template is edited in LibreOffice as a PowerPoint file
+    (`templateFileOf`): an example slide of each kind (Decision-Making's
+    words), each on a layout named after its kind, with every box the kind
+    has (empty where the words don't fill it). The heading, text and label
+    boxes are named (`BOX_NAMES`: "Presenter heading", "Presenter text",
+    "Presenter label"), and LibreOffice keeps shapes' and layouts' names.
+    On save (`framesFromFile`), each kind's example (by its layout's name,
+    else its place) gives that kind's frame (`Theme.frames`): its background,
+    its pictures (kept under `Templates/<id>/`), its rules, bars and fixed
+    text, and its three boxes as styled and placed there. A box the example
+    lost is the template's earlier one, and the save says which examples.
+    `templateFrame` is the frames when there are some, else the look's
+    design. The file is kept at `Templates/<id>/template.pptx`, and edited
+    again from there.
+  - Frames are read from the slides, not from the masters: LibreOffice's
+    PowerPoint export of masters and layouts loses their type (it moves it
+    into the runs and drops bold) and gives layouts its own placeholder
+    geometry, while slides come back as written. Unit tests read the
+    built-ins' files back as their designs, both as written and as saved by
+    the real LibreOffice (`test/fixtures/*-template-libreoffice.pptx`), and
+    an edited copy (a heading's colour, a box moved, a logo added, a box
+    deleted) changes only that.
+  - A template's files (its file, its pictures) go when it is deleted or
+    reset, unless another template or a presentation uses them; a
+    presentation's files that a template uses stay when it is deleted.
   - A template made before looks (or EasyWorship's presentation themes)
     still lays slides out with its caption box as the heading and its text
-    box as the body; editing it gives it a look (`lookOfTemplate`).
+    box as the body; edited in LibreOffice, it is first given a look
+    (`lookOfTemplate`).
   - A default in Settings (`presentationTemplateId`) is the one AI slides and
     new presentations start with.
-  - Templates come from the theme editor (a design, colours and fonts, shown
-    on every kind of slide), from a PowerPoint deck's look
+  - Templates come from "New template" (a copy of the default one, opened
+    in LibreOffice and kept when saved), from a PowerPoint deck's look
     (`templateFromSlides`: its background, its top text box's type for
-    headings and its largest other's for text), or from the AI, which
-    answers only with a design, colours and fonts from the list
-    (`TEMPLATE_SCHEMA`, `templateFromStyle`).
+    headings and its largest other's for text, then finished in
+    LibreOffice), or from the AI, which answers only with a design, colours
+    and fonts from the list (`TEMPLATE_SCHEMA`, `templateFromStyle`). A
+    template card has Edit in LibreOffice, Rename and Duplicate. The theme
+    editor is for song and scripture themes only.
   - A presentation's own text boxes fill each line, as PowerPoint does; song
     and scripture lines keep EasyWorship's balanced halves.
 - **Slides and verses by AI** (`DocumentSlides.tsx`, `POST /api/ai/slides`,

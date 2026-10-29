@@ -672,7 +672,9 @@ marked as no longer the document's exact words.
   section, with a default.
 - Templates can be made in the theme editor (the heading and the text, each
   placed and styled), taken from a PowerPoint deck's look, or made by AI from
-  a description.
+  a description. Since 30 October, templates are made and edited in
+  LibreOffice instead: an example slide of each kind, read back by its
+  boxes' names (`core/templateFile.ts`).
 - AI slides and new presentations start in the default template. The AI
   dialog changes it before the slides are made; after that, a deck's look is
   changed in LibreOffice (the app's own presentation editor was removed).

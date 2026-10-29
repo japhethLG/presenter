@@ -24,3 +24,4 @@ export * from "./document.ts";
 export * from "./pages.ts";
 export * from "./templates.ts";
 export * from "./designs.ts";
+export { framesFromFile, templateFileOf, templateFiles, TEMPLATE_SAMPLE, type TemplateContent } from "./templateFile.ts";

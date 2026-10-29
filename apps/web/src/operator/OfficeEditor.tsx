@@ -1,20 +1,19 @@
-// A presentation's file, edited in LibreOffice's own Impress or Writer, here
-// in the browser (src/office/main.ts with ?edit): a deck's PowerPoint file, or
-// the Word or PowerPoint document a presentation's pages show. Save keeps the
-// file, and the presentation is made from it again (useOperator's
-// saveEditedFile). LibreOffice's own Save (Ctrl+S too) is this Save.
+// A file edited in LibreOffice's own Impress or Writer, here in the browser
+// (src/office/main.ts with ?edit): a deck's PowerPoint file, the Word or
+// PowerPoint document a presentation's pages show, or a slide template's
+// file. Save keeps the file, and what it is made into is made from it again
+// (useOperator's EditingFile save). LibreOffice's own Save (Ctrl+S too) is
+// this Save.
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import type { Presentation } from "@ewport/core";
 import type { OfficeReply, OfficeRequest } from "../office/main.ts";
 import { IconButton } from "./ui.tsx";
-import type { Operator } from "./useOperator.ts";
+import type { EditingFile } from "./useOperator.ts";
 
-export function OfficeEditor({ op, presentation, name, bytes, isNew, onClose }: { op: Operator; presentation: Presentation; name: string; bytes: ArrayBuffer; isNew?: boolean; onClose(): void }) {
+export function OfficeEditor({ title, name, bytes, isNew, pages = false, save: keep, onClose }: EditingFile & { onClose(): void }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [state, setState] = useState<"starting" | "open" | "saving" | { error: string }>("starting");
   const id = useRef(Date.now());
-  const pages = presentation.slides.some((s) => s.page);
   // what LibreOffice asks for can come twice before the state shows it saving
   const ready = useRef(false);
   ready.current = state === "open";
@@ -41,20 +40,20 @@ export function OfficeEditor({ op, presentation, name, bytes, isNew, onClose }: 
       } else if (m.type === "failed") setState({ error: m.message });
       else if (m.type === "save-asked") saveAsked.current();
       else if (m.type === "saved")
-        void op.saveEditedFile(presentation, name, m.file, m.pdf).then(onClose, (err: Error) => setState({ error: err.message }));
+        void keep(m.file, m.pdf).then(onClose, (err: Error) => setState({ error: err.message }));
     };
     addEventListener("message", listen);
     return () => removeEventListener("message", listen);
-  }, [op, presentation, name, bytes, onClose]);
+  }, [keep, name, bytes, onClose]);
 
-  const close = () => (state !== "open" || confirm(isNew ? `Close without keeping "${presentation.title}"?` : `Close ${name} without saving the changes?`)) && onClose();
+  const close = () => (state !== "open" || confirm(isNew ? `Close without keeping "${title}"?` : `Close ${name} without saving the changes?`)) && onClose();
   const busy = state === "starting" || state === "saving";
 
   return (
     <div className="modal-backdrop office-editor-backdrop">
       <div className="modal office-editor" role="dialog" aria-label={`Edit ${name}`}>
         <header>
-          <h2>{presentation.title}</h2>
+          <h2>{title}</h2>
           <span className="muted">{name}, in LibreOffice</span>
           <span className="spacer" />
           {state === "starting" && <span className="muted">Starting LibreOffice… (the first time, it downloads about 50 MB)</span>}

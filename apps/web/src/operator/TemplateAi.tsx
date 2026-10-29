@@ -4,12 +4,15 @@
 // look is shown on every kind of slide before it is kept.
 import { useMemo, useState } from "react";
 import { Sparkles, X } from "lucide-react";
-import { templateFromStyle, type TemplateStyle } from "@ewport/core";
-import { templateSamples } from "./ThemeEditor.tsx";
+import { presentationSlides, TEMPLATE_SAMPLE, templateFromStyle, templateSlide, type SlideContent, type TemplateStyle, type Theme } from "@ewport/core";
 import { SlideView } from "../SlideView.tsx";
 import { templateByAi } from "../sync.ts";
 import { ICON, IconButton } from "./ui.tsx";
 import type { Operator } from "./useOperator.ts";
+
+/** A slide template on every kind of slide, with a sermon's words (Decision-Making's). */
+const templateSamples = (t: Theme): SlideContent[] =>
+  presentationSlides({ id: t.id, title: t.title, looping: false, slides: TEMPLATE_SAMPLE.map((c) => templateSlide(t, c.kind, c.heading, c.body, c.section)) });
 
 export function TemplateAiDialog({ op, onClose }: { op: Operator; onClose(): void }) {
   const [description, setDescription] = useState("");

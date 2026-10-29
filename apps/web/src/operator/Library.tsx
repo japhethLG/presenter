@@ -38,6 +38,9 @@ export interface LibraryProps {
   onEditTheme(theme: Theme | "song" | "scripture" | "presentation"): void;
   /** Opens the dialog that makes a slide template from a description, by AI. */
   onTemplateByAi(): void;
+  /** A slide template, open in LibreOffice; a new one is a copy of the default one. */
+  onEditTemplate(template: Theme | "new"): void;
+  onRenameTemplate(template: Theme): void;
   /** A slide template from a presentation's look, opened in the theme editor. */
   onTemplateFrom(presentation: Presentation): void;
   onCopyTheme(theme: Theme): void;
@@ -776,7 +779,7 @@ const SAMPLE = { label: "", lines: ["Amazing grace, how sweet the sound", "That 
 /** What a slide template looks like on a card: a point, its heading and its text. */
 const templatePreview = (t: Theme) => presentationSlides({ id: t.id, title: t.title, looping: false, slides: [templateSlide(t, "point", ["Saved by grace"], ["Through faith, and that not of yourselves: it is the gift of God."])] })[0]!;
 
-function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme, onEditTheme, onCopyTheme, onDeleteTheme, onTemplateByAi }: LibraryProps) {
+function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme, onEditTheme, onCopyTheme, onDeleteTheme, onTemplateByAi, onEditTemplate, onRenameTemplate }: LibraryProps) {
   const templates = themesOf("presentation", themes);
   const edited = (t: Theme) => isBuiltIn(t) && themes.some((x) => x.id === t.id);
   /** Delete, or for a built-in one, back to how it came. */
@@ -842,9 +845,9 @@ function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme, onEditTheme
           <span className="muted">{templates.length}</span>
           <span className="spacer" />
           <button type="button" onClick={onTemplateByAi}><Sparkles {...ICON} aria-hidden /> Make one with AI…</button>
-          <button type="button" onClick={() => onEditTheme("presentation")}><Plus {...ICON} aria-hidden /> New template</button>
+          <button type="button" onClick={() => onEditTemplate("new")}><Plus {...ICON} aria-hidden /> New template</button>
         </header>
-        <p className="muted section-note">The look of slides made from a document, and of new presentations. Once made, a presentation's look is changed in LibreOffice.</p>
+        <p className="muted section-note">The look of slides made from a document, and of new presentations. A template is edited in LibreOffice: an example of each kind of slide, styled as the slides should be.</p>
         <ul className="card-grid">
           {templates.map((t) => {
             return (
@@ -864,14 +867,15 @@ function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme, onEditTheme
                     entries={[
                       { label: "Set as default", disabled: t.id === currentTemplate, onSelect: () => onSetDefaultTheme(t) },
                       "separator",
-                      { label: "Edit", onSelect: () => onEditTheme(t) },
+                      { label: "Edit in LibreOffice", onSelect: () => onEditTemplate(t) },
+                      { label: "Rename…", onSelect: () => onRenameTemplate(t) },
                       { label: "Duplicate", onSelect: () => onCopyTheme(t) },
                       "separator",
                       removeEntry(t),
                     ]}
                   />
                 }
-                onDoubleClick={() => onEditTheme(t)}
+                onDoubleClick={() => onEditTemplate(t)}
               />
             );
           })}

@@ -1,9 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import {
-  clampRect, defaultTheme, isBuiltIn, lookOfTemplate, presentationSlides, presetOf, readableLook, TEMPLATE_DESIGNS, TEMPLATE_FONTS, templateOfLook, templateSlide, TEXT_PRESETS,
-  type Fill, type SlideContent, type TemplateDesign, type TemplateLook, type TextBox, type Theme,
-} from "@ewport/core";
+import { clampRect, defaultTheme, isBuiltIn, presetOf, TEXT_PRESETS, type Fill, type SlideContent, type TextBox, type Theme } from "@ewport/core";
 import { SlideView } from "../SlideView.tsx";
 import { MediaPicker } from "./MediaPicker.tsx";
 import { IconButton, Kbd, MOD } from "./ui.tsx";
@@ -28,26 +25,6 @@ const SAMPLES: Record<string, SlideContent> = {
 };
 
 type BackgroundKind = "none" | Fill["kind"];
-
-/** A slide template on every kind of slide, with a sermon's words (Decision-Making's). */
-export function templateSamples(t: Theme): SlideContent[] {
-  const section = "I. Never make a decision based solely on circumstantial evidence (v.3-13).";
-  return presentationSlides({
-    id: t.id,
-    title: t.title,
-    looping: false,
-    slides: [
-      templateSlide(t, "title", ["Decision-Making"], ["Joshua 9:3-27"]),
-      templateSlide(t, "section", [section], []),
-      templateSlide(t, "point", ["A. Circumstantial evidence is often tainted."], ["(1) In Joshua’s case, unsaved people deceived them (v.7). They should have asked more questions.", "(2) (Proverbs 18:13) \"He that answereth a matter before he heareth it, it is folly and shame unto him.\""], section),
-      templateSlide(t, "text", [], ["God has a plan for our church and for every one of our lives that He wants us to follow. Following that plan will involve many decisions."]),
-      templateSlide(t, "quote", [], ["“Circumstantial evidence refers to indirect evidence that suggests a fact is true but does not directly prove it.”"], section),
-      templateSlide(t, "closing", ["Conclusion:"], []),
-    ],
-  });
-}
-
-const BLACK: Fill = { kind: "color", color: "#000000" };
 
 /** Hex colour for <input type=color> from any CSS colour we store. */
 const hex = (c: string | undefined, fallback: string) => (c && /^#[0-9a-f]{6}$/i.test(c) ? c : fallback);
@@ -160,21 +137,15 @@ function usePreviewWidth() {
 
 /**
  * Edits a song or scripture theme: background, the text box and the credit
- * strip, with a live preview. Like the song editor, it takes the library's place.
+ * strip, with a live preview. Like the song editor, it takes the library's
+ * place. Slide templates are edited in LibreOffice (useOperator editTemplate).
  */
 export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, onClose }: Props) {
   const [draft, setDraft] = useState<Theme>(theme);
   const [previewRef, previewWidth] = usePreviewWidth();
   const dirty = draft !== theme;
   const close = () => (!dirty || confirm("Discard the changes to this theme?")) && onClose();
-  const update = (patch: Partial<Theme>) =>
-    setDraft((t) =>
-      // a slide template's background is its look's
-      t.kind === "presentation" && "background" in patch
-        ? { ...templateOfLook(t.id, patch.title ?? t.title, { ...lookOfTemplate(t), background: patch.background ?? BLACK }), edited: true }
-        : { ...t, ...patch, edited: true },
-    );
-  const setLook = (patch: Partial<TemplateLook>) => setDraft((t) => ({ ...templateOfLook(t.id, t.title, { ...lookOfTemplate(t), ...patch }), edited: true }));
+  const update = (patch: Partial<Theme>) => setDraft((t) => ({ ...t, ...patch, edited: true }));
   const bg = draft.background;
   const bgKind: BackgroundKind = bg?.kind ?? "none";
   // a picture or video background needs its file before the theme can be saved
@@ -209,21 +180,13 @@ export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, o
       }}
     >
       <header className="panel-head">
-        <span className="eyebrow">{draft.kind === "presentation" ? (isNew ? "New slide template" : "Edit slide template") : isNew ? `New ${draft.kind} theme` : `Edit ${draft.kind} theme`}</span>
+        <span className="eyebrow">{isNew ? `New ${draft.kind} theme` : `Edit ${draft.kind} theme`}</span>
         <span className="panel-title">{draft.title || "Untitled"}</span>
         <IconButton icon={X} label="Close the editor" onClick={close} />
       </header>
       <div className="editor-body theme-editor-body">
         <div className="theme-preview" ref={previewRef}>
-          {previewWidth > 0 &&
-            (draft.kind === "presentation" ? (
-              // a slide template: every kind of slide it lays out
-              <ol className="template-samples" aria-label="Every kind of slide">
-                {templateSamples(draft).map((s, i) => <li key={i}><SlideView slide={s} theme={null} width={Math.floor((previewWidth - 12) / 2)} still /></li>)}
-              </ol>
-            ) : (
-              <SlideView slide={SAMPLES[draft.kind] ?? SAMPLES.song!} theme={draft} width={previewWidth} />
-            ))}
+          {previewWidth > 0 && <SlideView slide={SAMPLES[draft.kind] ?? SAMPLES.song!} theme={draft} width={previewWidth} />}
         </div>
         <div className="theme-controls">
           <label className="field">
@@ -260,14 +223,10 @@ export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, o
             )}
           </fieldset>
 
-          {draft.kind === "presentation" ? (
-            <LookControls look={lookOfTemplate(draft)} onChange={setLook} />
-          ) : (
-            <fieldset>
-              <legend>{draft.kind === "scripture" ? "Verse text" : "Lyrics"}</legend>
-              <TextControls box={draft.text ?? fallback.text!} withPosition onChange={(text) => update({ text })} />
-            </fieldset>
-          )}
+          <fieldset>
+            <legend>{draft.kind === "scripture" ? "Verse text" : "Lyrics"}</legend>
+            <TextControls box={draft.text ?? fallback.text!} withPosition onChange={(text) => update({ text })} />
+          </fieldset>
 
           {draft.kind === "song" && (
             <fieldset>
@@ -283,8 +242,8 @@ export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, o
       </div>
       <footer className="editor-foot">
         {!isNew && !isBuiltIn(theme) && (
-          <button type="button" className="danger" onClick={() => confirm(`Delete the ${theme.kind === "presentation" ? "template" : "theme"} "${theme.title}"?`) && onDelete(theme)}>
-            {theme.kind === "presentation" ? "Delete template" : "Delete theme"}
+          <button type="button" className="danger" onClick={() => confirm(`Delete the theme "${theme.title}"?`) && onDelete(theme)}>
+            Delete theme
           </button>
         )}
         <span className="spacer" />
@@ -293,51 +252,5 @@ export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, o
         <button type="submit" className="primary" disabled={!draft.title.trim() || unchosen}>Save <Kbd>{MOD}S</Kbd></button>
       </footer>
     </form>
-  );
-}
-
-/** A slide template's design and its type and colours; colours that wouldn't read on the background are said so. */
-function LookControls({ look, onChange }: { look: TemplateLook; onChange(patch: Partial<TemplateLook>): void }) {
-  const shown = readableLook(look);
-  const adjusted = (["heading", "body"] as const).filter((k) => shown[k].color !== look[k].color).length + Number(shown.muted !== look.muted);
-  const font = (label: string, value: string, set: (font: string) => void) => (
-    <select aria-label={label} value={value} onChange={(e) => set(e.target.value)}>
-      {[...new Set([value, ...TEMPLATE_FONTS])].map((f) => <option key={f} value={f}>{f}</option>)}
-    </select>
-  );
-  return (
-    <>
-      <fieldset>
-        <legend>Design</legend>
-        <select aria-label="Design" value={look.design} onChange={(e) => onChange({ design: e.target.value as TemplateDesign })}>
-          {TEMPLATE_DESIGNS.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
-        </select>
-        <div className="row">
-          <label className="field small">
-            <span>Accent</span>
-            <input aria-label="Accent colour" type="color" value={hex(look.accent, "#d9a441")} onChange={(e) => onChange({ accent: e.target.value })} />
-          </label>
-          <label className="field small">
-            <span>Labels</span>
-            <input aria-label="Label colour" type="color" value={hex(look.muted, "#9aa3b2")} onChange={(e) => onChange({ muted: e.target.value })} />
-          </label>
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend>Headings</legend>
-        <div className="row">
-          {font("Heading font", look.heading.font, (f) => onChange({ heading: { ...look.heading, font: f } }))}
-          <input aria-label="Heading colour" type="color" value={hex(look.heading.color, "#ffffff")} onChange={(e) => onChange({ heading: { ...look.heading, color: e.target.value } })} />
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend>Text</legend>
-        <div className="row">
-          {font("Text font", look.body.font, (f) => onChange({ body: { ...look.body, font: f } }))}
-          <input aria-label="Text colour" type="color" value={hex(look.body.color, "#ffffff")} onChange={(e) => onChange({ body: { ...look.body, color: e.target.value } })} />
-        </div>
-      </fieldset>
-      {adjusted > 0 && <p className="muted" role="note">{adjusted === 1 ? "One colour doesn't" : "Some colours don't"} read on the background from the back of a church: the slides use white or near-black there instead.</p>}
-    </>
   );
 }

@@ -165,7 +165,12 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
                   </select>
                 </div>
                 <ol className="document-slides">
-                  {presentationSlides(deck).map((s, i) => <li key={i}><SlideView slide={s} theme={null} width={168} still /></li>)}
+                  {presentationSlides(deck).map((s, i) => (
+                    <li key={i}>
+                      <div className="card-slide"><SlideView slide={s} theme={null} width={172} still /></div>
+                      <span className="card-n">{i + 1}</span>
+                    </li>
+                  ))}
                 </ol>
                 {source && withSlides && (
                   <label className="check"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Keep {source.name} too, as its pages</label>

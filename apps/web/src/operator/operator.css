@@ -447,7 +447,6 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .passage-how { flex: none; font-size: var(--fs-xs); padding: 1px 6px; border-radius: var(--r-1); background: var(--surface-3); color: var(--text-2); }
 .passage-how.named, .passage-how.quoted { background: var(--accent-soft); color: var(--text-1); }
 .passage-check .passage-sentence { flex: 1; }
-.plan-result .document-slides { max-height: 260px; overflow: auto; }
 /* the outline Claude proposes, before the slides are made */
 .outline-source { margin: 0; padding: 8px 10px; border-radius: var(--r-2); background: var(--surface-2); font-size: var(--fs-md); }
 .outline-source.proposed { box-shadow: inset 2px 0 0 var(--accent); }
@@ -488,8 +487,11 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .document-list .check { display: flex; align-items: center; gap: 8px; padding: 6px 10px; min-width: 0; }
 .document-list .check .muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
 .document-item-title { flex: none; color: var(--text-1); }
-.document-slides { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, 168px); gap: 10px; }
-.document-slides li { border-radius: var(--r-1); overflow: hidden; box-shadow: 0 0 0 1px var(--border-strong); }
+/* slides as cards: each keeps the slide's shape, however many there are (the dialog scrolls, not the cards) */
+.document-slides { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, 172px); grid-auto-rows: max-content; gap: 12px 10px; }
+.document-slides li { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.document-slides .card-slide { aspect-ratio: 16 / 9; border-radius: var(--r-1); overflow: hidden; box-shadow: 0 0 0 1px var(--border-strong); }
+.document-slides .card-n { font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
 
 /* the schedule panel's History, under the schedule (as VS Code's Outline and Timeline) */
 /* at the bottom of the panel, open or not; half its height when open, unless dragged */

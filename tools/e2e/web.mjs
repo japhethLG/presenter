@@ -2344,6 +2344,23 @@ const ok = await run("web e2e", [
     await scheduleItem(page, "Saved by Grace").click();
     expectEqual(await thumbs(page, "Preview").count(), 3, "the sermon's slides");
     await openSaved(page, "Sunday Service");
+
+    // a long sermon: every slide's card keeps the slide's shape, however many there are
+    await page.getByRole("button", { name: "Main menu" }).click();
+    await page.getByRole("menuitem", { name: /^Slides and verses from a document/ }).click();
+    const long = page.getByRole("dialog", { name: "Slides and verses from a document" });
+    await long.locator('input[aria-label="Document file"]').setInputFiles({
+      name: "Long.docx",
+      mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      buffer: Buffer.from(docx(Array.from({ length: 24 }, (_, i) => [{ text: `Point ${i + 1}`, style: "heading" }, { text: `What point ${i + 1} says.` }]).flat())),
+    });
+    await long.getByRole("button", { name: "Propose an outline" }).click();
+    await long.getByRole("button", { name: "Make the slides" }).click();
+    await long.getByText("Slides · 25").waitFor({ timeout: 30_000 });
+    const shapes = await long.locator(".document-slides .card-slide").evaluateAll((cards) => cards.map((c) => c.getBoundingClientRect().height / c.getBoundingClientRect().width));
+    expect(shapes.length === 25 && shapes.every((r) => Math.abs(r - 9 / 16) < 0.02), `every card 16:9: ${JSON.stringify(shapes.map((r) => r.toFixed(2)))}`);
+    await page.screenshot({ path: `${out}/sermon-plan-long.png` });
+    await long.getByRole("button", { name: "Close" }).click();
   }],
 
   ["Settings: screens need the browser's permission here (one screen, headless)", async () => {

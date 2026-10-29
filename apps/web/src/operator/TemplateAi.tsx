@@ -51,7 +51,7 @@ export function TemplateAiDialog({ op, onClose }: { op: Operator; onClose(): voi
                 <input aria-label="Template name" value={template.title} onChange={(e) => setStyle({ ...style!, title: e.target.value })} />
               </label>
               <ol className="document-slides">
-                {samples.map((s, i) => <li key={i}><SlideView slide={s} theme={null} width={208} still /></li>)}
+                {samples.map((s, i) => <li key={i}><div className="card-slide"><SlideView slide={s} theme={null} width={172} still /></div></li>)}
               </ol>
             </section>
           )}

@@ -10,6 +10,7 @@ import { applyUpdate, useUpdateReady } from "../offline.ts";
 import { account, isDesktop, plannerUrl, songsPageUrl } from "../sync.ts";
 import { Settings } from "./Settings.tsx";
 import { HistorySection } from "./History.tsx";
+import { DeletePresentationDialog } from "./DeletePresentation.tsx";
 import { DocumentImport } from "./DocumentImport.tsx";
 import { LyricSheetImport } from "./LyricSheetImport.tsx";
 import { DocumentSlidesDialog } from "./DocumentSlides.tsx";
@@ -245,7 +246,12 @@ export function App({ planner = false }: { planner?: boolean }) {
             onSaveCollection={op.saveCollection}
             onDeleteCollection={op.deleteCollection}
             onDeleteSongs={(list) => void op.deleteSongs(list)}
-            onDeletePresentation={(p) => void op.deletePresentation(p)}
+            onDeletePresentation={(p) => op.setDeleting(p)}
+            files={op.files}
+            onDownloadFile={(path) => void op.downloadFile(path)}
+            onImportFile={(path) => void op.importFile(path)}
+            onDeleteFile={(path) => void op.deleteFile(path)}
+            onAiFromFile={(path) => void op.aiFromFile(path)}
             onDownloadOriginal={(p) => void op.downloadOriginal(p)}
             onEditPresentation={(p) => void op.editPresentation(p)}
             onRenamePresentation={(p) => {
@@ -295,6 +301,9 @@ export function App({ planner = false }: { planner?: boolean }) {
       )}
       {op.aiTemplateOpen && <TemplateAiDialog op={op} onClose={() => op.setAiTemplateOpen(false)} />}
       {op.aiDocument && <DocumentSlidesDialog op={op} doc={op.aiDocument.doc} onClose={() => op.setAiDocument(null)} />}
+      {op.deleting && (
+        <DeletePresentationDialog presentation={op.deleting} notes={op.deleteNotes(op.deleting)} onDelete={(keep) => void op.deletePresentation(op.deleting!, keep)} onClose={() => op.setDeleting(null)} />
+      )}
       {op.documents[0] &&
         (op.documents[0].as === "lyrics" ? (
           <LyricSheetImport key={op.documents[0].name} op={op} doc={op.documents[0]} onDone={() => op.setDocuments((q) => q.slice(1))} />

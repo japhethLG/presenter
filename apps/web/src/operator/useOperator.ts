@@ -78,6 +78,10 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   const [media, setMedia] = useState<string[]>([]);
   // videos and pages on other sites, kept in the library (StoredMedia under Links/)
   const [links, setLinks] = useState<StoredMedia[]>([]);
+  // documents kept from deleted presentations (Media, Documents): their originals, under Files/
+  const [files, setFiles] = useState<StoredMedia[]>([]);
+  // a presentation about to be deleted, asked about first (DeletePresentation.tsx)
+  const [deleting, setDeleting] = useState<Presentation | null>(null);
   const [bibles, setBibles] = useState(new Map<string, EwBible>());
   const [schedule, setSchedule] = useState<SavedSchedule>(currentSchedule);
   const [schedules, setSchedules] = useState<SavedSchedule[]>(() => docs("schedules"));
@@ -128,6 +132,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     setThemes(t);
     setPresentations(p.sort((a, b) => a.title.localeCompare(b.title)));
     setMedia(m.map((x) => x.path).filter((p) => /^(Images|Videos)\//.test(p)).sort());
+    setFiles(m.filter((x) => x.path.startsWith("Files/")).sort((a, b) => a.path.localeCompare(b.path)));
     setLinks(m.filter((x) => x.path.startsWith("Links/") && x.url).sort((a, b) => (a.title ?? "").localeCompare(b.title ?? "")));
     // a Bible synced from another device is fetched the first time (a few MB)
     const opened = await Promise.all(b.map(async (x) => {
@@ -379,17 +384,46 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     setStatus(`Renamed the presentation "${made.title}"`);
   }
 
-  /** The original document a presentation was made from, saved to the computer. */
-  async function downloadOriginal(p: Presentation) {
-    if (!p.source) return;
-    const record = (await getAll("media")).find((m) => m.path === p.source);
+  /** A library file saved to the computer, under its own name. */
+  async function downloadFile(path: string) {
+    const record = (await getAll("media")).find((m) => m.path === path);
     const blob = record && (await getFile(record.hash));
-    if (!blob) return setStatus(`The original of "${p.title}" isn't on this computer yet`, "error");
+    if (!blob) return setStatus(`"${path.split("/").pop()}" isn't on this computer yet`, "error");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = p.source.split("/").pop()!;
+    a.download = path.split("/").pop()!;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  }
+
+  /** The file a presentation is (its PowerPoint file, or the document its pages show), saved to the computer. */
+  const downloadOriginal = (p: Presentation) => p.source && downloadFile(p.source);
+
+  /** Slides and verses by AI (DocumentSlides.tsx) from a library file: a document kept with its pages, or in Media, Documents. */
+  async function aiFromFile(path: string) {
+    const record = (await getAll("media")).find((m) => m.path === path);
+    const blob = record && (await getFile(record.hash));
+    if (!blob) return setStatus(`"${path.split("/").pop()}" isn't on this computer yet`, "error");
+    setAiDocument({ doc: { name: path.split("/").pop()!, bytes: await blob.arrayBuffer() } });
+  }
+
+  /** A kept document imported again: the import dialog asks what to make of it (DocumentImport.tsx). */
+  async function importFile(path: string) {
+    const record = (await getAll("media")).find((m) => m.path === path);
+    const blob = record && (await getFile(record.hash));
+    if (!blob) return setStatus(`"${path.split("/").pop()}" isn't on this computer yet`, "error");
+    const bytes = await blob.arrayBuffer();
+    setDocuments((queue) => [...queue, { name: path.split("/").pop()!, bytes }]);
+  }
+
+  async function deleteFile(path: string) {
+    const name = path.split("/").pop()!;
+    if (!confirm(`Delete "${name}"? It isn't kept anywhere else in the library.`)) return;
+    const record = (await getAll("media")).find((m) => m.path === path);
+    await remove("media", path);
+    if (record) await dropUnusedFiles([record.hash]);
+    setFiles((all) => all.filter((f) => f.path !== path));
+    setStatus(`Deleted "${name}"`);
   }
 
   /**
@@ -613,15 +647,36 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     await dropUnusedFiles(own.map((f) => stored.get(f)!));
   }
 
-  async function deletePresentation(p: Presentation) {
-    const uses = (x: ScheduleItem) => x.type === "presentation" && x.presentationId === p.id;
-    if (!confirm(`Delete the presentation "${p.title}"?${liveNote(uses)}${scheduleUses(uses)}`)) return;
+  const presentationUses = (p: Presentation) => (x: ScheduleItem) => x.type === "presentation" && x.presentationId === p.id;
+  /** What deleting a presentation would also do: take it off the output, leave schedules without it. */
+  const deleteNotes = (p: Presentation) => `${liveNote(presentationUses(p))}${scheduleUses(presentationUses(p))}`.trim();
+
+  /**
+   * Deletes a presentation, as asked (DeletePresentation.tsx): its file, the
+   * document or PowerPoint file it was made from, is kept in Media,
+   * Documents, when `keepFile`; else it goes with it.
+   */
+  async function deletePresentation(p: Presentation, keepFile: boolean) {
+    const uses = presentationUses(p);
+    setDeleting(null);
     takeOff(uses);
+    let kept = "";
+    const record = keepFile && p.source ? (await getAll("media")).find((m) => m.path === p.source) : undefined;
+    if (record) {
+      // under its own name; a name taken by another kept file gets a number
+      const name = p.source!.split("/").pop()!;
+      const taken = new Set(files.map((f) => f.path));
+      let path = `Files/${name}`;
+      for (let n = 2; taken.has(path); n++) path = `Files/${name.replace(/(\.[^.]+)?$/, ` (${n})$1`)}`;
+      await putAll("media", [{ ...record, path }]);
+      kept = path.split("/").pop()!;
+    }
     await remove("presentations", p.id);
     await dropFilesOf(p);
     setPresentations((all) => all.filter((x) => x.id !== p.id));
     if (preview && uses(preview.item)) setPreview(null);
-    setStatus(`Deleted the presentation "${p.title}"`);
+    if (kept) await reload();
+    setStatus(kept ? `Deleted the presentation "${p.title}"; "${kept}" is kept in Media, under Documents` : `Deleted the presentation "${p.title}"`);
   }
 
   async function deleteBible(id: string) {
@@ -1210,6 +1265,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     importFiles, importProfile, saveSong, saveTheme, deleteTheme,
     uploadMedia, deleteSongs, deletePresentation, deleteBible, deleteMedia,
     documents, setDocuments, importLyricSheets, addDocumentSongs, addDocumentPresentation, addPages, addPptxSlides, downloadOriginal,
+    files, downloadFile, importFile, deleteFile, deleting, setDeleting, deleteNotes, aiFromFile,
     links, addLink, linkItem, downloadLink, deleteLink, embedPlaying, setEmbedPlaying, livePage, pageView, setPageView,
     slidesOf, themeOf, previewSong, previewPresentation, previewSlides, liveSlides, liveState,
     planner, setNote, aiDocument, setAiDocument, applyPlan,

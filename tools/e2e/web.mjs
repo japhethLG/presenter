@@ -1380,7 +1380,7 @@ const ok = await run("web e2e", [
     themesDefault = wasDefault;
   }],
 
-  ["deletes: what is live only when asked (it comes off the output); a picture, a presentation, a Bible, several songs, a theme; another computer follows", async () => {
+  ["deletes: what is live only when asked (it comes off the output); a picture, a presentation (its file kept, then deleted too), a Bible, several songs, a theme; another computer follows", async () => {
     // what is live, or behind it: the question says so, and No keeps it
     await tab(page, "Media");
     let live = declined(page);
@@ -1413,16 +1413,35 @@ const ok = await run("web e2e", [
     const sunday = page.getByTestId("presentation-item").filter({ hasText: "Sunday" });
     await sunday.hover();
     await sunday.getByRole("button", { name: "Actions for Sunday" }).click();
-    asked = confirmed(page);
     await page.getByRole("menuitem", { name: "Delete" }).click();
-    await asked;
+    // asked whether to keep its file: kept, in Media, under Documents
+    const asking = page.getByRole("dialog", { name: 'Delete the presentation "Sunday"' });
+    await asking.getByText("Sunday.pptx").waitFor();
+    await asking.getByRole("button", { name: "Delete, keep the file" }).click();
+    await page.getByText('Deleted the presentation "Sunday"; "Sunday.pptx" is kept in Media, under Documents').waitFor();
     await sunday.waitFor({ state: "detached" });
     const pptxMedia = await page.evaluate(async () => {
       const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));
       const all = await new Promise((r) => (db.transaction("media").objectStore("media").getAll().onsuccess = (e) => r(e.target.result)));
-      return all.filter((m) => m.path.startsWith("PowerPoint/pptx-Sunday.pptx/") || m.path.startsWith("Documents/pptx-Sunday.pptx/")).length;
+      return all.filter((m) => m.path.startsWith("PowerPoint/pptx-Sunday.pptx/") || m.path.startsWith("Documents/pptx-Sunday.pptx/")).map((m) => m.path);
     });
-    expectEqual(pptxMedia, 0, "the presentation's pictures and its original went with it");
+    expectEqual(pptxMedia, [], "the presentation's pictures and its own copy went with it");
+    await tab(page, "Media");
+    await page.getByRole("radiogroup", { name: "Show" }).getByRole("radio", { name: "Documents" }).click();
+    const kept = page.getByTestId("file-item").filter({ hasText: "Sunday.pptx" });
+    await kept.hover();
+    await kept.getByRole("button", { name: "Actions for Sunday.pptx" }).click();
+    await page.getByRole("menuitem", { name: "Import it again…" }).click();
+    const again = page.getByRole("dialog", { name: "Import Sunday.pptx" });
+    await again.waitFor();
+    await again.getByRole("button", { name: "Cancel" }).click();
+    await kept.hover();
+    await kept.getByRole("button", { name: "Actions for Sunday.pptx" }).click();
+    asked = confirmed(page);
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await asked;
+    await kept.waitFor({ state: "detached" });
+    await page.getByRole("radiogroup", { name: "Show" }).getByRole("radio", { name: "All" }).click();
 
     // a Bible: not while a passage from it is live
     await scheduleItem(page, "Juan 3:16 (RVA)").dblclick();
@@ -1898,7 +1917,7 @@ const ok = await run("web e2e", [
     dialog = await importDoc("Sermon Notes.docx", notes);
     expectEqual(await chosen(dialog), "Pages, as they are", "a document is shown as it is unless asked otherwise");
     expectEqual(await dialog.getByRole("radio").allInnerTexts(), ["Pages, as they are", "Slides and verses (AI)"], "no songs here (lyric sheets are their own import), and no guessed slides");
-    expect(await dialog.getByLabel("Keep the original file with it, to edit and download").isChecked(), "the original kept unless asked otherwise");
+    expect(await dialog.getByLabel("Keep the original file with it, to edit, download, or make slides and verses from later").isChecked(), "the original kept unless asked otherwise");
     await page.screenshot({ path: `${out}/document-import-pages.png` });
     await dialog.getByRole("button", { name: "Add the presentation" }).click();
     await page.getByText('Added the presentation "Sermon Notes": 1 slide').waitFor({ timeout: 300_000 });
@@ -1942,10 +1961,10 @@ const ok = await run("web e2e", [
     expectEqual(download.suggestedFilename(), "Sermon Notes.docx", "the original, as it was imported");
     expectEqual(Buffer.compare(readFileSync(await download.path()), Buffer.from(notes)), 0, "byte for byte");
 
-    // the same notes, as slides and verses by AI: its sentences chosen by number, so in its own words
-    dialog = await importDoc("Sermon Notes.docx", notes);
-    await dialog.getByRole("radio", { name: "Slides and verses (AI)" }).click();
-    await dialog.getByRole("button", { name: "Continue" }).click();
+    // the same notes, as slides and verses by AI, later, from the pages' kept original: its sentences chosen by number, so in its own words
+    await pages.hover();
+    await pages.getByRole("button", { name: "Actions for Sermon Notes" }).click();
+    await page.getByRole("menuitem", { name: "Slides and verses from it (AI)…" }).click();
     const ai = page.getByRole("dialog", { name: "Slides and verses from a document" });
     // the document, numbered by sentence, once it is read
     await ai.getByTestId("document-source").getByText("Sermon Notes.docx · 4 sentences and headings").waitFor();

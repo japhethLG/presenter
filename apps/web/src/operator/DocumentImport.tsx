@@ -88,7 +88,7 @@ export function DocumentImport({ op, doc, onDone }: { op: Operator; doc: { name:
               )}
               {chosen === "pages" && (
                 <label className="check">
-                  <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Keep the original file with it, to edit and download
+                  <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Keep the original file with it, to edit, download, or make slides and verses from later
                 </label>
               )}
             </div>

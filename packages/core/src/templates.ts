@@ -6,7 +6,7 @@
 // its caption box as the heading and its text box as the body. The slides are
 // then written as a PowerPoint file (pptxWrite.ts), whose look LibreOffice
 // changes from there.
-import { designSlide, readableLook, type TemplateDesign, type TemplateLook } from "./designs.ts";
+import { designFrame, designLayout, designSlide, frameSlide, readableLook, type DesignFrame, type DesignLayout, type TemplateDesign, type TemplateLook } from "./designs.ts";
 import type { Fill, Presentation, PresentationSlide, Rect, SlideKind, TextBox, Theme } from "./model.ts";
 import { defaultTheme } from "./slides.ts";
 
@@ -93,9 +93,15 @@ export function slideBoxes(t: Theme, kind: SlideKind, hasHeading: boolean, hasBo
   return { heading, body: { ...body, ...italic } };
 }
 
+/** A template's frame for a layout: read from its file when it was edited in LibreOffice, else its look's design. */
+export function templateFrame(t: Theme, layout: DesignLayout): DesignFrame | undefined {
+  return t.frames?.[layout] ?? (t.look ? designFrame(t.look, layout) : undefined);
+}
+
 /** A slide of a kind, its heading and body laid out by the template, and the section it is under in small type above. */
 export function templateSlide(t: Theme, kind: SlideKind, heading: string[], body: string[], section?: string): PresentationSlide {
-  if (t.look) return { label: (heading[0] ?? body[0] ?? "").slice(0, 40), ...designSlide(t.look, kind, heading, body, section) };
+  const frame = templateFrame(t, designLayout(kind, heading.length > 0, body.length > 0));
+  if (frame) return { label: (heading[0] ?? body[0] ?? "").slice(0, 40), ...frameSlide(frame, kind, heading, body, section) };
   const boxes = slideBoxes(t, kind, heading.length > 0, body.length > 0);
   const texts: PresentationSlide["texts"] = [];
   if (section && heading.length) {

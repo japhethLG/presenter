@@ -261,7 +261,7 @@ export function App({ planner = false }: { planner?: boolean }) {
             onNewPresentation={() => void op.newPresentation()}
             onDeleteBible={(id) => void op.deleteBible(id)}
             onDeleteMedia={(path) => void op.deleteMedia(path)}
-            onDeleteTheme={(t) => confirm(isBuiltIn(t) ? `Reset "${t.title}" to the original? Your changes to it are lost.` : `Delete the theme "${t.title}"?`) && void op.deleteTheme(t)}
+            onDeleteTheme={(t) => confirm(isBuiltIn(t) ? `Reset "${t.title}" to the original? Your changes to it are lost.` : `Delete the ${t.kind === "presentation" ? "template" : "theme"} "${t.title}"?`) && void op.deleteTheme(t)}
             onUploadMedia={op.uploadMedia}
             links={op.links}
             linkItem={op.linkItem}
@@ -280,6 +280,11 @@ export function App({ planner = false }: { planner?: boolean }) {
             onSetDefaultTheme={(t) => op.saveSettings(t.kind === "presentation" ? { ...op.settings, presentationTemplateId: t.id } : t.kind === "scripture" ? { ...op.settings, scriptureThemeId: t.id } : { ...op.settings, songThemeId: t.id })}
             onTemplateByAi={() => op.setAiTemplateOpen(true)}
             onTemplateFrom={(p) => void op.templateFromPresentation(p)}
+            onEditTemplate={(t) => void (t === "new" ? op.newTemplate() : op.editTemplate(t))}
+            onRenameTemplate={(t) => {
+              const title = prompt("The template's name", t.title);
+              if (title) void op.renameTemplate(t, title);
+            }}
             onApplyTheme={(t) => {
               if (!preview || preview.item.id === "library") return op.setStatus("Select a schedule item first.", "error");
               op.applyTheme(preview.item.id, t.id);
@@ -287,7 +292,8 @@ export function App({ planner = false }: { planner?: boolean }) {
             onSetLogo={(path) => op.saveSettings({ ...op.settings, logo: path })}
             onEditSong={(song) => op.setEditing(song ? { song, isNew: false } : { song: op.newSong(), isNew: true })}
             onEditTheme={(t) => op.setEditingTheme(typeof t === "string" ? { theme: newTheme(t), isNew: true } : { theme: t, isNew: false })}
-            onCopyTheme={(t) => op.setEditingTheme({ theme: copyTheme(t), isNew: true })}
+            // a template's copy is kept at once, to rename and edit in LibreOffice
+            onCopyTheme={(t) => (t.kind === "presentation" ? void op.saveTheme(copyTheme(t)) : op.setEditingTheme({ theme: copyTheme(t), isNew: true }))}
             onImport={() => fileInput.current?.click()}
             onImportFolder={() => folderInput.current?.click()}
             onImportLyrics={() => lyricsInput.current?.click()}
@@ -297,7 +303,7 @@ export function App({ planner = false }: { planner?: boolean }) {
 
       {op.helpOpen && <Shortcuts onClose={() => op.setHelpOpen(false)} />}
       {op.editingFile && (
-        <OfficeEditor op={op} {...op.editingFile} onClose={() => op.setEditingFile(null)} />
+        <OfficeEditor {...op.editingFile} onClose={() => op.setEditingFile(null)} />
       )}
       {op.aiTemplateOpen && <TemplateAiDialog op={op} onClose={() => op.setAiTemplateOpen(false)} />}
       {op.aiDocument && <DocumentSlidesDialog op={op} doc={op.aiDocument.doc} onClose={() => op.setAiDocument(null)} />}

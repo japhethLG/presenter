@@ -239,12 +239,6 @@ const ok = await run("layout", [
     await page.screenshot({ path: `${out}/layout-theme-picture.png` });
     page.once("dialog", (d) => d.accept()); // discard the change
     await themeEditor.getByRole("button", { name: "Cancel" }).click();
-    // a slide template: every kind of slide beside its look's controls
-    await page.getByRole("button", { name: "New template" }).click();
-    await themeEditor.getByRole("list", { name: "Every kind of slide" }).getByRole("listitem").nth(5).waitFor();
-    expectEqual(await chromeProblems(page), [], "chrome problems with the template editor open");
-    await page.screenshot({ path: `${out}/layout-template-editor.png` });
-    await themeEditor.getByRole("button", { name: "Cancel" }).click();
     await page.getByRole("tab", { name: "Songs", exact: true }).click();
   }],
 

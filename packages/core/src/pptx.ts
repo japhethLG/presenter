@@ -16,7 +16,7 @@
 import { unzipSync } from "fflate";
 import type { MediaFile } from "./ew/package.ts";
 import type { Fill, Presentation, PresentationSlide, Rect, TextBox } from "./model.ts";
-import { LIBRARY_MARK, SHADOW_MARK, THEME_NAME, VIDEO_BACKGROUND } from "./pptxWrite.ts";
+import { BOX_NAMES, LIBRARY_MARK, SHADOW_MARK, THEME_NAME, VIDEO_BACKGROUND } from "./pptxWrite.ts";
 import type { Transition } from "./transitions.ts";
 import { child, children, descendants, parseXml, type XmlElement } from "./xml.ts";
 
@@ -26,6 +26,8 @@ export interface PptxImport {
   media: MediaFile[];
   /** What could not be shown, for the operator: "3 charts", "1 EMF picture". */
   skipped: string[];
+  /** The name of each slide's layout, in the slides' order ("Point"), for a template's examples. */
+  layouts: string[];
 }
 
 const STAGE_W = 1920;
@@ -96,6 +98,7 @@ export function readPptx(bytes: Uint8Array, id: string, title: string, inLibrary
   const slideParts = children(child(pres, "p:presentation/p:sldIdLst"), "p:sldId").map((s) => presRels.get(s.attrs["r:id"]!)?.target).filter((t): t is string => Boolean(t && zip[t]));
 
   const slides: PresentationSlide[] = [];
+  const layoutNames: string[] = [];
   for (const [n, part] of slideParts.entries()) {
     const slide = xml(part)!;
     const root = child(slide, "p:sld");
@@ -169,7 +172,9 @@ export function readPptx(bytes: Uint8Array, id: string, title: string, inLibrary
         const text = ctx.text(shape, ph, layout, master);
         const spPr = child(shape, "p:spPr");
         const fill = spPr && ctx.fill(spPr, (rid) => picture(docRels.get(rid)?.target));
-        if (!text.lines.length && !fill) return;
+        // a box this app named (a heading, the text, a label) is kept even emptied: a template's example
+        const role = decorOnly ? undefined : (Object.keys(BOX_NAMES) as (keyof typeof BOX_NAMES)[]).find((r) => name.startsWith(BOX_NAMES[r]));
+        if (!text.lines.length && !fill && !role) return;
         const box: TextBox = {
           rect: rectOf(...xf),
           margins: text.margins,
@@ -185,7 +190,7 @@ export function readPptx(bytes: Uint8Array, id: string, title: string, inLibrary
           italic: text.italic,
           ...(fill ? { fill, fillOpacity: ctx.alpha(spPr!) } : {}),
         };
-        out.texts.push({ box, lines: text.lines });
+        out.texts.push(role ? { box, lines: text.lines, role } : { box, lines: text.lines });
       });
     }
     // PowerPoint 2010 and LibreOffice give the exact duration in a part older readers skip
@@ -194,9 +199,11 @@ export function readPptx(bytes: Uint8Array, id: string, title: string, inLibrary
     if (t.transition) out.transition = t.transition;
     if (t.advanceMs) out.advanceMs = t.advanceMs;
     slides.push(out);
+    layoutNames.push(child(layout?.children[0], "p:cSld")?.attrs.name ?? "");
   }
 
   return {
+    layouts: layoutNames,
     presentation: { id, title, slides, looping: false },
     media: [...media.values()],
     skipped: [...skipped].map(([what, n]) => `${n} ${what}${n === 1 ? "" : "s"}`),
@@ -385,7 +392,9 @@ class Context {
     while (lines.length && !lines[0]!.trim()) lines.shift();
     while (lines.length && !lines.at(-1)!.trim()) lines.pop();
 
-    const runProps = [child(first, "a:rPr"), ...levels(firstLevel).map((l) => child(l, "a:defRPr"))].filter((x): x is XmlElement => Boolean(x));
+    // with no words, the empty line's own look (a template's emptied example box)
+    const empty = first ? undefined : child(children(body, "a:p")[0], "a:endParaRPr");
+    const runProps = [child(first, "a:rPr"), empty, ...levels(firstLevel).map((l) => child(l, "a:defRPr"))].filter((x): x is XmlElement => Boolean(x));
     const prop = (name: string) => runProps.find((r) => r.attrs[name] !== undefined)?.attrs[name];
     const color = runProps.map((r) => this.color(child(r, "a:solidFill"))).find(Boolean) ?? this.scheme.get(this.map.tx1 ?? "dk1") ?? "#000000";
     const typeface = runProps.map((r) => child(r, "a:latin")?.attrs.typeface).find(Boolean);

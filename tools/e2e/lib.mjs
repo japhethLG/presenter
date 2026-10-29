@@ -99,7 +99,7 @@ export async function startApi(port) {
   // And a stand-in for Claude. For a document (/api/ai/slides), by its numbered blocks: a title slide, a point
   // for each heading with the blocks under it, and one slide with a number the document hasn't (the server drops
   // it); each "Book 1:2" written as cited, "God so loved the world" as quoted, and one no Bible has; the library's
-  // first song for a sermon. For the first plan (/api/ai/plan): the references it was given, and two slides.
+  // first song for a sermon; a revision says its feedback back in its note.
   const ai = async ({ prompt }) => {
     // a template: maroon and gold, whatever was asked
     if (prompt.startsWith("<description>"))
@@ -109,31 +109,28 @@ export async function startApi(port) {
       const last = blocks.length;
       const heads = blocks.filter((b) => b.kind === "heading");
       const slides = heads.length
-        ? [{ kind: "title", heading: heads[0].id, from: heads[0].id, to: heads[0].id }, ...heads.map((h, i) => ({ kind: "point", heading: h.id, from: h.id + 1, to: (heads[i + 1]?.id ?? last + 1) - 1 })).filter((s) => s.from <= s.to)]
-        : [{ kind: "text", heading: null, from: 1, to: last }];
+        ? [{ kind: "title", heading: heads[0].id, section: null, from: heads[0].id, to: heads[0].id }, ...heads.map((h, i) => ({ kind: "point", heading: h.id, section: null, from: h.id + 1, to: (heads[i + 1]?.id ?? last + 1) - 1 })).filter((s) => s.from <= s.to)]
+        : [{ kind: "text", heading: null, section: null, from: 1, to: last }];
       const passages = blocks.flatMap((b) => [
         ...[...b.text.matchAll(/((?:[1-3] )?[A-Z][a-z]+) (\d+:\d+(?:-\d+)?)/g)].map((m) => ({ ref: `${m[1]} ${m[2]}`, at: b.id, how: "cited" })),
         ...(/God so loved the world/.test(b.text) ? [{ ref: "John 3:16", at: b.id, how: "quoted" }] : []),
       ]);
       const song = /The church's songs[^\n]*\n([^ |]+) \|/.exec(prompt)?.[1];
       const sermon = !/budget/i.test(prompt);
+      // a revision: the feedback, said back in the note
+      const feedback = /<feedback>\n([\s\S]*?)\n<\/feedback>/.exec(prompt)?.[1];
       return {
         title: heads[0]?.text ?? "Untitled",
         kind: sermon ? "sermon" : "other",
-        slides: [...slides, { kind: "text", heading: null, from: last + 5, to: last + 6 }],
+        structure: heads.length ? "document" : "proposed",
+        note: feedback ? `Revised as asked: ${feedback}` : heads.length ? "The document's own headings, in order." : "No headings: one slide of all of it.",
+        slides: [...slides, { kind: "text", heading: null, section: null, from: last + 5, to: last + 6 }],
+        left: [],
         passages: [...passages, { ref: "Hezekiah 1:1", at: last, how: "named" }],
         songs: sermon && song ? [{ id: song, when: "opening", reason: "A stand-in" }] : [],
       };
     }
-    const refs = /References already found in it: (.*)/.exec(prompt)?.[1];
-    const song = /The church's songs[^\n]*\n([^ |]+) \|/.exec(prompt)?.[1];
-    return {
-      title: "Saved by Grace",
-      summary: "A stand-in plan.",
-      slides: [{ heading: "Saved by grace", lines: ["Not by works"] }, { heading: "Through faith", lines: [] }],
-      passages: [...(refs && refs !== "none" ? refs.split("; ") : []), "Hezekiah 1:1"],
-      songs: song ? [{ id: song, when: "opening", reason: "A stand-in" }] : [],
-    };
+    throw new Error("the stand-in doesn't know this request");
   };
   const server = createServer(createApi(data, { allowPrivateFetch: true, ai }));
   await new Promise((r) => server.listen(port, "127.0.0.1", r));

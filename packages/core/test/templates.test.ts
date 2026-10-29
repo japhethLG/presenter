@@ -4,7 +4,7 @@ import { BUILT_IN_TEMPLATES, defaultTheme, documentBlocks, isBuiltIn, slidesFrom
 const [plain] = BUILT_IN_TEMPLATES as [Theme];
 const deck = (): Presentation => {
   const blocks = documentBlocks([{ text: "Grace", kind: "heading" }, { text: "Saved through faith. Not by works.", kind: "text" }]);
-  return slidesFromPlan({ slides: [{ kind: "title", heading: 1, from: 1, to: 1 }, { kind: "point", heading: 1, from: 2, to: 3 }, { kind: "text", heading: null, from: 2, to: 2 }] }, blocks, "ai:x", "Grace", plain);
+  return slidesFromPlan({ slides: [{ kind: "title", heading: 1, section: null, from: 1, to: 1 }, { kind: "point", heading: 1, section: null, from: 2, to: 3 }, { kind: "text", heading: null, section: null, from: 2, to: 2 }] }, blocks, "ai:x", "Grace", plain);
 };
 
 describe("slide templates", () => {

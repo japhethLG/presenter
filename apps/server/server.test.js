@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addUser, cleanFiles, createApi, FILE_GRACE_MS, openData, PLAN_SCHEMA, removeUser, renameUser, SLIDES_SCHEMA, TEMPLATE_SCHEMA, setPassword, setSongsAccount, socketAi, songsAccount } from "./server.js";
+import { addUser, cleanFiles, createApi, FILE_GRACE_MS, openData, removeUser, renameUser, SLIDES_SCHEMA, TEMPLATE_SCHEMA, setPassword, setSongsAccount, socketAi, songsAccount } from "./server.js";
 
 let dir, data, server, base;
 
@@ -202,51 +202,7 @@ describe("server", () => {
     }
   });
 
-  it("a service plan from a sermon: Claude asked with the sermon and the library, its answer kept to the library", async () => {
-    const asked = [];
-    const ai = async (job) => {
-      asked.push(job);
-      return {
-        title: "Grace",
-        summary: "We are saved by grace.",
-        slides: [{ heading: "Saved by grace", lines: ["Not by works", ""] }],
-        passages: ["Ephesians 2:8", "Ephesians 2:8", "Romans 8:28"],
-        songs: [{ id: "s1", when: "opening", reason: "About grace" }, { id: "made-up", when: "closing", reason: "x" }],
-      };
-    };
-    const api = createServer(createApi(data, { ai }));
-    await new Promise((r) => api.listen(0, "127.0.0.1", r));
-    const token = await login("alice", "alice-password");
-    const plan = (body, headers = {}) => fetch(`http://127.0.0.1:${api.address().port}/api/ai/plan`, { method: "POST", headers: { Authorization: `Bearer ${token}`, ...headers }, body: JSON.stringify(body) });
-    try {
-      const res = await plan({ sermon: "Saved through faith (Ephesians 2:8).", references: ["Ephesians 2:8"], songs: [{ id: "s1", title: "Amazing Grace", tags: "Hymn", first: "Amazing grace how sweet the sound" }] });
-      expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({
-        title: "Grace", summary: "We are saved by grace.",
-        slides: [{ heading: "Saved by grace", lines: ["Not by works"] }],
-        passages: ["Ephesians 2:8", "Romans 8:28"],
-        songs: [{ id: "s1", when: "opening", reason: "About grace" }],
-      });
-      expect(asked[0].schema).toEqual(PLAN_SCHEMA);
-      expect(asked[0].prompt).toContain("<sermon>\nSaved through faith (Ephesians 2:8).\n</sermon>");
-      expect(asked[0].prompt).toContain("s1 | Amazing Grace | Hymn | Amazing grace how sweet the sound");
-      expect(asked[0].prompt).toContain("References already found in it: Ephesians 2:8");
-      expect((await plan({ sermon: " " })).status).toBe(400);
-      expect((await plan({ sermon: "x".repeat(60_001) })).status).toBe(413);
-      // twenty a day
-      for (let i = 1; i < 20; i++) expect((await plan({ sermon: "again" })).status).toBe(200);
-      const over = await plan({ sermon: "one more" });
-      expect(over.status).toBe(429);
-      expect((await over.json()).error).toContain("try again tomorrow");
-    } finally {
-      api.close();
-    }
-    // without AI on the server, and with its helper not running
-    expect((await call("/ai/plan", { token: await login("bob", "new-bob-password"), method: "POST", body: { sermon: "x" } })).status).toBe(503);
-    await expect(socketAi(join(dir, "no-helper.sock"))({ system: "", prompt: "", schema: {} })).rejects.toThrow("AI isn't set up on this server");
-  });
-
-  it("slides from a document: Claude sees numbered blocks and answers with numbers; numbers the document hasn't are dropped", async () => {
+  it("slides from a document: Claude sees numbered blocks and answers with numbers; the outline is checked for what is on no slide", async () => {
     const asked = [];
     let answer;
     const ai = async (job) => (asked.push(job), answer);
@@ -254,43 +210,89 @@ describe("server", () => {
     await new Promise((r) => api.listen(0, "127.0.0.1", r));
     const token = await login("alice", "alice-password");
     const slides = (body) => fetch(`http://127.0.0.1:${api.address().port}/api/ai/slides`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
-    const blocks = [{ id: 1, text: "Saved by Grace", kind: "heading" }, { id: 2, text: "We are saved through faith.", kind: "text" }, { id: 3, text: "Sama sa giingon sa Roma 8:28.", kind: "text" }];
+    const blocks = [
+      { id: 1, text: "Saved by Grace", kind: "heading" },
+      { id: 2, text: "Transition: read Ephesians 2.", kind: "text" },
+      { id: 3, text: "I. We are saved through faith.", kind: "bold" },
+      { id: 4, text: "(1) Sama sa giingon sa Roma 8:28.", kind: "bold" },
+      { id: 5, text: "(2) Not by works.", kind: "bold" },
+      { id: 6, text: "[Pause here.]", kind: "text" },
+    ];
     const library = [{ id: "s1", title: "Amazing Grace", tags: "Hymn", first: "Amazing grace how sweet the sound" }];
     try {
       answer = {
         title: "Grace",
         kind: "sermon",
+        structure: "document",
+        note: "Title, one point with two items.",
         slides: [
-          { kind: "title", heading: 1, from: 1, to: 1 },
-          { kind: "point", heading: 1, from: 2, to: 3 },
-          { kind: "point", heading: 9, from: 2, to: 2 },
-          { kind: "text", heading: null, from: 3, to: 2 },
-          { kind: "text", heading: null, from: 3, to: 40 },
+          { kind: "section", heading: 3, section: null, from: 3, to: 3 },
+          { kind: "title", heading: 1, section: null, from: 1, to: 1 },
+          { kind: "point", heading: 9, section: null, from: 4, to: 4 },
+          { kind: "point", heading: 3, section: 3, from: 4, to: 4 },
+          { kind: "text", heading: null, section: 77, from: 4, to: 4 },
+          { kind: "text", heading: null, section: null, from: 6, to: 5 },
+          { kind: "text", heading: null, section: null, from: 5, to: 40 },
         ],
-        passages: [{ ref: "Romans 8:28", at: 3, how: "cited" }, { ref: "John 3:16", at: 99, how: "quoted" }],
+        left: [{ from: 2, to: 2, why: "cue" }, { from: 9, to: 9, why: "note" }],
+        passages: [{ ref: "Romans 8:28", at: 4, how: "cited" }, { ref: "John 3:16", at: 99, how: "quoted" }],
         songs: [{ id: "s1", when: "opening", reason: "About grace" }, { id: "made-up", when: "closing", reason: "x" }],
       };
       const res = await slides({ blocks, songs: library });
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({
+      const plan = await res.json();
+      expect(plan).toEqual({
         title: "Grace",
         kind: "sermon",
-        slides: [{ kind: "title", heading: 1, from: 1, to: 1 }, { kind: "point", heading: 1, from: 2, to: 3 }],
-        passages: [{ ref: "Romans 8:28", at: 3, how: "cited" }],
+        structure: "document",
+        note: "Title, one point with two items.",
+        // in the document's order; a heading the document hasn't is none; a block already on a slide isn't on another
+        slides: [
+          { kind: "title", heading: 1, section: null, from: 1, to: 1 },
+          { kind: "section", heading: 3, section: null, from: 3, to: 3 },
+          { kind: "point", heading: null, section: null, from: 4, to: 4 },
+        ],
+        left: [{ from: 2, to: 2, why: "cue" }],
+        // on no slide, and not left out: for the operator to see
+        unplaced: [5, 6],
+        passages: [{ ref: "Romans 8:28", at: 4, how: "cited" }],
         songs: [{ id: "s1", when: "opening", reason: "About grace" }],
       });
       expect(asked[0].schema).toEqual(SLIDES_SCHEMA);
-      expect(asked[0].prompt).toContain("<document>\n[1] (heading) Saved by Grace\n[2] We are saved through faith.\n[3] Sama sa giingon sa Roma 8:28.\n</document>");
+      expect(asked[0].prompt).toContain("<document>\n[1] (heading) Saved by Grace\n[2] Transition: read Ephesians 2.\n[3] (bold) I. We are saved through faith.\n[4] (bold) (1) Sama sa giingon sa Roma 8:28.");
       expect(asked[0].prompt).toContain("s1 | Amazing Grace | Hymn | Amazing grace how sweet the sound");
+      expect(asked[0].prompt).not.toContain("<feedback>");
+
+      // feedback on it: the previous answer goes back checked again (a block the document hasn't, gone), with the feedback
+      const tampered = { ...plan, slides: [...plan.slides, { kind: "text", heading: null, section: null, from: 50, to: 60 }] };
+      answer = { ...answer, note: "Revised." };
+      expect((await slides({ blocks, songs: library, previous: tampered, feedback: "Put the pause on a slide." })).status).toBe(200);
+      const revision = asked.at(-1).prompt;
+      expect(revision).toContain("<feedback>\nPut the pause on a slide.\n</feedback>");
+      const previous = JSON.parse(/<previous_answer>\n(.*)\n<\/previous_answer>/.exec(revision)[1]);
+      expect(previous.slides).toEqual(plan.slides);
+      expect(previous.unplaced).toBeUndefined();
+      expect((await slides({ blocks, previous: plan })).status).toBe(400);
+
       // not a sermon: no songs
       answer = { ...answer, kind: "other" };
       expect((await (await slides({ blocks, songs: library })).json()).songs).toEqual([]);
       expect((await slides({ blocks: [] })).status).toBe(400);
       expect((await slides({ blocks: [{ id: 2, text: "out of order" }] })).status).toBe(400);
       expect((await slides({ blocks: [{ id: 1, text: "x".repeat(60_001) }] })).status).toBe(413);
+      // sixty a day (this test has used three: refused requests don't count)
+      for (let i = 3; i < 60; i++) expect((await slides({ blocks })).status).toBe(200);
+      const over = await slides({ blocks });
+      expect(over.status).toBe(429);
+      expect((await over.json()).error).toContain("try again tomorrow");
     } finally {
       api.close();
     }
+    // without AI on the server, and with its helper not running
+    expect((await call("/ai/slides", { token: await login("bob", "new-bob-password"), method: "POST", body: { blocks } })).status).toBe(503);
+    await expect(socketAi(join(dir, "no-helper.sock"))({ system: "", prompt: "", schema: {} })).rejects.toThrow("AI isn't set up on this server");
+    // the old request, which let Claude write the slides, is gone
+    expect((await call("/ai/plan", { token: await login("bob", "new-bob-password"), method: "POST", body: { sermon: "x" } })).status).toBe(404);
   });
 
   it("a template's look from a description: only colours, the app's fonts and its layouts", async () => {

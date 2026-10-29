@@ -4,7 +4,7 @@
 // "presentation", as EasyWorship's presentation themes import: its caption box
 // is the heading, its text box the body. The slides are then written as a
 // PowerPoint file (pptxWrite.ts), whose look LibreOffice changes from there.
-import type { Fill, Presentation, PresentationSlide, Rect, TextBox, Theme } from "./model.ts";
+import type { Fill, Presentation, PresentationSlide, Rect, SlideKind, TextBox, Theme } from "./model.ts";
 import { defaultTheme } from "./slides.ts";
 
 const BASE = defaultTheme("song").text!;
@@ -47,34 +47,41 @@ const scaled = (b: TextBox, by: number): TextBox => (b.fontSize ? { ...b, fontSi
 
 /**
  * Where a slide's heading and body go, by its kind: a point has them where the
- * template puts them; a title has the heading large in the middle, the body
- * under it; text alone, or a heading alone, takes the room of both.
+ * template puts them; a title, section or closing has the heading large in
+ * the middle, the body under it; text alone, or a heading alone, takes the
+ * room of both; a quotation is its text, in italics.
  */
-export function slideBoxes(t: Theme, kind: "title" | "point" | "text", hasHeading: boolean, hasBody: boolean): { heading: TextBox; body: TextBox } {
+export function slideBoxes(t: Theme, kind: SlideKind, hasHeading: boolean, hasBody: boolean): { heading: TextBox; body: TextBox } {
   const { heading, body } = templateParts(t);
   const top = Math.min(heading.rect.y, body.rect.y);
   const bottom = Math.max(heading.rect.y + heading.rect.height, body.rect.y + body.rect.height);
   const whole: Rect = { x: Math.min(heading.rect.x, body.rect.x), y: top, width: Math.max(heading.rect.width, body.rect.width), height: bottom - top };
-  if (kind === "title")
+  if (kind === "title" || kind === "section" || kind === "closing")
     return {
       heading: scaled({ ...heading, rect: { ...whole, y: top + (bottom - top) * 0.2, height: (bottom - top) * 0.36 } }, 1.2),
       body: scaled({ ...body, rect: { ...whole, y: top + (bottom - top) * 0.6, height: (bottom - top) * 0.3 } }, 0.85),
     };
+  const italic = kind === "quote" ? { italic: true } : {};
   if (!hasBody) return { heading: scaled({ ...heading, rect: whole }, 1.15), body };
-  if (!hasHeading) return { heading, body: { ...body, rect: whole } };
-  return { heading, body };
+  if (!hasHeading) return { heading, body: { ...body, ...italic, rect: whole } };
+  return { heading, body: { ...body, ...italic } };
 }
 
-/** A slide of a kind, its heading and body laid out by the template. */
-export function templateSlide(t: Theme, kind: "title" | "point" | "text", heading: string[], body: string[]): PresentationSlide {
+/** A slide of a kind, its heading and body laid out by the template, and the section it is under in small type above. */
+export function templateSlide(t: Theme, kind: SlideKind, heading: string[], body: string[], section?: string): PresentationSlide {
   const boxes = slideBoxes(t, kind, heading.length > 0, body.length > 0);
+  const texts: PresentationSlide["texts"] = [];
+  if (section && heading.length) {
+    const r = boxes.heading.rect;
+    const small: TextBox = { ...boxes.body, bold: true, italic: false, fontSize: Math.round((boxes.body.fontSize ?? 84) * 0.55), valign: "bottom", rect: { ...r, y: Math.max(0, r.y - 0.07), height: 0.065 } };
+    texts.push({ box: small, lines: [section], role: "section" });
+  }
+  if (heading.length) texts.push({ box: boxes.heading, lines: heading, role: "heading" });
+  if (body.length) texts.push({ box: boxes.body, lines: body, role: "body" });
   return {
     label: (heading[0] ?? body[0] ?? "").slice(0, 40),
     background: t.background,
-    texts: [
-      ...(heading.length ? [{ box: boxes.heading, lines: heading, role: "heading" as const }] : []),
-      ...(body.length ? [{ box: boxes.body, lines: body, role: "body" as const }] : []),
-    ],
+    texts,
     images: [],
     kind,
   };

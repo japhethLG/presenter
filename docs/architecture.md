@@ -155,23 +155,47 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
 - **Slides and verses by AI** (`DocumentSlides.tsx`, `POST /api/ai/slides`,
   `apps/server/ai-helper.mjs`):
   - The browser numbers the document into blocks (`documentBlocks`): each
-    heading and bold line, and each sentence of the other lines
-    (`Intl.Segmenter`). Tables are left out; the document's pages show them.
-  - The server asks Claude, against a JSON schema (`SLIDES_SCHEMA`), for
-    slides as block numbers only: a kind (title, point, text), a heading
-    block, and the first and last block of the text. It also asks for the
-    Bible passages, each with the block it came up in and how (a reference
-    given, named in words, or quoted with none), and for a sermon, songs from
-    the library. The server drops any number the document hasn't and any song
-    the library hasn't.
-  - The browser makes the slides from those blocks (`slidesFromPlan`), so
-    they hold only the document's own words. A long run of text goes on as
-    many slides as it needs, with its heading on each. The verse text always
-    comes from the church's Bible; the passages go into the schedule as
-    scripture items.
-  - At most 60,000 characters, and 20 requests per account a day.
-    `POST /api/ai/plan`, the first planner, which let Claude write slide
-    text, stays only for copies of the app still open on an older version.
+    heading whole, every other line split into its items and their
+    sentences (`Intl.Segmenter`). A list written in one paragraph,
+    "(1) … (2) …" or "(a) … (b) …", is cut at its markers only where they
+    count up from 1 or a ("(v.7)", "(14)" and "(Proverbs 18:13)" stay put),
+    and each item is a line of its own. A label the splitter cuts off ("I.",
+    "A.") and a piece that can't start a sentence ("5): He begins…" after
+    "(v.") join the sentence again. Tables are left out; the document's
+    pages show them. A PDF's lines are joined into paragraphs again by the
+    gaps between them (`readPdf`), so a wrapped sentence stays whole.
+  - The server asks Claude, against a JSON schema (`SLIDES_SCHEMA`), for the
+    document's outline as slides, by block numbers only: a kind (title,
+    section, point, text, quote, closing), a heading block, the section a
+    point is under, and the first and last block of the text. The
+    instructions say to follow the outline exactly and put every sentence on
+    a slide; the only blocks left out are listed, each as a cue for the
+    speaker ("Transition:", "The second guideline is"), a note to them
+    ("[Comment on each point.]") or a repeat. It also says whether the
+    outline is the document's own or one it proposes (a manuscript with no
+    marked points), with a note to the operator.
+  - The server checks the answer (`checkedPlan`): numbers the document
+    hasn't are dropped, slides are put in order with no block on two, and it
+    works out which blocks are on no slide and not left out (`unplaced`),
+    which the dialog shows as missing. The Bible passages come too, each
+    with the block it came up in and how (a reference given, named in
+    words, or quoted with none), and for a sermon, songs from the library.
+  - The dialog shows the outline first: each slide with its section,
+    heading and text, what was left out and why, and anything missing. The
+    operator can send it back with feedback ("put the story on a slide of
+    its own"), as many times as needed. Each revision sends the document,
+    the previous answer (checked again by the server) and the feedback; the
+    rounds are listed. The words stay the document's own whatever is asked.
+  - Then the slides are made from those blocks (`slidesFromPlan`), so they
+    hold only the document's own words. A point shows its section above its
+    heading; a long one goes on as many screens as it needs, between its
+    items, with its heading on each; a note left out inside it isn't shown.
+    The verse text always comes from the church's Bible; the passages go
+    into the schedule as scripture items.
+  - At most 60,000 characters, and 60 requests per account a day (an
+    outline and a few rounds of feedback each). The first planner,
+    `POST /api/ai/plan`, which let Claude write and summarise slide text, is
+    gone.
   - Claude is a function the API is given (`createApi(data, { ai })`). Today
     it's `socketAi`: the helper on the host, which runs the signed-in Claude
     Code CLI with `--tools ""`, no MCP servers or skills, in an empty folder,

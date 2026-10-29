@@ -1509,6 +1509,8 @@ const ok = await run("web e2e", [
       const p = await open(other, accounts.get(context));
       await tab(p, "Media");
       await p.waitForFunction(() => [...document.querySelectorAll("[data-testid=media-item]")].some((c) => c.textContent.includes("E2E Red.png")), null, { timeout: 30_000 });
+      // the file arrives after the record: its picture shows once it is fetched
+      await mediaCard(p, "E2E Red.png").locator(".layer").and(p.locator('[style*="url("]')).first().waitFor({ timeout: 60_000 });
       expectEqual(await colourIn(mediaCard(p, "E2E Red.png")), BLUE, "on another computer, fetched from the server");
       await other.close();
     }
@@ -1927,7 +1929,12 @@ const ok = await run("web e2e", [
     const ai = page.getByRole("dialog", { name: "Slides and verses from a document" });
     // the document, numbered by sentence, once it is read
     await ai.getByTestId("document-source").getByText("Sermon Notes.docx · 4 sentences and headings").waitFor();
-    await ai.getByRole("button", { name: "Make slides" }).click();
+    // first its outline, from the document's own heading: nothing of it missing
+    await ai.getByRole("button", { name: "Propose an outline" }).click();
+    await ai.getByTestId("outline-item").first().waitFor({ timeout: 120_000 });
+    expectEqual(await ai.getByTestId("outline-unplaced").count(), 0, "every sentence of the notes on a slide, or left out with a reason");
+    await page.screenshot({ path: `${out}/document-ai-outline.png` });
+    await ai.getByRole("button", { name: "Make the slides" }).click();
     await ai.getByTestId("plan-passage").first().waitFor({ timeout: 30_000 });
     await ai.getByLabel("Bible", { exact: true }).selectOption({ label: "King James Version" });
     // the deployed copy asks the real Claude: the passages it must find, and slides of nothing but the notes' sentences
@@ -2275,7 +2282,7 @@ const ok = await run("web e2e", [
     await tab(page, "Songs");
   }],
 
-  ["a sermon, by AI (a stand-in here): slides in its own words, verses with where they came up (a quoted one too), a song, a new schedule in order", async () => {
+  ["a sermon, by AI (a stand-in here): its outline first, revised with feedback; slides in its own words, verses with where they came up (a quoted one too), a song, a new schedule in order", async () => {
     // the deployed copy asks the real Claude: that is checked by hand
     if (process.env.E2E_URL) return;
     await page.getByRole("button", { name: "Main menu" }).click();
@@ -2287,7 +2294,19 @@ const ok = await run("web e2e", [
       buffer: Buffer.from(docx([{ text: "Saved by Grace", style: "heading" }, { text: "We are saved through faith (Ephesians 2:8). For God so loved the world." }, { text: "Good", style: "heading" }, { text: "And all things work together for good: Romans 8:28." }])),
     });
     await dialog.getByText("Grace.docx · 5 sentences and headings").waitFor();
-    await dialog.getByRole("button", { name: "Make slides" }).click();
+    await dialog.getByRole("button", { name: "Propose an outline" }).click();
+    // the outline first: the document's own, in order, its headings shown
+    await dialog.getByTestId("outline-source").getByText("The document's own outline").waitFor({ timeout: 30_000 });
+    expectEqual(await dialog.getByTestId("outline-item").locator(".outline-kind").allInnerTexts(), ["TITLE", "POINT", "POINT"], "a title, then a slide for each heading");
+    expectEqual(await dialog.getByTestId("outline-item").locator(".outline-heading").allInnerTexts(), ["Saved by Grace", "Saved by Grace", "Good"], "its headings");
+    // feedback: sent back with the outline, and the revision shows what was asked
+    await dialog.getByLabel("Feedback").fill("Put the verse about the world on its own slide.");
+    await dialog.getByRole("button", { name: "Revise the outline" }).click();
+    await dialog.getByRole("list", { name: "Rounds" }).getByText("You asked: “Put the verse about the world on its own slide.”").waitFor({ timeout: 30_000 });
+    await dialog.getByTestId("outline-source").getByText("Revised as asked: Put the verse about the world on its own slide.", { exact: false }).waitFor();
+    expectEqual(await dialog.getByLabel("Feedback").inputValue(), "", "the box is empty for the next round");
+    await page.screenshot({ path: `${out}/sermon-outline.png` });
+    await dialog.getByRole("button", { name: "Make the slides" }).click();
     await dialog.getByTestId("plan-passage").first().waitFor({ timeout: 30_000 });
     await dialog.getByLabel("Bible", { exact: true }).selectOption({ label: "King James Version" });
     expectEqual(await dialog.getByTestId("plan-passage").allInnerTexts(), ["Ephesians 2:8", "John 3:16", "Romans 8:28", "Hezekiah 1:1"], "the passages, in order");

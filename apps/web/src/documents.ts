@@ -32,7 +32,12 @@ async function pdfjs() {
   return lib;
 }
 
-/** A PDF's text: each line a paragraph, a blank one between pages; and how many pages it has. */
+/**
+ * A PDF's text in paragraphs, a blank one between pages; and how many pages
+ * it has. A PDF has lines, not paragraphs: lines close together are one
+ * paragraph again (a sentence wrapped onto the next line stays whole), and a
+ * wider gap starts another.
+ */
 export async function readPdf(bytes: ArrayBuffer): Promise<{ paragraphs: DocParagraph[]; pages: number }> {
   const lib = await pdfjs();
   // pdf.js takes the buffer over: it gets a copy
@@ -41,13 +46,27 @@ export async function readPdf(bytes: ArrayBuffer): Promise<{ paragraphs: DocPara
   const paragraphs: DocParagraph[] = [];
   for (let n = 1; n <= doc.numPages; n++) {
     const content = await (await doc.getPage(n)).getTextContent();
-    let line = "";
+    // the page's lines, each with where it sits and how tall its text is
+    const lines: { text: string; y: number; height: number }[] = [];
+    let line: { text: string; y: number; height: number } | null = null;
     for (const item of content.items) {
       if (!("str" in item)) continue;
-      line += item.str;
-      if (item.hasEOL) (paragraphs.push({ text: line, kind: "text" }), (line = ""));
+      line ??= { text: "", y: item.transform[5] as number, height: item.height || Math.abs(item.transform[3] as number) || 12 };
+      line.text += item.str;
+      if (item.hasEOL) (lines.push(line), (line = null));
     }
-    if (line) paragraphs.push({ text: line, kind: "text" });
+    if (line) lines.push(line);
+    let paragraph = "";
+    lines.forEach((l, i) => {
+      const before = lines[i - 1];
+      // more than about a line and a half from the one above: a new paragraph
+      if (before && (!l.text.trim() || !before.text.trim() || before.y - l.y > Math.max(l.height, before.height) * 1.6 || l.y > before.y)) {
+        if (paragraph.trim()) paragraphs.push({ text: paragraph.trim(), kind: "text" });
+        paragraph = "";
+      }
+      paragraph += paragraph && !paragraph.endsWith(" ") ? ` ${l.text}` : l.text;
+    });
+    if (paragraph.trim()) paragraphs.push({ text: paragraph.trim(), kind: "text" });
     paragraphs.push({ text: "", kind: "text" });
   }
   const pages = doc.numPages;

@@ -218,14 +218,21 @@ export async function linkInfo(url: string): Promise<{ title?: string; thumbnail
   }
 }
 
-// ---- AI: a service plan from a sermon (the server asks Claude: apps/server/server.js aiPlan)
+// ---- AI: slides and verses from a document (the server asks Claude: apps/server/server.js aiSlides)
 
 /**
- * Slides, Bible passages and songs for a document, by AI (`/api/ai/slides`):
- * it gets the document's numbered blocks (core documentBlocks) and answers
- * with their numbers, so the slides keep the document's own words.
+ * A document's outline as slides, its Bible passages and songs, by AI
+ * (`/api/ai/slides`): it gets the document's numbered blocks (core
+ * documentBlocks) and answers with their numbers, so the slides keep the
+ * document's own words. With the previous answer and feedback on it, a
+ * revision.
  */
-export async function slidesByAi(body: { blocks: Pick<DocBlock, "id" | "text" | "kind">[]; songs: { id: string; title: string; tags: string; first: string }[] }): Promise<DocumentPlan> {
+export async function slidesByAi(body: {
+  blocks: Pick<DocBlock, "id" | "text" | "kind">[];
+  songs: { id: string; title: string; tags: string; first: string }[];
+  previous?: DocumentPlan;
+  feedback?: string;
+}): Promise<DocumentPlan> {
   try {
     return await (await api("ai/slides", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
   } catch (e) {

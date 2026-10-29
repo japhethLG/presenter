@@ -1,13 +1,15 @@
 // Slides and verses from a document, by AI: a sermon, or anything else (an
 // announcement, a report). The document is numbered here into blocks, a
-// sentence or a heading each (core documentBlocks); the server asks Claude
-// which blocks make each slide, which Bible passages the document uses and
-// where, and, for a sermon, which of the library's songs fit. Claude answers
-// with numbers only, so the slides are the document's own words. Nothing is
-// added until the operator chooses what to keep.
+// sentence, an item of a list or a heading each (core documentBlocks); the
+// server asks Claude for its outline as slides, by block numbers only, so the
+// slides are the document's own words, in its order and structure. Three
+// steps: the document; its outline, which the operator can send back with
+// feedback as many times as needed; then the slides, the Bible passages it
+// uses and, for a sermon, songs from the library. Nothing is added until the
+// operator chooses what to keep.
 import { useEffect, useMemo, useState } from "react";
 import { Sparkles, Upload, X } from "lucide-react";
-import { documentBlocks, parsePassage, presentationSlides, slidesFromPlan, templateOf, type DocParagraph, type DocumentPlan, type NewScheduleItem } from "@ewport/core";
+import { documentBlocks, parsePassage, presentationSlides, slidesFromPlan, templateOf, type DocBlock, type DocParagraph, type DocumentPlan, type LeftOutWhy, type NewScheduleItem, type SlideKind } from "@ewport/core";
 import { SlideView } from "../SlideView.tsx";
 import { slidesByAi } from "../sync.ts";
 import { ICON, IconButton } from "./ui.tsx";
@@ -15,6 +17,8 @@ import type { Operator } from "./useOperator.ts";
 
 const WHEN = ["opening", "before the sermon", "response", "closing"];
 const HOW: Record<DocumentPlan["passages"][number]["how"], string> = { cited: "reference given", named: "named in words", quoted: "quoted, no reference" };
+const KIND: Record<SlideKind, string> = { title: "Title", section: "Section", point: "Point", text: "Text", quote: "Quotation", closing: "Closing" };
+const WHY: Record<LeftOutWhy, string> = { cue: "a cue for the speaker", note: "a note to the speaker", repeat: "said again" };
 
 type Source = { name: string; bytes: ArrayBuffer; paragraphs: DocParagraph[] };
 
@@ -28,7 +32,11 @@ async function read(name: string, bytes: ArrayBuffer): Promise<DocParagraph[]> {
 export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?: { name: string; bytes: ArrayBuffer }; onClose(): void }) {
   const [source, setSource] = useState<Source | null>(null);
   const [text, setText] = useState("");
-  const [plan, setPlan] = useState<DocumentPlan | null>(null);
+  // each answer, the first and each revision, with the feedback that asked for it
+  const [rounds, setRounds] = useState<{ plan: DocumentPlan; feedback?: string }[]>([]);
+  const plan = rounds.at(-1)?.plan ?? null;
+  const [step, setStep] = useState<"document" | "outline" | "slides">("document");
+  const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [title, setTitle] = useState("");
@@ -56,14 +64,17 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
   const blocks = useMemo(() => documentBlocks(paragraphs), [paragraphs]);
   const name = source?.name.replace(/\.(docx|pdf|txt)$/i, "");
 
-  async function makeSlides() {
+  /** The outline from Claude: the first, or, with feedback, a revision of the last. */
+  async function ask(revise?: string) {
     setBusy(true);
     setError("");
     try {
       const songs = op.songs.map((s) => ({ id: s.id, title: s.title, tags: s.tags, first: s.sections[0]?.lines[0] ?? "" }));
-      const p = await slidesByAi({ blocks: blocks.map(({ id, text, kind }) => ({ id, text, kind })), songs });
-      setPlan(p);
-      setTitle(p.title || name || "");
+      const p = await slidesByAi({ blocks: blocks.map(({ id, text, kind }) => ({ id, text, kind })), songs, ...(revise && plan ? { previous: plan, feedback: revise } : {}) });
+      setRounds((r) => (revise ? [...r, { plan: p, feedback: revise }] : [{ plan: p }]));
+      if (!revise || !title) setTitle(p.title || name || "");
+      setFeedback("");
+      setStep("outline");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -113,7 +124,7 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
           <span className="spacer" />
           <IconButton icon={X} label="Close" onClick={onClose} disabled={busy} />
         </header>
-        {!plan ? (
+        {step === "document" || !plan ? (
           <div className="plan-body">
             <p className="muted">
               The document is sent to Claude (Anthropic), which chooses which of its sentences go on each slide, finds the Bible passages it uses, and,
@@ -134,6 +145,8 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
             {!source && <textarea aria-label="Document text" className="plan-text" placeholder="The sermon's notes or manuscript, or any other document" value={text} onChange={(e) => setText(e.target.value)} />}
             {error && <p className="form-error" role="alert">{error}</p>}
           </div>
+        ) : step === "outline" ? (
+          <Outline plan={plan} blocks={blocks} rounds={rounds} feedback={feedback} onFeedback={setFeedback} error={error} />
         ) : (
           <div className="plan-body plan-result">
             <label className="field">
@@ -208,22 +221,94 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
           </div>
         )}
         <footer>
-          {busy && <span className="muted">{plan ? "Adding…" : "Making the slides… this takes up to a minute."}</span>}
+          {busy && <span className="muted">{step === "slides" ? "Adding…" : "Claude is reading it… this takes up to a minute."}</span>}
           <span className="spacer" />
-          {!plan ? (
+          {step === "document" || !plan ? (
             <>
               <button type="button" onClick={onClose} disabled={busy}>Cancel</button>
-              <button type="button" className="primary" disabled={busy || !blocks.length} onClick={() => void makeSlides()}><Sparkles {...ICON} aria-hidden /> Make slides</button>
+              {plan && <button type="button" disabled={busy} onClick={() => setStep("outline")}>Back to the outline</button>}
+              <button type="button" className="primary" disabled={busy || !blocks.length} onClick={() => void ask()}><Sparkles {...ICON} aria-hidden /> Propose an outline</button>
+            </>
+          ) : step === "outline" ? (
+            <>
+              <button type="button" onClick={() => setStep("document")} disabled={busy}>Back</button>
+              <button type="button" disabled={busy || !feedback.trim()} onClick={() => void ask(feedback.trim())}><Sparkles {...ICON} aria-hidden /> Revise the outline</button>
+              <button type="button" className="primary" disabled={busy || !plan.slides.length} onClick={() => setStep("slides")}>Make the slides</button>
             </>
           ) : (
             <>
-              <button type="button" onClick={() => setPlan(null)} disabled={busy}>Back</button>
+              <button type="button" onClick={() => setStep("outline")} disabled={busy}>Back to the outline</button>
               <button type="button" onClick={() => void add(false)} disabled={busy}>Add to this schedule</button>
               <button type="button" className="primary" onClick={() => void add(true)} disabled={busy}>Make a new schedule</button>
             </>
           )}
         </footer>
       </div>
+    </div>
+  );
+}
+
+/** Blocks' words, from one number to another, for a line of the outline; without `skip` (a heading, what is left out). */
+const words = (blocks: DocBlock[], from: number, to: number, skip: (id: number) => boolean = () => false) =>
+  blocks.filter((b) => b.id >= from && b.id <= to && !skip(b.id)).map((b) => b.text).join(" ");
+
+/**
+ * The outline Claude proposes: each slide in order (its kind, the section it
+ * is under, its heading and the start of its text), what it left out and
+ * why, anything on no slide, and a box for what to change.
+ */
+function Outline({ plan, blocks, rounds, feedback, onFeedback, error }: { plan: DocumentPlan; blocks: DocBlock[]; rounds: { feedback?: string }[]; feedback: string; onFeedback(f: string): void; error: string }) {
+  const text = (id: number | null) => (id === null ? "" : (blocks[id - 1]?.text ?? ""));
+  const left = (id: number) => plan.left.some((l) => id >= l.from && id <= l.to);
+  return (
+    <div className="plan-body plan-result outline">
+      <p className={`outline-source ${plan.structure}`} data-testid="outline-source">
+        <strong>{plan.structure === "document" ? "The document's own outline" : "An outline Claude proposes"}</strong>
+        {plan.structure === "proposed" && " (the document doesn't mark one)"}
+        {plan.note && <>. {plan.note}</>}
+      </p>
+      {rounds.length > 1 && (
+        <ol className="outline-rounds" aria-label="Rounds">
+          {rounds.map((r, i) => <li key={i}>{i === 0 ? "First outline" : <>You asked: “{r.feedback}”</>}</li>)}
+        </ol>
+      )}
+      <section aria-label="Outline">
+        <h3 className="eyebrow">Slides · {plan.slides.length}</h3>
+        <ol className="outline-list">
+          {plan.slides.map((s, i) => (
+            <li key={i} className={`outline-item ${s.kind}`} data-testid="outline-item">
+              <span className="outline-kind">{KIND[s.kind]}</span>
+              <span className="outline-words">
+                {s.section !== null && s.section !== s.heading && <span className="outline-section">{text(s.section)}</span>}
+                {s.heading !== null && <span className="outline-heading">{text(s.heading)}</span>}
+                <span className="outline-body muted">{words(blocks, s.from, s.to, (id) => id === s.heading || left(id))}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+      {(plan.left.length > 0 || plan.unplaced.length > 0) && (
+        <section aria-label="Not on the slides">
+          <h3 className="eyebrow">Not on the slides</h3>
+          <ul className="document-list outline-left">
+            {plan.left.map((l, i) => (
+              <li key={i} data-testid="outline-left">
+                <span className="outline-why">{WHY[l.why]}</span> <span className="muted">“{words(blocks, l.from, l.to)}”</span>
+              </li>
+            ))}
+            {plan.unplaced.map((n) => (
+              <li key={`u${n}`} className="unplaced" data-testid="outline-unplaced">
+                <span className="outline-why">missing: on no slide</span> <span className="muted">“{text(n)}”</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <label className="field">
+        <span>What should change? Claude revises the outline, still only with the document's own words.</span>
+        <textarea aria-label="Feedback" className="plan-text short" placeholder="e.g. “Put the paratrooper story on a slide of its own”, “Make each guideline one slide”, “Leave out the definition”" value={feedback} onChange={(e) => onFeedback(e.target.value)} />
+      </label>
+      {error && <p className="form-error" role="alert">{error}</p>}
     </div>
   );
 }

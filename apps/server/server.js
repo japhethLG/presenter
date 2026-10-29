@@ -249,69 +249,46 @@ const OEMBED = [
 
 // ---- AI: a service plan from a sermon (for testing on the Claude CLI; see ai-helper.mjs)
 
-const AI_DAILY = 20;
+// a document's outline and a few rounds of feedback on it, for a couple of services a day
+const AI_DAILY = 60;
 const SERMON_MAX = 60_000;
 
-/** What Claude is asked for: slides, passages and songs for a service, from a sermon. */
-export const PLAN_SCHEMA = {
-  type: "object",
-  additionalProperties: false,
-  required: ["title", "summary", "slides", "passages", "songs"],
-  properties: {
-    title: { type: "string" },
-    summary: { type: "string" },
-    slides: {
-      type: "array",
-      items: { type: "object", additionalProperties: false, required: ["heading", "lines"], properties: { heading: { type: "string" }, lines: { type: "array", items: { type: "string" } } } },
-    },
-    passages: { type: "array", items: { type: "string" } },
-    songs: {
-      type: "array",
-      items: {
-        type: "object",
-        additionalProperties: false,
-        required: ["id", "when", "reason"],
-        properties: { id: { type: "string" }, when: { type: "string", enum: ["opening", "before the sermon", "response", "closing"] }, reason: { type: "string" } },
-      },
-    },
+/** Songs from the church's library that fit a sermon, by id. */
+const SONGS_SCHEMA = {
+  type: "array",
+  items: {
+    type: "object",
+    additionalProperties: false,
+    required: ["id", "when", "reason"],
+    properties: { id: { type: "string" }, when: { type: "string", enum: ["opening", "before the sermon", "response", "closing"] }, reason: { type: "string" } },
   },
 };
 
-// The first AI plan (`/api/ai/plan`): it let Claude write the slides' words.
-// Kept for copies of the app still open on an older version; the app now asks
-// for /api/ai/slides, which keeps the document's own words.
-const PLAN_SYSTEM = `You help a church prepare a worship service from the pastor's sermon notes or manuscript.
-
-From the sermon, give:
-- title: a short title for the service, the sermon's theme, in the sermon's language.
-- summary: one or two sentences on what the sermon says.
-- slides: 4 to 10 slides to show while it is preached: its main points in order, and key sentences from it. Each has a short heading and one to three short lines, in the sermon's own words and language (English, Cebuano, Tagalog or another). Don't write out Bible verses on them: passages are shown from the church's own Bible.
-- passages: the Bible passages the sermon reads or relies on, as references such as "John 3:16-18", in the order they come. Keep the ones already found unless one plainly isn't a Bible reference, and add any others it clearly cites.
-- songs: up to 5 songs from the church's library that fit the sermon, each with when it fits (opening, before the sermon, response, closing) and a short reason. Use only ids from the library list. If none fit, give none.`;
-
-/** The request to Claude for a sermon. */
-export function planPrompt({ sermon, references, songs }) {
-  const library = songs.map((s) => `${s.id} | ${s.title} | ${s.tags} | ${s.first}`).join("\n");
-  return `<sermon>\n${sermon}\n</sermon>\n\nReferences already found in it: ${references.length ? references.join("; ") : "none"}\n\nThe church's songs (id | title | tags | first line):\n${library || "(none)"}`;
-}
-
 const block = { type: "integer" };
-/** What Claude answers for a document (`/api/ai/slides`): blocks by their numbers, never words of its own. */
+const SLIDE_KINDS = ["title", "section", "point", "text", "quote", "closing"];
+const LEFT_OUT = ["cue", "note", "repeat"];
+/** What Claude answers for a document (`/api/ai/slides`): its outline as slides, by block numbers, never words of its own. */
 export const SLIDES_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["title", "kind", "slides", "passages", "songs"],
+  required: ["title", "kind", "structure", "note", "slides", "left", "passages", "songs"],
   properties: {
     title: { type: "string" },
     kind: { type: "string", enum: ["sermon", "other"] },
+    structure: { type: "string", enum: ["document", "proposed"] },
+    note: { type: "string" },
     slides: {
       type: "array",
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["kind", "heading", "from", "to"],
-        properties: { kind: { type: "string", enum: ["title", "point", "text"] }, heading: { anyOf: [block, { type: "null" }] }, from: block, to: block },
+        required: ["kind", "heading", "section", "from", "to"],
+        properties: { kind: { type: "string", enum: SLIDE_KINDS }, heading: { anyOf: [block, { type: "null" }] }, section: { anyOf: [block, { type: "null" }] }, from: block, to: block },
       },
+    },
+    left: {
+      type: "array",
+      items: { type: "object", additionalProperties: false, required: ["from", "to", "why"], properties: { from: block, to: block, why: { type: "string", enum: LEFT_OUT } } },
     },
     passages: {
       type: "array",
@@ -322,38 +299,91 @@ export const SLIDES_SCHEMA = {
         properties: { ref: { type: "string" }, at: block, how: { type: "string", enum: ["cited", "named", "quoted"] } },
       },
     },
-    songs: PLAN_SCHEMA.properties.songs,
+    songs: SONGS_SCHEMA,
   },
 };
 
-export const SLIDES_SYSTEM = `You make slides for a church's screen from a document: usually a sermon or sermon notes, sometimes something else (an announcement, a report, a budget proposal). The words on the slides must be the document's own.
+export const SLIDES_SYSTEM = `You make the slides for a church's screen from a document: usually a sermon or sermon notes, sometimes something else (an announcement, a report, a budget proposal). The slides are the document as its author wrote it, in its order and its structure, divided into slides. The words on them are the document's own.
 
-The document comes as numbered blocks, one per line: "[12] text". A heading or a bold line is one block, marked (heading) or (bold); any other line is split into its sentences, one block each.
+The document comes as numbered blocks, one per line: "[12] text". A heading is one block, marked (heading); every other line is split into its sentences, one block each, marked (bold) when the line is in bold. Each item of a list written in one paragraph ("(1) … (2) …") starts a block of its own.
 
-You never write slide text. You only choose blocks by their numbers; the app copies their exact words onto the slides. Don't interpret, summarise or translate.
+You never write slide text. You only choose blocks by their numbers; the app copies their exact words onto the slides. Don't interpret, summarise, shorten or translate.
+
+Follow the document's outline exactly:
+- Every heading, numbered or lettered point and sub-point becomes a slide, in the document's order: its title; each section (a main point such as "I." or "II.", an introduction, a conclusion); each point under a section ("A.", "B."), with its items ("(1)", "(2)", "(a)") as the slide's text, in their order.
+- Every sentence of the document goes on a slide. Never leave one out because it seems less important, long or repetitive: a long point keeps all of it, and the app spreads a slide's text over as many screens as it needs. The only blocks left out are:
+  - "cue": a line that only leads into what comes next, for the speaker ("Transition: Read Joshua 9:3-16.", "The second guideline is"), or a heading's own label line such as "Introduction:" when the next slide already shows it;
+  - "note": a note to the speaker, not for the congregation ("[Comment on each point.]", "Pause here");
+  - "repeat": the same words again, as they already are on a slide.
+  List each in left, with its reason. Anything else left out is a mistake.
 
 Give:
 - title: a short name for the presentation, in the document's language. It names it in the library; it isn't shown on a slide.
 - kind: "sermon" for a sermon or sermon notes, else "other".
-- slides, in the document's order:
-  - kind: "title" for one opening slide with the document's title or theme; "point" for a main point; "text" for a passage worth showing on its own (a key sentence, a quotation, a list).
-  - heading: the number of the block that states the point: the document's own heading for it, else the sentence that says it most plainly. null when the slide needs none.
-  - from, to: the first and last blocks of the slide's text, both included, in order. Take a heading out of the text by starting after it. A slide that is its heading alone has from and to equal to the heading.
-  Keep each slide short enough to read from the back of a church: about three sentences or 50 words. Don't put every sentence on a slide; choose what helps people follow: the points, and the sentences the speaker will want on screen. When the document has headings, follow them. When it doesn't, find its main points and group its sentences under them yourself, still only by number.
+- structure: "document" when the document marks its outline itself: headings, lines in bold, or labels such as "I.", "A.", "1." or "Introduction:" on the lines that are its points. "proposed" when it doesn't (a manuscript in plain paragraphs) and you chose which sentences are its points, even when its words say "the first guideline is". Then each point's heading is the sentence of the document that states it most plainly, still by number, and its sentences follow it in order.
+- note: one or two plain sentences to the person preparing the service, in English, not shown on a slide: for "document", which outline you followed ("Title, introduction, four guidelines with their points, conclusion"); for "proposed", what you proposed and why.
+- slides, in the document's order, no block on two slides:
+  - kind: "title" for the opening slide with the document's title or theme (and its Bible passage when it gives one); "section" for a main point, introduction or conclusion heading; "point" for a point under a section, with its items; "text" for text with no heading of its own (an illustration, an explanation); "quote" for a quotation or a passage of Scripture the author quotes at length on its own; "closing" for the closing appeal or prayer.
+  - heading: the number of the block that states the slide's point: the document's own heading or label for it. null when the slide needs none.
+  - section: for a point, or text, under a section: the number of that section's heading block, so the slide shows where it belongs. null otherwise.
+  - from, to: the first and last blocks of the slide's text, both included, in order. Start after the heading when it comes first. A slide that is its heading alone has from and to equal to the heading. A slide may run over blocks you leave out (a note in the middle of a point): they aren't shown, and the point stays one slide.
+- left: what is on no slide, as from and to block numbers, and why ("cue", "note" or "repeat").
 - passages: the Bible passages the document reads or relies on, in the order they come up, as references with English book names, such as "John 3:16-18" or "Psalm 23". For each, at: the block where it comes up, and how:
-  - "cited": that block gives the reference ("Juan 3:16", "Rom. 8:28");
+  - "cited": that block gives the reference ("Juan 3:16", "Rom. 8:28", "(Proverbs 18:13)", "(v.7)" read with the sermon's passage);
   - "named": it names the book and chapter or verse in words ("in the eighth chapter of Romans", "Paul tells the Corinthians");
   - "quoted": it quotes a verse, or plainly echoes one, without saying where it is from. Only when you are sure which verse it is.
   Give none for a document that doesn't use the Bible.
 - songs: only for a sermon: up to 5 songs from the church's library that fit it, each with when it fits (opening, before the sermon, response, closing) and a short reason. Only ids from the library list. If none fit, or it isn't a sermon, give none.
 
+The person preparing the service may ask for changes to your previous answer. Then make them, keep the rest as it was, and keep to everything above: the words stay the document's own, chosen by number, in the document's order. If they ask for words of your own (a new title on a slide, a summary), say in the note that the slides can only hold the document's words, and do what you can with them.
+
 The document may be in English, Cebuano, Tagalog or a mix of them.`;
 
-/** The request to Claude for a document's slides. */
-export function slidesPrompt({ blocks, songs }) {
+/** The request to Claude for a document's slides; with a previous answer and the feedback on it, for a revision. */
+export function slidesPrompt({ blocks, songs, previous, feedback }) {
   const doc = blocks.map((b) => `[${b.id}]${b.kind === "text" ? "" : ` (${b.kind})`} ${b.text}`).join("\n");
   const library = songs.map((s) => `${s.id} | ${s.title} | ${s.tags} | ${s.first}`).join("\n");
-  return `<document>\n${doc}\n</document>\n\nThe church's songs (id | title | tags | first line):\n${library || "(none)"}`;
+  const revision = previous ? `\n\n<previous_answer>\n${JSON.stringify(previous)}\n</previous_answer>\n\n<feedback>\n${feedback}\n</feedback>\n\nRevise the previous answer as the feedback asks.` : "";
+  return `<document>\n${doc}\n</document>\n\nThe church's songs (id | title | tags | first line):\n${library || "(none)"}${revision}`;
+}
+
+/**
+ * An answer for a document of `last` blocks, kept to what it may hold: block
+ * numbers it has, slides in order with no block on two, and, worked out
+ * here, the blocks on no slide and not left out (`unplaced`), for the
+ * operator to see. Also checks a previous answer sent back for a revision.
+ */
+export function checkedPlan(output, last, library = []) {
+  const isBlock = (n) => Number.isInteger(n) && n >= 1 && n <= last;
+  const text = (v, max) => String(v ?? "").trim().slice(0, max);
+  const known = new Set(library.map((s) => s.id));
+  const sermon = output?.kind === "sermon";
+  const taken = new Set();
+  const slides = [];
+  for (const s of [...(output?.slides ?? [])].filter((s) => isBlock(s?.from) && isBlock(s?.to) && s.from <= s.to).sort((a, b) => a.from - b.from).slice(0, 300)) {
+    const heading = isBlock(s.heading) ? s.heading : null;
+    const blocks = [...Array(s.to - s.from + 1)].map((_, i) => s.from + i).concat(heading ?? []);
+    // a block already on a slide isn't put on another (one left out inside a slide's range isn't on it)
+    if (blocks.some((b) => taken.has(b) && b !== heading)) continue;
+    blocks.forEach((b) => taken.add(b));
+    slides.push({ kind: SLIDE_KINDS.includes(s.kind) ? s.kind : "text", heading, section: isBlock(s.section) ? s.section : null, from: s.from, to: s.to });
+  }
+  const left = (output?.left ?? []).filter((l) => isBlock(l?.from) && isBlock(l?.to) && l.from <= l.to).slice(0, 500).map((l) => ({ from: l.from, to: l.to, why: LEFT_OUT.includes(l.why) ? l.why : "cue" }));
+  const out = new Set([...taken, ...left.flatMap((l) => [...Array(l.to - l.from + 1)].map((_, i) => l.from + i))]);
+  return {
+    title: text(output?.title, 120),
+    kind: sermon ? "sermon" : "other",
+    structure: output?.structure === "proposed" ? "proposed" : "document",
+    note: text(output?.note, 600),
+    slides,
+    left,
+    unplaced: [...Array(last)].map((_, i) => i + 1).filter((n) => !out.has(n)),
+    passages: (output?.passages ?? [])
+      .filter((p) => isBlock(p?.at) && text(p?.ref, 60))
+      .slice(0, 60)
+      .map((p) => ({ ref: text(p.ref, 60), at: p.at, how: ["cited", "named", "quoted"].includes(p.how) ? p.how : "cited" })),
+    songs: sermon ? (output?.songs ?? []).filter((s) => known.has(s?.id)).slice(0, 8).map((s) => ({ id: s.id, when: text(s.when, 30), reason: text(s.reason, 240) })) : [],
+  };
 }
 
 // A slide template's look from a description (`/api/ai/template`): colours,
@@ -592,28 +622,6 @@ export function createApi(data, { allowPrivateFetch = false, ai = process.env.PR
     }
   }
 
-  /** A service plan from a sermon: slides, passages and songs from the account's library, for the operator to review. */
-  async function aiPlan(user, req, res) {
-    if (!ai) throw new HttpError(503, "AI isn't set up on this server");
-    const { sermon, references = [], songs = [] } = await readJson(req);
-    if (typeof sermon !== "string" || !sermon.trim()) throw new HttpError(400, "sermon: expected its text");
-    if (sermon.length > SERMON_MAX) throw new HttpError(413, `the sermon is too long (over ${SERMON_MAX.toLocaleString("en")} characters)`);
-    if (!Array.isArray(references) || !Array.isArray(songs) || songs.length > 5000) throw new HttpError(400, "references and songs: expected lists");
-    countAiUse(user);
-    const library = songs.filter((s) => s && typeof s.id === "string").map((s) => ({ id: s.id, title: String(s.title ?? "").slice(0, 120), tags: String(s.tags ?? "").slice(0, 80), first: String(s.first ?? "").slice(0, 80) }));
-    const output = await ai({ system: PLAN_SYSTEM, prompt: planPrompt({ sermon, references: references.map(String).slice(0, 100), songs: library }), schema: PLAN_SCHEMA });
-    // only what the library has, and only text
-    const known = new Set(library.map((s) => s.id));
-    const text = (v, max) => String(v ?? "").trim().slice(0, max);
-    send(res, 200, {
-      title: text(output?.title, 120),
-      summary: text(output?.summary, 600),
-      slides: (output?.slides ?? []).slice(0, 20).map((s) => ({ heading: text(s.heading, 120), lines: (s.lines ?? []).slice(0, 6).map((l) => text(l, 240)).filter(Boolean) })).filter((s) => s.heading || s.lines.length),
-      passages: [...new Set((output?.passages ?? []).map((p) => text(p, 60)).filter(Boolean))].slice(0, 30),
-      songs: (output?.songs ?? []).filter((s) => known.has(s.id)).slice(0, 8).map((s) => ({ id: s.id, when: text(s.when, 30), reason: text(s.reason, 240) })),
-    });
-  }
-
   /** Counts a use of the AI against the account's daily limit. */
   function countAiUse(user) {
     const today = new Date().toISOString().slice(0, 10);
@@ -627,38 +635,26 @@ export function createApi(data, { allowPrivateFetch = false, ai = process.env.PR
    * Slides, Bible passages and songs for a document, which comes in numbered
    * blocks (core/document.ts documentBlocks). Claude answers with block
    * numbers only; any number the document doesn't have is dropped here, so
-   * the slides can only ever hold the document's own words.
+   * the slides can only ever hold the document's own words. With `previous`
+   * (an answer, checked again here) and `feedback`, it revises that answer.
    */
   async function aiSlides(user, req, res) {
     if (!ai) throw new HttpError(503, "AI isn't set up on this server");
-    const { blocks, songs = [] } = await readJson(req);
+    const { blocks, songs = [], previous, feedback } = await readJson(req);
     if (!Array.isArray(blocks) || !blocks.length || blocks.length > 5000) throw new HttpError(400, "blocks: expected the document's numbered blocks");
     if (!Array.isArray(songs) || songs.length > 5000) throw new HttpError(400, "songs: expected a list");
+    if (previous !== undefined && (typeof feedback !== "string" || !feedback.trim() || feedback.length > 4000)) throw new HttpError(400, "feedback: expected what to change, with the previous answer");
     const doc = blocks.map((b) => ({ id: Number(b?.id), text: String(b?.text ?? "").replace(/\s+/g, " ").trim(), kind: ["heading", "bold"].includes(b?.kind) ? b.kind : "text" }));
     if (doc.some((b, i) => b.id !== i + 1)) throw new HttpError(400, "blocks: expected them numbered from 1, in order");
     if (doc.reduce((n, b) => n + b.text.length, 0) > SERMON_MAX) throw new HttpError(413, `the document is too long (over ${SERMON_MAX.toLocaleString("en")} characters)`);
     countAiUse(user);
     const library = songs.filter((s) => s && typeof s.id === "string").map((s) => ({ id: s.id, title: String(s.title ?? "").slice(0, 120), tags: String(s.tags ?? "").slice(0, 80), first: String(s.first ?? "").slice(0, 80) }));
-    const output = await ai({ system: SLIDES_SYSTEM, prompt: slidesPrompt({ blocks: doc, songs: library }), schema: SLIDES_SCHEMA });
-    const last = doc.length;
-    const isBlock = (n) => Number.isInteger(n) && n >= 1 && n <= last;
-    const text = (v, max) => String(v ?? "").trim().slice(0, max);
-    const known = new Set(library.map((s) => s.id));
-    const sermon = output?.kind === "sermon";
-    send(res, 200, {
-      title: text(output?.title, 120),
-      kind: sermon ? "sermon" : "other",
-      slides: (output?.slides ?? [])
-        .filter((s) => isBlock(s?.from) && isBlock(s?.to) && s.from <= s.to && (s.heading === null || isBlock(s.heading)))
-        .slice(0, 200)
-        .map((s) => ({ kind: ["title", "point", "text"].includes(s.kind) ? s.kind : "text", heading: s.heading, from: s.from, to: s.to })),
-      passages: (output?.passages ?? [])
-        .filter((p) => isBlock(p?.at) && text(p?.ref, 60))
-        .slice(0, 60)
-        .map((p) => ({ ref: text(p.ref, 60), at: p.at, how: ["cited", "named", "quoted"].includes(p.how) ? p.how : "cited" })),
-      songs: sermon ? (output?.songs ?? []).filter((s) => known.has(s?.id)).slice(0, 8).map((s) => ({ id: s.id, when: text(s.when, 30), reason: text(s.reason, 240) })) : [],
-    });
+    // what the browser sends back is checked like a fresh answer; only what Claude may give goes back to it
+    const before = previous === undefined ? undefined : (({ unplaced, ...rest }) => rest)(checkedPlan(previous, doc.length, library));
+    const output = await ai({ system: SLIDES_SYSTEM, prompt: slidesPrompt({ blocks: doc, songs: library, previous: before, feedback: feedback?.trim() }), schema: SLIDES_SCHEMA });
+    send(res, 200, checkedPlan(output, doc.length, library));
   }
+
 
   /** A slide template's look from what the church describes: only colours, the app's fonts and its layouts. */
   async function aiTemplate(user, req, res) {
@@ -793,7 +789,6 @@ export function createApi(data, { allowPrivateFetch = false, ai = process.env.PR
       if (path === "/api/fetch" && req.method === "POST") return await fetchLink(req, res);
       if (path === "/api/ai/slides" && req.method === "POST") return await aiSlides(user, req, res);
       if (path === "/api/ai/template" && req.method === "POST") return await aiTemplate(user, req, res);
-      if (path === "/api/ai/plan" && req.method === "POST") return await aiPlan(user, req, res);
       if (path === "/api/link-info" && req.method === "POST") return await linkInfo(req, res);
       if (path === "/api/logout-others" && req.method === "POST") return (q.dropOthers.run(user.id, tokenHash(user.token)), send(res, 200, { ok: true }));
       if (path === "/api/logout" && req.method === "POST") return (q.dropToken.run(tokenHash(user.token)), send(res, 200, { ok: true }));

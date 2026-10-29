@@ -1,5 +1,5 @@
 import { isSectionLabel } from "./ew/songs.ts";
-import type { Presentation, PresentationSlide, SongSection, Theme } from "./model.ts";
+import type { Presentation, PresentationSlide, SlideKind, SongSection, Theme } from "./model.ts";
 import { BUILT_IN_TEMPLATES, templateSlide } from "./templates.ts";
 import { textToSections } from "./songText.ts";
 
@@ -67,9 +67,10 @@ export function songsFromDocument(paragraphs: DocParagraph[], fallbackTitle: str
 }
 
 /**
- * A numbered piece of a document, for the AI: a heading, a bold line, or one
- * sentence of a paragraph. `line` says which line of the document it is on,
- * so the sentences of one line join again on a slide.
+ * A numbered piece of a document, for the AI: a heading, or one sentence of a
+ * line. `line` says which line of the document it is on, so the sentences of
+ * one line join again on a slide; each item of a list written in one
+ * paragraph ("(1) … (2) …") is a line of its own.
  */
 export interface DocBlock {
   id: number;
@@ -79,8 +80,38 @@ export interface DocBlock {
 }
 
 /**
- * A document in numbered blocks: each heading and bold line whole, every
- * other line split into its sentences. The AI answers with these numbers,
+ * Where the items of a list written inline begin: "(1) … (2) …" or
+ * "(a) … (b) …", markers counting up from 1 or a. A marker outside such a run
+ * isn't one: "(14)", "(v.7)", "(Proverbs 18:13)" stay where they are.
+ */
+export function itemStarts(text: string): number[] {
+  const marks = [...text.matchAll(/(?<=^|[\s\].:;,"”’])\((\d{1,2}|[a-z])\)(?=\s)/g)];
+  const starts: number[] = [];
+  for (const numbers of [true, false]) {
+    let run: number[] = [];
+    let next = 1;
+    const end = () => {
+      if (run.length >= 2) starts.push(...run);
+      run = [];
+      next = 1;
+    };
+    for (const m of marks) {
+      if (/\d/.test(m[1]!) !== numbers) continue;
+      const n = numbers ? Number(m[1]) : m[1]!.charCodeAt(0) - 96;
+      if (n === 1 && next !== 1) end();
+      if (n === next) (run.push(m.index!), next++);
+    }
+    end();
+  }
+  return [...new Set(starts)].sort((a, b) => a - b);
+}
+
+/** An outline's label alone ("I.", "A.", "(1)"), which a sentence splitter cuts from the words it labels. */
+const LABEL = /^(\(?([IVXLC]+|[A-Za-z]|\d{1,2})[.)])$/;
+
+/**
+ * A document in numbered blocks: each heading whole, every other line split
+ * into its items and their sentences. The AI answers with these numbers,
  * never with words, so slides keep the document's own wording. Tables aren't
  * blocks: the AI leaves them to the document's pages.
  */
@@ -93,19 +124,53 @@ export function documentBlocks(paragraphs: DocParagraph[]): DocBlock[] {
     for (const raw of p.text.split("\n")) {
       const text = raw.replace(/\s+/g, " ").trim();
       if (!text) continue;
-      const parts = p.kind === "text" ? [...sentences.segment(text)].map((s) => s.segment.trim()).filter(Boolean) : [text];
-      for (const t of parts) out.push({ id: out.length + 1, line, text: t, kind: p.kind });
-      line++;
+      const starts = p.kind === "heading" ? [] : itemStarts(text);
+      const cuts = [0, ...starts.filter((i) => i > 0), text.length];
+      for (let i = 0; i + 1 < cuts.length; i++) {
+        const item = text.slice(cuts[i], cuts[i + 1]).trim();
+        if (!item) continue;
+        const parts: string[] = [];
+        for (const s of p.kind === "heading" ? [item] : [...sentences.segment(item)].map((x) => x.segment.trim()).filter(Boolean)) {
+          // "I." or "A." cut from its words joins them again, and so does what can't start a sentence:
+          // a number or a small letter ("(v." then "5): He begins…")
+          if (parts.length && (LABEL.test(parts.at(-1)!) || /^[\d\p{Ll}]/u.test(s))) parts[parts.length - 1] += ` ${s}`;
+          else parts.push(s);
+        }
+        for (const t of parts) out.push({ id: out.length + 1, line, text: t, kind: p.kind });
+        line++;
+      }
     }
   }
   return out;
 }
 
-/** What the AI chose (apps/server/server.js, `/api/ai/slides`): blocks by number, never words. */
+export const SLIDE_KINDS: SlideKind[] = ["title", "section", "point", "text", "quote", "closing"];
+/** Why a part of the document is on no slide: a cue to the speaker ("Transition:", "The second guideline is"), a note to them ("[Comment on each point.]"), or the same words again. */
+export type LeftOutWhy = "cue" | "note" | "repeat";
+
+/**
+ * What the AI chose (apps/server/server.js, `/api/ai/slides`): the document's
+ * outline as slides, by block numbers, never words.
+ */
 export interface DocumentPlan {
   title: string;
   kind: "sermon" | "other";
-  slides: { kind: "title" | "point" | "text"; heading: number | null; from: number; to: number }[];
+  /** "document": the outline is the document's own; "proposed": it had none, and the AI grouped its sentences under points. */
+  structure: "document" | "proposed";
+  /** To the operator, not on a slide: how the outline was made, or what was proposed and why. */
+  note: string;
+  slides: {
+    kind: SlideKind;
+    heading: number | null;
+    /** The heading of the section a point is under ("I. …"), shown above it. */
+    section: number | null;
+    from: number;
+    to: number;
+  }[];
+  /** What is on no slide, and why. */
+  left: { from: number; to: number; why: LeftOutWhy }[];
+  /** Blocks on no slide and not left out: the server's check, for the operator to see. */
+  unplaced: number[];
   passages: { ref: string; at: number; how: "cited" | "named" | "quoted" }[];
   songs: { id: string; when: string; reason: string }[];
 }
@@ -113,43 +178,55 @@ export interface DocumentPlan {
 /** About what a slide holds before the app goes on to another with the same heading: three or four sentences. */
 const SLIDE_CHARS = 300;
 
-/** The blocks' words as lines: sentences of one line of the document together again. */
-function linesOf(blocks: DocBlock[]): string[] {
-  const out: string[] = [];
-  let last = -1;
+/** Blocks by the line they are on: each line of the document, or item of a list, together. */
+function byLine(blocks: DocBlock[]): DocBlock[][] {
+  const out: DocBlock[][] = [];
   for (const b of blocks) {
-    if (b.line === last) out[out.length - 1] += ` ${b.text}`;
-    else out.push(b.text);
-    last = b.line;
+    if (out.at(-1)?.[0]!.line === b.line) out.at(-1)!.push(b);
+    else out.push([b]);
   }
   return out;
 }
 
-/** Blocks in runs of about SLIDE_CHARS, at least one block each. */
-function runs(blocks: DocBlock[]): DocBlock[][] {
-  const out: DocBlock[][] = [];
+/**
+ * A slide's text in screens of about SLIDE_CHARS: whole items and lines
+ * where they fit (a list goes on between its items), sentence by sentence
+ * where one alone is longer. Each screen is its lines.
+ */
+function screens(blocks: DocBlock[]): string[][] {
+  const out: string[][] = [];
   let size = Infinity;
-  for (const b of blocks) {
-    if (size + b.text.length > SLIDE_CHARS) (out.push([]), (size = 0));
-    out.at(-1)!.push(b);
-    size += b.text.length + 1;
+  const add = (text: string, sameLine: boolean) => {
+    if (size + text.length > SLIDE_CHARS && size > 0) (out.push([]), (size = 0), (sameLine = false));
+    const lines = out.at(-1)!;
+    if (sameLine) lines[lines.length - 1] += ` ${text}`;
+    else lines.push(text);
+    size += text.length + 1;
+  };
+  for (const line of byLine(blocks)) {
+    const whole = line.map((b) => b.text).join(" ");
+    if (whole.length <= SLIDE_CHARS) add(whole, false);
+    else line.forEach((b, i) => add(b.text, i > 0));
   }
   return out;
 }
 
 /**
  * The AI's plan as a presentation, in the document's own words: each slide's
- * heading and text are the blocks it chose. A long run of text goes on as many
- * slides as it needs, with the heading on each.
+ * heading and text are the blocks it chose, a point's section above it, less
+ * what it left out (a note inside a point). A long text goes on as many
+ * screens as it needs, with the heading on each.
  */
-export function slidesFromPlan(plan: Pick<DocumentPlan, "slides">, blocks: DocBlock[], id: string, title: string, template: Theme = BUILT_IN_TEMPLATES[0]!): Presentation {
-  const byId = new Map(blocks.map((b) => [b.id, b]));
+export function slidesFromPlan(plan: Pick<DocumentPlan, "slides"> & { left?: DocumentPlan["left"] }, blocks: DocBlock[], id: string, title: string, template: Theme = BUILT_IN_TEMPLATES[0]!): Presentation {
+  const out = new Set((plan.left ?? []).flatMap((l) => blocks.filter((b) => b.id >= l.from && b.id <= l.to).map((b) => b.id)));
+  const byId = new Map(blocks.filter((b) => !out.has(b.id)).map((b) => [b.id, b]));
   const slides: PresentationSlide[] = [];
   for (const s of plan.slides) {
     const heading = s.heading === null ? undefined : byId.get(s.heading)?.text;
-    const body = blocks.filter((b) => b.id >= s.from && b.id <= s.to && b.id !== s.heading);
-    const kind = s.kind === "text" && heading ? "point" : s.kind;
-    for (const run of body.length ? runs(body) : heading ? [[]] : []) slides.push(templateSlide(template, kind, heading ? [heading] : [], linesOf(run)));
+    const section = s.section === null || s.section === s.heading ? undefined : byId.get(s.section)?.text;
+    const body = blocks.filter((b) => b.id >= s.from && b.id <= s.to && b.id !== s.heading && !out.has(b.id));
+    for (const lines of body.length ? screens(body) : heading ? [[]] : [])
+      slides.push(templateSlide(template, s.kind, heading ? [heading] : [], lines, section));
   }
   return { id, title, slides, looping: false, templateId: template.id };
 }

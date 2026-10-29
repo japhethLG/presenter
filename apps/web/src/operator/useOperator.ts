@@ -332,6 +332,19 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     setEditingFile({ title: p.title, name, bytes: bytes.slice().buffer, pdf: true, save: (file, pdf) => saveEditedFile(p, name, file, pdf) });
   }
 
+  /**
+   * A deck as LibreOffice draws it, asked for: its own PowerPoint file, or
+   * for one without (from EasyWorship) its file written first, as editing it
+   * would.
+   */
+  async function drawPresentation(p: Presentation) {
+    if (!p.source?.toLowerCase().endsWith(".pptx")) return saveDeck(p, `${fileName(p.title)}.pptx`, await asPptx(p), "Saved");
+    const bytes = await libraryFile(p.source);
+    if (!bytes) return setStatus(`The file of "${p.title}" isn't on this computer yet`, "error");
+    setStatus(`LibreOffice is drawing the slides of "${p.title}"…`);
+    drawLater(p, p.source.split("/").pop()!, bytes, "");
+  }
+
   /** A new presentation: a title slide in the default template, open in LibreOffice; it is kept when saved. */
   async function newPresentation() {
     const template = templateOf(settings.presentationTemplateId, themes);
@@ -356,9 +369,9 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   /**
    * A PowerPoint file as a presentation: the file is kept as the
    * presentation's own, and its slides are what it shows, as LibreOffice
-   * draws them (drawnSlides): from `pdf`, saved with it in LibreOffice, else
-   * in a hidden LibreOffice after this, the app's own drawing shown till
-   * then. Its slides' boxes and pictures are read too, for their words and
+   * draws them (drawnSlides), after this: from `pdf`, saved with it in
+   * LibreOffice, else in a hidden LibreOffice; the app's own drawing shows
+   * till then (about 20 s for 45 slides, here). Its slides' boxes and pictures are read too, for their words and
    * where LibreOffice can't run; the pictures are the library's own files
    * again, not copies: by the path this app wrote into the file
    * (pptxWrite.ts), else by their content.
@@ -383,22 +396,15 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
       texts: s.texts.map((t) => (t.box.fill ? { ...t, box: { ...t.box, fill: fill(t.box.fill) } } : t)),
     }));
     const source = p.source?.toLowerCase().endsWith(".pptx") ? p.source : `Documents/${p.id.replace(/[^\w.-]+/g, "-")}/${name}`;
-    let made: Presentation = { ...p, slides, source };
-    const drawn = pdf ? await drawnSlides(made, name, bytes, pdf).catch((e: Error) => e.message) : undefined;
-    if (drawn && typeof drawn !== "string") made = { ...made, slides: drawn.slides };
+    const made: Presentation = { ...p, slides, source };
     const before = presentations.find((x) => x.id === p.id);
-    await putAll("media", await storeMedia([...media.filter((m) => !same.has(m.path)), { path: source, bytes }, ...(drawn && typeof drawn !== "string" ? drawn.files : [])]));
+    await putAll("media", await storeMedia([...media.filter((m) => !same.has(m.path)), { path: source, bytes }]));
     await putAll("presentations", [made]);
     if (before) await dropFilesOf(before, [made]);
     await reload();
     const count = `${made.slides.length} ${made.slides.length === 1 ? "slide" : "slides"}`;
-    const left = skipped.length ? ` (left out: ${skipped.join(", ")})` : "";
-    if (typeof drawn === "string") setStatus(`${done} the presentation "${p.title}": ${count}, as the app draws them${left}: ${drawn}`);
-    else if (drawn) setStatus(`${done} the presentation "${p.title}": ${count}`);
-    else {
-      setStatus(`${done} the presentation "${p.title}": ${count}; LibreOffice is drawing them…`);
-      drawLater(made, name, bytes, left);
-    }
+    setStatus(`${done} the presentation "${p.title}": ${count}; LibreOffice is drawing them…`);
+    drawLater(made, name, bytes, skipped.length ? ` (left out: ${skipped.join(", ")})` : "", pdf);
   }
 
   /**
@@ -408,9 +414,11 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
    * slide with a video stays as the app draws it. When the PDF's pages
    * aren't the deck's slides, it says so, and the deck stays as it was.
    */
-  async function drawnSlides(p: Presentation, name: string, bytes: Uint8Array, pdf?: ArrayBuffer, say: (s: string) => void = setStatus) {
+  async function drawnSlides(p: Presentation, name: string, bytes: Uint8Array, pdf?: ArrayBuffer) {
     const d = await import("../documents.ts");
-    const pages = await d.pdfPages(pdf ?? (await d.officeToPdf(name, bytes.slice().buffer, say)), (n, of) => say(`Drawing slide ${n} of ${of}…`), d.SLIDE_WIDTH, d.THUMB_WIDTH);
+    // quietly: the operator has gone on to other things
+    const quiet = () => {};
+    const pages = await d.pdfPages(pdf ?? (await d.officeToPdf(name, bytes.slice().buffer, quiet)), quiet, d.SLIDE_WIDTH, d.THUMB_WIDTH);
     if (pages.length !== p.slides.length) throw new Error(`LibreOffice drew ${pages.length} slides, not ${p.slides.length}`);
     const folder = `PowerPoint/${p.id.replace(/[^\w.-]+/g, "-")}`;
     const files: { path: string; bytes: Uint8Array }[] = [];
@@ -429,11 +437,10 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
 
   // decks drawn in a hidden LibreOffice, one at a time (it takes a few hundred megabytes while it runs)
   const drawing = useRef(Promise.resolve());
-  /** A deck drawn by LibreOffice after it is kept, unless it changed or went meanwhile. */
-  function drawLater(p: Presentation, name: string, bytes: Uint8Array, left: string) {
+  /** A deck drawn by LibreOffice after it is kept (from `pdf` when it saved one), unless it changed or went meanwhile. */
+  function drawLater(p: Presentation, name: string, bytes: Uint8Array, left: string, pdf?: ArrayBuffer) {
     drawing.current = drawing.current.then(async () => {
-      // quietly: the operator has gone on to other things
-      const drawn = await drawnSlides(p, name, bytes, undefined, () => {}).catch((e: Error) => e.message);
+      const drawn = await drawnSlides(p, name, bytes, pdf).catch((e: Error) => e.message);
       const now = (await getAll("presentations")).find((x) => x.id === p.id);
       if (!now || now.source !== p.source || JSON.stringify(now.slides) !== JSON.stringify(p.slides)) return;
       if (typeof drawn === "string") return setStatus(`"${p.title}" is shown as the app draws it${left}: ${drawn}`);
@@ -1402,7 +1409,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
 
   return {
     songs, themes, presentations, media, bibles, schedule, schedules, collections, saveCollection, deleteCollection, settings, toast, setToast,
-    preview, setPreview, live, setLive, mode, toggle, editing, setEditing, editingTheme, setEditingTheme, editPresentation, editingFile, setEditingFile, editTemplate, newTemplate, renameTemplate, newPresentation, renamePresentation, addDeck, templates, templateFromPresentation, aiTemplateOpen, setAiTemplateOpen,
+    preview, setPreview, live, setLive, mode, toggle, editing, setEditing, editingTheme, setEditingTheme, editPresentation, drawPresentation, editingFile, setEditingFile, editTemplate, newTemplate, renameTemplate, newPresentation, renamePresentation, addDeck, templates, templateFromPresentation, aiTemplateOpen, setAiTemplateOpen,
     alerts, setAlerts, alertsOpen, setAlertsOpen, drafts, setDrafts, stageMessage, setStageMessage, timerEndsAt, setTimerEndsAt,
     remote, remoteOpen, setRemoteOpen, switchRemote, helpOpen, setHelpOpen, settingsOpen, setSettingsOpen, history, historyItem, deleteHistory, currentSlides, openWindows, openWindow, toggleWindow,
     importFiles, importProfile, saveSong, saveTheme, deleteTheme,

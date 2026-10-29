@@ -254,6 +254,7 @@ export function App({ planner = false }: { planner?: boolean }) {
             onAiFromFile={(path) => void op.aiFromFile(path)}
             onDownloadOriginal={(p) => void op.downloadOriginal(p)}
             onEditPresentation={(p) => void op.editPresentation(p)}
+            onDrawPresentation={(p) => void op.drawPresentation(p)}
             onRenamePresentation={(p) => {
               const title = prompt("The presentation's name", p.title);
               if (title) void op.renamePresentation(p, title);

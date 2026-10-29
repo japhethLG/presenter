@@ -579,7 +579,7 @@ const ok = await run("web e2e", [
     await output.screenshot({ path: `${out}/output-media.png` });
   }],
 
-  ["imports a PowerPoint file and shows its slides live, as the app draws them: LibreOffice can't open this one", async () => {
+  ["imports a PowerPoint file and shows its slides live: as the app draws them at once, then as LibreOffice draws them", async () => {
     await page.setInputFiles('input[aria-label="Import files"]', { name: "Sunday.pptx", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", buffer: Buffer.from(deck()) });
     let dialog = page.getByRole("dialog", { name: "Import Sunday.pptx" });
     expectEqual(await dialog.getByRole("radio").count(), 0, "a PowerPoint file is its slides: nothing to choose");
@@ -607,17 +607,50 @@ const ok = await run("web e2e", [
       return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.innerText;
     });
     expectEqual(onTop, "Welcome & Worship", "the title is visible, not covered");
-    // LibreOffice can't open this deck (made by hand here, without [Content_Types].xml, so PowerPoint couldn't either): the app's drawing stays, and says why
-    const why = page.getByText(`"Sunday" is shown as the app draws it (left out: 1 EMF picture, 1 chart): LibreOffice couldn't draw it`, { exact: false });
-    await why.waitFor({ timeout: 300_000 });
+    // then LibreOffice's drawing, in its place, live: its hidden slide left out, as the app leaves it out
+    await drawnBy(page, "Sunday");
+    await output.locator("[data-testid=drawn-slide]").waitFor();
+    expectEqual(await output.getByText("Welcome & Worship").count(), 0, "the title is in LibreOffice's picture now, not the app's text");
+    await output.waitForFunction(() => !document.querySelector(".leaving"));
+    await output.screenshot({ path: `${out}/output-pptx-drawn-sunday.png` });
     // importing the same file again replaces it
     await page.setInputFiles('input[aria-label="Import files"]', { name: "Sunday.pptx", mimeType: "application/octet-stream", buffer: Buffer.from(deck()) });
     dialog = page.getByRole("dialog", { name: "Import Sunday.pptx" });
     await dialog.getByRole("button", { name: "Add the presentation" }).click();
     await page.getByText('Added the presentation "Sunday": 2 slides', { exact: false }).waitFor();
-    await why.waitFor({ timeout: 300_000 });
+    await drawnBy(page, "Sunday");
     expectEqual(await page.getByTestId("presentation-item").filter({ hasText: "Sunday" }).count(), 1, "one copy");
     await tab(page, "Songs");
+  }],
+
+  ["where LibreOffice can't run (Firefox, Safari), a deck is the app's drawing, said so; drawn from its menu where it can", async () => {
+    // a computer of its own, without the offline copy (it would answer for office.html), where LibreOffice says it can't run
+    const elsewhere = await browser.newContext({ serviceWorkers: "block" });
+    try {
+      const p = await open(elsewhere);
+      await p.route("**/office.html*", (r) => r.fulfill({ contentType: "text/html", body: `<script>parent.postMessage({ type: "office", state: "unsupported" }, location.origin)</script>` }));
+      await p.setInputFiles('input[aria-label="Import files"]', { name: "Later.pptx", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", buffer: readFileSync(`${root}tools/e2e/fixtures/Welcome.pptx`) });
+      await p.getByRole("dialog", { name: "Import Later.pptx" }).getByRole("button", { name: "Add the presentation" }).click();
+      await p.getByText(`"Later" is shown as the app draws it: this browser can't run LibreOffice`, { exact: false }).waitFor({ timeout: 60_000 });
+      await p.unroute("**/office.html*");
+      await tab(p, "Presentations");
+      const later = p.getByTestId("presentation-item").filter({ hasText: "Later" });
+      await later.click();
+      await p.locator("[aria-label=Preview] [data-testid=monitor] .text-box").first().waitFor();
+      expectEqual(await p.locator("[aria-label=Preview] [data-testid=monitor] [data-testid=drawn-slide]").count(), 0, "the app's own drawing");
+      // where it can: drawn when asked, and then not offered
+      await later.hover();
+      await later.getByRole("button", { name: "Actions for Later" }).click();
+      await p.getByRole("menuitem", { name: "Draw with LibreOffice" }).click();
+      await p.getByText('LibreOffice is drawing the slides of "Later"…').waitFor();
+      await drawnBy(p, "Later");
+      await p.locator("[aria-label=Preview] [data-testid=monitor] [data-testid=drawn-slide]").waitFor();
+      await later.hover();
+      await later.getByRole("button", { name: "Actions for Later" }).click();
+      expectEqual(await p.getByRole("menuitem", { name: "Draw with LibreOffice" }).count(), 0, "not offered once drawn");
+    } finally {
+      await elsewhere.close();
+    }
   }],
 
   ["slide templates, edited in LibreOffice: a built-in one through it as it was, then reset; made by AI (a stand-in here), set as default for a new presentation; taken from a PowerPoint's look; a new one, renamed and deleted with its file", async () => {
@@ -1150,7 +1183,8 @@ const ok = await run("web e2e", [
     const now = await summary();
     expect(now.source?.endsWith("/Introduction.pptx"), `the PowerPoint file is the presentation's own now: ${now.source}`);
     expectEqual(now.slides, was.slides, "its slides as they were, through LibreOffice");
-    // nothing new but the file and LibreOffice's drawing of its slides (not of one with a video): its pictures are the library's own
+    // nothing new but the file and LibreOffice's drawing of its slides (not of one with a video), drawn after: its pictures are the library's own
+    await drawnBy(page, "Introduction");
     const intro2 = (await stored("presentations")).find((x) => x.title === "Introduction");
     const drawnFiles = intro2.slides.flatMap((s) => (s.drawn ? [s.drawn.file, s.drawn.thumb] : []));
     expect(intro2.slides.every((s) => Boolean(s.drawn) !== (s.background?.kind === "video")), "each slide drawn by LibreOffice, but one with a video");

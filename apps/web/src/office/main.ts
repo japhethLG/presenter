@@ -54,7 +54,8 @@ async function start() {
   const { ZetaHelperMain } = (await import(/* @vite-ignore */ `${files}zetaHelper.js`)) as { ZetaHelperMain: new (thread: string, options: object) => ZetaHelperMain };
   const zeta = new ZetaHelperMain(`${files}thread.js`, { threadJsType: "module", wasmPkg: `url:${files}${office.version}/` });
   // the app's fonts, where LibreOffice looks for them when it starts (fonts.ts)
-  const fonts = await appFonts();
+  // (without them, LibreOffice still starts: its look-alikes instead)
+  const fonts = await appFonts().catch((e: Error) => (console.warn("LibreOffice without the app's fonts:", e.message), []));
   const boot = (window as unknown as { Module: { preRun?: (() => void)[] } }).Module;
   boot.preRun = [
     () => {

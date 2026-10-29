@@ -120,11 +120,15 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     picture (`PresentationSlide.drawn`, 3840 wide, and 480 for thumbnails,
     WebP, under `PowerPoint/<id>/slide-N.webp`), so what the operator sees
     in LibreOffice is what goes on screen, mixed formatting, shapes,
-    rotation, charts, tables and SmartArt included. A save in LibreOffice
-    brings a PDF with the file, drawn at once (`drawnSlides`); an imported
-    file, AI slides or an EasyWorship presentation's first file are drawn
-    after, in a hidden LibreOffice (`drawLater`), the app's own drawing
-    shown till then.
+    rotation, charts, tables and SmartArt included. The slides are drawn
+    after the deck is kept (`drawLater`, `drawnSlides`), one deck at a
+    time, the app's own drawing shown till then: from the PDF a save in
+    LibreOffice brings with the file, else (an import, AI slides, an
+    EasyWorship presentation's first file) in a hidden LibreOffice. 45
+    slides take about 20 s here (most of it making the 4K pictures), 4.6 MB
+    of them and 0.5 MB of thumbnails. "Draw with LibreOffice", on a
+    presentation's menu, draws one made before, or one it couldn't draw
+    then.
   - The slide's own boxes and pictures (`core/pptx.ts`) are still read:
     for its words (the stage display, the remote, history), its
     transition and advance, and the app's own drawing, which shows where

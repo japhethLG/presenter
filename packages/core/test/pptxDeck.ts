@@ -4,7 +4,8 @@ import { zipSync } from "fflate";
 
 // A small deck written by hand, as PowerPoint lays one out: a master with a
 // title and a bulleted body style, a layout whose placeholders give the
-// positions, and slides that fill them.
+// positions, and slides that fill them. A whole package, so LibreOffice opens
+// it too (the browser tests draw it there).
 const NS = `xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"`;
 const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const rels = (list: [string, string, string][]) =>
@@ -16,9 +17,12 @@ const ph = (type: string, idx?: number) => `<p:nvSpPr><p:cNvPr id="2" name="x"/>
 
 export function deck({ width = 12192000, height = 6858000 } = {}) {
   const enc = (s: string) => new TextEncoder().encode(s);
+  const type = (part: string) => `application/vnd.openxmlformats-officedocument.${part}+xml`;
   const files: Record<string, string | Uint8Array> = {
-    "ppt/presentation.xml": `<p:presentation ${NS}><p:sldIdLst><p:sldId id="256" r:id="rId2"/><p:sldId id="257" r:id="rId3"/><p:sldId id="258" r:id="rId4"/></p:sldIdLst><p:sldSz cx="${width}" cy="${height}"/></p:presentation>`,
-    "ppt/_rels/presentation.xml.rels": rels([["rId2", "slide", "slides/slide1.xml"], ["rId3", "slide", "slides/slide2.xml"], ["rId4", "slide", "slides/slide3.xml"]]),
+    "[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="emf" ContentType="image/x-emf"/><Override PartName="/ppt/presentation.xml" ContentType="${type("presentationml.presentation.main")}"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="${type("presentationml.slideMaster")}"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="${type("presentationml.slideLayout")}"/><Override PartName="/ppt/theme/theme1.xml" ContentType="${type("theme")}"/>${[1, 2, 3].map((n) => `<Override PartName="/ppt/slides/slide${n}.xml" ContentType="${type("presentationml.slide")}"/>`).join("")}</Types>`,
+    "_rels/.rels": rels([["rId1", "officeDocument", "ppt/presentation.xml"]]),
+    "ppt/presentation.xml": `<p:presentation ${NS}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst><p:sldId id="256" r:id="rId2"/><p:sldId id="257" r:id="rId3"/><p:sldId id="258" r:id="rId4"/></p:sldIdLst><p:sldSz cx="${width}" cy="${height}"/></p:presentation>`,
+    "ppt/_rels/presentation.xml.rels": rels([["rId1", "slideMaster", "slideMasters/slideMaster1.xml"], ["rId5", "theme", "theme/theme1.xml"], ["rId2", "slide", "slides/slide1.xml"], ["rId3", "slide", "slides/slide2.xml"], ["rId4", "slide", "slides/slide3.xml"]]),
     "ppt/theme/theme1.xml": `<a:theme ${NS}><a:themeElements>
       <a:clrScheme name="t"><a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="1F2A44"/></a:dk2><a:lt2><a:srgbClr val="EEEEEE"/></a:lt2><a:accent1><a:srgbClr val="4472C4"/></a:accent1></a:clrScheme>
       <a:fontScheme name="f"><a:majorFont><a:latin typeface="Georgia"/></a:majorFont><a:minorFont><a:latin typeface="Verdana"/></a:minorFont></a:fontScheme>
@@ -29,12 +33,13 @@ export function deck({ width = 12192000, height = 6858000 } = {}) {
         <p:sp><p:nvSpPr><p:cNvPr id="9" name="bar"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm(0, 6400800, 12192000, 457200)}<a:solidFill><a:schemeClr val="accent1"/></a:solidFill></p:spPr></p:sp>
       </p:spTree></p:cSld>
       <p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2"/>
+      <p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId2"/></p:sldLayoutIdLst>
       <p:txStyles>
         <p:titleStyle><a:lvl1pPr algn="ctr"><a:defRPr sz="4400"><a:solidFill><a:schemeClr val="tx2"/></a:solidFill><a:latin typeface="+mj-lt"/></a:defRPr></a:lvl1pPr></p:titleStyle>
         <p:bodyStyle><a:lvl1pPr><a:buChar char="•"/><a:defRPr sz="2800"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill></a:defRPr></a:lvl1pPr></p:bodyStyle>
         <p:otherStyle><a:lvl1pPr><a:defRPr sz="1800"/></a:lvl1pPr></p:otherStyle>
       </p:txStyles></p:sldMaster>`,
-    "ppt/slideMasters/_rels/slideMaster1.xml.rels": rels([["rId1", "theme", "../theme/theme1.xml"]]),
+    "ppt/slideMasters/_rels/slideMaster1.xml.rels": rels([["rId1", "theme", "../theme/theme1.xml"], ["rId2", "slideLayout", "../slideLayouts/slideLayout1.xml"]]),
     "ppt/slideLayouts/slideLayout1.xml": `<p:sldLayout ${NS}><p:cSld><p:spTree>
         <p:sp>${ph("title")}<p:spPr/><p:txBody><a:bodyPr/><a:p/></p:txBody></p:sp>
         <p:sp>${ph("body", 1)}<p:spPr>${xfrm(838200, 2000000, 10515600, 4000000)}</p:spPr><p:txBody><a:bodyPr/><a:p/></p:txBody></p:sp>

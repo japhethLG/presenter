@@ -109,12 +109,15 @@ export interface Theme {
 }
 
 /** One slide of a presentation: everything it shows is its own, not the theme's. */
+/** What a slide is in a document's outline: its title, a section (I., II.), a point (A.) with its items, text of its own, a quotation, the closing. */
+export type SlideKind = "title" | "section" | "point" | "text" | "quote" | "closing";
+
 export interface PresentationSlide {
   label: string;
   /** Null: the slide has no background of its own. */
   background: Fill | null;
   /** A text's role on a slide made from a document (core/document.ts), so a template can lay it out again. */
-  texts: { box: TextBox; lines: string[]; role?: "heading" | "body" }[];
+  texts: { box: TextBox; lines: string[]; role?: "heading" | "body" | "section" }[];
   images: { rect: Rect; file: string }[];
   /** The slide's own transition in (EasyWorship's TransitionIn). */
   transition?: Transition;
@@ -126,8 +129,8 @@ export interface PresentationSlide {
    * holds the same picture whole, for versions without pages.
    */
   page?: { file: string; width: number; height: number };
-  /** What a slide made from a document is, until it is written as a PowerPoint file: its title, a point, or a passage of its text. */
-  kind?: "title" | "point" | "text";
+  /** What a slide made from a document is, until it is written as a PowerPoint file (core/document.ts). */
+  kind?: SlideKind;
 }
 
 export interface Presentation {

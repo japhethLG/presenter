@@ -52,7 +52,7 @@ describe("a document for the AI, and its slides", () => {
   it("makes slides of the blocks chosen, in their own words: a line's sentences together, the heading above", () => {
     const blocks = documentBlocks(doc);
     const deck = slidesFromPlan({ slides: [{ kind: "title", heading: 1, section: null, from: 1, to: 1 }, { kind: "point", heading: 2, section: null, from: 2, to: 4 }, { kind: "text", heading: null, section: null, from: 5, to: 6 }] }, blocks, "ai:x", "Grace");
-    expect(deck.slides.map((s) => [s.kind, s.texts.map((t) => [t.role, t.lines])])).toEqual([
+    expect(deck.slides.map((s) => [s.kind, s.texts.filter((t) => t.role).map((t) => [t.role, t.lines])])).toEqual([
       ["title", [["heading", ["Saved by Grace"]]]],
       ["point", [["heading", ["We are saved through faith."]], ["body", ["It is not by works! Gi-ingon ni Pablo nga gasa kini sa Dios."]]]],
       ["text", [["body", ["Faith", "Not by sight"]]]],
@@ -65,12 +65,13 @@ describe("a document for the AI, and its slides", () => {
     const blocks = documentBlocks(long);
     const deck = slidesFromPlan({ slides: [{ kind: "point", heading: 1, section: null, from: 1, to: 13 }] }, blocks, "ai:y", "Long");
     expect(deck.slides.length).toBeGreaterThan(2);
+    const part = (s: (typeof deck.slides)[number], role: string) => s.texts.find((t) => t.role === role)!;
     for (const s of deck.slides) {
-      expect(s.texts[0]!.lines).toEqual(["Point"]);
-      expect(s.texts[1]!.lines.join(" ").length).toBeLessThanOrEqual(320);
+      expect(part(s, "heading").lines).toEqual(["Point"]);
+      expect(part(s, "body").lines.join(" ").length).toBeLessThanOrEqual(320);
     }
     // every sentence, once, in order
-    expect(deck.slides.flatMap((s) => s.texts[1]!.lines).join(" ")).toBe(long[1]!.text);
+    expect(deck.slides.flatMap((s) => part(s, "body").lines).join(" ")).toBe(long[1]!.text);
   });
 
   it("a table's lines are never titles of songs", () => {
@@ -123,14 +124,15 @@ describe("a sermon's outline, as its notes write it", () => {
     expect(deck.slides[0]!.kind).toBe("section");
     const points = deck.slides.slice(1);
     expect(points.length).toBeGreaterThan(1);
+    const body = (s: (typeof points)[number]) => s.texts.find((t) => t.role === "body")!.lines;
     for (const s of points) {
-      expect(s.texts.map((t) => t.role)).toEqual(["section", "heading", "body"]);
-      expect(s.texts[0]!.lines).toEqual(["I. Never make a decision based solely on circumstantial evidence (v.3-13)."]);
+      expect(s.texts.filter((t) => t.role).map((t) => t.role)).toEqual(["section", "heading", "body"]);
+      expect(s.texts.find((t) => t.role === "section")!.lines).toEqual(["I. Never make a decision based solely on circumstantial evidence (v.3-13)."]);
       // each screen's lines are whole items
-      for (const line of s.texts[2]!.lines) expect(line).toMatch(/^\((\d|[a-z])\) /);
+      for (const line of body(s)) expect(line).toMatch(/^\((\d|[a-z])\) /);
     }
     // everything, once, in order
-    expect(points.flatMap((s) => s.texts[2]!.lines).join(" ")).toBe(blocks.slice(2).map((b) => b.text).join(" "));
+    expect(points.flatMap(body).join(" ")).toBe(blocks.slice(2).map((b) => b.text).join(" "));
   });
 
   it("a verse number after \"(v.\" stays with its sentence", () => {
@@ -144,6 +146,6 @@ describe("a sermon's outline, as its notes write it", () => {
     const blocks = documentBlocks([p("A. Ask the Lord for peace.", "bold"), p("(1) Seek His will. (2) Trust in the LORD. [Comment on each point.] (3) God's leading is like a lamp.", "bold")]);
     const note = blocks.find((b) => b.text === "[Comment on each point.]")!.id;
     const deck = slidesFromPlan({ slides: [{ kind: "point", heading: 1, section: null, from: 2, to: blocks.length }], left: [{ from: note, to: note, why: "note" }] }, blocks, "ai:z", "Peace");
-    expect(deck.slides.map((s) => s.texts.at(-1)!.lines)).toEqual([["(1) Seek His will.", "(2) Trust in the LORD.", "(3) God's leading is like a lamp."]]);
+    expect(deck.slides.map((s) => s.texts.find((t) => t.role === "body")!.lines)).toEqual([["(1) Seek His will.", "(2) Trust in the LORD.", "(3) God's leading is like a lamp."]]);
   });
 });

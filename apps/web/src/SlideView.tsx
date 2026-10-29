@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { DEFAULT_FONT_SIZE, PAGE_VIEW, pageRect, type Fill, type PageView, type SlideContent, type TextBox, type Theme } from "@ewport/core";
 import { knownMediaUrl, mediaUrl, type OutputMode } from "./platform.ts";
 import { EmbedLayer } from "./Embed.tsx";
+import "./fonts.css";
 
 // Every view renders the same stage, 1920×1080 by default, and scales it, so
 // text is fitted once at stage size and wraps identically in thumbnails,
@@ -77,6 +78,9 @@ function FitText({ box, lines, defaultSize, className }: { box: TextBox; lines: 
     const el = inner.current;
     if (!el) return;
     if (!box.autoFit) return setSize(maxSize);
+    // measured from the top: text aligned to the bottom overflows upwards, where scrollHeight doesn't see it
+    const align = el.style.justifyContent;
+    el.style.justifyContent = "flex-start";
     const fits = (s: number) => {
       el.style.fontSize = `${s}px`;
       return el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1;
@@ -90,6 +94,7 @@ function FitText({ box, lines, defaultSize, className }: { box: TextBox; lines: 
         else hi = mid;
       }
     el.style.fontSize = `${lo}px`;
+    el.style.justifyContent = align;
     setSize(lo);
   }, [key, box, maxSize]);
 
@@ -213,7 +218,7 @@ function CustomSlide({ parts }: { parts: NonNullable<SlideContent["custom"]> }) 
         </div>
       ))}
       {parts.texts.map((t, i) => (
-        <FitText key={`t${i}`} box={t.box} lines={t.lines} defaultSize={DEFAULT_FONT_SIZE} className={i === 0 ? "main" : "secondary"} />
+        <FitText key={`t${i}`} box={t.box} lines={t.lines} defaultSize={DEFAULT_FONT_SIZE} className={`${i === 0 ? "main" : "secondary"} filled`} />
       ))}
     </>
   );

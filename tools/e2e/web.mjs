@@ -604,7 +604,27 @@ const ok = await run("web e2e", [
     await tab(page, "Themes");
     const section = page.getByRole("region", { name: "Slide templates" });
     const titles = () => section.getByTestId("template-card").locator(".card-title").allInnerTexts();
-    expectEqual((await titles()).slice(0, 4), ["Plain", "Light", "Deep blue", "Warm"], "the built-in ones");
+    expectEqual((await titles()).slice(0, 4), ["Charcoal", "Paper", "Midnight", "Ember"], "the built-in ones");
+    // a template is a design for every kind of slide: its editor shows all six, and the design changes them all
+    const charcoal = section.getByTestId("template-card").filter({ hasText: "Charcoal" });
+    await charcoal.hover();
+    await charcoal.getByRole("button", { name: "Actions for Charcoal" }).click();
+    await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+    const designer = page.getByRole("form", { name: "Theme editor" });
+    const samples = designer.getByRole("list", { name: "Every kind of slide" }).getByRole("listitem");
+    await samples.nth(5).waitFor();
+    expectEqual(await samples.count(), 6, "title, section, point, text, quotation, closing");
+    expectEqual(await designer.getByLabel("Heading font").inputValue(), "Inter", "Charcoal's headings");
+    await designer.getByLabel("Design").selectOption("bold");
+    // in Bold the title is on the accent colour
+    await page.waitForFunction(() => [...document.querySelectorAll("[aria-label='Every kind of slide'] li:first-child .layer")].some((l) => l.style.background.includes("rgb(179, 70, 31)") || l.style.background.includes("rgb(217, 164, 65)")));
+    // a colour that wouldn't read is said so (and replaced on the slides)
+    await designer.getByLabel("Text colour").fill("#202020");
+    await designer.getByRole("note").filter({ hasText: "read on the background" }).waitFor();
+    await page.screenshot({ path: `${out}/template-editor.png` });
+    page.once("dialog", (d) => d.accept()); // discard
+    await designer.getByRole("button", { name: "Cancel" }).click();
+    await designer.waitFor({ state: "detached" });
     // made by AI from a description
     if (!process.env.E2E_URL) {
       await section.getByRole("button", { name: "Make one with AI…" }).click();
@@ -613,7 +633,7 @@ const ok = await run("web e2e", [
       await dialog.getByRole("button", { name: "Make it" }).click();
       await dialog.getByLabel("Template name").waitFor();
       expectEqual(await dialog.getByLabel("Template name").inputValue(), "Maroon and gold", "named");
-      expectEqual(await dialog.locator(".document-slides li").count(), 3, "shown on a title, a point and a passage");
+      expectEqual(await dialog.locator(".document-slides li").count(), 6, "shown on every kind of slide");
       await page.screenshot({ path: `${out}/template-ai.png` });
       await dialog.getByRole("button", { name: "Keep the template" }).click();
       await page.getByText('Saved the template "Maroon and gold"').waitFor();
@@ -1946,7 +1966,8 @@ const ok = await run("web e2e", [
       expectEqual(await ai.getByTestId("plan-passage-how").allInnerTexts(), ["reference given", "reference given", "reference given", "not in this Bible"], "how each came up");
     }
     expect(await ai.locator(".passage-sentence").first().innerText().then((s) => s.includes("Saved through faith (Ephesians 2:8)")), "with the sentence it came from");
-    const words = (await ai.locator(".document-slides .text-fit").allInnerTexts()).flatMap((w) => w.split("\n"));
+    // the template's rules and bars are boxes with no words
+    const words = (await ai.locator(".document-slides .text-fit").allInnerTexts()).flatMap((w) => w.split("\n")).filter(Boolean);
     const sentences = ["Grace", "Saved through faith (Ephesians 2:8)", "Read John 3:16-18 and Romans 8:28.", "All things work together for good."];
     expect(words.length > 0 && words.every((line) => line.split(/(?<=[.!?)]) /).every((s) => sentences.some((x) => x.includes(s.trim())))), `the slides hold only the notes' own words: ${JSON.stringify(words)}`);
     if (!real) expectEqual(words, ["Grace", "Grace", "Saved through faith (Ephesians 2:8)", "Read John 3:16-18 and Romans 8:28. All things work together for good."], "as the stand-in chose them");

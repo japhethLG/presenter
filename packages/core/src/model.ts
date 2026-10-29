@@ -1,3 +1,4 @@
+import type { TemplateLook } from "./designs.ts";
 // The port's own data model. EasyWorship's tables map onto it in src/ew/.
 
 /** A colour as CSS hex, `#rrggbb`. */
@@ -106,6 +107,8 @@ export interface Theme {
   caption: TextBox | null;
   /** Made or changed in this app: a later import of the same theme must not overwrite it. */
   edited?: boolean;
+  /** A slide template's design and look (core/designs.ts); without one, its caption and text boxes lay slides out. */
+  look?: TemplateLook;
 }
 
 /** One slide of a presentation: everything it shows is its own, not the theme's. */

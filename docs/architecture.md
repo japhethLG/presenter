@@ -340,6 +340,10 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
 - **Live, emptied.** The Live bar's Take off (✕) empties Live: the output
   shows nothing, without showing something else first. Deleting what is live
   (or the picture behind it) asks, saying it is live, and takes it off.
+  Closing the tab or the browser while something is live, or the output
+  window is open, asks first (the browser's "Leave site?", from
+  `beforeunload`); the desktop app shows its own question on Electron's
+  `will-prevent-unload`.
 - **Rendering.** `SlideView` draws every slide on a 1920×1080 stage and scales
   it with a CSS transform, so text is auto-fitted once at stage size and wraps
   the same in thumbnails, preview, live and output. Video backgrounds are

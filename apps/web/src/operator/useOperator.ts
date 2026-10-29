@@ -1168,6 +1168,19 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     popups.current[kind] = w;
     setOpenWindows((o) => ({ ...o, [kind]: true }));
   }
+  // closing the tab or the browser while something is live, or the output is open, asks first
+  // (the browser's own "Leave site?"; the desktop app asks in main.js)
+  const onAir = Boolean(live) || openWindows.output;
+  useEffect(() => {
+    if (!onAir) return;
+    const ask = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    addEventListener("beforeunload", ask);
+    return () => removeEventListener("beforeunload", ask);
+  }, [onAir]);
+
   /** The Output and Stage buttons: an open window is closed (what is live stays live), else opened. */
   function toggleWindow(kind: "output" | "stage") {
     const current = popups.current[kind];

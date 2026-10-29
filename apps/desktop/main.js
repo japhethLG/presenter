@@ -1,6 +1,6 @@
 // The desktop shell: the web build in a window, plus what a browser can't do
 // well: putting the output window full screen on the second display.
-import { app, BrowserWindow, ipcMain, net, protocol, screen, session, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, screen, session, shell } from "electron";
 import { createWriteStream, existsSync, mkdirSync, renameSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { Readable } from "node:stream";
@@ -137,6 +137,19 @@ app.whenReady().then(() => {
         webPreferences: { autoplayPolicy: "no-user-gesture-required" },
       },
     };
+  });
+  // the operator window asks before it closes while something is live (useOperator's
+  // beforeunload); Electron leaves the asking to the app
+  main.webContents.on("will-prevent-unload", (e) => {
+    const leave = testing || dialog.showMessageBoxSync(main, {
+      type: "warning",
+      buttons: ["Close anyway", "Keep it open"],
+      defaultId: 1,
+      cancelId: 1,
+      message: "Something is live",
+      detail: "Closing Presenter takes it off the output.",
+    }) === 0;
+    if (leave) e.preventDefault();
   });
   void main.loadURL("app://presenter/index.html");
 });

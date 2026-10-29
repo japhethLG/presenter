@@ -99,6 +99,12 @@ async function colourIn(locator) {
 const confirmed = (page) => new Promise((resolve) => page.once("dialog", (d) => (resolve(d.message()), void d.accept())));
 const declined = (page) => new Promise((resolve) => page.once("dialog", (d) => (resolve(d.message()), void d.dismiss())));
 const LIVE_NOTE = "It is live: deleting it takes it off the output.";
+/** Whether closing the tab would ask first (the browser's "Leave site?"): the app cancels its beforeunload. */
+const leaveAsks = (p) => p.evaluate(() => {
+  const e = new Event("beforeunload", { cancelable: true });
+  dispatchEvent(e);
+  return e.defaultPrevented;
+});
 const syncNow = async (q) => {
   await q.getByRole("button", { name: /^Sync:/ }).click();
   await q.getByRole("button", { name: "Sync now" }).click();
@@ -171,6 +177,7 @@ const ok = await run("web e2e", [
     expect(await p.getByText("No songs yet").isVisible(), "the empty song library explains how to import");
     await tab(p, "Scripture");
     expect(await p.getByText("No Bibles yet").isVisible(), "the empty scripture tab explains how to import");
+    expectEqual(await leaveAsks(p), false, "closing the tab with nothing live doesn't ask");
     await empty.close();
   }],
 
@@ -340,6 +347,7 @@ const ok = await run("web e2e", [
     watchErrors(output, errors);
     await output.setViewportSize({ width: 960, height: 540 });
     await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
+    expectEqual(await leaveAsks(page), true, "closing the tab while something is live asks first");
     await output.waitForFunction(() => {
       const v = document.querySelector("video");
       return v && !v.paused && v.readyState >= 2;

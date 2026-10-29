@@ -452,9 +452,11 @@ beside it:
   installs and restarts it. To see it: `ssh clawd systemctl --user status presenter-ai`.
 - The songs page shows the songs of the account named with
   `ssh clawd docker exec presenter-api node /app/server.js songs-account <name>`
-  (`japheth` there), else of the only account.
+  (`admin` there), else of the only account.
 - Accounts: `ssh clawd docker exec presenter-api node /app/server.js add-user <name>`
-  prints a password. Also `passwd <name>`, `remove-user <name>` and `users`.
+  prints a password. Also `passwd <name>`, `remove-user <name>`,
+  `rename-user <name> <new name>` (signed-in computers keep going and learn
+  the new name on their next sync) and `users`.
 - Files no record names any more are deleted once a day, after a day unused.
   To see what would go: `ssh clawd docker exec presenter-api node /app/server.js clean-files --dry-run`
   (without `--dry-run`, it deletes them now).

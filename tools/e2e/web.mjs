@@ -2347,6 +2347,22 @@ const ok = await run("web e2e", [
     await two.close();
   }],
 
+  ["an account renamed on the server: a computer signed in to it stays signed in, and takes the new name as the same account", async () => {
+    if (!stopApi) return;
+    const computer = await browser.newContext();
+    const p = await open(computer);
+    const name = accounts.get(computer);
+    stopApi.renameUser(name, `${name}-renamed`);
+    await syncNow(p);
+    const kept = await p.evaluate(() => [JSON.parse(localStorage.getItem("presenter.account")).name, localStorage.getItem("presenter.owner")?.split("@")[0]]);
+    expectEqual(kept, [`${name}-renamed`, `${name}-renamed`], "the new name, for the sign-in and the library's owner");
+    await p.reload();
+    await p.getByTestId("topbar").waitFor();
+    expectEqual(await p.getByRole("form", { name: "Sign in" }).count(), 0, "still signed in");
+    stopApi.renameUser(`${name}-renamed`, name);
+    await computer.close();
+  }],
+
   ["every file kept on this computer is one the library names: deletes and edits leave none behind", async () => {
     const unnamed = await page.evaluate(async () => {
       const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));

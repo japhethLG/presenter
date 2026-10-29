@@ -6,6 +6,7 @@
 //   node server.js add-user <name> [password]   a new account (a password is made up when none is given)
 //   node server.js passwd <name> [password]
 //   node server.js remove-user <name>
+//   node server.js rename-user <name> <new name>
 //   node server.js users
 //   node server.js clean-files [--dry-run]     delete the files no record names any more (also daily)
 //
@@ -135,8 +136,10 @@ function passwordMatches(stored, password) {
 const tokenHash = (token) => createHash("sha256").update(token).digest("hex");
 export const makePassword = () => randomBytes(9).toString("base64url");
 
+const USER_NAME = /^[\w.@-]{1,64}$/;
+
 export function addUser({ db }, name, password) {
-  if (!/^[\w.@-]{1,64}$/.test(name)) throw new Error("a user name is letters, digits and . _ @ - (up to 64)");
+  if (!USER_NAME.test(name)) throw new Error("a user name is letters, digits and . _ @ - (up to 64)");
   if (password.length < 8) throw new Error("a password needs at least 8 characters");
   db.prepare("INSERT INTO users (name, password, created) VALUES (?, ?, ?)").run(name, hashPassword(password), Date.now());
 }
@@ -148,6 +151,19 @@ export function setPassword({ db }, name, password, keep = "") {
   if (!user) throw new Error(`no user ${name}`);
   db.prepare("UPDATE users SET password = ? WHERE id = ?").run(hashPassword(password), user.id);
   db.prepare("DELETE FROM tokens WHERE user_id = ? AND hash != ?").run(user.id, keep);
+}
+
+/**
+ * Renames an account: its library, files and password stay, and so do its
+ * sign-ins (the devices learn the new name on their next sync). The songs
+ * page keeps showing it when it did.
+ */
+export function renameUser({ db }, name, to) {
+  if (!USER_NAME.test(to)) throw new Error("a user name is letters, digits and . _ @ - (up to 64)");
+  if (!db.prepare("SELECT 1 FROM users WHERE name = ?").get(name)) throw new Error(`no user ${name}`);
+  if (db.prepare("SELECT 1 FROM users WHERE name = ?").get(to)) throw new Error(`${to} is taken`);
+  db.prepare("UPDATE users SET name = ? WHERE name = ?").run(to, name);
+  db.prepare("UPDATE config SET value = ? WHERE key = 'songs_account' AND value = ?").run(to, name);
 }
 
 /**
@@ -672,6 +688,8 @@ export function createApi(data, { allowPrivateFetch = false, ai = process.env.PR
       docs: rows.map((r) => ({ store: r.store, id: r.id, updated: r.updated, seq: r.seq, data: r.data === null ? null : JSON.parse(r.data) })),
       seq: rows.at(-1)?.seq ?? since,
       more: rows.length === PAGE,
+      // the account's name now: a device signed in before a rename learns it
+      name: user.name,
     });
   }
 
@@ -832,6 +850,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       console.log(given ? `changed ${name}'s password` : `${name}'s new password: ${password}`);
     } else if (command === "remove-user" && name) {
       console.log(removeUser(data, name) ? `removed ${name}, their library, and files no one else has` : `no user ${name}`);
+    } else if (command === "rename-user" && name && given) {
+      renameUser(data, name, given);
+      console.log(`renamed ${name} to ${given}`);
     } else if (command === "songs-account") {
       if (name) setSongsAccount(data, name);
       console.log(songsAccount(data) ? `the songs page shows ${songsAccount(data).name}'s songs` : "the songs page shows nothing: name an account");
@@ -841,7 +862,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     } else if (command === "users") {
       for (const u of data.db.prepare("SELECT name, created FROM users ORDER BY name").all()) console.log(`${u.name}\t${new Date(u.created).toISOString().slice(0, 10)}`);
     } else {
-      console.log("usage: node server.js [add-user <name> [password] | passwd <name> [password] | remove-user <name> | users | songs-account [name] | clean-files [--dry-run]]");
+      console.log("usage: node server.js [add-user <name> [password] | passwd <name> [password] | remove-user <name> | rename-user <name> <new name> | users | songs-account [name] | clean-files [--dry-run]]");
       process.exitCode = 2;
     }
   } catch (e) {

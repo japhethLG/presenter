@@ -1,9 +1,12 @@
 // Slide templates: the look of a presentation made from a document (core/
-// document.ts slidesFromPlan) and of a new one: a background, and a heading and
-// a body, each with its font, colours and place. A template is a theme of kind
-// "presentation", as EasyWorship's presentation themes import: its caption box
-// is the heading, its text box the body. The slides are then written as a
-// PowerPoint file (pptxWrite.ts), whose look LibreOffice changes from there.
+// document.ts slidesFromPlan) and of a new one. A template is a theme of kind
+// "presentation". Today's are a design and its look (designs.ts): a layout for
+// each kind of slide, its background, accent and type. One without a look
+// (made before, or EasyWorship's presentation themes) lays slides out with
+// its caption box as the heading and its text box as the body. The slides are
+// then written as a PowerPoint file (pptxWrite.ts), whose look LibreOffice
+// changes from there.
+import { designSlide, readableLook, type TemplateDesign, type TemplateLook } from "./designs.ts";
 import type { Fill, Presentation, PresentationSlide, Rect, SlideKind, TextBox, Theme } from "./model.ts";
 import { defaultTheme } from "./slides.ts";
 
@@ -12,16 +15,39 @@ const box = (rect: Rect, fontSize: number, bold: boolean, look: Partial<TextBox>
 const HEADING: Rect = { x: 0.06, y: 0.07, width: 0.88, height: 0.24 };
 const BODY: Rect = { x: 0.06, y: 0.34, width: 0.88, height: 0.58 };
 
-function template(id: string, title: string, background: Fill, heading: Partial<TextBox>, body: Partial<TextBox>): Theme {
-  return { id, kind: "presentation", title, background, caption: box(HEADING, 104, true, heading), text: box(BODY, 84, false, body) };
+/**
+ * A template of a look. Its caption and text boxes are a point's heading and
+ * text in that look, for what reads a template's boxes (an older version,
+ * the theme editor's preview of a box).
+ */
+export function templateOfLook(id: string, title: string, look: TemplateLook): Theme {
+  const point = designSlide(look, "point", ["Heading"], ["Text"]).texts;
+  return {
+    id,
+    kind: "presentation",
+    title,
+    background: look.background,
+    look,
+    caption: point.find((t) => t.role === "heading")?.box ?? box(HEADING, 104, true, {}),
+    text: point.find((t) => t.role === "body")?.box ?? box(BODY, 84, false, {}),
+  };
 }
 
-/** The templates every library has; an edited one is kept in the library under the same id (themeEdit.ts). */
+const look = (design: TemplateDesign, background: string, accent: string, heading: [string, string], body: [string, string], muted: string): TemplateLook => ({
+  design,
+  background: { kind: "color", color: background },
+  accent,
+  heading: { font: heading[0], color: heading[1] },
+  body: { font: body[0], color: body[1] },
+  muted,
+});
+
+/** The templates every library has (the ids are older than their looks); an edited one is kept in the library under the same id (themeEdit.ts). */
 export const BUILT_IN_TEMPLATES: Theme[] = [
-  template("template-plain", "Plain", { kind: "color", color: "#000000" }, { shadow: true }, { shadow: true }),
-  template("template-light", "Light", { kind: "color", color: "#f4f1ea" }, { color: "#1f2a44", font: "Georgia", shadow: false }, { color: "#2b2b2b", font: "Georgia", shadow: false }),
-  template("template-blue", "Deep blue", { kind: "gradient", angle: 160, stops: [{ color: "#173a63", at: 0 }, { color: "#07131f", at: 1 }] }, { color: "#ffffff", font: "Trebuchet MS", shadow: true }, { color: "#dbe7f5", font: "Trebuchet MS", shadow: true }),
-  template("template-warm", "Warm", { kind: "gradient", angle: 160, stops: [{ color: "#4a2814", at: 0 }, { color: "#140b06", at: 1 }] }, { color: "#f4d6a0", font: "Georgia", shadow: true }, { color: "#fff5e6", font: "Georgia", shadow: true }),
+  templateOfLook("template-plain", "Charcoal", look("modern", "#16181d", "#d9a441", ["Inter", "#ffffff"], ["Inter", "#d6dae1"], "#9aa3b2")),
+  templateOfLook("template-light", "Paper", look("minimal", "#f6f4ef", "#a8442e", ["Source Serif 4", "#1b1e23"], ["Inter", "#2c3038"], "#6a6f78")),
+  templateOfLook("template-blue", "Midnight", look("classic", "#0d1a2c", "#c9a75e", ["Source Serif 4", "#f4eee1"], ["Inter", "#d5dce6"], "#93a0b3")),
+  templateOfLook("template-warm", "Ember", look("bold", "#17120f", "#b3461f", ["Inter", "#ffffff"], ["Inter", "#ece2d9"], "#a99a8e")),
 ];
 
 export const DEFAULT_TEMPLATE_ID = "template-plain";
@@ -69,6 +95,7 @@ export function slideBoxes(t: Theme, kind: SlideKind, hasHeading: boolean, hasBo
 
 /** A slide of a kind, its heading and body laid out by the template, and the section it is under in small type above. */
 export function templateSlide(t: Theme, kind: SlideKind, heading: string[], body: string[], section?: string): PresentationSlide {
+  if (t.look) return { label: (heading[0] ?? body[0] ?? "").slice(0, 40), ...designSlide(t.look, kind, heading, body, section) };
   const boxes = slideBoxes(t, kind, heading.length > 0, body.length > 0);
   const texts: PresentationSlide["texts"] = [];
   if (section && heading.length) {
@@ -93,7 +120,8 @@ const family = (font: string | undefined) => font?.split(",")[0]!.trim().replace
 /**
  * A template from a presentation's look (a church's own PowerPoint): the
  * first slide with two or more text boxes, else the first slide. Its top text
- * box is the heading, its largest other one the body.
+ * box gives the headings' font and colour, its largest other one the text's;
+ * its background is the template's, in the Modern design.
  */
 export function templateFromSlides(p: Presentation, id: string): Theme | null {
   const slide = p.slides.find((s) => s.texts.length >= 2) ?? p.slides[0];
@@ -101,51 +129,53 @@ export function templateFromSlides(p: Presentation, id: string): Theme | null {
   const area = (b: TextBox) => b.rect.width * b.rect.height;
   const byTop = [...slide.texts].sort((a, b) => a.box.rect.y - b.box.rect.y);
   const heading = byTop[0]?.box;
-  const body = [...slide.texts].filter((x) => x.box !== heading).sort((a, b) => area(b.box) - area(a.box))[0]?.box;
-  const plain = BUILT_IN_TEMPLATES[0]!;
-  const look = (b: TextBox | undefined, fallback: TextBox): TextBox => (b ? { ...b, font: family(b.font), autoFit: true, fill: undefined, fillOpacity: undefined } : fallback);
+  const body = [...slide.texts].filter((x) => x.box !== heading).sort((a, b) => area(b.box) - area(a.box))[0]?.box ?? heading;
+  const plain = BUILT_IN_TEMPLATES[0]!.look!;
+  const background = slide.background && slide.background.kind !== "video" ? slide.background : plain.background;
+  const color = (b: TextBox | undefined, fallback: string) => (b?.color && /^#[0-9a-f]{6}$/i.test(b.color) ? b.color.toLowerCase() : fallback);
+  const look: TemplateLook = readableLook({
+    design: "modern",
+    background,
+    accent: color(heading, plain.accent),
+    heading: { font: family(heading?.font) ?? plain.heading.font, color: color(heading, plain.heading.color) },
+    body: { font: family(body?.font) ?? plain.body.font, color: color(body, plain.body.color) },
+    muted: color(body, plain.muted),
+  });
+  return { ...templateOfLook(id, `${p.title} look`, look), edited: true };
+}
+
+/** A template's look; one made before looks (or EasyWorship's) gets one from its boxes, in the Modern design. */
+export function lookOfTemplate(t: Theme): TemplateLook {
+  if (t.look) return t.look;
+  const { heading, body } = templateParts(t);
+  const plain = BUILT_IN_TEMPLATES[0]!.look!;
+  const color = (b: TextBox, fallback: string) => (b.color && /^#[0-9a-f]{6}$/i.test(b.color) ? b.color.toLowerCase() : fallback);
   return {
-    id,
-    kind: "presentation",
-    title: `${p.title} look`,
-    background: slide.background ?? plain.background,
-    caption: look(heading, plain.caption!),
-    text: body ? look(body, plain.text!) : heading ? { ...plain.text!, color: heading.color, font: heading.font } : plain.text!,
-    edited: true,
+    design: "modern",
+    background: t.background && t.background.kind !== "video" ? t.background : plain.background,
+    accent: color(heading, plain.accent),
+    heading: { font: family(heading.font) ?? plain.heading.font, color: color(heading, plain.heading.color) },
+    body: { font: family(body.font) ?? plain.body.font, color: color(body, plain.body.color) },
+    muted: color(body, plain.muted),
   };
 }
 
-/** The fonts a template may use: the app's list, which the AI chooses from too. */
-export const TEMPLATE_FONTS = ["Arial", "Verdana", "Georgia", "Times New Roman", "Helvetica", "Trebuchet MS", "Gill Sans", "Tahoma"];
+/** The fonts a template may use: the two the app carries (on every screen and offline), then common ones. The AI chooses from these too. */
+export const TEMPLATE_FONTS = ["Inter", "Source Serif 4", "Arial", "Verdana", "Georgia", "Times New Roman", "Helvetica", "Trebuchet MS", "Gill Sans", "Tahoma"];
 
-/** A template's look as the AI gives it (`/api/ai/template`): colours, fonts and a layout, never anything else. */
+/** A template's look as the AI gives it (`/api/ai/template`): a design, colours and fonts from the list, never anything else. */
 export interface TemplateStyle {
   title: string;
-  background: { colors: string[]; angle: number };
-  heading: { font: string; color: string; align: "left" | "center" | "right" };
-  body: { font: string; color: string; align: "left" | "center" | "right" };
-  layout: "heading above" | "heading left" | "centered";
-  shadow: boolean;
+  design: TemplateDesign;
+  background: string;
+  accent: string;
+  heading: { font: string; color: string };
+  body: { font: string; color: string };
+  muted: string;
 }
 
-/** The template a style describes. */
+/** The template a style describes, its colours made readable where they weren't. */
 export function templateFromStyle(style: TemplateStyle, id: string): Theme {
-  const [from = "#000000", to] = style.background.colors;
-  const background: Fill = to ? { kind: "gradient", angle: style.background.angle, stops: [{ color: from, at: 0 }, { color: to, at: 1 }] } : { kind: "color", color: from };
-  const rects: Record<TemplateStyle["layout"], [Rect, Rect]> = {
-    "heading above": [HEADING, BODY],
-    "heading left": [{ x: 0.05, y: 0.1, width: 0.32, height: 0.8 }, { x: 0.4, y: 0.1, width: 0.55, height: 0.8 }],
-    centered: [{ x: 0.1, y: 0.12, width: 0.8, height: 0.22 }, { x: 0.12, y: 0.38, width: 0.76, height: 0.5 }],
-  };
-  const [h, b] = rects[style.layout];
-  const look = (part: TemplateStyle["heading"]) => ({ font: part.font, color: part.color, align: part.align, shadow: style.shadow });
-  return {
-    id,
-    kind: "presentation",
-    title: style.title,
-    background,
-    caption: box(h, style.layout === "heading left" ? 92 : 104, true, look(style.heading)),
-    text: box(b, 80, false, look(style.body)),
-    edited: true,
-  };
+  const look = readableLook({ design: style.design, background: { kind: "color", color: style.background }, accent: style.accent, heading: style.heading, body: style.body, muted: style.muted });
+  return { ...templateOfLook(id, style.title, look), edited: true };
 }

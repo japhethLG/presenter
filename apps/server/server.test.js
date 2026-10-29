@@ -295,7 +295,7 @@ describe("server", () => {
     expect((await call("/ai/plan", { token: await login("bob", "new-bob-password"), method: "POST", body: { sermon: "x" } })).status).toBe(404);
   });
 
-  it("a template's look from a description: only colours, the app's fonts and its layouts", async () => {
+  it("a template's look from a description: only a design family, colours and the app's fonts", async () => {
     let answer;
     const asked = [];
     const api = createServer(createApi(data, { ai: async (job) => (asked.push(job), answer) }));
@@ -303,16 +303,17 @@ describe("server", () => {
     const token = await login("alice", "alice-password");
     const make = (body) => fetch(`http://127.0.0.1:${api.address().port}/api/ai/template`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
     try {
-      answer = { title: "Advent", background: { colors: ["#1B2A4A", "#000000", "#ffffff"], angle: 495 }, heading: { font: "Georgia", color: "#F4D6A0", align: "center" }, body: { font: "Comic Sans", color: "red", align: "justify" }, layout: "diagonal", shadow: 1 };
+      answer = { title: "Advent", design: "baroque", background: "#1B2A4A", accent: "gold", heading: { font: "Source Serif 4", color: "#F4D6A0" }, body: { font: "Comic Sans", color: "red" }, muted: "#8899AA" };
       const res = await make({ description: "dark blue, calm, for Advent" });
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({
         title: "Advent",
-        background: { colors: ["#1b2a4a", "#000000"], angle: 135 },
-        heading: { font: "Georgia", color: "#f4d6a0", align: "center" },
-        body: { font: "Arial", color: "#ffffff", align: "center" },
-        layout: "heading above",
-        shadow: true,
+        design: "modern",
+        background: "#1b2a4a",
+        accent: "#d9a441",
+        heading: { font: "Source Serif 4", color: "#f4d6a0" },
+        body: { font: "Inter", color: "#e5e7eb" },
+        muted: "#8899aa",
       });
       expect(asked[0].schema).toEqual(TEMPLATE_SCHEMA);
       expect(asked[0].prompt).toBe("<description>\ndark blue, calm, for Advent\n</description>");

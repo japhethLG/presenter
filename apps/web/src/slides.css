@@ -15,6 +15,8 @@ body { margin: 0; }
 }
 /* EasyWorship splits a line too long for the box into balanced halves rather than filling greedily */
 .text-fit > div { text-wrap: balance; }
+/* a presentation's own text boxes fill each line, as PowerPoint and LibreOffice do */
+.text-box.filled > .text-fit > div { text-wrap: pretty; }
 /* The outline is a ring of hard shadows, not -webkit-text-stroke: a stroke this
    thick leaves spikes at sharp corners (Chrome has no round line joins for it). */
 .text-fit { --outline: 0 0 transparent; --drop: 0 0 transparent; text-shadow: var(--outline), var(--drop); }

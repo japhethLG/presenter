@@ -103,7 +103,7 @@ export async function startApi(port) {
   const ai = async ({ prompt }) => {
     // a template: maroon and gold, whatever was asked
     if (prompt.startsWith("<description>"))
-      return { title: "Maroon and gold", background: { colors: ["#5a1020", "#1e0508"], angle: 160 }, heading: { font: "Georgia", color: "#f2c45a", align: "center" }, body: { font: "Georgia", color: "#fff4dc", align: "center" }, layout: "heading above", shadow: true };
+      return { title: "Maroon and gold", design: "classic", background: "#5a1020", accent: "#f2c45a", heading: { font: "Source Serif 4", color: "#f2c45a" }, body: { font: "Inter", color: "#fff4dc" }, muted: "#e8c9a0" };
     if (prompt.includes("<document>")) {
       const blocks = [...prompt.matchAll(/^\[(\d+)\](?: \((heading|bold)\))? (.*)$/gm)].map((m) => ({ id: Number(m[1]), kind: m[2] ?? "text", text: m[3] }));
       const last = blocks.length;

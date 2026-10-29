@@ -134,24 +134,44 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - A presentation of a document's pages is edited as the document, when
     it was kept: its pages are drawn again from the PDF LibreOffice saves
     with it.
-- **Slide templates** (`core/templates.ts`, the Themes tab, `TemplateAi.tsx`,
-  `POST /api/ai/template`): a template is a theme of kind `presentation`, as
-  EasyWorship's presentation themes import. It has a background, and its
-  caption box is the heading and its text box the body (a theme without a
-  heading gets one from the top of its text box).
-  - A slide made from a document knows its kind (title, point, text) and
-    which text is its heading and which its body; `templateSlide` lays it
-    out. Written as a PowerPoint file, its look is LibreOffice's to change.
-  - There are four built-in templates (Plain, Light, Deep blue, Warm). Like
-    the Default song and scripture themes, they can be edited: the edit is
-    kept in the library under the same id (`themesOf`), and "Reset to
-    original" takes it away. A default in Settings (`presentationTemplateId`)
-    is the one AI slides and new presentations start with.
-  - Templates come from the theme editor, from a PowerPoint deck's look
-    (`templateFromSlides`: its top text box is the heading, its largest other
-    one the body, and a background picture is kept under `Images/`), or from
-    the AI. The AI answers only with colours, fonts from the app's list and a
-    preset layout (`TEMPLATE_SCHEMA`, `templateFromStyle`).
+- **Slide templates** (`core/templates.ts`, `core/designs.ts`, the Themes tab,
+  `TemplateAi.tsx`, `POST /api/ai/template`): a template is a theme of kind
+  `presentation`. Today's are a design and its look (`look`): the design lays
+  out every kind of slide made from a document (its title, a section, a
+  point with its items, text, a quotation, the closing) as one family, and
+  the look gives its background, accent colour, and the fonts and colours
+  of headings, text and small labels.
+  - Four designs: Modern (left-aligned, an accent rule), Classic (centred,
+    fine rules, for a serif), Bold (the title and sections on the accent, a
+    bar beside points) and Minimal (type alone, wide margins). Rules and bars
+    are boxes with a fill and no text, so they survive a PowerPoint file and
+    LibreOffice's save (tried on one: every part comes back as written).
+  - A heading's box is sized to its text, so the rule and the text sit right
+    under it. Type is large for the back of a church; text fits by shrinking.
+  - `readableLook` keeps every colour readable: headings and labels at 3:1,
+    text at 4.5:1 (WCAG AA) against the background and, in Bold, the accent;
+    a colour that doesn't reach it turns white or near-black, and the editor
+    says so. A unit test checks every built-in on every kind of slide.
+  - The built-ins (ids older than their looks): Charcoal (Modern, dark),
+    Paper (Minimal, light, a serif heading), Midnight (Classic, navy and
+    gold) and Ember (Bold). Like the Default themes, they can be edited
+    (`themesOf`), and "Reset to original" takes the edit away.
+  - The app carries two fonts, Inter and Source Serif 4 (`fonts.css`, Latin,
+    SIL Open Font License), so slides look the same on every screen and
+    offline. LibreOffice in the browser shows look-alikes for them.
+  - A template made before looks (or EasyWorship's presentation themes)
+    still lays slides out with its caption box as the heading and its text
+    box as the body; editing it gives it a look (`lookOfTemplate`).
+  - A default in Settings (`presentationTemplateId`) is the one AI slides and
+    new presentations start with.
+  - Templates come from the theme editor (a design, colours and fonts, shown
+    on every kind of slide), from a PowerPoint deck's look
+    (`templateFromSlides`: its background, its top text box's type for
+    headings and its largest other's for text), or from the AI, which
+    answers only with a design, colours and fonts from the list
+    (`TEMPLATE_SCHEMA`, `templateFromStyle`).
+  - A presentation's own text boxes fill each line, as PowerPoint does; song
+    and scripture lines keep EasyWorship's balanced halves.
 - **Slides and verses by AI** (`DocumentSlides.tsx`, `POST /api/ai/slides`,
   `apps/server/ai-helper.mjs`):
   - The browser numbers the document into blocks (`documentBlocks`): each

@@ -1,0 +1,12 @@
+/* The two fonts slide templates use (core/designs.ts), carried with the app so
+   slides look the same on every screen and offline: Inter for text, Source
+   Serif 4 for headings. Latin only (English, Cebuano, Tagalog), regular and
+   bold, upright and italic. Both are under the SIL Open Font License. */
+@import "@fontsource/inter/latin-400.css";
+@import "@fontsource/inter/latin-700.css";
+@import "@fontsource/inter/latin-400-italic.css";
+@import "@fontsource/inter/latin-700-italic.css";
+@import "@fontsource/source-serif-4/latin-400.css";
+@import "@fontsource/source-serif-4/latin-700.css";
+@import "@fontsource/source-serif-4/latin-400-italic.css";
+@import "@fontsource/source-serif-4/latin-700-italic.css";

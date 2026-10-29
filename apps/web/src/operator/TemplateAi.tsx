@@ -1,10 +1,11 @@
 // A slide template made by AI from what the church describes ("dark blue,
-// calm, for Advent"). Claude chooses only colours, fonts from the app's list
-// and one of its layouts (core/templates.ts templateFromStyle); the look is
-// shown on a title, a point and a passage before it is kept.
+// calm, for Advent"). Claude chooses only one of the app's design families,
+// colours and fonts from its list (core/templates.ts templateFromStyle); the
+// look is shown on every kind of slide before it is kept.
 import { useMemo, useState } from "react";
 import { Sparkles, X } from "lucide-react";
-import { presentationSlides, templateFromStyle, templateSlide, type TemplateStyle } from "@ewport/core";
+import { templateFromStyle, type TemplateStyle } from "@ewport/core";
+import { templateSamples } from "./ThemeEditor.tsx";
 import { SlideView } from "../SlideView.tsx";
 import { templateByAi } from "../sync.ts";
 import { ICON, IconButton } from "./ui.tsx";
@@ -17,22 +18,7 @@ export function TemplateAiDialog({ op, onClose }: { op: Operator; onClose(): voi
   const [error, setError] = useState("");
   const id = useMemo(() => `theme-${crypto.randomUUID()}`, []);
   const template = useMemo(() => (style ? templateFromStyle(style, id) : null), [style, id]);
-  const samples = useMemo(
-    () =>
-      template
-        ? presentationSlides({
-            id,
-            title: template.title,
-            looping: false,
-            slides: [
-              templateSlide(template, "title", ["Saved by Grace"], ["Sunday worship"]),
-              templateSlide(template, "point", ["Not by works"], ["For by grace are ye saved through faith; and that not of yourselves."]),
-              templateSlide(template, "text", [], ["Nothing in all creation can separate us from the love of God."]),
-            ],
-          })
-        : [],
-    [template, id],
-  );
+  const samples = useMemo(() => (template ? templateSamples(template) : []), [template]);
 
   async function make() {
     setBusy(true);
@@ -55,7 +41,7 @@ export function TemplateAiDialog({ op, onClose }: { op: Operator; onClose(): voi
           <IconButton icon={X} label="Close" onClick={onClose} disabled={busy} />
         </header>
         <div className="plan-body">
-          <p className="muted">Describe the look: colours, a mood, a season, or your logo's colours. Claude (Anthropic) chooses its colours, fonts and layout; you see it before it is kept.</p>
+          <p className="muted">Describe the look: colours, a mood, a season, or your logo's colours. Claude (Anthropic) chooses one of the app's designs, its colours and fonts; you see it on every kind of slide before it is kept.</p>
           <textarea aria-label="Describe the look" className="plan-text short" placeholder="Dark blue and gold, calm, for Advent" value={description} onChange={(e) => setDescription(e.target.value)} />
           {error && <p className="form-error" role="alert">{error}</p>}
           {template && (

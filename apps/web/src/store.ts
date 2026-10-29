@@ -147,6 +147,7 @@ export async function get<S extends BigStore>(store: S, key: string): Promise<Bi
 /** Stores records here and queues them for the server. */
 export async function putAll<S extends BigStore>(store: S, values: BigStores[S][]): Promise<void> {
   if (!values.length) return;
+  const replaced = await replacedFiles(store, values);
   const tx = (await db()).transaction([store, "outbox"], "readwrite");
   const updated = Date.now();
   for (const v of values) {
@@ -154,6 +155,7 @@ export async function putAll<S extends BigStore>(store: S, values: BigStores[S][
     tx.objectStore("outbox").put({ store, id: keyOf(store, v), updated, data: v } satisfies Change, outboxKey(store, keyOf(store, v)));
   }
   await committed(tx);
+  await dropUnusedFiles(replaced);
   onChange();
 }
 
@@ -180,10 +182,10 @@ export async function sha256(bytes: BufferSource): Promise<string> {
   return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** Keeps a file here; returns its hash. */
+/** Keeps a file here; returns its hash. `at` is when, so a file whose record is still to be written is never swept (sweepFiles). */
 export async function putFile(bytes: Uint8Array, type: string): Promise<string> {
   const hash = await sha256(bytes as BufferSource);
-  await done((await db()).transaction("files", "readwrite").objectStore("files").put({ hash, blob: new Blob([bytes as BlobPart], { type }) }));
+  await done((await db()).transaction("files", "readwrite").objectStore("files").put({ hash, blob: new Blob([bytes as BlobPart], { type }), at: Date.now() }));
   return hash;
 }
 
@@ -192,10 +194,47 @@ export async function localFile(hash: string): Promise<Blob | undefined> {
 }
 
 export async function keepFile(hash: string, blob: Blob): Promise<void> {
-  await done((await db()).transaction("files", "readwrite").objectStore("files").put({ hash, blob }));
+  await done((await db()).transaction("files", "readwrite").objectStore("files").put({ hash, blob, at: Date.now() }));
 }
 
-/** Frees the space of files no media or Bible here names any more (after a delete). The server keeps its copies. */
+/** The files of media and Bible records about to be written that replace other content under the same name (an edited presentation's file). */
+async function replacedFiles(store: string, values: unknown[]): Promise<string[]> {
+  if (store !== "media" && store !== "bibles") return [];
+  const out: string[] = [];
+  for (const v of values as (StoredMedia | StoredBible)[]) {
+    const old = await get(store, keyOf(store, v as never));
+    if (old && old.hash && old.hash !== v.hash) out.push(old.hash);
+  }
+  return out;
+}
+
+/**
+ * Frees the files no media or Bible record here names, kept for more than an
+ * hour: what an edit, a delete or an earlier version left. Run once when the
+ * operator window opens; a file just kept, whose record is still to come (an
+ * import in another tab), is left alone.
+ */
+export async function sweepFiles(): Promise<number> {
+  const named = new Set([...(await getAll("media")), ...(await getAll("bibles"))].map((r) => r.hash));
+  const before = Date.now() - 60 * 60 * 1000;
+  const tx = (await db()).transaction("files", "readwrite");
+  let n = 0;
+  await new Promise<void>((resolve, reject) => {
+    const req = tx.objectStore("files").openCursor();
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const c = req.result;
+      if (!c) return resolve();
+      const f = c.value as { hash: string; at?: number };
+      if (!named.has(f.hash) && (f.at ?? 0) < before) (c.delete(), n++);
+      c.continue();
+    };
+  });
+  await committed(tx);
+  return n;
+}
+
+/** Frees the space of files no media or Bible here names any more (after a delete or an edit). The server cleans its own later (apps/server cleanFiles). */
 export async function dropUnusedFiles(hashes: string[]): Promise<void> {
   if (!hashes.length) return;
   const named = new Set([...(await getAll("media")), ...(await getAll("bibles"))].map((r) => r.hash));
@@ -295,11 +334,11 @@ export async function receive(changes: Change[]): Promise<void> {
   const fresh = changes.filter((c) => !waiting.has(outboxKey(c.store, c.id)));
   const big = fresh.filter((c): c is Change & { store: BigStore } => (BIG as Store[]).includes(c.store));
   if (big.length) {
-    // the files of media and Bibles deleted elsewhere, to free here too
+    // the files of media and Bibles deleted or replaced elsewhere, to free here too
     const gone: string[] = [];
-    for (const c of big) if (c.data === null && (c.store === "media" || c.store === "bibles")) {
+    for (const c of big) if (c.store === "media" || c.store === "bibles") {
       const old = await get(c.store, c.id);
-      if (old) gone.push(old.hash);
+      if (old && (c.data === null || (c.data as { hash?: string }).hash !== old.hash)) gone.push(old.hash);
     }
     const stores = [...new Set(big.map((c) => c.store))];
     const tx = (await db()).transaction(stores, "readwrite");

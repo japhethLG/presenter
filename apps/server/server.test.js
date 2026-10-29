@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addUser, createApi, openData, PLAN_SCHEMA, removeUser, SLIDES_SCHEMA, TEMPLATE_SCHEMA, setPassword, setSongsAccount, socketAi, songsAccount } from "./server.js";
+import { addUser, cleanFiles, createApi, FILE_GRACE_MS, openData, PLAN_SCHEMA, removeUser, SLIDES_SCHEMA, TEMPLATE_SCHEMA, setPassword, setSongsAccount, socketAi, songsAccount } from "./server.js";
 
 let dir, data, server, base;
 
@@ -350,5 +350,95 @@ describe("server", () => {
     const wrong = () => call("/login", { method: "POST", body: { name: "alice", password: "nope" }, headers: { "X-Forwarded-For": "203.0.113.9" } });
     for (let i = 0; i < 10; i++) expect((await wrong()).status).toBe(403);
     expect((await wrong()).status).toBe(429);
+  });
+});
+
+describe("cleaning up files no record names", () => {
+  const DAY = FILE_GRACE_MS;
+  let cdir, cdata, cserver, cbase, clock;
+  const at = (path, opts = {}) => fetch(`${cbase}${path}`, { method: opts.method ?? "GET", headers: { ...(opts.token ? { Authorization: `Bearer ${opts.token}` } : {}) }, body: opts.body === undefined || opts.body instanceof Uint8Array ? opts.body : JSON.stringify(opts.body) });
+  const signIn = async (name) => (await (await at("/login", { method: "POST", body: { name, password: `${name}-password` } })).json()).token;
+  const upload = (token, bytes) => at(`/files/${sha(bytes)}`, { token, method: "PUT", body: bytes });
+  const record = (token, id, data) => at("/docs", { token, method: "POST", body: { docs: [{ store: "media", id, updated: clock, data }] } });
+  const onDisk = (bytes) => existsSync(join(cdir, "files", sha(bytes)));
+  const bytes = (s) => new TextEncoder().encode(s);
+
+  beforeAll(async () => {
+    cdir = mkdtempSync(join(tmpdir(), "presenter-clean-"));
+    cdata = openData(cdir);
+    clock = 1_000_000_000_000;
+    addUser(cdata, "fay", "fay-password");
+    addUser(cdata, "gus", "gus-password");
+    cserver = createServer(createApi(cdata, { now: () => clock }));
+    await new Promise((r) => cserver.listen(0, "127.0.0.1", r));
+    cbase = `http://127.0.0.1:${cserver.address().port}/presenter/api`;
+  });
+  afterAll(() => {
+    cserver.close();
+    cdata.db.close();
+    rmSync(cdir, { recursive: true, force: true });
+  });
+
+  it("keeps what a record names and what was used within a day; takes the rest; reports first when asked", async () => {
+    const fay = await signIn("fay");
+    const named = bytes("named"), unnamed = bytes("unnamed"), recent = bytes("recent"), deleted = bytes("deleted");
+    for (const b of [named, unnamed, deleted]) await upload(fay, b);
+    await record(fay, "Images/a.png", { path: "Images/a.png", hash: sha(named) });
+    await record(fay, "Images/b.png", { path: "Images/b.png", hash: sha(deleted) });
+    await record(fay, "Images/b.png", null); // deleted since
+    clock += 2 * DAY;
+    await upload(fay, recent);
+    const dry = cleanFiles(cdata, { now: clock, dryRun: true });
+    expect(dry.byAccount.fay.files).toBe(2);
+    expect([onDisk(unnamed), onDisk(deleted)]).toEqual([true, true]);
+    const done = cleanFiles(cdata, { now: clock });
+    expect(done).toEqual(dry);
+    expect([onDisk(named), onDisk(recent), onDisk(unnamed), onDisk(deleted)]).toEqual([true, true, false, false]);
+    // and the account can no longer fetch what went
+    expect((await at(`/files/${sha(unnamed)}`, { token: fay })).status).toBe(404);
+  });
+
+  it("asking whether the server has a file counts as using it: the record on its way finds it", async () => {
+    const fay = await signIn("fay");
+    const again = bytes("added again");
+    await upload(fay, again);
+    clock += 2 * DAY;
+    // the same picture added again: the server has it, so it isn't sent; then the record comes
+    expect(await (await at("/files/missing", { token: fay, method: "POST", body: { hashes: [sha(again)] } })).json()).toEqual({ missing: [] });
+    cleanFiles(cdata, { now: clock });
+    expect(onDisk(again)).toBe(true);
+    await record(fay, "Images/again.png", { path: "Images/again.png", hash: sha(again) });
+    clock += 2 * DAY;
+    cleanFiles(cdata, { now: clock });
+    expect((await at(`/files/${sha(again)}`, { token: fay })).status).toBe(200);
+  });
+
+  it("a file two accounts have goes from the one that no longer names it, and stays on disk for the other", async () => {
+    const fay = await signIn("fay");
+    const gus = await signIn("gus");
+    const shared = bytes("shared");
+    await upload(fay, shared);
+    await upload(gus, shared);
+    await record(gus, "Images/s.png", { path: "Images/s.png", hash: sha(shared) });
+    clock += 2 * DAY;
+    const done = cleanFiles(cdata, { now: clock });
+    expect(done.byAccount.fay?.files).toBe(1);
+    expect(onDisk(shared)).toBe(true);
+    expect((await at(`/files/${sha(shared)}`, { token: fay })).status).toBe(404);
+    expect((await at(`/files/${sha(shared)}`, { token: gus })).status).toBe(200);
+  });
+
+  it("older data gets the column, and its files count as long unused", () => {
+    const old = mkdtempSync(join(tmpdir(), "presenter-old-"));
+    const first = openData(old);
+    first.db.exec("DROP TABLE files; CREATE TABLE files (user_id INTEGER NOT NULL REFERENCES users ON DELETE CASCADE, hash TEXT NOT NULL, PRIMARY KEY (user_id, hash))");
+    addUser(first, "hal", "hal-password");
+    first.db.prepare("INSERT INTO files (user_id, hash) VALUES (1, ?)").run("a".repeat(64));
+    first.db.close();
+    const again = openData(old);
+    expect(again.db.prepare("PRAGMA table_info(files)").all().map((c) => c.name)).toContain("touched");
+    expect(cleanFiles(again, { now: Date.now(), dryRun: true }).byAccount.hal.files).toBe(1);
+    again.db.close();
+    rmSync(old, { recursive: true, force: true });
   });
 });

@@ -7,6 +7,7 @@
 //   node server.js passwd <name> [password]
 //   node server.js remove-user <name>
 //   node server.js users
+//   node server.js clean-files [--dry-run]     delete the files no record names any more (also daily)
 //
 // A record is a JSON document in a store (songs, themes, schedules…), with the
 // time it was last changed on the device that changed it. The newer change
@@ -14,7 +15,11 @@
 // for the changes after the last number it has seen.
 //
 // Files (media, Bibles) are stored once, named by their SHA-256, and an
-// account can read only the files it has uploaded.
+// account can read only the files it has uploaded. A file no record names
+// any more (its presentation or picture deleted, or replaced by an edit) is
+// deleted after a day unused (cleanFiles): a device uploads a file before the
+// record that names it, and asking whether the server has a file counts as
+// using it, so a file is never taken between the two.
 //
 // One thing is public: the church's songs, for the songs page (GET
 // /api/public/songs), with only their words, credits and links, and the
@@ -58,7 +63,66 @@ export function openData(dir) {
     CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     INSERT INTO counter SELECT 0 WHERE NOT EXISTS (SELECT 1 FROM counter);
   `);
+  // when an account last uploaded or asked for the file (older data has none: long unused)
+  if (!db.prepare("PRAGMA table_info(files)").all().some((c) => c.name === "touched")) db.exec("ALTER TABLE files ADD COLUMN touched INTEGER");
   return { db, dir };
+}
+
+// ---- files no record names any more
+
+/** How long an unnamed file is kept: its record may still be on its way. */
+export const FILE_GRACE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Deletes what no live record names: an account's claim on a file when none
+ * of its records holds the file's hash and it hasn't been used for
+ * `graceMs`, then the files no account claims, and old leftovers of uploads.
+ * Any live record counts, whatever its store: a wrong keep only costs disk.
+ * With `dryRun`, only reports. Returns what went (or would), by account.
+ */
+export function cleanFiles({ db, dir }, { now = Date.now(), graceMs = FILE_GRACE_MS, dryRun = false } = {}) {
+  const before = now - graceMs;
+  const size = (path) => {
+    try {
+      return statSync(path).size;
+    } catch {
+      return 0;
+    }
+  };
+  const owners = new Map();
+  for (const r of db.prepare("SELECT hash FROM files").all()) owners.set(r.hash, (owners.get(r.hash) ?? 0) + 1);
+  // a claim used since it was looked at here stays
+  const drop = db.prepare("DELETE FROM files WHERE user_id = ? AND hash = ? AND (touched IS NULL OR touched < ?)");
+  const byAccount = {};
+  for (const u of db.prepare("SELECT id, name FROM users").all()) {
+    const live = db.prepare("SELECT data FROM docs WHERE user_id = ? AND data IS NOT NULL").all(u.id);
+    const named = new Set(live.flatMap((r) => r.data.match(/[0-9a-f]{64}/g) ?? []));
+    for (const f of db.prepare("SELECT hash, touched FROM files WHERE user_id = ?").all(u.id)) {
+      if (named.has(f.hash) || (f.touched ?? 0) >= before) continue;
+      if (!dryRun && !drop.run(u.id, f.hash, before).changes) continue;
+      owners.set(f.hash, owners.get(f.hash) - 1);
+      const mine = (byAccount[u.name] ??= { files: 0, bytes: 0 });
+      mine.files++;
+      mine.bytes += size(join(dir, "files", f.hash));
+    }
+  }
+  const owned = db.prepare("SELECT 1 FROM files WHERE hash = ?");
+  const deleted = { files: 0, bytes: 0 };
+  for (const f of readdirSync(join(dir, "files"))) {
+    const path = join(dir, "files", f);
+    if (!/^[0-9a-f]{64}$/.test(f) || owners.get(f) > 0) continue;
+    // a file no one claims: one whose claims just went, or an old stray (an upload is claimed before it lands)
+    if (!owners.has(f) && statSync(path).mtimeMs >= before) continue;
+    if (!dryRun && owned.get(f)) continue;
+    deleted.files++;
+    deleted.bytes += size(path);
+    if (!dryRun) rmSync(path, { force: true });
+  }
+  for (const f of readdirSync(join(dir, "files", "tmp"))) {
+    const path = join(dir, "files", "tmp", f);
+    if (statSync(path).mtimeMs < before && !dryRun) rmSync(path, { force: true });
+  }
+  return { byAccount, deleted };
 }
 
 // ---- accounts
@@ -378,7 +442,7 @@ async function readJson(req) {
  * `ai`: runs Claude for a job ({ system, prompt, schema }) and resolves to its output; by default the
  * helper on PRESENTER_AI_SOCKET, or none (the tests give a stand-in).
  */
-export function createApi(data, { allowPrivateFetch = false, ai = process.env.PRESENTER_AI_SOCKET ? socketAi(process.env.PRESENTER_AI_SOCKET) : null } = {}) {
+export function createApi(data, { allowPrivateFetch = false, ai = process.env.PRESENTER_AI_SOCKET ? socketAi(process.env.PRESENTER_AI_SOCKET) : null, now = Date.now } = {}) {
   const aiUse = new Map();
   const { db, dir } = data;
   const failures = new Map();
@@ -397,7 +461,9 @@ export function createApi(data, { allowPrivateFetch = false, ai = process.env.PR
       ON CONFLICT (user_id, store, id) DO UPDATE SET data = excluded.data, updated = excluded.updated, seq = excluded.seq`),
     hasFile: db.prepare("SELECT 1 FROM files WHERE user_id = ? AND hash = ?"),
     choirDocs: db.prepare("SELECT store, id, data FROM docs WHERE user_id = ? AND store IN ('collections', 'songs') AND data IS NOT NULL"),
-    addFile: db.prepare("INSERT OR IGNORE INTO files (user_id, hash) VALUES (?, ?)"),
+    // an account's claim on a file, used now (an upload, or asking whether the server has it)
+    addFile: db.prepare("INSERT INTO files (user_id, hash, touched) VALUES (?, ?, ?) ON CONFLICT (user_id, hash) DO UPDATE SET touched = excluded.touched"),
+    touchFile: db.prepare("UPDATE files SET touched = ? WHERE user_id = ? AND hash = ?"),
   };
   const filePath = (hash) => join(dir, "files", hash);
 
@@ -657,14 +723,14 @@ export function createApi(data, { allowPrivateFetch = false, ai = process.env.PR
           createWriteStream(tmp),
         );
         if (sum.digest("hex") !== hash) throw new HttpError(400, "the file does not match its name");
-        // the owner first: removeUser deletes files nobody owns
-        q.addFile.run(user.id, hash);
+        // the owner first: removeUser and cleanFiles delete files nobody owns
+        q.addFile.run(user.id, hash, now());
         renameSync(tmp, filePath(hash));
       } finally {
         rmSync(tmp, { force: true });
       }
     }
-    q.addFile.run(user.id, hash);
+    q.addFile.run(user.id, hash, now());
     send(res, 200, { ok: true });
   }
 
@@ -672,7 +738,14 @@ export function createApi(data, { allowPrivateFetch = false, ai = process.env.PR
   async function missingFiles(user, req, res) {
     const { hashes } = await readJson(req);
     if (!Array.isArray(hashes)) throw new HttpError(400, "hashes: expected a list");
-    send(res, 200, { missing: hashes.filter((h) => typeof h === "string" && /^[0-9a-f]{64}$/.test(h) && !(q.hasFile.get(user.id, h) && existsSync(filePath(h)))) });
+    const missing = [];
+    for (const h of hashes) {
+      if (typeof h !== "string" || !/^[0-9a-f]{64}$/.test(h)) continue;
+      // one the server has is used now: its record is about to come, so it isn't cleaned away meanwhile
+      if (q.hasFile.get(user.id, h) && existsSync(filePath(h))) q.touchFile.run(now(), user.id, h);
+      else missing.push(h);
+    }
+    send(res, 200, { missing });
   }
 
   function getFile(user, hash, req, res) {
@@ -733,6 +806,13 @@ export function createApi(data, { allowPrivateFetch = false, ai = process.env.PR
 
 // ---- the command line
 
+/** What cleanFiles did, in a line: "japheth: 109 files (47.0 MB); deleted from disk: 109 files (47.0 MB)". */
+function describeClean({ byAccount, deleted }) {
+  const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
+  const accounts = Object.entries(byAccount).map(([name, c]) => `${name}: ${c.files} files (${mb(c.bytes)})`);
+  return `${accounts.join("; ") || "no account had any"}; deleted from disk: ${deleted.files} files (${mb(deleted.bytes)})`;
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const data = openData(resolve(process.env.DATA_DIR ?? "data"));
   const [command, name, given] = process.argv.slice(2);
@@ -740,6 +820,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (!command) {
       const port = Number(process.env.PORT ?? 8090);
       createServer(createApi(data)).listen(port, process.env.HOST ?? "0.0.0.0", () => console.log(`presenter server on :${port}`));
+      // once a day (not at start: a deploy shouldn't delete anything by itself)
+      setInterval(() => console.log(`cleaned files: ${describeClean(cleanFiles(data))}`), FILE_GRACE_MS).unref();
     } else if (command === "add-user" && name) {
       const password = given ?? makePassword();
       addUser(data, name, password);
@@ -753,10 +835,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     } else if (command === "songs-account") {
       if (name) setSongsAccount(data, name);
       console.log(songsAccount(data) ? `the songs page shows ${songsAccount(data).name}'s songs` : "the songs page shows nothing: name an account");
+    } else if (command === "clean-files") {
+      const dryRun = name === "--dry-run";
+      console.log(`${dryRun ? "would clean" : "cleaned"}: ${describeClean(cleanFiles(data, { dryRun }))}`);
     } else if (command === "users") {
       for (const u of data.db.prepare("SELECT name, created FROM users ORDER BY name").all()) console.log(`${u.name}\t${new Date(u.created).toISOString().slice(0, 10)}`);
     } else {
-      console.log("usage: node server.js [add-user <name> [password] | passwd <name> [password] | remove-user <name> | users | songs-account [name]]");
+      console.log("usage: node server.js [add-user <name> [password] | passwd <name> [password] | remove-user <name> | users | songs-account [name] | clean-files [--dry-run]]");
       process.exitCode = 2;
     }
   } catch (e) {

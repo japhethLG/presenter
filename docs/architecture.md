@@ -301,6 +301,24 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     fetched when a record arrives, Bibles first, so a service never waits on
     one; the output window fetches one itself if it is still missing.
   - A change from the server is not applied over one still waiting here.
+  - **Files no record names** (a deleted presentation's pictures and
+    original, a picture deleted, an edited file's old content) are cleaned
+    up on both sides:
+    - The server deletes an account's claim on a file when none of its live
+      records holds the file's hash and it hasn't been used for a day, then
+      the files no account claims (`cleanFiles`: daily, and `node server.js
+      clean-files [--dry-run]`). Any live record counts, whatever its store.
+    - "Used" is an upload, or `files/missing` answering that the server has
+      it. A device asks that before sending the record that names the file,
+      every time (it keeps no list of what it uploaded), so a file is never
+      cleaned between the two.
+    - On a device, a delete or a record replacing a file's content under the
+      same name frees the old content at once (`putAll`, `receive`), and the
+      operator window sweeps, as it opens, the files nothing names that were
+      kept over an hour ago (`sweepFiles`; the hour spares a file whose
+      record another tab is about to write).
+    - The server keeps a record of every delete (a record with no data):
+      the other devices need it to delete theirs. It is small.
   - When the window closes, the small records still waiting go with a
     `keepalive` request.
   - The web version needs an account: its first page is the sign-in. Signing

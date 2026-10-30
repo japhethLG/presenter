@@ -33,7 +33,9 @@ if (process.env.PRESENTER_USER_DATA) app.setPath("userData", process.env.PRESENT
 if (!app.requestSingleInstanceLock()) app.exit(0);
 /** Started for the website (at login, or a presenter:// link): no window till one is asked for. */
 const companionMode = process.argv.includes("--companion") || process.argv.some((a) => a.startsWith("presenter://companion"));
-const capture = createCapture();
+/** PowerPoint's slideshow on an unseen screen (capture.js), unless turned off in the menu bar (a projector misbehaving with it, say). */
+const hiddenOff = () => join(app.getPath("userData"), "hidden-screen-off");
+const capture = createCapture({ hidden: () => !existsSync(hiddenOff()) });
 const companion = createCompanion({
   version: app.getVersion(),
   port: process.env.PRESENTER_COMPANION_PORT ? Number(process.env.PRESENTER_COMPANION_PORT) : COMPANION_PORT,
@@ -203,6 +205,22 @@ app.whenReady().then(() => {
             else writeFileSync(join(app.getPath("userData"), "companion-off"), "");
           },
         },
+        ...(process.platform === "darwin"
+          ? [
+              {
+                label: "Hide PowerPoint on an unseen screen",
+                type: "checkbox",
+                checked: !existsSync(hiddenOff()),
+                click: (item) => {
+                  if (item.checked) rmSync(hiddenOff(), { force: true });
+                  else {
+                    writeFileSync(hiddenOff(), "");
+                    capture.stage.release(true);
+                  }
+                },
+              },
+            ]
+          : []),
         { type: "separator" },
         { label: "Quit Presenter", click: () => app.quit() },
       ]);

@@ -37,6 +37,22 @@ export const q = (s) => `"${String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"'
  */
 const deck = (path) => `(presentation ${q(path.split("/").pop())})`;
 
+/**
+ * AppleScript, in a "tell" to PowerPoint: a presentation's windows on the
+ * unseen screen at `area` (capture.js slideshowScreen), its own and, while it
+ * plays, its slideshow's (a 1920-wide slide below the screen's menu bar).
+ */
+const onStage = (file, area) => `try
+    set w to document window 1 of ${deck(file)}
+    set left position of w to ${area.x + 40}
+    set top of w to ${area.y + 80}
+  end try
+  try
+    set w to slide show window of ${deck(file)}
+    set left position of w to ${area.x}
+    set top of w to ${area.y + 40}
+  end try`;
+
 /** Whether PowerPoint is running now (without asking System Events, which would need the user's leave). */
 const pptRunning = () => new Promise((resolve) => execFile("pgrep", ["-x", "Microsoft PowerPoint"], (error) => resolve(!error)));
 
@@ -76,6 +92,11 @@ export function createPowerPoint({ screenWidth = () => 1920, stage = null } = {}
   /** Where a show started (it counts its slides from there, as 1). */
   const from = new Map();
 
+  // the unseen screen made again (a real screen came or went): macOS moved its windows to the real ones, put back
+  stage?.onMove?.((area) => {
+    for (const file of open.values()) void osascript(`tell application "Microsoft PowerPoint"\n${onStage(file, area)}\nend tell`).catch(() => {});
+  });
+
   const path = (id) => {
     const p = open.get(id);
     if (!p) throw new Error("that presentation isn't open");
@@ -99,16 +120,7 @@ export function createPowerPoint({ screenWidth = () => 1920, stage = null } = {}
         const area = await stage?.area().catch(() => null);
         await osascript(`tell application "Microsoft PowerPoint"
   if not (exists ${deck(file)}) then open ${q(file)}
-  ${
-    // its own window too, unseen
-    area
-      ? `try
-    set w to document window 1 of ${deck(file)}
-    set left position of w to ${area.x + 40}
-    set top of w to ${area.y + 80}
-  end try`
-      : ""
-  }
+  ${area ? onStage(file, area) : ""}
   return count of slides of ${deck(file)}
 end tell`);
         open.set(id, file);

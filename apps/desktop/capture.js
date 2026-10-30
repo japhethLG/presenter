@@ -55,10 +55,12 @@ function watchNative(bundle, title, onFrame) {
  * its place, or null where there is none (not a Mac, no helper, or macOS
  * wouldn't make it, when PowerPoint's windows go off the real screen's edge).
  */
-function slideshowScreen() {
+function slideshowScreen(wanted) {
   let child = null;
   /** Its place as it last said, and the first time it says it. */
   let place = null;
+  /** Told when it is placed again (made again after a real screen came or went: macOS moved what was on it). */
+  const moved = new Set();
   let placed = null;
   let idle = 0;
   const start = () => {
@@ -71,8 +73,10 @@ function slideshowScreen() {
           const line = text.slice(0, n);
           text = text.slice(n + 1);
           try {
+            const again = place !== null;
             place = JSON.parse(line);
             resolve(place);
+            if (again) for (const f of moved) f(place);
           } catch {}
         }
       });
@@ -87,26 +91,35 @@ function slideshowScreen() {
   return {
     async area() {
       clearTimeout(idle);
-      if (process.platform !== "darwin" || !existsSync(helper)) return null;
+      if (process.platform !== "darwin" || !existsSync(helper) || !wanted()) return null;
       if (!child) start();
       return place ?? (await placed);
     },
-    release() {
+    /** `f`, each time it is placed again. */
+    onMove(f) {
+      moved.add(f);
+    },
+    /** Gone a minute from now, or at once (`now`), unless asked for again meanwhile. */
+    release(now = false) {
       clearTimeout(idle);
-      idle = setTimeout(() => {
-        child?.stdin.end();
-        child?.kill();
-        child = null;
-        place = null;
-      }, 60_000);
+      idle = setTimeout(
+        () => {
+          child?.stdin.end();
+          child?.kill();
+          child = null;
+          place = null;
+        },
+        now ? 0 : 60_000,
+      );
     },
   };
 }
 
-export function createCapture() {
+/** `hidden`: whether PowerPoint plays on the unseen screen (the menu bar's checkbox; else behind the operator's windows). */
+export function createCapture({ hidden = () => true } = {}) {
   return {
     /** Where PowerPoint plays unseen (slideshowScreen). */
-    stage: slideshowScreen(),
+    stage: slideshowScreen(hidden),
 
     /** Whether the app may record the screen (a Mac asks the user; elsewhere, yes). */
     allowed: async () => process.platform !== "darwin" || systemPreferences.getMediaAccessStatus("screen") === "granted",

@@ -467,6 +467,45 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     path: a picture deleted and added again under its name is another file.
     Each path's last URL is shown at once while that is checked, so slides
     don't flash empty.
+  - **A PowerPoint presentation is played by LibreOffice**
+    (`output/Slideshow.tsx`, `office.html?show`, `thread.js startShow`)
+    when the output can: one whose every slide LibreOffice drew from its
+    `.pptx` (`useOperator slideshowOf`). It plays LibreOffice's own
+    slideshow, with its click animations, motion paths, 2D transitions and
+    fonts, over the stage, which goes black under it. Black, Clear and Logo
+    take it off, and the alerts stay above it.
+    - **Opened ahead.** The output opens the presentation that is live, or
+      the one likely next (in Preview, or next in the schedule: LiveState
+      `show`, `showNext`), unseen. It takes about 6 s.
+      - Each presentation is opened in a LibreOffice of its own (a new
+        frame): a second slideshow in the same LibreOffice loses clicks,
+        however the first was ended. The output has one at a time, so while
+        one presentation is live the next isn't opened ahead. Taken live,
+        that one is opened then, and covers the stage from its second slide.
+    - **Clicks.** The operator's Next and Previous become the slideshow's
+      clicks (BusMessage `show-step`). It answers where it is, and Live
+      follows (`show`): LibreOffice decides when a click leaves a slide, as
+      a click during an animation only finishes it, as in PowerPoint.
+      Slide changes it makes after its answer are told as they happen
+      (`moved`). A slide chosen in Live, or moved on to by its timing, plays
+      from its start.
+    - **In step with the operator.** LibreOffice's own timings are off, so
+      the operator's are the only ones. Hidden slides are left out, as the
+      app leaves them out. Next on the last slide, once its animations have
+      played (`slideAnimationsEnded`), goes on to the next item, and never
+      reaches LibreOffice's end of the show.
+    - **When it covers the stage.** A presentation that became ready while
+      one of its slides was live covers the stage from the next slide on.
+      LibreOffice shows that slide unbuilt, where the app's picture shows it
+      built.
+    - **Where it can't play.** Firefox, Safari, a file it can't open, an
+      output that doesn't answer within 3 s, or Settings' "Play PowerPoint
+      animations on the output" turned off: the pictures, a slide a
+      press. The Live panel says "Slideshow" while it plays.
+    - **Measured** (1920×1080, and at twice the pixels): 25–60 frames a
+      second during animations.
+    - **Not played yet:** videos and sounds on slides (the browser build has
+      no media player), triggers, and 3D transitions (no OpenGL), which cut.
 - **Screens.** `packages/core/src/screens.ts` decides where the output and
   stage display go, from the screens, the operator's screen and this
   computer's choices. The web version and the desktop app share it.

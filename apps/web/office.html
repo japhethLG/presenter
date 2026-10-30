@@ -6,7 +6,10 @@
     <style>
       /* editing (office.html?edit): LibreOffice's window fills the frame. Qt needs a canvas with no border or padding, or its mouse positions are off */
       html, body { margin: 0; height: 100%; overflow: hidden; background: #2a2b2f; }
-      body.editing #qtcanvas { display: block; width: 100vw; height: 100vh; border: 0; padding: 0; outline: none; }
+      body.editing #qtcanvas, body.showing #qtcanvas { display: block; width: 100vw; height: 100vh; border: 0; padding: 0; outline: none; }
+      /* a slideshow (office.html?show) takes no clicks or keys: the app moves it on */
+      body.showing { background: #000; cursor: none; }
+      body.showing #qtcanvas { pointer-events: none; }
     </style>
   </head>
   <body>

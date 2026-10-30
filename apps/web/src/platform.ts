@@ -28,10 +28,35 @@ export interface LiveState {
   embedPlaying?: boolean;
   /** A document's page on the output: how far it is zoomed and scrolled (core/pages.ts). */
   pageView?: PageView;
+  /**
+   * The live slide is a PowerPoint presentation's, which the output plays in
+   * LibreOffice when it can (output/Slideshow.tsx): its file, the live slide
+   * and how many slides it has.
+   */
+  show?: SlideshowAt;
+  /** A PowerPoint presentation likely to go live next (in Preview, or next in the schedule): the output has it ready. */
+  showNext?: Omit<SlideshowAt, "index">;
 }
 
-/** Operator → output: the whole live state, small and serializable. Output → operator: "hello" on load. */
-export type BusMessage = { type: "live"; state: LiveState } | { type: "hello" };
+/** A presentation's PowerPoint file, played as a slideshow: at which of its slides, out of how many. */
+export interface SlideshowAt {
+  file: string;
+  index: number;
+  count: number;
+}
+
+/**
+ * Operator → output: the whole live state, small and serializable; a click
+ * of a slideshow the output plays (its next or previous animation, or slide).
+ * Output → operator: "hello" on load; where its slideshow is (`ready` false:
+ * it can't play it, or no longer does), or that a click went past its end or
+ * start, for the operator to go on to the next or previous item.
+ */
+export type BusMessage =
+  | { type: "live"; state: LiveState }
+  | { type: "hello" }
+  | { type: "show-step"; file: string; action: "next" | "prev" }
+  | { type: "show"; file: string; ready: boolean; index?: number; past?: "end" | "start" };
 
 export const outputBus = () => new BroadcastChannel("presenter-output");
 

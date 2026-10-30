@@ -1139,7 +1139,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
       if ((kind === "output" ? d.outputOnLive !== false : d.stageOnLive) && popups.current[kind]?.closed !== false) void openWindow(kind);
   };
 
-  const step = useCallback(
+  /** Through the live item's slides, and past its end or start into the next or previous item. */
+  const move = useCallback(
     (by: number) => {
       if (!live) return;
       const index = live.index + by;
@@ -1155,6 +1156,55 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     },
     [live, liveSlides.length, schedule.items, slidesOf],
   );
+
+  // ---- a PowerPoint presentation played by LibreOffice on the output (output/Slideshow.tsx)
+
+  /** A presentation the output can play as its PowerPoint file's slideshow: one whose every slide LibreOffice drew from it. */
+  const slideshowOf = (item: ScheduleItem | undefined): { file: string; count: number } | undefined => {
+    if (item?.type !== "presentation" || device().liveSlideshows === false) return;
+    const p = presentations.find((x) => x.id === item.presentationId);
+    if (!p?.source?.toLowerCase().endsWith(".pptx") || !p.slides.length || !p.slides.every((s) => s.drawn)) return;
+    return { file: p.source, count: p.slides.length };
+  };
+  /** The presentation file the output has open and plays, as it last said. */
+  const [playing, setPlaying] = useState<string | null>(null);
+  /** A click sent to the output's slideshow, not answered yet: done the app's way if it isn't soon. */
+  const asked = useRef<{ by: number; timer: number } | null>(null);
+  const liveShow = live && mode === "normal" ? slideshowOf(live.item) : undefined;
+
+  /**
+   * Next and Previous: the live presentation's own clicks when the output plays
+   * it (its animations; it says where it is then), else the next or previous
+   * slide.
+   */
+  const step = (by: number) => {
+    if (!liveShow || playing !== liveShow.file) return move(by);
+    if (asked.current) return;
+    bus.postMessage({ type: "show-step", file: liveShow.file, action: by > 0 ? "next" : "prev" } satisfies BusMessage);
+    asked.current = {
+      by,
+      timer: window.setTimeout(() => {
+        asked.current = null;
+        setPlaying(null);
+        move(by);
+      }, 3000),
+    };
+  };
+
+  /** What the output says of its slideshow: ready or not, and where a click took it. */
+  const onShow = useRef<(m: Extract<BusMessage, { type: "show" }>) => void>(() => {});
+  onShow.current = (m) => {
+    if (m.index === undefined && !m.past) return setPlaying(m.ready ? m.file : (current) => (current === m.file ? null : current));
+    const by = asked.current?.by ?? 1;
+    if (asked.current) clearTimeout(asked.current.timer);
+    asked.current = null;
+    if (!m.ready) {
+      setPlaying(null);
+      return move(by);
+    }
+    if (m.past) return move(m.past === "end" ? 1 : -1);
+    if (live && liveShow?.file === m.file && m.index! >= 0 && m.index! < liveSlides.length) setLive({ ...live, index: m.index! });
+  };
 
   const toggle = (m: OutputMode) => setMode((current) => (current === m ? "normal" : m));
 
@@ -1252,7 +1302,15 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     timerEndsAt,
     embedPlaying,
     ...(livePage ? { pageView } : {}),
+    ...(live && slideshowOf(live.item) ? { show: { ...slideshowOf(live.item)!, index: liveIndex } } : {}),
+    ...(nextShow() ? { showNext: nextShow() } : {}),
   };
+  /** The presentation for the output to have ready: in Preview, or next in the schedule, if not the live one. */
+  function nextShow() {
+    const at = live ? schedule.items.findIndex((x) => x.id === live.item.id) : -1;
+    const next = slideshowOf(preview?.item) ?? slideshowOf(at >= 0 ? schedule.items[at + 1] : undefined);
+    return next && next.file !== (live && slideshowOf(live.item)?.file) ? next : undefined;
+  }
   const liveRef = useRef(liveState);
   liveRef.current = liveState;
   const bus = useMemo(outputBus, []);
@@ -1264,7 +1322,12 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
 
   useEffect(() => {
     bus.onmessage = (e: MessageEvent<BusMessage>) => {
-      if (e.data.type === "hello" && !planner) bus.postMessage({ type: "live", state: liveRef.current } satisfies BusMessage);
+      if (planner) return;
+      if (e.data.type === "hello") {
+        // an output (re)opened: it plays no slideshow yet
+        setPlaying(null);
+        bus.postMessage({ type: "live", state: liveRef.current } satisfies BusMessage);
+      } else if (e.data.type === "show") onShow.current(e.data);
     };
   }, [bus]);
 
@@ -1422,6 +1485,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     saveSchedule, addToSchedule, addAllToSchedule, moveItem, removeItem, dropOnSchedule, applyTheme, newSchedule, downloadSchedule, openSchedule, saveSettings,
     openScheduleById, duplicateSchedule, deleteSchedule,
     goLive, step, setStatus, newSong,
+    /** The output plays the live presentation in LibreOffice (output/Slideshow.tsx). */
+    slideshowPlaying: Boolean(liveShow && playing === liveShow.file),
   };
 }
 

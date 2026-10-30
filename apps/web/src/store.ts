@@ -289,6 +289,8 @@ export interface DeviceSettings {
   /** Opened when something goes live, if not open yet: the output unless false, the stage display when true. */
   outputOnLive?: boolean;
   stageOnLive?: boolean;
+  /** PowerPoint presentations played by LibreOffice on the output (output/Slideshow.tsx), unless false. */
+  liveSlideshows?: boolean;
 }
 export const device = (): DeviceSettings => read("device", {});
 export const saveDevice = (d: DeviceSettings) => write("device", d);

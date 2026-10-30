@@ -56,10 +56,12 @@ export interface SlidePanelProps {
   onPageView?(view: PageView): void;
   /** Controls over the monitor's corner (a live page's scroll and zoom). */
   monitorTools?: ReactNode;
+  /** Beside the title: how Live is shown, when that is worth knowing. */
+  tag?: ReactNode;
 }
 
 /** A monitor showing one slide, a bar of controls, and thumbnails of all the slides: the Preview and Live panels. */
-export function SlidePanel({ kind, title, slides, theme, index, mode, logo, onSelect, onActivate, bar, empty, transition, page, pageView, onPageView, monitorTools }: SlidePanelProps) {
+export function SlidePanel({ kind, title, slides, theme, index, mode, logo, onSelect, onActivate, bar, empty, transition, page, pageView, onPageView, monitorTools, tag }: SlidePanelProps) {
   const [bodyRef, body] = useSize<HTMLDivElement>();
   const list = useRef<HTMLOListElement>(null);
   const current = slides[index] ?? null;
@@ -84,6 +86,7 @@ export function SlidePanel({ kind, title, slides, theme, index, mode, logo, onSe
         <span className="eyebrow">{name}</span>
         <span className="panel-title">{title ?? ""}</span>
         {kind === "live" && mode && mode !== "normal" && <span className="mode-tag">{mode}</span>}
+        {tag}
       </header>
       <div className="slide-body" ref={bodyRef}>
         <div className="monitor-wrap">

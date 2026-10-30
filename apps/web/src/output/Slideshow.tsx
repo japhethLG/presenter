@@ -1,0 +1,247 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { OfficeReply, OfficeRequest, ShowState } from "../office/main.ts";
+import { mediaUrl, type BusMessage, type LiveState } from "../platform.ts";
+
+// A PowerPoint presentation played on the output by LibreOffice itself
+// (office.html?show): its animations, its transitions, its fonts. The
+// operator's Next and Previous become the slideshow's clicks (BusMessage
+// show-step), and the slideshow answers where it is: LibreOffice decides
+// when a click moves to the next slide, as a click during an animation only
+// finishes it, as in PowerPoint. A slide chosen by the operator (or moved on
+// to by its timing) is played from its start.
+//
+// The presentation live, or the one likely next (LiveState show, showNext),
+// is opened ahead, unseen, each in a LibreOffice of its own: a second
+// slideshow in the same LibreOffice plays badly (clicks lost), however the
+// first was ended. It covers the stage, and takes the operator's clicks, once
+// it is at a slide's start in step with the operator: a presentation that
+// became ready while one of its slides was live waits for the next slide, as
+// LibreOffice shows that one unbuilt where the app's picture shows it built.
+// Where LibreOffice can't run (Firefox, Safari) or can't open the file, the
+// app's pictures stay.
+
+/** After the slideshow starts, its first slide's own transition plays before it takes a click. */
+const SETTLE_MS = 1500;
+
+/** The slideshow in its frame: commands, one at a time, and where it is. */
+class Show {
+  private next = 0;
+  private replies = new Map<number, (r: OfficeReply) => void>();
+  private queue: Promise<unknown> = Promise.resolve();
+  private listen: (e: MessageEvent<OfficeReply>) => void;
+  /** Its file and slide count, once open; where it was after the last command. */
+  file?: string;
+  count = 0;
+  at?: ShowState;
+  /** Clicks played on this slide, so far as is known: Previous at the first slide's start leaves the presentation. */
+  clicks = 0;
+  readonly office: Promise<boolean>;
+  /** Told of a slide the show moved to, as it happens (`moved`). */
+  onMove: (slide: number) => void = () => {};
+
+  constructor(private frame: HTMLIFrameElement) {
+    let ready: (ok: boolean) => void = () => {};
+    this.office = new Promise((resolve) => (ready = resolve));
+    this.listen = (e) => {
+      if (e.source !== frame.contentWindow) return;
+      if (e.data.type === "office") ready(e.data.state === "ready");
+      else if (e.data.type === "moved") {
+        if (!this.file || e.data.state.slide < 0 || e.data.state.slide === this.at?.slide) return;
+        this.at = e.data.state;
+        this.onMove(e.data.state.slide);
+      } else if ("id" in e.data) this.replies.get(e.data.id)?.(e.data);
+    };
+    addEventListener("message", this.listen);
+  }
+
+  /** Its frame is gone: nothing more to hear from it. */
+  dispose() {
+    removeEventListener("message", this.listen);
+  }
+
+  /** A request to the frame, after those before it; resolves with where the show is then. */
+  private send(m: DistributiveOmit<OfficeRequest, "id">, transfer: Transferable[] = []): Promise<ShowState> {
+    const run = async () => {
+      const id = ++this.next;
+      const reply = new Promise<OfficeReply>((resolve) => this.replies.set(id, resolve));
+      this.frame.contentWindow!.postMessage({ ...m, id }, location.origin, transfer);
+      const r = await reply;
+      this.replies.delete(id);
+      if (r.type !== "shown") throw new Error(r.type === "failed" ? r.message : "LibreOffice didn't answer");
+      this.at = r.state;
+      return r.state;
+    };
+    const done = this.queue.then(run, run);
+    this.queue = done.catch(() => {});
+    return done;
+  }
+
+  /** Opens a presentation's file and starts its slideshow at the first slide: false if it can't. */
+  async open(file: string, count: number): Promise<boolean> {
+    if (!(await this.office)) return false;
+    const url = await mediaUrl(file);
+    if (!url) return false;
+    const bytes = await (await fetch(url)).arrayBuffer();
+    const s = await this.send({ type: "show", name: file.split("/").pop()!, bytes }, [bytes]);
+    // the slides it shows must be the presentation's, one for one
+    if (s.count !== count) return false;
+    await new Promise((r) => setTimeout(r, SETTLE_MS));
+    this.at = await this.send({ type: "step", action: "state" });
+    Object.assign(this, { file, count, clicks: 0 });
+    return true;
+  }
+
+  /** The operator's slide, from its start: the next one with its transition, any other at once. */
+  async goTo(index: number) {
+    if (this.at?.slide === index) return;
+    await this.send(this.at && index === this.at.slide + 1 ? { type: "step", action: "nextSlide" } : { type: "step", action: "slide", index });
+    this.clicks = 0;
+  }
+
+  /** The operator's Next or Previous: a click, or past the presentation's end or start. */
+  async click(action: "next" | "prev"): Promise<{ index?: number; past?: "end" | "start" }> {
+    // as it is now: whether the slide has played its animations changes after the last answer
+    const was = await this.send({ type: "step", action: "state" });
+    if (action === "next" && was.played && was.slide === this.count - 1) return { past: "end" };
+    if (action === "prev" && was.slide === 0 && this.clicks <= 0) return { past: "start" };
+    let now = await this.send({ type: "step", action });
+    // a click on the last slide while its last animation still played: back from LibreOffice's end of the show, built
+    if (now.ended) {
+      now = await this.send({ type: "step", action: "prev" });
+      return { past: "end" };
+    }
+    // back onto the slide before: it shows built, its clicks unknown
+    this.clicks = now.slide !== was.slide ? (action === "next" ? 0 : Infinity) : Math.max(0, this.clicks + (action === "next" ? 1 : -1));
+    return { index: now.slide };
+  }
+}
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+
+/**
+ * The output's slideshow: the frame (kept once a presentation has asked for
+ * it), whether it covers the stage now, and the operator's clicks for it.
+ */
+export function useSlideshow(state: LiveState, bus: BroadcastChannel): { frame: ReactNode; covering: boolean; click(file: string, action: "next" | "prev"): void } {
+  const target = state.show ?? state.showNext;
+  const [wanted, setWanted] = useState(false);
+  if (target && !wanted) setWanted(true);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const show = useRef<Show | null>(null);
+  /** The file open and in step: covering the stage when live. */
+  const [ready, setReady] = useState<string | null>(null);
+  const [inStep, setInStep] = useState(false);
+  const failed = useRef(new Set<string>());
+  const live = useRef(state.show);
+  live.current = state.show;
+
+  const report = (file: string, ready: boolean) => bus.postMessage({ type: "show", file, ready } satisfies BusMessage);
+
+  // open the presentation wanted, unseen (one at a time; the live one first), in a frame of its own
+  const want = target && !failed.current.has(target.file) ? `${target.file}\n${target.count}` : null;
+  const [generation, setGeneration] = useState(0);
+  /** The file this frame was asked to open. */
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!want || !frame.current) return;
+    const [file, count] = want.split("\n") as [string, string];
+    if (opened.current === file) return;
+    if (opened.current !== null) {
+      // another presentation in this frame: a new frame, and this runs again once it is there
+      show.current?.dispose();
+      show.current = null;
+      opened.current = null;
+      setReady(null);
+      return setGeneration((g) => g + 1);
+    }
+    opened.current = file;
+    const s = (show.current = new Show(frame.current));
+    let stale = false;
+    setReady(null);
+    void s
+      .open(file, Number(count))
+      .catch((e: Error) => (console.warn(`LibreOffice can't play ${file}:`, e.message), false))
+      .then((ok) => {
+        if (stale) return;
+        if (!ok) {
+          failed.current.add(file);
+          return report(file, false);
+        }
+        // live already (on a picture of one of its slides): in step from the next slide on
+        setInStep(live.current?.file !== file);
+        setReady(file);
+      });
+    return () => void (stale = true);
+  }, [want, wanted, generation]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the operator's slide: played from its start, and in step from then on
+  const liveFile = state.show?.file,
+    liveIndex = state.show?.index;
+  const lastLive = useRef<string | null>(null);
+  useEffect(() => {
+    const s = show.current;
+    if (!s || !ready || liveFile !== ready || liveIndex === undefined) return void (lastLive.current = null);
+    const key = `${liveFile}\n${liveIndex}`;
+    if (lastLive.current === key) return;
+    const first = lastLive.current === null;
+    lastLive.current = key;
+    void s.goTo(liveIndex).then(
+      () => !first && setInStep(true),
+      () => setInStep(false),
+    );
+  }, [ready, liveFile, liveIndex]);
+
+  // ready for the operator's clicks once in step: till then its Next moves through the pictures
+  useEffect(() => {
+    if (ready && inStep) report(ready, true);
+  }, [ready, inStep]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // gone: the operator steps through the pictures again
+  useEffect(() => {
+    const bye = () => ready && report(ready, false);
+    addEventListener("pagehide", bye);
+    return () => removeEventListener("pagehide", bye);
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a slide the show moved to after a click's answer: the operator follows
+  if (show.current)
+    show.current.onMove = (slide) => {
+      if (!ready || show.current?.file !== ready) return;
+      const key = `${ready}\n${slide}`;
+      if (lastLive.current === key) return;
+      lastLive.current = key;
+      setInStep(true);
+      bus.postMessage({ type: "show", file: ready, ready: true, index: slide } satisfies BusMessage);
+    };
+
+  const click = (file: string, action: "next" | "prev") => {
+    const s = show.current;
+    if (!s || ready !== file) return report(file, false);
+    void s.click(action).then(
+      ({ index, past }) => {
+        // a slide LibreOffice moved on to (or back to) itself: in step from here
+        if (index !== undefined && lastLive.current !== `${file}\n${index}`) setInStep(true);
+        if (index !== undefined) lastLive.current = `${file}\n${index}`;
+        bus.postMessage({ type: "show", file, ready: true, index, past } satisfies BusMessage);
+      },
+      () => report(file, false),
+    );
+  };
+
+  const covering = Boolean(ready && ready === liveFile && inStep && state.mode === "normal");
+  return {
+    covering,
+    click,
+    frame: wanted ? (
+      <iframe
+        key={generation}
+        ref={frame}
+        className={`slideshow${ready ? " ready" : ""}${covering ? " covering" : ""}`}
+        data-file={ready ?? undefined}
+        src="office.html?show"
+        title="LibreOffice slideshow"
+        tabIndex={-1}
+        aria-hidden={!covering}
+      />
+    ) : null,
+  };
+}

@@ -196,6 +196,13 @@ export function App({ planner = false }: { planner?: boolean }) {
               onSelect={(i) => live && op.setLive({ ...live, index: i })}
               empty="Nothing is live. Press Go live, or double-click an item."
               bar={<LiveControls op={op} />}
+              tag={
+                op.slideshowPlaying && (
+                  <span className="mode-tag" title="The output plays this PowerPoint presentation in LibreOffice, with its animations: Next plays its next animation, or goes on to its next slide">
+                    Slideshow
+                  </span>
+                )
+              }
               page={op.livePage}
               pageView={op.pageView}
               onPageView={op.setPageView}

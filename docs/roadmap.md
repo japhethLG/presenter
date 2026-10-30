@@ -20,6 +20,7 @@ rough: **S** is about a day, **M** a few days, **L** a week or more.
 | 8 | AI planning from a sermon | Done, on the Claude Code CLI on clawd for testing; it moves to an API key before others use it |
 | 9 | Listening for verses | Not started: it waits on recordings of sermons to test with |
 | 10 | Documents as they are; AI slides in the document's own words; editors; templates | Done: pages, LibreOffice in the browser, AI slides and verses, templates, keeping the original. Later, the app's own presentation editor was removed: every presentation is a PowerPoint file, edited in LibreOffice |
+| 11 | PowerPoint animations on the output | Web first: LibreOffice 26.8 built for the browser here (ZetaOffice's 24.2 slideshow crashed), playing a presentation's own slideshow on the output, a click at a time. Videos on slides, triggers and 3D transitions not yet; the desktop app (EasyWorship's way: the installed PowerPoint makes a movie) later |
 | — | A new name | Waiting on a choice |
 
 The desktop apps are still 0.2.3: they don't have items 1 to 8 yet.

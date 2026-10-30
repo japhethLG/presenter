@@ -165,6 +165,10 @@ function ScreenSettings({ d, change }: { d: DeviceSettings; change(d: DeviceSett
       <label className="check">
         <input type="checkbox" checked={Boolean(d.stageOnLive)} onChange={(e) => change({ ...d, stageOnLive: e.target.checked })} /> Open the stage display when something goes live
       </label>
+      <label className="check">
+        <input type="checkbox" checked={d.liveSlideshows !== false} onChange={(e) => change({ ...d, liveSlideshows: e.target.checked })} /> Play PowerPoint animations on the output
+      </label>
+      <p className="muted">LibreOffice plays the presentation itself, in Chrome and Edge. Elsewhere, and while it opens one, the output shows its slides as pictures.</p>
     </section>
   );
 }

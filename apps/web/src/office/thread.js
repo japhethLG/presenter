@@ -80,10 +80,131 @@ function hideFileCommands(frame, doc) {
 
 const save = (doc, path, filter) => doc.storeToURL(`file://${path}`, [property("Overwrite", true), property("FilterName", filter)]);
 
-zeta.thrPort.onmessage = (e) => {
+/** The presentation whose slideshow is playing (show mode), and its document. */
+let showing = null;
+
+/**
+ * Plays a presentation's slideshow in the window, full screen. LibreOffice
+ * never moves it on by itself: every slide waits for the app's next step
+ * (`step`), whatever timings the file has, so the operator's own timing is the
+ * only one. Resolves once the show runs.
+ */
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Whether a slideshow still runs (a closed one can't be asked). */
+const runs = (controller) => {
+  try {
+    return controller.isRunning();
+  } catch {
+    return false;
+  }
+};
+
+/** Ends the slideshow playing, waits for it to stop, and closes its document. */
+async function stopShow() {
+  const old = showing;
+  showing = null;
+  if (!old) return;
+  try {
+    old.pres.end();
+  } catch {}
+  for (let i = 0; i < 50 && runs(old.controller); i++) await sleep(100);
+  try {
+    old.doc.close(false);
+  } catch {}
+}
+
+async function startShow(path) {
+  await stopShow();
+  const doc = open(path, false);
+  doc.getCurrentController().getFrame().getContainerWindow().FullScreen = true;
+  // each slide on a click (Change 0), not after its time (1)
+  const pages = doc.getDrawPages();
+  for (let i = 0; i < pages.getCount(); i++) pages.getByIndex(i).setPropertyValue("Change", new zetajs.Any(zetajs.type.long, 0));
+  const pres = doc.getPresentation();
+  for (const [name, value] of [["IsFullScreen", true], ["IsAutomatic", false], ["IsEndless", false], ["IsMouseVisible", false]]) pres.setPropertyValue(name, value);
+  pres.start();
+  for (const end = Date.now() + 20_000; Date.now() < end; await sleep(100)) {
+    const c = pres.getController();
+    if (c && runs(c)) {
+      // the slides it shows, by their number among all of them: hidden ones are left out, as the app leaves them out
+      const shown = [];
+      for (let i = 0; i < pages.getCount(); i++) if (pages.getByIndex(i).getPropertyValue("Visible") !== false) shown.push(i);
+      // this show's own: a show ended before still tells its listener things, which must not reach the next one
+      const show = { doc, pres, controller: c, shown, played: false, ended: false };
+      // told when a slide has played all its animations: then the next click would leave it
+      c.addSlideShowListener(
+        zetajs.unoObject([css.presentation.XSlideShowListener], {
+          slideAnimationsEnded: () => (show.played = true),
+          slideTransitionStarted() {
+            Object.assign(show, { played: false, ended: false });
+            // a slide change can come after the command's answer: told as it happens
+            setTimeout(() => showing === show && zetajs.mainPort.postMessage({ cmd: "moved", state: showState() }));
+          },
+          slideTransitionEnded() {},
+          // left forward from the last slide: LibreOffice's end of the show
+          slideEnded(reverse) {
+            if (!reverse && runs(c) && c.getCurrentSlideIndex() === shown.at(-1)) show.ended = true;
+          },
+          paused() {},
+          resumed() {},
+          hyperLinkClicked() {},
+          beginEvent() {},
+          endEvent() {},
+          repeat() {},
+          disposing() {},
+        }),
+      );
+      showing = show;
+      return;
+    }
+  }
+  throw new Error("LibreOffice's slideshow didn't start");
+}
+
+/**
+ * Where the show is: its slide, by its number among the slides it shows (-1
+ * once it has stopped), how many it shows, whether the slide has played all
+ * its animations (the next click would leave it), and whether it went past
+ * the last slide (LibreOffice's end of the show).
+ */
+function showState() {
+  const c = showing.controller;
+  const running = c.isRunning();
+  return { slide: running ? showing.shown.indexOf(c.getCurrentSlideIndex()) : -1, count: showing.shown.length, running, played: showing.played, ended: showing.ended };
+}
+
+/**
+ * One step of the show: the next click's effect (or the next slide), back
+ * one, the next slide with its transition, a slide as it starts (by its
+ * number among the slides shown), or none (`state`).
+ */
+async function step(action, index) {
+  if (!showing) throw new Error("no slideshow is playing");
+  const c = showing.controller;
+  const before = c.getCurrentSlideIndex();
+  if (action === "next") c.gotoNextEffect();
+  else if (action === "prev") c.gotoPreviousEffect();
+  else if (action === "nextSlide") c.gotoNextSlide();
+  else if (action === "slide") c.gotoSlideIndex(showing.shown[index] ?? index);
+  else if (action !== "state") throw new Error(`no such step: ${action}`);
+  // the slide changes a moment after the command: where it is is read once it has
+  if (action === "next" || action === "prev") for (let i = 0; i < 6 && c.getCurrentSlideIndex() === before && !showing.ended; i++) await sleep(50);
+}
+
+// one message at a time: a slideshow's start takes a while, and what comes after waits for it
+let queue = Promise.resolve();
+zeta.thrPort.onmessage = (e) => void (queue = queue.then(() => handle(e)));
+
+async function handle(e) {
   const { cmd, id } = e.data;
   try {
-    if (cmd === "convert") {
+    if (cmd === "show") {
+      await startShow(e.data.from);
+      return zetajs.mainPort.postMessage({ cmd: "done", id, ok: true, state: showState() });
+    } else if (cmd === "step") {
+      await step(e.data.action, e.data.index);
+      return zetajs.mainPort.postMessage({ cmd: "done", id, ok: true, state: showState() });
+    } else if (cmd === "convert") {
       const doc = open(e.data.from, true);
       save(doc, e.data.to, e.data.filter);
       doc.close(false);
@@ -117,5 +238,5 @@ zeta.thrPort.onmessage = (e) => {
     } catch {}
     zetajs.mainPort.postMessage({ cmd: "done", id, ok: false, message });
   }
-};
+}
 zeta.thrPort.postMessage({ cmd: "ready" });

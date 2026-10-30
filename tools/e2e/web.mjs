@@ -11,6 +11,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { unzipSync, zipSync } from "fflate";
 import { chromium } from "playwright-core";
 import { deck } from "../../packages/core/test/pptxDeck.ts";
+import { animatedDeck } from "../../packages/core/test/animatedDeck.ts";
 import { ZEFANIA } from "../../packages/core/test/zefaniaSample.ts";
 import { docx, pdf } from "../../packages/core/test/documentSamples.ts";
 import { expect, expectEqual, Failure, out, outputState, overflowingText, ref, root, run, signInIfAsked, startApi, TEST_PASSWORD, watchErrors } from "./lib.mjs";
@@ -666,6 +667,70 @@ const ok = await run("web e2e", [
     } finally {
       await elsewhere.close();
     }
+  }],
+
+  ["a PowerPoint presentation with animations, live: LibreOffice plays it on the output, a click at a time, opened ahead while in Preview; Live follows its slides; Black over it; off in Settings", async () => {
+    await page.setInputFiles('input[aria-label="Import files"]', { name: "Animated.pptx", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", buffer: Buffer.from(animatedDeck()) });
+    await page.getByRole("dialog", { name: "Import Animated.pptx" }).getByRole("button", { name: "Add the presentation" }).click();
+    await drawnBy(page, "Animated");
+    await tab(page, "Presentations");
+    // in Preview, with no other presentation live (the output has one LibreOffice): opened ahead, unseen; live, played at once, over a black stage
+    if (await panel(page, "Live").getByRole("button", { name: "Take off" }).isEnabled()) await panel(page, "Live").getByRole("button", { name: "Take off" }).click();
+    await page.getByTestId("presentation-item").filter({ hasText: "Animated" }).click();
+    await output.locator('iframe.slideshow.ready[data-file$="/Animated.pptx"]').waitFor({ state: "attached", timeout: 120_000 });
+    expectEqual(await output.locator("iframe.slideshow.covering").count(), 0, "unseen while in Preview");
+    await page.getByRole("button", { name: "Go live", exact: true }).click();
+    const tag = page.getByRole("region", { name: "Live" }).getByText("Slideshow", { exact: true });
+    await tag.waitFor({ timeout: 120_000 });
+    await output.locator("iframe.slideshow.covering").waitFor();
+    await output.waitForFunction(() => !document.querySelector(".leaving"));
+    expectEqual(await output.locator("[data-testid=drawn-slide]").count(), 0, "the app's picture of the slide gone from under it");
+    /** Next or Previous, and the Live slide once the slideshow has answered. */
+    const press = async (key, want, what) => {
+      await page.keyboard.press(key);
+      await page.waitForTimeout(1500);
+      expectEqual(await currentLabel(page, "Live"), want, what);
+    };
+    // its three bullets, a click each, on its first slide; then its second slide, whose box comes on a click
+    await press("ArrowRight", "Slide 1", "the first bullet: still the first slide");
+    await press("ArrowRight", "Slide 1", "the second bullet");
+    await output.screenshot({ path: `${out}/output-slideshow.png` });
+    await press("ArrowRight", "Slide 1", "the third bullet");
+    await press("ArrowRight", "Slide 2", "then the next slide");
+    await press("ArrowRight", "Slide 2", "its box");
+    await press("ArrowRight", "Slide 3", "the last slide");
+    // past its end, with nothing after it: it stays, without LibreOffice's end of the show
+    await press("ArrowRight", "Slide 3", "past the end: nothing after it");
+    expectEqual(await output.locator("iframe.slideshow.covering").count(), 1, "still the slideshow on the output");
+    // back: the slide before, built; then a click back at a time
+    await press("ArrowLeft", "Slide 2", "back: the slide before");
+    await press("ArrowLeft", "Slide 2", "its box taken off");
+    await press("ArrowLeft", "Slide 1", "the first slide");
+    // a slide chosen in Live: from its start
+    await thumbs(page, "Live").nth(2).click();
+    await page.waitForTimeout(1500);
+    expectEqual(await currentLabel(page, "Live"), "Slide 3", "the chosen slide");
+    // Black covers it, and uncovers it
+    await page.keyboard.press("b");
+    await output.waitForFunction(() => !document.querySelector("iframe.slideshow.covering"));
+    await page.keyboard.press("b");
+    await output.locator("iframe.slideshow.covering").waitFor();
+    // off in Settings: the pictures, a slide a press
+    await page.getByRole("button", { name: "Settings" }).click();
+    const settings = page.getByRole("dialog", { name: "Settings" });
+    await settings.getByRole("button", { name: "Screens", exact: true }).click();
+    await settings.getByLabel("Play PowerPoint animations on the output").uncheck();
+    await page.keyboard.press("Escape");
+    await tag.waitFor({ state: "detached" });
+    await output.waitForFunction(() => !document.querySelector("iframe.slideshow.covering"));
+    await thumbs(page, "Live").nth(0).click();
+    await page.keyboard.press("ArrowRight");
+    expectEqual(await currentLabel(page, "Live"), "Slide 2", "a press, a slide");
+    await page.getByRole("button", { name: "Settings" }).click();
+    await settings.getByRole("button", { name: "Screens", exact: true }).click();
+    await settings.getByLabel("Play PowerPoint animations on the output").check();
+    await page.keyboard.press("Escape");
+    await tab(page, "Songs");
   }],
 
   ["slide templates, edited in LibreOffice: a built-in one through it as it was, then reset; made by AI (a stand-in here), set as default for a new presentation; taken from a PowerPoint's look; a new one, renamed and deleted with its file", async () => {
@@ -2440,7 +2505,7 @@ const ok = await run("web e2e", [
     await deleteIt();
     expect((await asked).includes(LIVE_NOTE), `the question says it is live: ${await asked}`);
     await card.waitFor({ state: "detached" });
-    await output.waitForFunction(() => !document.querySelector("iframe"));
+    await output.waitForFunction(() => !document.querySelector("iframe.embed-frame"));
     expectEqual(await thumbs(page, "Live").count(), 0, "nothing live");
     await context.unroute(/^https:\/\/www\.youtube\.com\/embed\//);
     await context.unroute(/^https:\/\/i\.ytimg\.com\//);

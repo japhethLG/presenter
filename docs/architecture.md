@@ -367,7 +367,9 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     line or heading.
   - The readers load only when a document is imported.
 - **LibreOffice in the browser** (`src/office/`, `apps/web/office.json`):
-  ZetaOffice's WebAssembly build of LibreOffice, driven by zetajs.
+  LibreOffice 26.8 compiled to WebAssembly, driven by zetajs. It is built
+  here (docs/libreoffice-wasm.md): ZetaOffice's build is 24.2, whose
+  slideshow crashes.
   - It runs in a hidden frame, `office.html`, shared by every file drawn
     (`documents.ts officeToPdf`): they wait their turn, and the frame is
     removed after 30 s without one. It needs `SharedArrayBuffer`, so the frame is served with
@@ -375,7 +377,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     later). That isolates the frame alone: the usual COOP/COEP headers would
     isolate the whole operator window and block its video players. Firefox
     and Safari don't have the header yet, and are asked for Chrome or a PDF.
-  - Its files (`soffice.*`, 260 MB, 52 MB compressed) aren't in git or in a
+  - Its files (`soffice.*`, 281 MB, 55 MB compressed) aren't in git or in a
     build. `tools/office-files.mjs` downloads the pinned version once into
     `.cache/office/<version>/`, checks each file's SHA-256 and compresses it.
     The dev and test servers serve them from there, and `tools/deploy.sh`

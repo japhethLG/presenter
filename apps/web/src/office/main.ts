@@ -1,5 +1,5 @@
-// LibreOffice for the browser (ZetaOffice's WebAssembly build, driven by
-// zetajs), in a frame of its own. Hidden, it draws Word and PowerPoint files as
+// LibreOffice for the browser (LibreOffice 26.8 built for WebAssembly,
+// docs/libreoffice-wasm.md, driven by zetajs), in a frame of its own. Hidden, it draws Word and PowerPoint files as
 // PDFs, which documents.ts turns into pages. Shown (`office.html?edit`,
 // OfficeEditor.tsx), it is LibreOffice's own Impress or Writer, editing a
 // presentation's file, and saves it back (with a PDF of its pages, asked). It needs

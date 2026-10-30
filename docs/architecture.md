@@ -489,6 +489,10 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
       Slide changes it makes after its answer are told as they happen
       (`moved`). A slide chosen in Live, or moved on to by its timing, plays
       from its start.
+    - **The file** is read from this computer (the operator keeps every file
+      the library names): the output never fetches one to keep, which would
+      outlast its record if the operator replaced it meanwhile. Not there
+      yet: the pictures.
     - **PowerPoint's clicks** (`core/pptxShow.ts forSlideshow`): the copy
       played has each slide's automatic animations (the first group, begun
       with the slide) beside its main sequence, not in it. LibreOffice
@@ -496,6 +500,13 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
       repeats "until the next click", with nothing to see. Slide 26, a
       template deck, took 27 clicks for 19 slides that way; it takes 18, as
       in PowerPoint. The library's file is not changed.
+      - Next follows each slide's clicks as PowerPoint counts them
+        (`slideshowSteps`): once they have played, it is the next slide, even
+        while a transition or the slide's own animations still play
+        (LibreOffice would spend it finishing them: pressed once a second,
+        Slide 26 took 39 presses). A click still to come waits out the
+        slide's transition, read from the file, since LibreOffice says when a
+        transition begins, never when it ends.
     - **In step with the operator.** LibreOffice's own timings are off, so
       the operator's are the only ones. Hidden slides are left out, as the
       app leaves them out. Next on the last slide, once its animations have

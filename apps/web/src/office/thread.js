@@ -130,13 +130,13 @@ async function startShow(path) {
       const shown = [];
       for (let i = 0; i < pages.getCount(); i++) if (pages.getByIndex(i).getPropertyValue("Visible") !== false) shown.push(i);
       // this show's own: a show ended before still tells its listener things, which must not reach the next one
-      const show = { doc, pres, controller: c, shown, played: false, ended: false };
+      const show = { doc, pres, controller: c, shown, played: false, ended: false, entered: Date.now() };
       // told when a slide has played all its animations: then the next click would leave it
       c.addSlideShowListener(
         zetajs.unoObject([css.presentation.XSlideShowListener], {
           slideAnimationsEnded: () => (show.played = true),
           slideTransitionStarted() {
-            Object.assign(show, { played: false, ended: false });
+            Object.assign(show, { played: false, ended: false, entered: Date.now() });
             // a slide change can come after the command's answer: told as it happens
             setTimeout(() => showing === show && zetajs.mainPort.postMessage({ cmd: "moved", state: showState() }));
           },
@@ -164,13 +164,14 @@ async function startShow(path) {
 /**
  * Where the show is: its slide, by its number among the slides it shows (-1
  * once it has stopped), how many it shows, whether the slide has played all
- * its animations (the next click would leave it), and whether it went past
- * the last slide (LibreOffice's end of the show).
+ * its animations (the next click would leave it), whether it went past the
+ * last slide (LibreOffice's end of the show), and how long ago the slide came
+ * (its transition began: LibreOffice tells when one begins, never when it ends).
  */
 function showState() {
   const c = showing.controller;
   const running = c.isRunning();
-  return { slide: running ? showing.shown.indexOf(c.getCurrentSlideIndex()) : -1, count: showing.shown.length, running, played: showing.played, ended: showing.ended };
+  return { slide: running ? showing.shown.indexOf(c.getCurrentSlideIndex()) : -1, count: showing.shown.length, running, played: showing.played, ended: showing.ended, since: Date.now() - showing.entered };
 }
 
 /**
@@ -188,7 +189,7 @@ async function step(action, index) {
   else if (action === "slide") c.gotoSlideIndex(showing.shown[index] ?? index);
   else if (action !== "state") throw new Error(`no such step: ${action}`);
   // the slide changes a moment after the command: where it is is read once it has
-  if (action === "next" || action === "prev") for (let i = 0; i < 6 && c.getCurrentSlideIndex() === before && !showing.ended; i++) await sleep(50);
+  if (action === "next" || action === "prev" || action === "nextSlide") for (let i = 0; i < 6 && c.getCurrentSlideIndex() === before && !showing.ended; i++) await sleep(50);
 }
 
 // one message at a time: a slideshow's start takes a while, and what comes after waits for it

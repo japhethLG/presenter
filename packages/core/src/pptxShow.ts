@@ -67,3 +67,55 @@ export function forSlideshow(pptx: Uint8Array): Uint8Array {
   for (const [name, bytes] of Object.entries(zip)) out[name] = /\.(xml|rels)$/.test(name) ? bytes : [bytes, { level: 0 }];
   return zipSync(out);
 }
+
+/** What LibreOffice's slideshow steps through on a slide it shows: its clicks (its automatic animations lifted), and how long its transition in plays. */
+export interface SlideSteps {
+  clicks: number;
+  transitionMs: number;
+}
+
+/** A slide's clicks: the groups of its main sequence a click begins. */
+function clicksOf(xml: string): number {
+  const seq = /nodeType="mainSeq"><p:childTnLst>/.exec(xml);
+  if (!seq) return 0;
+  let clicks = 0;
+  for (let at = seq.index + seq[0].length; xml.startsWith("<p:par>", at); ) {
+    const group = parAt(xml, at);
+    if (/^<p:par><p:cTn [^>]*><p:stCondLst>[^]*?<\/p:stCondLst>/.exec(group)?.[0].includes('delay="indefinite"')) clicks++;
+    at += group.length;
+  }
+  return clicks;
+}
+
+/** How long a slide's transition in plays, as the reader reads it (core/pptx.ts): the longest of its versions (PowerPoint 2010's, and the one for older ones). */
+function transitionMsOf(xml: string): number {
+  let ms = 0;
+  for (const [t] of xml.matchAll(/<p:transition\b[^>]*>/g)) {
+    const dur = /\b(?:p14:dur|dur)="(\d+)"/.exec(t)?.[1];
+    const spd = /\bspd="(\w+)"/.exec(t)?.[1];
+    ms = Math.max(ms, dur ? Number(dur) : spd === "fast" ? 300 : spd === "slow" ? 1000 : 500);
+  }
+  return ms;
+}
+
+/**
+ * Each slide the show plays (hidden ones left out, as LibreOffice leaves them
+ * out), in order: its clicks, as PowerPoint counts them, and its transition's
+ * length. The output steps LibreOffice by these (web output/Slideshow.tsx):
+ * once a slide's clicks have played, Next is the next slide, whatever still
+ * plays on it (a click during a transition would only finish it).
+ */
+export function slideshowSteps(pptx: Uint8Array): SlideSteps[] {
+  const zip = unzipSync(pptx);
+  const text = (name: string) => (zip[name] ? strFromU8(zip[name]!) : "");
+  const targets = new Map([...text("ppt/_rels/presentation.xml.rels").matchAll(/<Relationship [^>]*>/g)].map(([r]) => [/\bId="([^"]+)"/.exec(r)?.[1], /\bTarget="([^"]+)"/.exec(r)?.[1]]));
+  const steps: SlideSteps[] = [];
+  for (const [, id] of text("ppt/presentation.xml").matchAll(/<p:sldId\b[^>]*\br:id="([^"]+)"/g)) {
+    const target = targets.get(id);
+    if (!target) continue;
+    const xml = text(target.startsWith("/") ? target.slice(1) : `ppt/${target}`);
+    if (!xml || /<p:sld\b[^>]*\bshow="0"/.test(xml)) continue;
+    steps.push({ clicks: clicksOf(liftAutomatic(xml)), transitionMs: transitionMsOf(xml) });
+  }
+  return steps;
+}

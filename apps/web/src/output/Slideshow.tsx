@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { forSlideshow } from "@ewport/core";
+import { forSlideshow, slideshowSteps, type SlideSteps } from "@ewport/core";
 import type { OfficeReply, OfficeRequest, ShowState } from "../office/main.ts";
-import { mediaUrl, type BusMessage, type LiveState } from "../platform.ts";
+import type { BusMessage, LiveState } from "../platform.ts";
+import { get, localFile } from "../store.ts";
 
 // A PowerPoint presentation played on the output by LibreOffice itself
 // (office.html?show): its animations, its transitions, its fonts. The
@@ -34,8 +35,10 @@ class Show {
   file?: string;
   count = 0;
   at?: ShowState;
-  /** Clicks played on this slide, so far as is known: Previous at the first slide's start leaves the presentation. */
+  /** Clicks played on this slide: once its clicks (`steps`) have played, Next is the next slide; Previous at the first slide's start leaves the presentation. */
   clicks = 0;
+  /** Each slide's clicks as PowerPoint counts them, and its transition's length (core/pptxShow.ts slideshowSteps). */
+  steps: SlideSteps[] = [];
   readonly office: Promise<boolean>;
   /** Told of a slide the show moved to, as it happens (`moved`). */
   onMove: (slide: number) => void = () => {};
@@ -49,6 +52,7 @@ class Show {
       else if (e.data.type === "moved") {
         if (!this.file || e.data.state.slide < 0 || e.data.state.slide === this.at?.slide) return;
         this.at = e.data.state;
+        this.clicks = 0;
         this.onMove(e.data.state.slide);
       } else if ("id" in e.data) this.replies.get(e.data.id)?.(e.data);
     };
@@ -80,14 +84,19 @@ class Show {
   /** Opens a presentation's file and starts its slideshow at the first slide: false if it can't. */
   async open(file: string, count: number): Promise<boolean> {
     if (!(await this.office)) return false;
-    const url = await mediaUrl(file);
-    if (!url) return false;
+    // as this computer has it (the operator keeps every file the library names): the output never fetches
+    // one to keep, which would outlast its record if the operator replaced or deleted it meanwhile
+    const record = await get("media", file);
+    const blob = record && (await localFile(record.hash));
+    if (!blob) return false;
     // the copy played clicks as PowerPoint does (core/pptxShow.ts); the library's file stays as it is
-    const played = forSlideshow(new Uint8Array(await (await fetch(url)).arrayBuffer()));
+    const played = forSlideshow(new Uint8Array(await blob.arrayBuffer()));
+    const steps = slideshowSteps(played);
     const bytes = played.byteLength === played.buffer.byteLength ? (played.buffer as ArrayBuffer) : played.slice().buffer;
     const s = await this.send({ type: "show", name: file.split("/").pop()!, bytes }, [bytes]);
     // the slides it shows must be the presentation's, one for one
-    if (s.count !== count) return false;
+    if (s.count !== count || steps.length !== count) return false;
+    this.steps = steps;
     await new Promise((r) => setTimeout(r, SETTLE_MS));
     this.at = await this.send({ type: "step", action: "state" });
     Object.assign(this, { file, count, clicks: 0 });
@@ -101,20 +110,33 @@ class Show {
     this.clicks = 0;
   }
 
-  /** The operator's Next or Previous: a click, or past the presentation's end or start. */
+  /**
+   * The operator's Next or Previous: a click, or past the presentation's end
+   * or start. Once a slide's clicks have played, Next is the next slide, as in
+   * PowerPoint: LibreOffice would spend it on whatever still plays (a
+   * transition, the slide's own animations, an effect repeating till the next
+   * click). A click still to come waits for the slide's transition, which it
+   * would only finish.
+   */
   async click(action: "next" | "prev"): Promise<{ index?: number; past?: "end" | "start" }> {
-    // as it is now: whether the slide has played its animations changes after the last answer
     const was = await this.send({ type: "step", action: "state" });
-    if (action === "next" && was.played && was.slide === this.count - 1) return { past: "end" };
+    const step = this.steps[was.slide];
+    if (action === "next" && step && this.clicks >= step.clicks) {
+      if (was.slide === this.count - 1) return { past: "end" };
+      const now = await this.send({ type: "step", action: "nextSlide" });
+      this.clicks = 0;
+      return { index: now.slide };
+    }
     if (action === "prev" && was.slide === 0 && this.clicks <= 0) return { past: "start" };
+    if (action === "next" && step && was.since < step.transitionMs + 100) await new Promise((r) => setTimeout(r, step.transitionMs + 100 - was.since));
     let now = await this.send({ type: "step", action });
     // a click on the last slide while its last animation still played: back from LibreOffice's end of the show, built
     if (now.ended) {
       now = await this.send({ type: "step", action: "prev" });
       return { past: "end" };
     }
-    // back onto the slide before: it shows built, its clicks unknown
-    this.clicks = now.slide !== was.slide ? (action === "next" ? 0 : Infinity) : Math.max(0, this.clicks + (action === "next" ? 1 : -1));
+    // back onto the slide before: it shows built, its clicks played
+    this.clicks = now.slide !== was.slide ? (action === "next" ? 0 : (this.steps[now.slide]?.clicks ?? 0)) : Math.max(0, this.clicks + (action === "next" ? 1 : -1));
     return { index: now.slide };
   }
 }

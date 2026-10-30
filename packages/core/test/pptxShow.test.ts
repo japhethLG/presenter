@@ -1,7 +1,8 @@
 import { strFromU8, unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { forSlideshow, liftAutomatic } from "../src/index.ts";
+import { forSlideshow, liftAutomatic, slideshowSteps } from "../src/index.ts";
 import { animatedDeck } from "./animatedDeck.ts";
+import { deck } from "./pptxDeck.ts";
 
 const slide = (bytes: Uint8Array, n: number) => strFromU8(unzipSync(bytes)[`ppt/slides/slide${n}.xml`]!);
 /** The starts of a main sequence's groups, in order; and of the groups beside it. */
@@ -39,5 +40,19 @@ describe("a PowerPoint file for LibreOffice's slideshow", () => {
     expect(Object.keys(b)).toEqual(Object.keys(a));
     expect(Object.keys(a).filter((n) => strFromU8(a[n]!) !== strFromU8(b[n]!))).toEqual(["ppt/slides/slide2.xml"]);
     expect(forSlideshow(played)).toBe(played);
+  });
+});
+
+describe("a slideshow's steps, as PowerPoint counts them", () => {
+  it("each slide's clicks (not its automatic animations) and its transition's length", () => {
+    expect(slideshowSteps(animatedDeck())).toEqual([
+      { clicks: 3, transitionMs: 0 },
+      { clicks: 1, transitionMs: 0 },
+      { clicks: 0, transitionMs: 500 },
+    ]);
+  });
+
+  it("hidden slides left out, as the show leaves them out", () => {
+    expect(slideshowSteps(deck()).length).toBe(2);
   });
 });

@@ -685,10 +685,10 @@ const ok = await run("web e2e", [
     await output.locator("iframe.slideshow.covering").waitFor();
     await output.waitForFunction(() => !document.querySelector(".leaving"));
     expectEqual(await output.locator("[data-testid=drawn-slide]").count(), 0, "the app's picture of the slide gone from under it");
-    /** Next or Previous once the click before has played (a click during a transition only finishes it), and the Live slide then. */
+    /** Next or Previous at a presenter's pace (a press a second, during transitions too), and the Live slide then. */
     const press = async (key, want, what) => {
       await page.keyboard.press(key);
-      await page.waitForTimeout(2500);
+      await page.waitForTimeout(1000);
       expectEqual(await currentLabel(page, "Live"), want, what);
     };
     // its three bullets, a click each, on its first slide; then its second slide, whose box comes on a click

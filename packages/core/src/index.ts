@@ -16,6 +16,7 @@ export { tcolor } from "./ew/sql.ts";
 export * from "./screens.ts";
 export { readPptx, type PptxImport } from "./pptx.ts";
 export { writePptx } from "./pptxWrite.ts";
+export { forSlideshow, liftAutomatic } from "./pptxShow.ts";
 export { parseXml, type XmlElement } from "./xml.ts";
 export { readZefania, openBible, BOOK_NAMES, type OpenBible } from "./openBible.ts";
 export * from "./history.ts";

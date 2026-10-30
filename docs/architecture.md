@@ -489,6 +489,13 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
       Slide changes it makes after its answer are told as they happen
       (`moved`). A slide chosen in Live, or moved on to by its timing, plays
       from its start.
+    - **PowerPoint's clicks** (`core/pptxShow.ts forSlideshow`): the copy
+      played has each slide's automatic animations (the first group, begun
+      with the slide) beside its main sequence, not in it. LibreOffice
+      otherwise spends clicks hurrying them, and one on each effect that
+      repeats "until the next click", with nothing to see. Slide 26, a
+      template deck, took 27 clicks for 19 slides that way; it takes 18, as
+      in PowerPoint. The library's file is not changed.
     - **In step with the operator.** LibreOffice's own timings are off, so
       the operator's are the only ones. Hidden slides are left out, as the
       app leaves them out. Next on the last slide, once its animations have

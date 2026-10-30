@@ -34,7 +34,7 @@ if (targets.some((t) => t.startsWith("darwin"))) execFileSync(`${root}tools/buil
 // What goes into the app: the main process and the web build, nothing else.
 rmSync(stage, { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });
-for (const file of ["main.js", "preload.cjs", "remote.js", "remote.html", "companion.js", "powerpoint.js", "capture.js", "capture.html", "capture-preload.cjs"])
+for (const file of ["main.js", "preload.cjs", "remote.js", "remote.html", "companion.js", "powerpoint.js", "editing.js", "capture.js", "capture.html", "capture-preload.cjs"])
   cpSync(`${root}apps/desktop/${file}`, `${stage}/${file}`);
 // shared with the web version (apps/desktop/screens.ts is a link to it)
 cpSync(`${root}packages/core/src/screens.ts`, `${stage}/screens.ts`);

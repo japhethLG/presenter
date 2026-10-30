@@ -85,7 +85,7 @@ function webSocket(socket, onMessage, onClose) {
   return { text: (s) => frame(1, Buffer.from(s, "utf8")), binary: (b) => frame(2, b), close: () => socket.end() };
 }
 
-export function createCompanion({ version, port = COMPANION_PORT, origins = [], powerpoint: powerpointDriver = null, capture = null }) {
+export function createCompanion({ version, port = COMPANION_PORT, origins = [], powerpoint: powerpointDriver = null, capture = null, editing = null }) {
   const powerpoint = powerpointDriver;
   const allowed = new Set([SITE, "app://presenter", ...origins]);
   let server = null;
@@ -95,7 +95,17 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
   /** What it can do here: the Office apps found. */
   async function status() {
     const [powerpoint, word] = await Promise.all([installed("PowerPoint"), installed("Word")]);
-    return { app: "Presenter", version, platform: process.platform, arch: process.arch, office: { powerpoint, word }, slideshows: Boolean(capture && (await powerpointDriver?.available())) };
+    const drives = Boolean(await powerpointDriver?.available());
+    return {
+      app: "Presenter",
+      version,
+      platform: process.platform,
+      arch: process.arch,
+      office: { powerpoint, word },
+      pictures: drives,
+      slideshows: drives && Boolean(capture),
+      editing: editing?.kinds() ?? {},
+    };
   }
 
   async function handle(req, res) {
@@ -129,12 +139,40 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
     let watching = null;
     /** The presentations it opened: closed when it goes. */
     const docs = new Set();
+    /** The files it edits in Office, by id: no longer watched when it goes (they stay open there). */
+    const edits = new Map();
+    let nextEdit = 0;
     const reply = (id, result, file) => {
       conn.text(JSON.stringify({ id, ok: true, result, file: file ? file.length : undefined }));
       if (file) conn.binary(Buffer.concat([Buffer.from([2]), file]));
     };
     const fail = (id, e) => conn.text(JSON.stringify({ id, ok: false, error: String(e?.message ?? e) }));
     const run = async (m, bytes) => {
+      if (m.cmd === "edit" || m.cmd === "done" || m.cmd === "convert") {
+        if (!editing) throw new Error("Office can't be driven on this computer yet");
+        if (m.cmd === "convert") return reply(m.id, {}, await editing.convert(bytes, m.name));
+        if (m.cmd === "done") {
+          await edits.get(m.doc)?.done();
+          edits.delete(m.doc);
+          return reply(m.id, {});
+        }
+        const doc = `edit-${++nextEdit}`;
+        const session = await editing.edit(bytes, m.name, {
+          pdf: Boolean(m.pdf),
+          // a save there: its file, then its PDF, after the event
+          onSaved(file, pdf) {
+            conn.text(JSON.stringify({ event: "saved", doc, file: file.length, pdf: pdf?.length }));
+            conn.binary(Buffer.concat([Buffer.from([3]), file]));
+            if (pdf) conn.binary(Buffer.concat([Buffer.from([4]), pdf]));
+          },
+          onClosed() {
+            edits.delete(doc);
+            conn.text(JSON.stringify({ event: "closed", doc }));
+          },
+        });
+        edits.set(doc, session);
+        return reply(m.id, { doc });
+      }
       if (!powerpoint) throw new Error("PowerPoint can't be driven on this computer yet");
       switch (m.cmd) {
         case "open": {
@@ -180,7 +218,7 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
             return;
           }
           // a file follows its command
-          if (m.cmd === "open") return void (incoming = m);
+          if (m.cmd === "open" || m.cmd === "edit" || m.cmd === "convert") return void (incoming = m);
           return void run(m).catch((e) => fail(m.id, e));
         }
         const m = incoming;
@@ -188,6 +226,8 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
         if (m) void run(m, data).catch((e) => fail(m.id, e));
       },
       async closed() {
+        for (const session of edits.values()) session.stop();
+        edits.clear();
         await watching?.stop();
         for (const doc of docs) await powerpoint?.close(doc).catch(() => {});
       },

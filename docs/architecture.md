@@ -497,6 +497,24 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
       there starts it from the slide before (unbuilt).
     - A page's presentations are closed when its connection goes, and
       PowerPoint is quit with the last one when the companion started it.
+  - **PowerPoint draws the slides, and PowerPoint and Word edit the files,**
+    where the companion can (`/status` `pictures`, `editing`; on a Mac).
+    Only once Settings has found it on this computer does the app look for
+    it unasked (`companion.ts companionKnown`): on a website, looking makes
+    Chrome ask about "local network access".
+    - Drawing: the companion opens the file unseen, exports a PDF (PowerPoint
+      for a deck, Word for a document's pages) and closes it; pdf.js draws
+      the pictures from it as from LibreOffice's (`useOperator drawnSlides`,
+      `addPages`). LibreOffice draws when that fails.
+    - Editing (`OfficeAppEditor.tsx`, `apps/desktop/editing.js`): the file
+      opens in front under its own name, in a folder of its own in Office's
+      container. The companion watches it; each save there (the file still
+      for one poll, 1.5 s) comes back with a PDF exported from the open
+      document, and is kept as a LibreOffice save is. Done closes it there,
+      the app asking about unsaved changes; its folder goes once it is
+      closed (or on the next edit, when the website went first).
+    - Pictures replaced under the same paths (a document drawn again) are
+      looked up again in every window (`store.ts onMediaChange`).
   - **Else, when chosen, it is played by LibreOffice** (Settings, Screens:
     "Play them in LibreOffice where PowerPoint can't", off by default)
     (`output/Slideshow.tsx`, `office.html?show`, `thread.js startShow`)

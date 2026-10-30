@@ -56,6 +56,24 @@ async function open(context, account, { refusals = false, path = "" } = {}) {
   return page;
 }
 
+/** A PDF of 16:9 pages, each one colour ([r, g, b], 0 to 1): as PowerPoint would draw a deck. */
+function pdfOf(colours) {
+  const objects = ["<</Type/Catalog/Pages 2 0 R>>", `<</Type/Pages/Kids[${colours.map((_, i) => `${3 + 2 * i} 0 R`).join(" ")}]/Count ${colours.length}>>`];
+  for (const [i, [r, g, b]] of colours.entries()) {
+    const content = `${r} ${g} ${b} rg 0 0 960 540 re f`;
+    objects.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 960 540]/Contents ${4 + 2 * i} 0 R>>`, `<</Length ${content.length}>>\nstream\n${content}\nendstream`);
+  }
+  let out = "%PDF-1.4\n";
+  const at = objects.map((o, i) => {
+    const offset = out.length;
+    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
+    return offset;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${at.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, "latin1");
+}
+
 /** A small PNG of one colour, [r, g, b]. */
 function png([r, g, b], w = 32, h = 18) {
   const chunk = (type, data) => {
@@ -744,7 +762,7 @@ const ok = await run("web e2e", [
     await tab(page, "Songs");
   }],
 
-  ["the same presentation with the companion: PowerPoint plays it (a stand-in here, behind the real companion), its window's pictures drawn on the output, a click at a time; a slide chosen in Live starts its show there", async () => {
+  ["the same presentation with the companion: PowerPoint plays it (a stand-in here, behind the real companion), its window's pictures drawn on the output, a click at a time; a slide chosen in Live starts its show there; a deck added then is drawn by PowerPoint, and edited in PowerPoint (a stand-in too), each save there coming back", async () => {
     const { createCompanion } = await import("../../apps/desktop/companion.js");
     const port = 47394;
     // its slides' pictures: red, green, blue
@@ -763,6 +781,7 @@ const ok = await run("web e2e", [
     const powerpoint = {
       available: async () => true,
       open: async (bytes) => (asked.push(`open ${bytes.length > 1000}`), "deck"),
+      pdf: async () => (asked.push("pdf"), pdfOf([[0.8, 0, 0], [0, 0.6, 0], [0, 0, 0.8]])),
       show: async (id, from) => (asked.push(`show from ${from}`), (at = { slide: from, click: 0, from, done: false }), "PowerPoint Slide Show - [deck]"),
       async step(id, action) {
         asked.push(action);
@@ -785,7 +804,17 @@ const ok = await run("web e2e", [
         return { stop: async () => clearInterval(timer) };
       },
     };
-    const companion = createCompanion({ version: "9.9.9", port, origins: [new globalThis.URL(page.url()).origin], powerpoint, capture });
+    // Office as the companion drives it to edit a file: what it was asked, and the user's saves there, by hand
+    let edited;
+    const editing = {
+      kinds: () => ({ pptx: true, docx: true }),
+      async edit(bytes, name, options) {
+        asked.push(`edit ${name}${options.pdf ? " with its PDF" : ""}`);
+        edited = options;
+        return { stop() {}, done: async () => void asked.push("done") };
+      },
+    };
+    const companion = createCompanion({ version: "9.9.9", port, origins: [new globalThis.URL(page.url()).origin], powerpoint, capture, editing });
     await companion.start();
     await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), port);
     /** The colour at the middle of the output's PowerPoint layer: its slide. */
@@ -831,9 +860,52 @@ const ok = await run("web e2e", [
       expectEqual(asked.includes("close"), false, "still open");
       await panel(page, "Live").getByRole("button", { name: "Take off" }).click();
       await output.waitForFunction(() => !document.querySelector(".slideshow.covering"));
+      // a deck added now: its pictures are PowerPoint's (its PDF), not LibreOffice's
+      await page.setInputFiles('input[aria-label="Import files"]', { name: "Drawn.pptx", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", buffer: Buffer.from(animatedDeck()) });
+      await page.getByRole("dialog", { name: "Import Drawn.pptx" }).getByRole("button", { name: "Add the presentation" }).click();
+      await page.getByText('PowerPoint drew the slides of "Drawn"').waitFor({ timeout: 30_000 });
+      await drawnBy(page, "Drawn");
+      expectEqual(asked.slice(-3), ["open true", "pdf", "close"], "PowerPoint asked for its PDF, and closed it");
+      // edited: in PowerPoint, not LibreOffice; each save there is kept, its pictures PowerPoint's PDF
+      const drawn = page.getByTestId("presentation-item").filter({ hasText: "Drawn" });
+      // in Preview meanwhile: its first slide's picture, as PowerPoint drew it
+      await drawn.click();
+      const picture = () => page.locator("[aria-label=Preview] [data-testid=monitor] [data-testid=drawn-slide] .layer").first().evaluate((l) => l.style.background);
+      await page.locator("[aria-label=Preview] [data-testid=monitor] [data-testid=drawn-slide]").waitFor();
+      const before = await picture();
+      await drawn.hover();
+      await drawn.getByRole("button", { name: "Actions for Drawn" }).click();
+      await page.getByRole("menuitem", { name: "Edit in PowerPoint" }).click();
+      const ed = page.getByRole("dialog", { name: "Edit Drawn.pptx" });
+      await ed.getByText("is open in PowerPoint", { exact: false }).waitFor();
+      await ed.getByTestId("office-app-state").getByText("Not saved yet.").waitFor();
+      expectEqual(asked.at(-1), "edit Drawn.pptx with its PDF", "opened there, with its PDF asked for");
+      expectEqual(await page.locator(".office-editor").count(), 0, "not LibreOffice's editor");
+      await page.screenshot({ path: `${out}/edit-in-powerpoint.png` });
+      // saved there as two slides
+      edited.onSaved(readFileSync(`${root}tools/e2e/fixtures/Welcome.pptx`), pdfOf([[0.9, 0.9, 0], [0, 0.9, 0.9]]));
+      await ed.getByTestId("office-app-state").getByText("Saved at", { exact: false }).waitFor({ timeout: 30_000 });
+      const slides = () =>
+        page.evaluate(async () => {
+          const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));
+          const all = await new Promise((r) => (db.transaction("presentations").objectStore("presentations").getAll().onsuccess = (e) => r(e.target.result)));
+          return all.find((x) => x.title === "Drawn").slides.map((s) => Boolean(s.drawn));
+        });
+      for (const end = Date.now() + 30_000; JSON.stringify(await slides()) !== "[true,true]" && Date.now() < end; await page.waitForTimeout(250));
+      expectEqual(await slides(), [true, true], "its two slides, drawn from the PDF PowerPoint saved with it");
+      expectEqual(asked.filter((a) => a === "pdf").length, 1, "not drawn again by opening it");
+      // Preview shows the new picture under the same path
+      for (const end = Date.now() + 10_000; (await picture()) === before && Date.now() < end; await page.waitForTimeout(200));
+      expect((await picture()) !== before, "Preview's picture is the slide as saved");
+      await ed.getByRole("button", { name: "Done" }).click();
+      await ed.waitFor({ state: "detached" });
+      expectEqual(asked.at(-1), "done", "closed there");
     } finally {
       await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), NO_COMPANION);
       await companion.stop();
+      // the operator looks for it again when its window is focused, as a user's coming back to it does
+      await page.evaluate(() => dispatchEvent(new Event("focus")));
+      await page.waitForTimeout(500);
     }
     await tab(page, "Songs");
   }],

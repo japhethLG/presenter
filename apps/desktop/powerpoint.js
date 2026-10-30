@@ -17,10 +17,10 @@ import { writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-const CONTAINER = join(homedir(), "Library", "Group Containers", "UBF8T346G9.Office", "Presenter");
+export const CONTAINER = join(homedir(), "Library", "Group Containers", "UBF8T346G9.Office", "Presenter");
 
 /** Runs an AppleScript; its result as text. */
-function osascript(script, timeoutMs = 120_000) {
+export function osascript(script, timeoutMs = 120_000) {
   return new Promise((resolve, reject) => {
     const child = execFile("osascript", ["-"], { timeout: timeoutMs, maxBuffer: 1 << 20 }, (error, stdout, stderr) =>
       error ? reject(new Error((stderr || error.message).trim())) : resolve(stdout.trim()),
@@ -29,7 +29,7 @@ function osascript(script, timeoutMs = 120_000) {
   });
 }
 /** A string as AppleScript writes one. */
-const q = (s) => `"${String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+export const q = (s) => `"${String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 /**
  * The presentation open from `path`, in PowerPoint's terms: by its file's name
  * (unique: named for its contents). A "whose full name is" reference finds it,

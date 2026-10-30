@@ -20,7 +20,7 @@ rough: **S** is about a day, **M** a few days, **L** a week or more.
 | 8 | AI planning from a sermon | Done, on the Claude Code CLI on clawd for testing; it moves to an API key before others use it |
 | 9 | Listening for verses | Not started: it waits on recordings of sermons to test with |
 | 10 | Documents as they are; AI slides in the document's own words; editors; templates | Done: pages, LibreOffice in the browser, AI slides and verses, templates, keeping the original. Later, the app's own presentation editor was removed: every presentation is a PowerPoint file, edited in LibreOffice |
-| 11 | PowerPoint animations on the output | Web first: LibreOffice 26.8 built for the browser here (ZetaOffice's 24.2 slideshow crashed), playing a presentation's own slideshow on the output, a click at a time. Videos on slides, triggers and 3D transitions not yet; the desktop app (EasyWorship's way: the installed PowerPoint makes a movie) later |
+| 11 | PowerPoint animations on the output | Done on a Mac through the companion app: PowerPoint itself plays the slideshow, its window streamed to the output, and draws the slides; PowerPoint and Word edit the files, each save coming back. LibreOffice 26.8 (built for the browser here) is the stand-in where there is no companion: slideshows off by default, drawing and editing as before. Windows still to come |
 | — | A new name | Waiting on a choice |
 
 The desktop apps are still 0.2.3: they don't have items 1 to 8 yet.
@@ -631,6 +631,14 @@ LibreOffice", which opens LibreOffice's own Writer or Impress over nearly
 the whole window, in the browser. Save keeps the edited file, and the pages
 (or a PowerPoint deck's slides) are made from it again. It opened in under
 two seconds once LibreOffice was cached.
+
+**Later: edited in PowerPoint or Word** (`feature/powerpoint-mac`), where
+the companion app runs (on a Mac for now). "Edit in PowerPoint" (or Word)
+opens the file there, in front, under its own name; each save there comes
+back and is kept, with a PDF the app exports of it to draw the slides or
+pages again. Done closes it, the app asking about unsaved changes. Without
+the companion, LibreOffice in the browser edits as before. A PDF is shown,
+not edited: neither edits one.
 
 **Does LibreOffice offer this?** Yes, in two ways:
 - **[Collabora Online](https://www.collaboraonline.com/code/) (CODE)** is

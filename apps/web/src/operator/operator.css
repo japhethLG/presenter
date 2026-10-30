@@ -706,6 +706,9 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .office-editor header .muted, .office-editor header .form-error { font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .office-editor iframe { flex: 1; min-height: 0; width: 100%; border: 0; background: #2a2b2f; }
 .office-editor iframe.loading { visibility: hidden; }
+.modal.office-app-editor { width: min(520px, calc(100vw - 32px)); }
+.office-app-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.office-app-body p { margin: 0; }
 
 /* a document kept from a deleted presentation (Media, Documents) */
 .file-thumb { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: var(--surface-2); color: var(--text-2); }

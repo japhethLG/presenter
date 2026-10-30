@@ -145,6 +145,22 @@ export async function get<S extends BigStore>(store: S, key: string): Promise<Bi
 }
 
 /** Stores records here and queues them for the server. */
+// Media records replaced (a document drawn again, its pages under the same
+// paths): told to every window of this app, whose pictures are looked up again
+// (SlideView useMediaUrl). A path alone doesn't say its file changed.
+const mediaChannel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("presenter-media");
+const mediaListeners = new Set<() => void>();
+if (mediaChannel) mediaChannel.onmessage = () => mediaListeners.forEach((f) => f());
+function mediaChanged() {
+  mediaListeners.forEach((f) => f());
+  mediaChannel?.postMessage("changed");
+}
+/** Told when media records change, here or in another window; returns how to stop. */
+export function onMediaChange(f: () => void): () => void {
+  mediaListeners.add(f);
+  return () => void mediaListeners.delete(f);
+}
+
 export async function putAll<S extends BigStore>(store: S, values: BigStores[S][]): Promise<void> {
   if (!values.length) return;
   const replaced = await replacedFiles(store, values);
@@ -156,6 +172,7 @@ export async function putAll<S extends BigStore>(store: S, values: BigStores[S][
   }
   await committed(tx);
   await dropUnusedFiles(replaced);
+  if (store === "media") mediaChanged();
   onChange();
 }
 
@@ -298,6 +315,8 @@ export interface DeviceSettings {
   liveSlideshows?: boolean;
   /** Where PowerPoint can't play them: LibreOffice does, when true. */
   libreOfficeSlideshows?: boolean;
+  /** The companion was found on this computer (Settings): the app looks for it unasked from then on (companion.ts companionKnown). */
+  companion?: boolean;
 }
 export const device = (): DeviceSettings => read("device", {});
 export const saveDevice = (d: DeviceSettings) => write("device", d);
@@ -356,6 +375,7 @@ export async function receive(changes: Change[]): Promise<void> {
     for (const c of big) c.data === null ? tx.objectStore(c.store).delete(c.id) : tx.objectStore(c.store).put(c.data);
     await committed(tx);
     await dropUnusedFiles(gone);
+    if (stores.includes("media")) mediaChanged();
   }
   for (const store of SMALL) {
     const mine = fresh.filter((c) => c.store === store);

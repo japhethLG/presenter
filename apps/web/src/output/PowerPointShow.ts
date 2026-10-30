@@ -1,5 +1,5 @@
 import { slideshowSteps, type SlideSteps } from "@ewport/core";
-import { companionSocket } from "../companion.ts";
+import { CompanionConnection, type CompanionResult } from "../companion.ts";
 import { get, localFile } from "../store.ts";
 
 // A PowerPoint presentation played by PowerPoint itself, through the companion
@@ -24,18 +24,8 @@ export async function localBytes(file: string): Promise<Uint8Array | undefined> 
   return blob ? new Uint8Array(await blob.arrayBuffer()) : undefined;
 }
 
-interface Reply {
-  id: number;
-  ok: boolean;
-  result?: { doc?: string; slide?: number; done?: boolean };
-  error?: string;
-}
-
 export class PowerPointShow {
-  private ws?: WebSocket;
-  private next = 0;
-  private replies = new Map<number, (r: Reply) => void>();
-  private queue: Promise<unknown> = Promise.resolve();
+  private companion?: CompanionConnection;
   private doc?: string;
   /** The slide its show started from: it can't go back before it. */
   private from = 0;
@@ -53,25 +43,12 @@ export class PowerPointShow {
 
   constructor(private canvas: HTMLCanvasElement) {}
 
-  /** The companion's socket, open; its pictures drawn as they come. */
+  /** The companion connected; its pictures drawn as they come. */
   private async connect() {
-    const ws = new WebSocket(await companionSocket());
-    ws.binaryType = "arraybuffer";
-    ws.onmessage = (e: MessageEvent<string | ArrayBuffer>) => {
-      if (typeof e.data === "string") {
-        const r = JSON.parse(e.data) as Reply;
-        return this.replies.get(r.id)?.(r);
-      }
-      const bytes = new Uint8Array(e.data);
-      if (bytes[0] === 1) this.draw(bytes.subarray(1));
-    };
-    await new Promise<void>((resolve, reject) => {
-      ws.onopen = () => resolve();
-      ws.onerror = () => reject(new Error("the companion can't be reached"));
-    });
-    ws.onclose = () => this.replies.forEach((r, id) => r({ id, ok: false, error: "the companion went away" }));
-    this.ws = ws;
-    if (this.disposed) ws.close();
+    const c = await CompanionConnection.open();
+    c.onPicture = (jpeg) => this.draw(jpeg);
+    this.companion = c;
+    if (this.disposed) c.close();
   }
 
   /** A picture of PowerPoint's slideshow, drawn; one still being drawn: this one passed over. */
@@ -87,25 +64,12 @@ export class PowerPointShow {
       .finally(() => (this.drawing = false));
   }
 
-  /** A command to the companion, after those before it (the presentation's bytes after it, for "open"). */
-  private send(m: Record<string, unknown>, bytes?: Uint8Array): Promise<Reply["result"]> {
-    const run = async () => {
-      const id = ++this.next;
-      const reply = new Promise<Reply>((resolve) => this.replies.set(id, resolve));
-      this.ws!.send(JSON.stringify({ ...m, id }));
-      if (bytes) this.ws!.send(bytes as Uint8Array<ArrayBuffer>);
-      const r = await reply;
-      this.replies.delete(id);
-      if (!r.ok) throw new Error(r.error ?? "PowerPoint couldn't do that");
-      return r.result;
-    };
-    const done = this.queue.then(run, run);
-    this.queue = done.catch(() => {});
-    return done;
+  private send(m: Record<string, unknown>, bytes?: Uint8Array) {
+    return this.companion!.send(m, bytes);
   }
 
   /** Where the show is now, as the companion says (its slide from 1). */
-  private async state(r?: Reply["result"]) {
+  private async state(r?: CompanionResult) {
     const result = r?.slide ? r : await this.send({ cmd: "state", doc: this.doc });
     this.at = { slide: Math.max(0, (result?.slide ?? 1) - 1) };
     return this.at;
@@ -122,7 +86,7 @@ export class PowerPointShow {
       return false;
     }
     await this.connect();
-    this.doc = (await this.send({ cmd: "open", name: file.split("/").pop() }, bytes))?.doc;
+    this.doc = (await this.send({ cmd: "open", name: file.split("/").pop() }, bytes)).doc;
     await this.startAt(0);
     Object.assign(this, { file, count, steps });
     return true;
@@ -154,7 +118,7 @@ export class PowerPointShow {
       if (this.clicks >= (step?.clicks ?? 0) && was.slide === this.count - 1) return { past: "end" };
       const r = await this.send({ cmd: "step", doc: this.doc, action: "next" });
       // past its last click after all (one core/pptxShow.ts didn't count): back from PowerPoint's end of the show
-      if (r?.done) {
+      if (r.done) {
         await this.send({ cmd: "step", doc: this.doc, action: "prev" });
         return { past: "end" };
       }
@@ -177,6 +141,6 @@ export class PowerPointShow {
   /** The companion let go: it closes what this opened in PowerPoint. */
   dispose() {
     this.disposed = true;
-    this.ws?.close();
+    this.companion?.close();
   }
 }

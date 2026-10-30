@@ -11,6 +11,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createCapture } from "./capture.js";
+import { createEditing } from "./editing.js";
 import { COMPANION_PORT, createCompanion } from "./companion.js";
 import { createPowerPoint } from "./powerpoint.js";
 import { createRemote } from "./remote.js";
@@ -39,13 +40,12 @@ const companion = createCompanion({
   // a slideshow's window as wide as the screen allows (the one PowerPoint's on, near enough)
   powerpoint: createPowerPoint({ screenWidth: () => screen.getPrimaryDisplay().workAreaSize.width }),
   capture: createCapture(),
+  editing: createEditing(),
 });
 
 // Serve the build from app://presenter/ rather than file://, so both windows
 // share one real origin (IndexedDB and BroadcastChannel are per origin).
-protocol.registerSchemesAsPrivileged([
-  { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
-]);
+protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 
 /** The displays as packages/core/src/screens.ts knows screens, with the one the operator window is on. */
 function screens(operatorWindow) {
@@ -79,13 +79,16 @@ async function officeFile(version, name) {
   const file = local && existsSync(local) ? local : kept;
   if (file === kept && !existsSync(kept)) {
     if (!downloading.has(kept))
-      downloading.set(kept, (async () => {
-        const res = await net.fetch(`${SITE}office/${version}/${name}`);
-        if (!res.ok) throw new Error(`${res.status}`);
-        mkdirSync(join(kept, ".."), { recursive: true });
-        await pipeline(Readable.fromWeb(res.body), createWriteStream(`${kept}.part`));
-        renameSync(`${kept}.part`, kept);
-      })().finally(() => downloading.delete(kept)));
+      downloading.set(
+        kept,
+        (async () => {
+          const res = await net.fetch(`${SITE}office/${version}/${name}`);
+          if (!res.ok) throw new Error(`${res.status}`);
+          mkdirSync(join(kept, ".."), { recursive: true });
+          await pipeline(Readable.fromWeb(res.body), createWriteStream(`${kept}.part`));
+          renameSync(`${kept}.part`, kept);
+        })().finally(() => downloading.delete(kept)),
+      );
     try {
       await downloading.get(kept);
     } catch (e) {
@@ -243,7 +246,12 @@ function createMainWindow() {
     return {
       action: "allow",
       overrideBrowserWindowOptions: {
-        ...bounds, fullscreen: fullscreen && !testing, show: !testing, backgroundColor: "#000000", autoHideMenuBar: true, title: which === "output" ? "Output" : "Stage display",
+        ...bounds,
+        fullscreen: fullscreen && !testing,
+        show: !testing,
+        backgroundColor: "#000000",
+        autoHideMenuBar: true,
+        title: which === "output" ? "Output" : "Stage display",
         // nobody clicks the output: a video from another site must still play with its sound
         webPreferences: { autoplayPolicy: "no-user-gesture-required" },
       },
@@ -252,14 +260,16 @@ function createMainWindow() {
   // the operator window asks before it closes while something is live (useOperator's
   // beforeunload); Electron leaves the asking to the app
   main.webContents.on("will-prevent-unload", (e) => {
-    const leave = testing || dialog.showMessageBoxSync(main, {
-      type: "warning",
-      buttons: ["Close anyway", "Keep it open"],
-      defaultId: 1,
-      cancelId: 1,
-      message: "Something is live",
-      detail: "Closing Presenter takes it off the output.",
-    }) === 0;
+    const leave =
+      testing ||
+      dialog.showMessageBoxSync(main, {
+        type: "warning",
+        buttons: ["Close anyway", "Keep it open"],
+        defaultId: 1,
+        cancelId: 1,
+        message: "Something is live",
+        detail: "Closing Presenter takes it off the output.",
+      }) === 0;
     if (leave) e.preventDefault();
   });
   void main.loadURL("app://presenter/index.html");

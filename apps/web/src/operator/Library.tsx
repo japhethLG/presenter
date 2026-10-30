@@ -1,8 +1,50 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { BookOpen, Brush, Download, Ellipsis, FileDown, FilePen, FileText, ExternalLink, Link2, Film, FolderInput, FolderMinus, FolderPlus, ImageIcon, Library as LibraryIcon, ListMusic, Music, Palette, Pencil, Plus, Presentation as PresentationIcon, RotateCcw, Sparkles, Star, Tag, Trash2, Upload, X } from "lucide-react";
 import {
-  embedSlide, findBook, isBuiltIn, mediaSlide, parsePassage, presentationSlides, templateOf, templateSlide, themesOf,
-  type BibleBook, type EwBible, type NewScheduleItem, type Presentation, type Song, type Theme,
+  BookOpen,
+  Brush,
+  Download,
+  Ellipsis,
+  FileDown,
+  FilePen,
+  FileText,
+  ExternalLink,
+  Link2,
+  Film,
+  FolderInput,
+  FolderMinus,
+  FolderPlus,
+  ImageIcon,
+  Library as LibraryIcon,
+  ListMusic,
+  Music,
+  Palette,
+  Pencil,
+  Plus,
+  Presentation as PresentationIcon,
+  RotateCcw,
+  Sparkles,
+  Star,
+  Tag,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
+import {
+  embedSlide,
+  findBook,
+  isBuiltIn,
+  mediaSlide,
+  parsePassage,
+  presentationSlides,
+  templateOf,
+  templateSlide,
+  themesOf,
+  type BibleBook,
+  type EwBible,
+  type NewScheduleItem,
+  type Presentation,
+  type Song,
+  type Theme,
 } from "@ewport/core";
 import type { Collection, Settings, StoredMedia } from "../store.ts";
 import { openLink } from "../platform.ts";
@@ -13,6 +55,12 @@ import { Empty, ICON, IconButton, Menu, type MenuEntry } from "./ui.tsx";
 
 type Tab = "songs" | "scripture" | "presentations" | "media" | "themes";
 type NewItem = NewScheduleItem;
+
+/** What edits a kind of file here, and what draws a deck's slides (useOperator officeApps). */
+export interface OfficeApps {
+  editor(kind: "pptx" | "docx"): string;
+  drawer: string;
+}
 
 export interface LibraryProps {
   songs: Song[];
@@ -50,6 +98,8 @@ export interface LibraryProps {
   onEditPresentation(presentation: Presentation): void;
   /** A deck drawn by LibreOffice: one made before that was, or one it couldn't draw then. */
   onDrawPresentation(presentation: Presentation): void;
+  /** What edits and draws files here: PowerPoint and Word through the companion, where it can, else LibreOffice. */
+  officeApps: OfficeApps;
   onRenamePresentation(presentation: Presentation): void;
   onNewPresentation(): void;
   /** Saves a presentation's file to the computer. */
@@ -108,7 +158,11 @@ export function Library(props: LibraryProps) {
           {(["songs", "scripture", "presentations", "media", "themes"] as const).map((t) => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} className="tab" onClick={() => setTab(t)}>
               {t[0]!.toUpperCase() + t.slice(1)}
-              {count[t] > 0 && <span className="tab-count" aria-hidden>{count[t]}</span>}
+              {count[t] > 0 && (
+                <span className="tab-count" aria-hidden>
+                  {count[t]}
+                </span>
+              )}
             </button>
           ))}
         </nav>
@@ -125,7 +179,16 @@ export function Library(props: LibraryProps) {
 }
 
 /** A thumbnail with a title under it, for the media, presentation and theme grids. */
-function Card({ testId, thumb, title, meta, badge, actions, selected, ...rest }: {
+function Card({
+  testId,
+  thumb,
+  title,
+  meta,
+  badge,
+  actions,
+  selected,
+  ...rest
+}: {
   testId: string;
   thumb: ReactNode;
   title: string;
@@ -142,7 +205,9 @@ function Card({ testId, thumb, title, meta, badge, actions, selected, ...rest }:
         {actions && <div className="card-actions">{actions}</div>}
       </div>
       <div className="card-text">
-        <span className="card-title" title={title}>{title}</span>
+        <span className="card-title" title={title}>
+          {title}
+        </span>
         {meta && <span className="card-meta">{meta}</span>}
       </div>
     </li>
@@ -152,7 +217,12 @@ function Card({ testId, thumb, title, meta, badge, actions, selected, ...rest }:
 // ---- songs
 
 /** Text as search compares it: lower case, without punctuation ("holy holy" finds "Holy, Holy, Holy"). */
-const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
+const plain = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
 
 /** The lyric line that matched a search, for showing beside the title. */
 function matchingLine(song: Song, q: string) {
@@ -161,7 +231,11 @@ function matchingLine(song: Song, q: string) {
 }
 
 /** A song's tags: EasyWorship keeps them as one line, separated by commas or semicolons. */
-export const tagsOf = (song: Song) => song.tags.split(/[,;]/).map((t) => t.trim()).filter(Boolean);
+export const tagsOf = (song: Song) =>
+  song.tags
+    .split(/[,;]/)
+    .map((t) => t.trim())
+    .filter(Boolean);
 
 type Filter = { kind: "all" } | { kind: "collection"; id: string } | { kind: "tag"; tag: string };
 
@@ -187,12 +261,14 @@ function Songs(props: LibraryProps) {
     if (!q) return pool.map((song) => ({ song, line: undefined }));
     // titles first, then songs whose lyrics contain the words
     const byTitle = pool.filter((s) => plain(s.title).includes(q));
-    const byWords = pool.filter((s) => !byTitle.includes(s)).map((song) => ({ song, line: matchingLine(song, q) })).filter((x) => x.line);
+    const byWords = pool
+      .filter((s) => !byTitle.includes(s))
+      .map((song) => ({ song, line: matchingLine(song, q) }))
+      .filter((x) => x.line);
     return [...byTitle.map((song) => ({ song, line: undefined })), ...byWords];
   }, [pool, q]);
   const sorted = [...collections].sort((a, b) => a.title.localeCompare(b.title));
-  const toggleIn = (c: Collection, s: Song) =>
-    onSaveCollection({ ...c, songIds: c.songIds.includes(s.id) ? c.songIds.filter((id) => id !== s.id) : [...c.songIds, s.id] });
+  const toggleIn = (c: Collection, s: Song) => onSaveCollection({ ...c, songIds: c.songIds.includes(s.id) ? c.songIds.filter((id) => id !== s.id) : [...c.songIds, s.id] });
   /** A click picks one song and previews it; ⌘/Ctrl-click adds or drops one; shift-click takes the songs between. */
   const pick = (e: React.MouseEvent, s: Song) => {
     if (e.metaKey || e.ctrlKey) {
@@ -217,10 +293,18 @@ function Songs(props: LibraryProps) {
       <Empty icon={Music} title="No songs yet">
         Bring in your EasyWorship songs, themes and media (a package or a whole profile folder), or write one.
         <span className="empty-actions">
-          <button type="button" className="primary" onClick={onImport}><Download {...ICON} aria-hidden /> Import files…</button>
-          <button type="button" onClick={onImportFolder}><FolderInput {...ICON} aria-hidden /> Import profile folder…</button>
-          <button type="button" onClick={onImportLyrics}><FileText {...ICON} aria-hidden /> From a lyric sheet…</button>
-          <button type="button" onClick={() => onEditSong(null)}><Plus {...ICON} aria-hidden /> New song</button>
+          <button type="button" className="primary" onClick={onImport}>
+            <Download {...ICON} aria-hidden /> Import files…
+          </button>
+          <button type="button" onClick={onImportFolder}>
+            <FolderInput {...ICON} aria-hidden /> Import profile folder…
+          </button>
+          <button type="button" onClick={onImportLyrics}>
+            <FileText {...ICON} aria-hidden /> From a lyric sheet…
+          </button>
+          <button type="button" onClick={() => onEditSong(null)}>
+            <Plus {...ICON} aria-hidden /> New song
+          </button>
         </span>
       </Empty>
     );
@@ -232,31 +316,55 @@ function Songs(props: LibraryProps) {
         <div className="library-toolbar">
           <input className="search" type="search" aria-label="Search songs" placeholder="Search titles and lyrics" value={query} onChange={(e) => setQuery(e.target.value)} />
           <span className="muted count">{q || pool !== songs ? `${shown.length} of ${songs.length}` : `${songs.length} songs`}</span>
-          <button type="button" title="Songs from a Word file of lyrics" onClick={onImportLyrics}><FileText {...ICON} aria-hidden /> From a lyric sheet…</button>
-          <button type="button" onClick={() => onEditSong(null)}><Plus {...ICON} aria-hidden /> New song</button>
+          <button type="button" title="Songs from a Word file of lyrics" onClick={onImportLyrics}>
+            <FileText {...ICON} aria-hidden /> From a lyric sheet…
+          </button>
+          <button type="button" onClick={() => onEditSong(null)}>
+            <Plus {...ICON} aria-hidden /> New song
+          </button>
         </div>
         {chosen.length > 1 && (
           <div className="selection-bar" role="toolbar" aria-label="Selected songs">
             <span data-testid="selected-count">{chosen.length} selected</span>
             <span className="spacer" />
-            <button type="button" onClick={() => onAddAll(chosen.map(songItem))}><Plus {...ICON} aria-hidden /> Add to schedule</button>
+            <button type="button" onClick={() => onAddAll(chosen.map(songItem))}>
+              <Plus {...ICON} aria-hidden /> Add to schedule
+            </button>
             <Menu
               label="Add the selected songs to a collection"
               align="end"
-              trigger={<><FolderPlus {...ICON} aria-hidden /> Add to collection</>}
-              entries={sorted.length
-                ? sorted.map((c) => ({ label: c.title, icon: ListMusic, onSelect: () => onSaveCollection({ ...c, songIds: [...new Set([...c.songIds, ...chosen.map((s) => s.id)])] }) }))
-                : [{ label: "No collections yet: make one on the left", disabled: true, onSelect: () => {} }]}
+              trigger={
+                <>
+                  <FolderPlus {...ICON} aria-hidden /> Add to collection
+                </>
+              }
+              entries={
+                sorted.length
+                  ? sorted.map((c) => ({ label: c.title, icon: ListMusic, onSelect: () => onSaveCollection({ ...c, songIds: [...new Set([...c.songIds, ...chosen.map((s) => s.id)])] }) }))
+                  : [{ label: "No collections yet: make one on the left", disabled: true, onSelect: () => {} }]
+              }
             />
-            <button type="button" className="danger" onClick={() => onDeleteSongs(chosen)}><Trash2 {...ICON} aria-hidden /> Delete</button>
+            <button type="button" className="danger" onClick={() => onDeleteSongs(chosen)}>
+              <Trash2 {...ICON} aria-hidden /> Delete
+            </button>
             <IconButton icon={X} label="Clear the selection" onClick={() => setSelected(new Set())} />
           </div>
         )}
         <div className="library-body">
           <table className="list">
-            <colgroup><col className="wide" /><col /><col /><col className="row-actions" /></colgroup>
+            <colgroup>
+              <col className="wide" />
+              <col />
+              <col />
+              <col className="row-actions" />
+            </colgroup>
             <thead>
-              <tr><th>Title</th><th>Author</th><th>Copyright</th><th /></tr>
+              <tr>
+                <th>Title</th>
+                <th>Author</th>
+                <th>Copyright</th>
+                <th />
+              </tr>
             </thead>
             <tbody>
               {shown.map(({ song: s, line }) => (
@@ -280,25 +388,25 @@ function Songs(props: LibraryProps) {
                   <td>{s.copyright}</td>
                   <td className="row-actions">
                     <div className="row-buttons">
-                    <IconButton icon={Plus} label="Add to schedule" onClick={(e) => (e.stopPropagation(), onAdd(songItem(s)))} />
-                    <IconButton icon={Pencil} label="Edit song" onClick={(e) => (e.stopPropagation(), onEditSong(s))} />
-                    <span onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-                      <Menu
-                        label={`Actions for ${s.title}`}
-                        align="end"
-                        trigger={<Ellipsis {...ICON} aria-hidden />}
-                        entries={[
-                          ...(sorted.length
-                            ? sorted.map((c): MenuEntry => {
-                                const inIt = c.songIds.includes(s.id);
-                                return { label: `${inIt ? "Remove from" : "Add to"} ${c.title}`, icon: inIt ? FolderMinus : FolderPlus, onSelect: () => toggleIn(c, s) };
-                              })
-                            : [{ label: "No collections yet: make one on the left", disabled: true, onSelect: () => {} }]),
-                          "separator",
-                          { label: "Delete song", icon: Trash2, danger: true, onSelect: () => onDeleteSongs([s]) },
-                        ]}
-                      />
-                    </span>
+                      <IconButton icon={Plus} label="Add to schedule" onClick={(e) => (e.stopPropagation(), onAdd(songItem(s)))} />
+                      <IconButton icon={Pencil} label="Edit song" onClick={(e) => (e.stopPropagation(), onEditSong(s))} />
+                      <span onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+                        <Menu
+                          label={`Actions for ${s.title}`}
+                          align="end"
+                          trigger={<Ellipsis {...ICON} aria-hidden />}
+                          entries={[
+                            ...(sorted.length
+                              ? sorted.map((c): MenuEntry => {
+                                  const inIt = c.songIds.includes(s.id);
+                                  return { label: `${inIt ? "Remove from" : "Add to"} ${c.title}`, icon: inIt ? FolderMinus : FolderPlus, onSelect: () => toggleIn(c, s) };
+                                })
+                              : [{ label: "No collections yet: make one on the left", disabled: true, onSelect: () => {} }]),
+                            "separator",
+                            { label: "Delete song", icon: Trash2, danger: true, onSelect: () => onDeleteSongs([s]) },
+                          ]}
+                        />
+                      </span>
                     </div>
                   </td>
                 </tr>
@@ -307,7 +415,11 @@ function Songs(props: LibraryProps) {
           </table>
           {shown.length === 0 && (
             <p className="empty">
-              {q ? `No song${where} has “${query.trim()}” in its title or words.` : filter.kind === "collection" ? "This collection is empty. Drag songs onto it, or use a song's collection button." : "No songs here."}
+              {q
+                ? `No song${where} has “${query.trim()}” in its title or words.`
+                : filter.kind === "collection"
+                  ? "This collection is empty. Drag songs onto it, or use a song's collection button."
+                  : "No songs here."}
             </p>
           )}
         </div>
@@ -331,7 +443,7 @@ function NameInput({ initial, label, onDone }: { initial: string; label: string;
       onBlur={finish}
       onKeyDown={(e) => {
         if (e.key === "Enter") e.currentTarget.blur();
-        if (e.key === "Escape") (e.stopPropagation(), onDone(null));
+        if (e.key === "Escape") e.stopPropagation(), onDone(null);
       }}
     />
   );
@@ -369,7 +481,9 @@ function SongFilters({ songs, collections, onSaveCollection, onDeleteCollection,
       <ul className="filter-list">
         {sorted.map((c) =>
           editing === c.id ? (
-            <li key={c.id}><NameInput initial={c.title} label="Collection name" onDone={(title) => (setEditing(null), title && onSaveCollection({ ...c, title }))} /></li>
+            <li key={c.id}>
+              <NameInput initial={c.title} label="Collection name" onDone={(title) => (setEditing(null), title && onSaveCollection({ ...c, title }))} />
+            </li>
           ) : (
             <li
               key={c.id}
@@ -402,18 +516,30 @@ function SongFilters({ songs, collections, onSaveCollection, onDeleteCollection,
                 entries={[
                   { label: "Rename", icon: Pencil, onSelect: () => setEditing(c.id) },
                   "separator",
-                  { label: "Delete", icon: Trash2, danger: true, onSelect: () => confirm(`Delete the collection "${c.title}"? Its songs stay in the library.`) && (onDeleteCollection(c), isOn({ kind: "collection", id: c.id }) && setFilter({ kind: "all" })) },
+                  {
+                    label: "Delete",
+                    icon: Trash2,
+                    danger: true,
+                    onSelect: () =>
+                      confirm(`Delete the collection "${c.title}"? Its songs stay in the library.`) && (onDeleteCollection(c), isOn({ kind: "collection", id: c.id }) && setFilter({ kind: "all" })),
+                  },
                 ]}
               />
             </li>
           ),
         )}
-        {editing === "new" && <li><NameInput initial="" label="Collection name" onDone={create} /></li>}
+        {editing === "new" && (
+          <li>
+            <NameInput initial="" label="Collection name" onDone={create} />
+          </li>
+        )}
         {sorted.length === 0 && editing !== "new" && <li className="filter-hint">Group songs for a season or a team: Christmas, Youth, Communion.</li>}
       </ul>
       {tags.length > 0 && (
         <>
-          <div className="filter-head"><span>Tags</span></div>
+          <div className="filter-head">
+            <span>Tags</span>
+          </div>
           <ul className="filter-list">
             {tags.map(({ tag, n }) => (
               <li key={tag} className="filter-item">
@@ -441,7 +567,9 @@ function Scripture({ bibles, onPreview, onAdd, onImport, onDeleteBible }: Librar
       <Empty icon={BookOpen} title="No Bibles yet">
         Import EasyWorship Bibles (.ewb files), or free Bibles in Zefania XML (.xml files).
         <span className="empty-actions">
-          <button type="button" className="primary" onClick={onImport}><Download {...ICON} aria-hidden /> Import files…</button>
+          <button type="button" className="primary" onClick={onImport}>
+            <Download {...ICON} aria-hidden /> Import files…
+          </button>
         </span>
       </Empty>
     );
@@ -468,7 +596,9 @@ function Scripture({ bibles, onPreview, onAdd, onImport, onDeleteBible }: Librar
       <div className="library-toolbar">
         <select aria-label="Bible" value={bible.abbrev} onChange={(e) => setBibleId(e.target.value)}>
           {ids.map((id) => (
-            <option key={id} value={id}>{bibles.get(id)!.name}</option>
+            <option key={id} value={id}>
+              {bibles.get(id)!.name}
+            </option>
           ))}
         </select>
         <Menu
@@ -493,11 +623,20 @@ function Scripture({ bibles, onPreview, onAdd, onImport, onDeleteBible }: Librar
         </button>
       </div>
       <p className={`hint ${notFound ? "warn" : ""}`}>
-        {passage ? "Enter adds it to the schedule. Shift-click a verse to pick a range." : notFound ? "Not a passage in this Bible." : ref.trim() ? "Pick a chapter." : "Type a reference, or pick a book, chapter and verses."}
+        {passage
+          ? "Enter adds it to the schedule. Shift-click a verse to pick a range."
+          : notFound
+            ? "Not a passage in this Bible."
+            : ref.trim()
+              ? "Pick a chapter."
+              : "Type a reference, or pick a book, chapter and verses."}
       </p>
       <div className="picker">
         <div className="picker-col books-col" role="group" aria-label="Books">
-          {[["Old Testament", bible.books.slice(0, half)], ["New Testament", bible.books.slice(half)]].map(([title, list]) =>
+          {[
+            ["Old Testament", bible.books.slice(0, half)],
+            ["New Testament", bible.books.slice(half)],
+          ].map(([title, list]) =>
             (list as BibleBook[]).length ? (
               <div key={title as string}>
                 <h4 className="eyebrow">{title as string}</h4>
@@ -515,7 +654,9 @@ function Scripture({ bibles, onPreview, onAdd, onImport, onDeleteBible }: Librar
           {book && (
             <div className="numbers">
               {book.chapters.map((_, i) => (
-                <button key={i} type="button" aria-pressed={chapter === i + 1} onClick={() => choose(`${book.name} ${i + 1}`)}>{i + 1}</button>
+                <button key={i} type="button" aria-pressed={chapter === i + 1} onClick={() => choose(`${book.name} ${i + 1}`)}>
+                  {i + 1}
+                </button>
               ))}
             </div>
           )}
@@ -547,23 +688,45 @@ function Scripture({ bibles, onPreview, onAdd, onImport, onDeleteBible }: Librar
 
 // ---- presentations
 
-function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePresentation, onDownloadOriginal, onEditPresentation, onDrawPresentation, onRenamePresentation, onNewPresentation, onTemplateFrom, onAiFromFile }: LibraryProps) {
+function Presentations({
+  presentations,
+  onPreview,
+  onAdd,
+  onImport,
+  onDeletePresentation,
+  onDownloadOriginal,
+  onEditPresentation,
+  onDrawPresentation,
+  onRenamePresentation,
+  onNewPresentation,
+  onTemplateFrom,
+  onAiFromFile,
+  officeApps,
+}: LibraryProps) {
   if (!presentations.length)
     return (
       <Empty icon={PresentationIcon} title="No presentations yet">
         Import PowerPoint, Word or PDF files, or an EasyWorship package or profile, or make one.
         <span className="empty-actions">
-          <button type="button" className="primary" onClick={onImport}><Download {...ICON} aria-hidden /> Import files…</button>
-          <button type="button" onClick={onNewPresentation}><Plus {...ICON} aria-hidden /> New presentation</button>
+          <button type="button" className="primary" onClick={onImport}>
+            <Download {...ICON} aria-hidden /> Import files…
+          </button>
+          <button type="button" onClick={onNewPresentation}>
+            <Plus {...ICON} aria-hidden /> New presentation
+          </button>
         </span>
       </Empty>
     );
   return (
     <div className="library-body">
       <div className="library-toolbar">
-        <span className="muted count">{presentations.length} {presentations.length === 1 ? "presentation" : "presentations"}</span>
+        <span className="muted count">
+          {presentations.length} {presentations.length === 1 ? "presentation" : "presentations"}
+        </span>
         <span className="spacer" />
-        <button type="button" onClick={onNewPresentation}><Plus {...ICON} aria-hidden /> New presentation</button>
+        <button type="button" onClick={onNewPresentation}>
+          <Plus {...ICON} aria-hidden /> New presentation
+        </button>
       </div>
       <ul className="card-grid">
         {presentations.map((p) => (
@@ -571,7 +734,11 @@ function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePres
             key={p.id}
             testId="presentation-item"
             title={p.title}
-            meta={<span data-testid="slide-count">{p.slides.length} {p.slides.length === 1 ? "slide" : "slides"}</span>}
+            meta={
+              <span data-testid="slide-count">
+                {p.slides.length} {p.slides.length === 1 ? "slide" : "slides"}
+              </span>
+            }
             thumb={<SlideView slide={presentationSlides(p)[0] ?? null} theme={null} width={CARD_W} still />}
             actions={
               <>
@@ -579,13 +746,25 @@ function Presentations({ presentations, onPreview, onAdd, onImport, onDeletePres
                 <CardMenu
                   label={`Actions for ${p.title}`}
                   entries={[
-                    // in LibreOffice: a deck's PowerPoint file; a document's pages, the document, when it was kept
-                    ...(!p.slides.some((s) => s.page) || (p.source && /\.(docx|pptx)$/i.test(p.source)) ? [{ label: "Edit in LibreOffice", icon: Pencil, onSelect: () => onEditPresentation(p) }] : []),
-                    // a deck with slides LibreOffice hasn't drawn (but those with a video, which it can't)
-                    ...(p.slides.some((s) => !s.page && !s.drawn && s.background?.kind !== "video") ? [{ label: "Draw with LibreOffice", icon: Brush, onSelect: () => onDrawPresentation(p) }] : []),
+                    // in Office or LibreOffice: a deck's PowerPoint file; a document's pages, the document, when it was kept
+                    ...(!p.slides.some((s) => s.page) || (p.source && /\.(docx|pptx)$/i.test(p.source))
+                      ? [
+                          {
+                            label: `Edit in ${officeApps.editor(p.slides.some((s) => s.page) && /\.docx$/i.test(p.source ?? "") ? "docx" : "pptx")}`,
+                            icon: Pencil,
+                            onSelect: () => onEditPresentation(p),
+                          },
+                        ]
+                      : []),
+                    // a deck with slides not drawn yet (but those with a video, which neither draws)
+                    ...(p.slides.some((s) => !s.page && !s.drawn && s.background?.kind !== "video")
+                      ? [{ label: `Draw with ${officeApps.drawer}`, icon: Brush, onSelect: () => onDrawPresentation(p) }]
+                      : []),
                     { label: "Rename…", icon: FilePen, onSelect: () => onRenamePresentation(p) },
                     // a document's pages, its original kept: its slides and verses by AI, any time
-                    ...(p.slides.some((s) => s.page) && p.source && /\.(docx|pdf)$/i.test(p.source) ? [{ label: "Slides and verses from it (AI)…", icon: Sparkles, onSelect: () => onAiFromFile(p.source!) }] : []),
+                    ...(p.slides.some((s) => s.page) && p.source && /\.(docx|pdf)$/i.test(p.source)
+                      ? [{ label: "Slides and verses from it (AI)…", icon: Sparkles, onSelect: () => onAiFromFile(p.source!) }]
+                      : []),
                     // a deck's look, for slides made later
                     ...(p.slides.some((s) => !s.kind && !s.page && s.texts.length) ? [{ label: "Make a template from its look", icon: Palette, onSelect: () => onTemplateFrom(p) }] : []),
                     ...(p.source ? [{ label: "Download the file", icon: FileDown, hint: p.source.split(".").pop()!.toUpperCase(), onSelect: () => onDownloadOriginal(p) }] : []),
@@ -622,7 +801,26 @@ function CardMenu({ label, entries }: { label: string; entries: MenuEntry[] }) {
   );
 }
 
-function Media({ media, links, linkItem, settings, onPreview, onAdd, onSetLogo, onUploadMedia, onDeleteMedia, onNewThemeWith, onDownloadLink, onAddLink, onDeleteLink, files, onDownloadFile, onImportFile, onDeleteFile, onAiFromFile }: LibraryProps) {
+function Media({
+  media,
+  links,
+  linkItem,
+  settings,
+  onPreview,
+  onAdd,
+  onSetLogo,
+  onUploadMedia,
+  onDeleteMedia,
+  onNewThemeWith,
+  onDownloadLink,
+  onAddLink,
+  onDeleteLink,
+  files,
+  onDownloadFile,
+  onImportFile,
+  onDeleteFile,
+  onAiFromFile,
+}: LibraryProps) {
   const [filter, setFilter] = useState<"all" | "pictures" | "videos" | "links" | "documents">("all");
   const [dropping, setDropping] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
@@ -650,11 +848,19 @@ function Media({ media, links, linkItem, settings, onPreview, onAdd, onSetLogo, 
       <button type="button" className={media.length ? undefined : "primary"} onClick={() => input.current?.click()}>
         <Upload {...ICON} aria-hidden /> Add pictures and videos…
       </button>
-      <input ref={input} type="file" multiple hidden aria-label="Add pictures and videos" accept={MEDIA_ACCEPT} onChange={(e) => {
-        const files = [...(e.target.files ?? [])];
-        e.target.value = "";
-        if (files.length) void onUploadMedia(files);
-      }} />
+      <input
+        ref={input}
+        type="file"
+        multiple
+        hidden
+        aria-label="Add pictures and videos"
+        accept={MEDIA_ACCEPT}
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          e.target.value = "";
+          if (files.length) void onUploadMedia(files);
+        }}
+      />
     </>
   );
   return (
@@ -674,7 +880,10 @@ function Media({ media, links, linkItem, settings, onPreview, onAdd, onSetLogo, 
       {!media.length && !links.length && !files.length ? (
         <Empty icon={ImageIcon} title="No pictures or videos yet">
           Add pictures and videos to show them, or to use them as theme backgrounds. You can also drop files here, or add a link to a video on YouTube, Facebook or Vimeo.
-          <span className="empty-actions">{add}{addLink}</span>
+          <span className="empty-actions">
+            {add}
+            {addLink}
+          </span>
         </Empty>
       ) : (
         <>
@@ -698,7 +907,17 @@ function Media({ media, links, linkItem, settings, onPreview, onAdd, onSetLogo, 
                   key={path}
                   testId="media-item"
                   title={fileName(path)}
-                  meta={isVideo(path) ? <><Film size={12} aria-hidden /> Video</> : <><ImageIcon size={12} aria-hidden /> Picture</>}
+                  meta={
+                    isVideo(path) ? (
+                      <>
+                        <Film size={12} aria-hidden /> Video
+                      </>
+                    ) : (
+                      <>
+                        <ImageIcon size={12} aria-hidden /> Picture
+                      </>
+                    )
+                  }
                   badge={settings.logo === path ? "Logo" : undefined}
                   thumb={<SlideView slide={mediaSlide(path)} theme={null} width={CARD_W} still />}
                   actions={
@@ -727,7 +946,11 @@ function Media({ media, links, linkItem, settings, onPreview, onAdd, onSetLogo, 
                   key={l.path}
                   testId="link-item"
                   title={l.title ?? l.site ?? ""}
-                  meta={<><Link2 size={12} aria-hidden /> {l.site}</>}
+                  meta={
+                    <>
+                      <Link2 size={12} aria-hidden /> {l.site}
+                    </>
+                  }
                   thumb={<SlideView slide={embedSlide(l.url!, l.title ?? "", l.thumbnail)} theme={null} width={CARD_W} still />}
                   actions={
                     <>
@@ -751,8 +974,17 @@ function Media({ media, links, linkItem, settings, onPreview, onAdd, onSetLogo, 
                   key={f.path}
                   testId="file-item"
                   title={fileName(f.path)}
-                  meta={<><FileText size={12} aria-hidden /> Document</>}
-                  thumb={<div className="file-thumb"><FileText size={28} aria-hidden /><span>{f.path.split(".").pop()!.toUpperCase()}</span></div>}
+                  meta={
+                    <>
+                      <FileText size={12} aria-hidden /> Document
+                    </>
+                  }
+                  thumb={
+                    <div className="file-thumb">
+                      <FileText size={28} aria-hidden />
+                      <span>{f.path.split(".").pop()!.toUpperCase()}</span>
+                    </div>
+                  }
                   actions={
                     <CardMenu
                       label={`Actions for ${fileName(f.path)}`}
@@ -781,9 +1013,10 @@ function Media({ media, links, linkItem, settings, onPreview, onAdd, onSetLogo, 
 const SAMPLE = { label: "", lines: ["Amazing grace, how sweet the sound", "That saved a wretch like me"], caption: "Amazing Grace - John Newton\nPublic Domain" };
 
 /** What a slide template looks like on a card: a point, its heading and its text. */
-const templatePreview = (t: Theme) => presentationSlides({ id: t.id, title: t.title, looping: false, slides: [templateSlide(t, "point", ["Saved by grace"], ["Through faith, and that not of yourselves: it is the gift of God."])] })[0]!;
+const templatePreview = (t: Theme) =>
+  presentationSlides({ id: t.id, title: t.title, looping: false, slides: [templateSlide(t, "point", ["Saved by grace"], ["Through faith, and that not of yourselves: it is the gift of God."])] })[0]!;
 
-function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme, onEditTheme, onCopyTheme, onDeleteTheme, onTemplateByAi, onEditTemplate, onRenameTemplate }: LibraryProps) {
+function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme, onEditTheme, onCopyTheme, onDeleteTheme, onTemplateByAi, onEditTemplate, onRenameTemplate, officeApps }: LibraryProps) {
   const templates = themesOf("presentation", themes);
   const edited = (t: Theme) => isBuiltIn(t) && themes.some((x) => x.id === t.id);
   /** Delete, or for a built-in one, back to how it came. */
@@ -803,7 +1036,9 @@ function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme, onEditTheme
               <h3 className="eyebrow">{kind === "song" ? "Song themes" : "Scripture themes"}</h3>
               <span className="muted">{list.length}</span>
               <span className="spacer" />
-              <button type="button" onClick={() => onEditTheme(kind)}><Plus {...ICON} aria-hidden /> New {kind} theme</button>
+              <button type="button" onClick={() => onEditTheme(kind)}>
+                <Plus {...ICON} aria-hidden /> New {kind} theme
+              </button>
             </header>
             <ul className="card-grid">
               {list.map((t) => {
@@ -848,10 +1083,16 @@ function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme, onEditTheme
           <h3 className="eyebrow">Slide templates</h3>
           <span className="muted">{templates.length}</span>
           <span className="spacer" />
-          <button type="button" onClick={onTemplateByAi}><Sparkles {...ICON} aria-hidden /> Make one with AI…</button>
-          <button type="button" onClick={() => onEditTemplate("new")}><Plus {...ICON} aria-hidden /> New template</button>
+          <button type="button" onClick={onTemplateByAi}>
+            <Sparkles {...ICON} aria-hidden /> Make one with AI…
+          </button>
+          <button type="button" onClick={() => onEditTemplate("new")}>
+            <Plus {...ICON} aria-hidden /> New template
+          </button>
         </header>
-        <p className="muted section-note">The look of slides made from a document, and of new presentations. A template is edited in LibreOffice: an example of each kind of slide, styled as the slides should be.</p>
+        <p className="muted section-note">
+          The look of slides made from a document, and of new presentations. A template is edited in LibreOffice: an example of each kind of slide, styled as the slides should be.
+        </p>
         <ul className="card-grid">
           {templates.map((t) => {
             return (
@@ -871,7 +1112,7 @@ function Themes({ themes, settings, onSetDefaultTheme, onApplyTheme, onEditTheme
                     entries={[
                       { label: "Set as default", disabled: t.id === currentTemplate, onSelect: () => onSetDefaultTheme(t) },
                       "separator",
-                      { label: "Edit in LibreOffice", onSelect: () => onEditTemplate(t) },
+                      { label: `Edit in ${officeApps.editor("pptx")}`, onSelect: () => onEditTemplate(t) },
                       { label: "Rename…", onSelect: () => onRenameTemplate(t) },
                       { label: "Duplicate", onSelect: () => onCopyTheme(t) },
                       "separator",

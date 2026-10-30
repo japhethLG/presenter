@@ -11,7 +11,7 @@ export function CompanionSettings() {
   const [status, setStatus] = useState<CompanionStatus | null | "checking">("checking");
   const [downloads, setDownloads] = useState<CompanionDownloads | null | "checking">("checking");
   const [starting, setStarting] = useState(false);
-  const check = () => (setStatus("checking"), void companionStatus().then(setStatus));
+  const check = () => (setStatus("checking"), void companionStatus(1500, { asked: true }).then(setStatus));
   useEffect(() => {
     check();
     void companionDownloads().then(setDownloads);

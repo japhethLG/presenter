@@ -1,9 +1,70 @@
 import { useRef, useState } from "react";
 import {
-  ArrowDown, ArrowUp, BookOpen, BookOpenText, CalendarRange, CircleHelp, MonitorPlay, Pause, Play, Sparkles, StickyNote, ExternalLink, Link2, ChevronLeft, ChevronRight, Copy, Download, FileDown, FilePlus, FileUp, Film, FolderOpen, FolderInput, ImageIcon, Keyboard, ListMusic, Megaphone,
-  Laptop, Menu as MenuIcon, Monitor, MonitorUp, MoreHorizontal, Music, Pencil, Plus, Presentation, Settings as SettingsIcon, MoveHorizontal, Scan, Smartphone, Trash2, TriangleAlert, X, ZoomIn, ZoomOut,
+  ArrowDown,
+  ArrowUp,
+  BookOpen,
+  BookOpenText,
+  CalendarRange,
+  CircleHelp,
+  MonitorPlay,
+  Pause,
+  Play,
+  Sparkles,
+  StickyNote,
+  ExternalLink,
+  Link2,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Download,
+  FileDown,
+  FilePlus,
+  FileUp,
+  Film,
+  FolderOpen,
+  FolderInput,
+  ImageIcon,
+  Keyboard,
+  ListMusic,
+  Megaphone,
+  Laptop,
+  Menu as MenuIcon,
+  Monitor,
+  MonitorUp,
+  MoreHorizontal,
+  Music,
+  Pencil,
+  Plus,
+  Presentation,
+  Settings as SettingsIcon,
+  MoveHorizontal,
+  Scan,
+  Smartphone,
+  Trash2,
+  TriangleAlert,
+  X,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
-import { copyTheme, embedOf, isBuiltIn, isKnownItem, linkName, linkSite, MAX_ZOOM, newTheme, pageRect, scrollPage, themesOf, TRANSITIONS, wholePageZoom, zoomPage, type PageView, type ScheduleItem, type TransitionKind } from "@ewport/core";
+import {
+  copyTheme,
+  embedOf,
+  isBuiltIn,
+  isKnownItem,
+  linkName,
+  linkSite,
+  MAX_ZOOM,
+  newTheme,
+  pageRect,
+  scrollPage,
+  themesOf,
+  TRANSITIONS,
+  wholePageZoom,
+  zoomPage,
+  type PageView,
+  type ScheduleItem,
+  type TransitionKind,
+} from "@ewport/core";
 import { desktop, openLink, type OutputMode } from "../platform.ts";
 import { SyncButton } from "./Account.tsx";
 import { applyUpdate, useUpdateReady } from "../offline.ts";
@@ -15,7 +76,7 @@ import { DocumentImport } from "./DocumentImport.tsx";
 import { LyricSheetImport } from "./LyricSheetImport.tsx";
 import { DocumentSlidesDialog } from "./DocumentSlides.tsx";
 import { TemplateAiDialog } from "./TemplateAi.tsx";
-import { OfficeEditor } from "./OfficeEditor.tsx";
+import { FileEditor } from "./OfficeAppEditor.tsx";
 import { Library, MEDIA_ACCEPT } from "./Library.tsx";
 import { SongEditor } from "./SongEditor.tsx";
 import { ThemeEditor } from "./ThemeEditor.tsx";
@@ -110,24 +171,54 @@ export function App({ planner = false }: { planner?: boolean }) {
         onOpenSchedule={() => scheduleInput.current?.click()}
         onSchedules={() => setPickerOpen(true)}
       />
-      <input ref={fileInput} aria-label="Import files" type="file" multiple accept={`.ewpck,.ewb,.pptx,.xml,.docx,.pdf,${MEDIA_ACCEPT}`} hidden onChange={(e) => {
-        // reset, so choosing the same file again (a re-import) still triggers this
-        const files = e.target.files;
-        if (files?.length) void op.importFiles(files).finally(() => (e.target.value = ""));
-      }} />
-      <input ref={lyricsInput} aria-label="Import lyric sheets" type="file" multiple accept=".docx" hidden onChange={(e) => {
-        const files = e.target.files;
-        if (files?.length) void op.importLyricSheets(files).finally(() => (e.target.value = ""));
-      }} />
-      <input ref={folderInput} aria-label="Import profile folder" type="file" hidden {...{ webkitdirectory: "" }} onChange={(e) => {
-        const files = e.target.files;
-        if (files?.length) void op.importProfile(files).finally(() => (e.target.value = ""));
-      }} />
-      <input ref={scheduleInput} aria-label="Open schedule file" type="file" accept=".json,application/json,.ewsx" hidden onChange={(e) => {
-        const f = e.target.files?.[0];
-        e.target.value = "";
-        if (f) void op.openSchedule(f);
-      }} />
+      <input
+        ref={fileInput}
+        aria-label="Import files"
+        type="file"
+        multiple
+        accept={`.ewpck,.ewb,.pptx,.xml,.docx,.pdf,${MEDIA_ACCEPT}`}
+        hidden
+        onChange={(e) => {
+          // reset, so choosing the same file again (a re-import) still triggers this
+          const files = e.target.files;
+          if (files?.length) void op.importFiles(files).finally(() => (e.target.value = ""));
+        }}
+      />
+      <input
+        ref={lyricsInput}
+        aria-label="Import lyric sheets"
+        type="file"
+        multiple
+        accept=".docx"
+        hidden
+        onChange={(e) => {
+          const files = e.target.files;
+          if (files?.length) void op.importLyricSheets(files).finally(() => (e.target.value = ""));
+        }}
+      />
+      <input
+        ref={folderInput}
+        aria-label="Import profile folder"
+        type="file"
+        hidden
+        {...{ webkitdirectory: "" }}
+        onChange={(e) => {
+          const files = e.target.files;
+          if (files?.length) void op.importProfile(files).finally(() => (e.target.value = ""));
+        }}
+      />
+      <input
+        ref={scheduleInput}
+        aria-label="Open schedule file"
+        type="file"
+        accept=".json,application/json,.ewsx"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) void op.openSchedule(f);
+        }}
+      />
 
       <main className="workspace" style={{ gridTemplateColumns: `${layout.schedule}px 1px minmax(0, 1fr)` }}>
         <SchedulePanel op={op} onImportFile={() => scheduleInput.current?.click()} pickerOpen={pickerOpen} setPickerOpen={setPickerOpen} layout={layout} saveLayout={saveLayout} />
@@ -159,14 +250,26 @@ export function App({ planner = false }: { planner?: boolean }) {
                     <Menu
                       label="Links"
                       className="labelled-menu"
-                      trigger={<><Link2 {...ICON} aria-hidden /> Links</>}
+                      trigger={
+                        <>
+                          <Link2 {...ICON} aria-hidden /> Links
+                        </>
+                      }
                       entries={[
-                        ...op.previewSong.links.map((l): MenuEntry => ({ label: linkName(l), hint: l.label.trim() ? linkSite(l.url) : undefined, icon: ExternalLink, onSelect: () => openLink(l.url) })),
+                        ...op.previewSong.links.map(
+                          (l): MenuEntry => ({ label: linkName(l), hint: l.label.trim() ? linkSite(l.url) : undefined, icon: ExternalLink, onSelect: () => openLink(l.url) }),
+                        ),
                         // a video can be played on the output, from the schedule
                         ...(op.previewSong.links.some((l) => !embedOf(l.url)?.page) ? ["separator" as const] : []),
                         ...op.previewSong.links
                           .filter((l) => !embedOf(l.url)?.page)
-                          .map((l): MenuEntry => ({ label: `Add “${linkName(l)}” to the schedule`, icon: MonitorPlay, onSelect: () => op.addToSchedule({ type: "embed", url: l.url, title: `${op.previewSong!.title}: ${linkName(l)}` }) })),
+                          .map(
+                            (l): MenuEntry => ({
+                              label: `Add “${linkName(l)}” to the schedule`,
+                              icon: MonitorPlay,
+                              onSelect: () => op.addToSchedule({ type: "embed", url: l.url, title: `${op.previewSong!.title}: ${linkName(l)}` }),
+                            }),
+                          ),
                       ]}
                     />
                   ) : null}
@@ -184,30 +287,32 @@ export function App({ planner = false }: { planner?: boolean }) {
                 </>
               }
             />
-            {!planner && <SlidePanel
-              kind="live"
-              title={live?.item.title}
-              slides={op.liveSlides}
-              theme={op.liveState.theme}
-              index={live?.index ?? 0}
-              mode={op.mode}
-              logo={op.settings.logo}
-              transition={op.liveState.transition}
-              onSelect={(i) => live && op.setLive({ ...live, index: i })}
-              empty="Nothing is live. Press Go live, or double-click an item."
-              bar={<LiveControls op={op} />}
-              tag={
-                op.slideshowPlaying && (
-                  <span className="mode-tag" title="The output plays this PowerPoint presentation in LibreOffice, with its animations: Next plays its next animation, or goes on to its next slide">
-                    Slideshow
-                  </span>
-                )
-              }
-              page={op.livePage}
-              pageView={op.pageView}
-              onPageView={op.setPageView}
-              monitorTools={op.livePage && <PageControls page={op.livePage} view={op.pageView} onChange={op.setPageView} />}
-            />}
+            {!planner && (
+              <SlidePanel
+                kind="live"
+                title={live?.item.title}
+                slides={op.liveSlides}
+                theme={op.liveState.theme}
+                index={live?.index ?? 0}
+                mode={op.mode}
+                logo={op.settings.logo}
+                transition={op.liveState.transition}
+                onSelect={(i) => live && op.setLive({ ...live, index: i })}
+                empty="Nothing is live. Press Go live, or double-click an item."
+                bar={<LiveControls op={op} />}
+                tag={
+                  op.slideshowPlaying && (
+                    <span className="mode-tag" title="The output plays this PowerPoint presentation in LibreOffice, with its animations: Next plays its next animation, or goes on to its next slide">
+                      Slideshow
+                    </span>
+                  )
+                }
+                page={op.livePage}
+                pageView={op.pageView}
+                onPageView={op.setPageView}
+                monitorTools={op.livePage && <PageControls page={op.livePage} view={op.pageView} onChange={op.setPageView} />}
+              />
+            )}
           </div>
           <Splitter
             axis="y"
@@ -262,6 +367,7 @@ export function App({ planner = false }: { planner?: boolean }) {
             onDownloadOriginal={(p) => void op.downloadOriginal(p)}
             onEditPresentation={(p) => void op.editPresentation(p)}
             onDrawPresentation={(p) => void op.drawPresentation(p)}
+            officeApps={op.officeApps}
             onRenamePresentation={(p) => {
               const title = prompt("The presentation's name", p.title);
               if (title) void op.renamePresentation(p, title);
@@ -269,7 +375,10 @@ export function App({ planner = false }: { planner?: boolean }) {
             onNewPresentation={() => void op.newPresentation()}
             onDeleteBible={(id) => void op.deleteBible(id)}
             onDeleteMedia={(path) => void op.deleteMedia(path)}
-            onDeleteTheme={(t) => confirm(isBuiltIn(t) ? `Reset "${t.title}" to the original? Your changes to it are lost.` : `Delete the ${t.kind === "presentation" ? "template" : "theme"} "${t.title}"?`) && void op.deleteTheme(t)}
+            onDeleteTheme={(t) =>
+              confirm(isBuiltIn(t) ? `Reset "${t.title}" to the original? Your changes to it are lost.` : `Delete the ${t.kind === "presentation" ? "template" : "theme"} "${t.title}"?`) &&
+              void op.deleteTheme(t)
+            }
             onUploadMedia={op.uploadMedia}
             links={op.links}
             linkItem={op.linkItem}
@@ -278,14 +387,31 @@ export function App({ planner = false }: { planner?: boolean }) {
             onDeleteLink={(l) => void op.deleteLink(l)}
             onNewThemeWith={(kind, path) =>
               op.setEditingTheme({
-                theme: { ...newTheme(kind, path.split("/").pop()!.replace(/\.[^.]+$/, "")), background: path.startsWith("Videos/") ? { kind: "video", file: path, loop: true } : { kind: "image", file: path } },
+                theme: {
+                  ...newTheme(
+                    kind,
+                    path
+                      .split("/")
+                      .pop()!
+                      .replace(/\.[^.]+$/, ""),
+                  ),
+                  background: path.startsWith("Videos/") ? { kind: "video", file: path, loop: true } : { kind: "image", file: path },
+                },
                 isNew: true,
               })
             }
             onPreview={(item) => op.setPreview({ item: { ...item, id: "library" } as ScheduleItem, index: 0 })}
             onAdd={op.addToSchedule}
             onAddAll={op.addAllToSchedule}
-            onSetDefaultTheme={(t) => op.saveSettings(t.kind === "presentation" ? { ...op.settings, presentationTemplateId: t.id } : t.kind === "scripture" ? { ...op.settings, scriptureThemeId: t.id } : { ...op.settings, songThemeId: t.id })}
+            onSetDefaultTheme={(t) =>
+              op.saveSettings(
+                t.kind === "presentation"
+                  ? { ...op.settings, presentationTemplateId: t.id }
+                  : t.kind === "scripture"
+                    ? { ...op.settings, scriptureThemeId: t.id }
+                    : { ...op.settings, songThemeId: t.id },
+              )
+            }
             onTemplateByAi={() => op.setAiTemplateOpen(true)}
             onTemplateFrom={(p) => void op.templateFromPresentation(p)}
             onEditTemplate={(t) => void (t === "new" ? op.newTemplate() : op.editTemplate(t))}
@@ -310,13 +436,16 @@ export function App({ planner = false }: { planner?: boolean }) {
       </main>
 
       {op.helpOpen && <Shortcuts onClose={() => op.setHelpOpen(false)} />}
-      {op.editingFile && (
-        <OfficeEditor {...op.editingFile} onClose={() => op.setEditingFile(null)} />
-      )}
+      {op.editingFile && <FileEditor {...op.editingFile} onClose={() => op.setEditingFile(null)} />}
       {op.aiTemplateOpen && <TemplateAiDialog op={op} onClose={() => op.setAiTemplateOpen(false)} />}
       {op.aiDocument && <DocumentSlidesDialog op={op} doc={op.aiDocument.doc} onClose={() => op.setAiDocument(null)} />}
       {op.deleting && (
-        <DeletePresentationDialog presentation={op.deleting} notes={op.deleteNotes(op.deleting)} onDelete={(keep) => void op.deletePresentation(op.deleting!, keep)} onClose={() => op.setDeleting(null)} />
+        <DeletePresentationDialog
+          presentation={op.deleting}
+          notes={op.deleteNotes(op.deleting)}
+          onDelete={(keep) => void op.deletePresentation(op.deleting!, keep)}
+          onClose={() => op.setDeleting(null)}
+        />
       )}
       {op.documents[0] &&
         (op.documents[0].as === "lyrics" ? (
@@ -406,8 +535,20 @@ function TopBar({ op, onImport, onImportFolder, onOpenSchedule, onSchedules }: {
                 { label: op.openWindows.output ? "Close output window" : "Open output window", icon: Monitor, onSelect: () => op.toggleWindow("output") },
                 { label: op.openWindows.stage ? "Close stage display" : "Open stage display", icon: MonitorUp, onSelect: () => op.toggleWindow("stage") },
                 // the desktop app's own pages can't open in a browser: the planner is the server's
-                { label: "Open the planner", icon: CalendarRange, hint: isDesktop && !account() ? "sign in first" : "for pastors", disabled: isDesktop && !account(), onSelect: () => openLink(plannerUrl()) },
-                { label: "Open the songs page", icon: BookOpenText, hint: isDesktop && !account() ? "sign in first" : "for the choir", disabled: isDesktop && !account(), onSelect: () => openLink(songsPageUrl()) },
+                {
+                  label: "Open the planner",
+                  icon: CalendarRange,
+                  hint: isDesktop && !account() ? "sign in first" : "for pastors",
+                  disabled: isDesktop && !account(),
+                  onSelect: () => openLink(plannerUrl()),
+                },
+                {
+                  label: "Open the songs page",
+                  icon: BookOpenText,
+                  hint: isDesktop && !account() ? "sign in first" : "for the choir",
+                  disabled: isDesktop && !account(),
+                  onSelect: () => openLink(songsPageUrl()),
+                },
                 "separator",
               ] satisfies MenuEntry[])),
           { label: "Slides and verses from a document…", icon: Sparkles, hint: "AI", onSelect: () => op.setAiDocument({}) },
@@ -419,33 +560,35 @@ function TopBar({ op, onImport, onImportFolder, onOpenSchedule, onSchedules }: {
       <span className="wordmark">Presenter</span>
       {op.planner && <span className="mode-label">Planner</span>}
       <span className="spacer" />
-      {!op.planner && <>
-      <button
-        type="button"
-        className="bar-btn"
-        aria-label={op.openWindows.output ? "Close output" : "Open output"}
-        data-open={op.openWindows.output || undefined}
-        title={op.openWindows.output ? "Close the output window (what is live stays live)" : "Open the output window (the audience screen)"}
-        onClick={() => op.toggleWindow("output")}
-      >
-        <Monitor {...ICON} aria-hidden /> Output <StatusDot on={op.openWindows.output} />
-      </button>
-      <button
-        type="button"
-        className="bar-btn"
-        aria-label={op.openWindows.stage ? "Close stage display" : "Open stage display"}
-        data-open={op.openWindows.stage || undefined}
-        title={op.openWindows.stage ? "Close the stage display" : "Open the stage display (for the band and speaker)"}
-        onClick={() => op.toggleWindow("stage")}
-      >
-        <MonitorUp {...ICON} aria-hidden /> Stage <StatusDot on={op.openWindows.stage} />
-      </button>
-      {desktop && (
-        <button type="button" ref={remoteButton} className="bar-btn" aria-label="Remote" aria-expanded={op.remoteOpen} onClick={() => op.setRemoteOpen((o) => !o)}>
-          <Smartphone {...ICON} aria-hidden /> Remote <StatusDot on={op.remote.on} />
-        </button>
+      {!op.planner && (
+        <>
+          <button
+            type="button"
+            className="bar-btn"
+            aria-label={op.openWindows.output ? "Close output" : "Open output"}
+            data-open={op.openWindows.output || undefined}
+            title={op.openWindows.output ? "Close the output window (what is live stays live)" : "Open the output window (the audience screen)"}
+            onClick={() => op.toggleWindow("output")}
+          >
+            <Monitor {...ICON} aria-hidden /> Output <StatusDot on={op.openWindows.output} />
+          </button>
+          <button
+            type="button"
+            className="bar-btn"
+            aria-label={op.openWindows.stage ? "Close stage display" : "Open stage display"}
+            data-open={op.openWindows.stage || undefined}
+            title={op.openWindows.stage ? "Close the stage display" : "Open the stage display (for the band and speaker)"}
+            onClick={() => op.toggleWindow("stage")}
+          >
+            <MonitorUp {...ICON} aria-hidden /> Stage <StatusDot on={op.openWindows.stage} />
+          </button>
+          {desktop && (
+            <button type="button" ref={remoteButton} className="bar-btn" aria-label="Remote" aria-expanded={op.remoteOpen} onClick={() => op.setRemoteOpen((o) => !o)}>
+              <Smartphone {...ICON} aria-hidden /> Remote <StatusDot on={op.remote.on} />
+            </button>
+          )}
+        </>
       )}
-      </>}
       <UpdateButton live={Boolean(op.live)} />
       <span className="topbar-sep" />
       <SyncButton onAccountSettings={() => op.setSettingsOpen("account")} />
@@ -480,7 +623,9 @@ function AlertsForm({ op }: { op: Operator }) {
         <form className="field-row" onSubmit={(e) => (e.preventDefault(), setAlerts({ ...alerts, message: drafts.message.trim() || undefined }))}>
           <input aria-label="Alert message" placeholder="The car ABC 123 has its lights on" value={drafts.message} onChange={(e) => setDrafts({ ...drafts, message: e.target.value })} />
           <button type="submit">Show</button>
-          <button type="button" disabled={!alerts.message} onClick={() => setAlerts({ ...alerts, message: undefined })}>Hide</button>
+          <button type="button" disabled={!alerts.message} onClick={() => setAlerts({ ...alerts, message: undefined })}>
+            Hide
+          </button>
         </form>
       </section>
       <section>
@@ -488,7 +633,9 @@ function AlertsForm({ op }: { op: Operator }) {
         <form className="field-row" onSubmit={(e) => (e.preventDefault(), setAlerts({ ...alerts, nursery: drafts.nursery.trim() || undefined }))}>
           <input aria-label="Nursery number" placeholder="123" value={drafts.nursery} onChange={(e) => setDrafts({ ...drafts, nursery: e.target.value })} />
           <button type="submit">Show</button>
-          <button type="button" disabled={!alerts.nursery} onClick={() => setAlerts({ ...alerts, nursery: undefined })}>Hide</button>
+          <button type="button" disabled={!alerts.nursery} onClick={() => setAlerts({ ...alerts, nursery: undefined })}>
+            Hide
+          </button>
         </form>
       </section>
       <section>
@@ -496,7 +643,9 @@ function AlertsForm({ op }: { op: Operator }) {
         <form className="field-row" onSubmit={(e) => (e.preventDefault(), setStageMessage(drafts.stage.trim()))}>
           <input aria-label="Stage message" placeholder="5 minutes left" value={drafts.stage} onChange={(e) => setDrafts({ ...drafts, stage: e.target.value })} />
           <button type="submit">Send</button>
-          <button type="button" disabled={!stageMessage} onClick={() => setStageMessage("")}>Clear</button>
+          <button type="button" disabled={!stageMessage} onClick={() => setStageMessage("")}>
+            Clear
+          </button>
         </form>
       </section>
       <section>
@@ -507,7 +656,9 @@ function AlertsForm({ op }: { op: Operator }) {
             <span>min</span>
           </label>
           <button type="submit">Start</button>
-          <button type="button" disabled={!timerEndsAt} onClick={() => setTimerEndsAt(undefined)}>Stop</button>
+          <button type="button" disabled={!timerEndsAt} onClick={() => setTimerEndsAt(undefined)}>
+            Stop
+          </button>
         </form>
         {timerEndsAt && <p className="muted">Ends at {new Date(timerEndsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>}
       </section>
@@ -523,19 +674,31 @@ function RemoteForm({ op }: { op: Operator }) {
         <h3>Phone remote</h3>
         {remote.on ? (
           <>
-            <p className="remote-pin">PIN <strong data-testid="remote-pin">{remote.pin}</strong></p>
+            <p className="remote-pin">
+              PIN <strong data-testid="remote-pin">{remote.pin}</strong>
+            </p>
             <p className="muted">On a phone on the same network, open:</p>
             <ul className="remote-urls">
               {remote.urls.map((u) => (
-                <li key={u}><code data-testid="remote-url">{u}</code></li>
+                <li key={u}>
+                  <code data-testid="remote-url">{u}</code>
+                </li>
               ))}
             </ul>
-            <div className="field-row end"><button type="button" onClick={() => void switchRemote(false)}>Turn off</button></div>
+            <div className="field-row end">
+              <button type="button" onClick={() => void switchRemote(false)}>
+                Turn off
+              </button>
+            </div>
           </>
         ) : (
           <>
             <p className="muted">Lets a phone on this network change slides, use Black, Clear and Logo, and pick schedule items. Each time it is turned on it gets a new PIN.</p>
-            <div className="field-row end"><button type="button" className="primary" onClick={() => void switchRemote(true)}>Turn on</button></div>
+            <div className="field-row end">
+              <button type="button" className="primary" onClick={() => void switchRemote(true)}>
+                Turn on
+              </button>
+            </div>
           </>
         )}
       </section>
@@ -546,11 +709,22 @@ function RemoteForm({ op }: { op: Operator }) {
 // ---- schedule
 
 const TYPE_ICON = { song: Music, scripture: BookOpen, presentation: Presentation, embed: MonitorPlay } as const;
-const typeIcon = (item: ScheduleItem) =>
-  item.type === "media" ? (/\.(mp4|mov|webm|m4v)$/i.test(item.path) ? Film : ImageIcon) : (TYPE_ICON[item.type as keyof typeof TYPE_ICON] ?? CircleHelp);
+const typeIcon = (item: ScheduleItem) => (item.type === "media" ? (/\.(mp4|mov|webm|m4v)$/i.test(item.path) ? Film : ImageIcon) : (TYPE_ICON[item.type as keyof typeof TYPE_ICON] ?? CircleHelp));
 
-function SchedulePanel({ op, onImportFile, pickerOpen, setPickerOpen, layout, saveLayout }: {
-  op: Operator; onImportFile(): void; pickerOpen: boolean; setPickerOpen(open: boolean): void; layout: Layout; saveLayout(next: Layout): void;
+function SchedulePanel({
+  op,
+  onImportFile,
+  pickerOpen,
+  setPickerOpen,
+  layout,
+  saveLayout,
+}: {
+  op: Operator;
+  onImportFile(): void;
+  pickerOpen: boolean;
+  setPickerOpen(open: boolean): void;
+  layout: Layout;
+  saveLayout(next: Layout): void;
 }) {
   const { schedule, preview, live } = op;
   const panel = useRef<HTMLElement>(null);
@@ -596,9 +770,11 @@ function SchedulePanel({ op, onImportFile, pickerOpen, setPickerOpen, layout, sa
               aria-selected={preview?.item.id === item.id}
               className="schedule-item"
               title={
-                newer ? "Made with a newer version of Presenter: update this one to show it."
-                : missing ? "Missing: its song, Bible or file is not in this library. Import it, or remove this item."
-                : undefined
+                newer
+                  ? "Made with a newer version of Presenter: update this one to show it."
+                  : missing
+                    ? "Missing: its song, Bible or file is not in this library. Import it, or remove this item."
+                    : undefined
               }
               onDragStart={(e) => startDrag(e, { kind: "schedule", id: item.id })}
               onDragOver={(e) => {
@@ -613,11 +789,17 @@ function SchedulePanel({ op, onImportFile, pickerOpen, setPickerOpen, layout, sa
             >
               <Icon className="item-icon" size={15} strokeWidth={1.75} aria-hidden />
               <span className="item-text">
-                <span className="item-title" data-testid="item-title">{item.title}</span>
+                <span className="item-title" data-testid="item-title">
+                  {item.title}
+                </span>
                 {noting === item.id ? (
                   <NoteInput initial={item.note ?? ""} onDone={(note) => (setNoting(null), note !== null && op.setNote(item.id, note))} />
                 ) : (
-                  item.note && <span className="item-note" data-testid="item-note">{item.note}</span>
+                  item.note && (
+                    <span className="item-note" data-testid="item-note">
+                      {item.note}
+                    </span>
+                  )
                 )}
               </span>
               {isLive && <span className="live-tag">Live</span>}
@@ -637,7 +819,9 @@ function SchedulePanel({ op, onImportFile, pickerOpen, setPickerOpen, layout, sa
         </Empty>
       )}
       {schedule.items.length > 0 && (
-        <footer className="panel-foot">{schedule.items.length} {schedule.items.length === 1 ? "item" : "items"}</footer>
+        <footer className="panel-foot">
+          {schedule.items.length} {schedule.items.length === 1 ? "item" : "items"}
+        </footer>
       )}
       {layout.history && (
         <Splitter
@@ -679,7 +863,9 @@ function SchedulePicker({ op, onImportFile, onDone }: { op: Operator; onImportFi
             <li key={s.id} className="saved-schedule" data-testid="saved-schedule" aria-current={s.id === op.schedule.id}>
               <button type="button" onClick={() => (op.openScheduleById(s.id), onDone())}>
                 <span className="saved-title">{s.title || "Untitled schedule"}</span>
-                <span className="saved-meta">{s.items.length} {s.items.length === 1 ? "item" : "items"} · {when(s.updated)}</span>
+                <span className="saved-meta">
+                  {s.items.length} {s.items.length === 1 ? "item" : "items"} · {when(s.updated)}
+                </span>
               </button>
               <Menu
                 label={`Actions for ${s.title}`}
@@ -697,8 +883,12 @@ function SchedulePicker({ op, onImportFile, onDone }: { op: Operator; onImportFi
         </ul>
       </section>
       <section className="picker-foot">
-        <button type="button" onClick={onImportFile}><FileUp {...ICON} aria-hidden /> Import file…</button>
-        <button type="button" disabled={op.schedule.items.length === 0} onClick={() => (op.downloadSchedule(), onDone())}><FileDown {...ICON} aria-hidden /> Export this one…</button>
+        <button type="button" onClick={onImportFile}>
+          <FileUp {...ICON} aria-hidden /> Import file…
+        </button>
+        <button type="button" disabled={op.schedule.items.length === 0} onClick={() => (op.downloadSchedule(), onDone())}>
+          <FileDown {...ICON} aria-hidden /> Export this one…
+        </button>
       </section>
     </div>
   );
@@ -734,7 +924,9 @@ function PageControls({ page, view, onChange }: { page: { width: number; height:
       <IconButton icon={ArrowDown} label="Scroll the page down" disabled={view.y >= 1 || pageRect(page, view, 1920, 1080).height <= 1080} onClick={() => onChange(scrollPage(page, view, 0, step))} />
       <span className="sep" />
       <IconButton icon={ZoomOut} label="Zoom out" disabled={view.zoom <= whole + 1e-6} onClick={() => onChange(zoomPage(page, view, 1 / 1.25))} />
-      <span className="page-zoom" data-testid="page-zoom" title={portrait ? "Zoom (100%: the page fills the width)" : "Zoom"}>{Math.round(view.zoom * 100)}%</span>
+      <span className="page-zoom" data-testid="page-zoom" title={portrait ? "Zoom (100%: the page fills the width)" : "Zoom"}>
+        {Math.round(view.zoom * 100)}%
+      </span>
       <IconButton icon={ZoomIn} label="Zoom in" disabled={view.zoom >= MAX_ZOOM} onClick={() => onChange(zoomPage(page, view, 1.25))} />
       <span className="sep" />
       {portrait && <IconButton icon={MoveHorizontal} label="Full width" aria-pressed={view.zoom === 1} onClick={() => onChange({ ...view, zoom: 1, x: 0.5 })} />}
@@ -785,7 +977,9 @@ function LiveControls({ op }: { op: Operator }) {
           {(Object.keys(TRANSITIONS) as TransitionKind[]).flatMap((kind) => {
             const { title, directions } = TRANSITIONS[kind];
             return (directions.length ? directions : [""]).map((d) => (
-              <option key={`${kind}:${d}`} value={`${kind}:${d}`}>{d ? `${title} ${d}` : title}</option>
+              <option key={`${kind}:${d}`} value={`${kind}:${d}`}>
+                {d ? `${title} ${d}` : title}
+              </option>
             ));
           })}
         </select>
@@ -830,7 +1024,11 @@ function Shortcuts({ onClose }: { onClose(): void }) {
           {SHORTCUTS.map(([what, keys]) => (
             <div key={what}>
               <dt>{what}</dt>
-              <dd>{keys.map((k) => <Kbd key={k}>{k}</Kbd>)}</dd>
+              <dd>
+                {keys.map((k) => (
+                  <Kbd key={k}>{k}</Kbd>
+                ))}
+              </dd>
             </div>
           ))}
         </dl>

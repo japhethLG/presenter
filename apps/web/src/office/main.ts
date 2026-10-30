@@ -34,6 +34,8 @@ export interface ShowState {
   running: boolean;
   played: boolean;
   ended: boolean;
+  /** Milliseconds since the slide came: since its transition began. */
+  since: number;
 }
 export type OfficeReply =
   | { type: "office"; state: "ready" | "unsupported" }

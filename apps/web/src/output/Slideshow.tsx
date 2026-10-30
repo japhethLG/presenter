@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { forSlideshow } from "@ewport/core";
 import type { OfficeReply, OfficeRequest, ShowState } from "../office/main.ts";
 import { mediaUrl, type BusMessage, type LiveState } from "../platform.ts";
 
@@ -81,7 +82,9 @@ class Show {
     if (!(await this.office)) return false;
     const url = await mediaUrl(file);
     if (!url) return false;
-    const bytes = await (await fetch(url)).arrayBuffer();
+    // the copy played clicks as PowerPoint does (core/pptxShow.ts); the library's file stays as it is
+    const played = forSlideshow(new Uint8Array(await (await fetch(url)).arrayBuffer()));
+    const bytes = played.byteLength === played.buffer.byteLength ? (played.buffer as ArrayBuffer) : played.slice().buffer;
     const s = await this.send({ type: "show", name: file.split("/").pop()!, bytes }, [bytes]);
     // the slides it shows must be the presentation's, one for one
     if (s.count !== count) return false;

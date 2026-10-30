@@ -71,5 +71,7 @@ Mac: LibreOffice 1 h 36 min, Qt 3 min.
   - Emscripten 4.0.10.
 - **The app's own code** is separate. It talks to the engine over
   `postMessage`, in a frame of its own.
-- **The licence texts** the recipe gathers (`collect` writes `licenses/`) go
-  beside the engine files when they are served.
+- **The licence texts** the recipe gathers (`collect` writes `licenses/` and
+  `build-info.json`) go beside the engine files in `.cache/office/<version>/`,
+  with `SOURCE.txt`, which says where the source above is. The deploy copies
+  the whole folder, so the site serves them at `office/<version>/`.

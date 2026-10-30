@@ -137,6 +137,21 @@ async function drawnBy(page, title, timeout = 300_000) {
   }
   throw new Failure(`LibreOffice didn't draw "${title}" in ${timeout / 1000} s`);
 }
+/**
+ * A PowerPoint saved in LibreOffice: "Added/Saved the presentation", or what replaces it at once when
+ * its pictures come from the PDF saved with it ("LibreOffice drew the slides"); then the slides it has.
+ */
+async function savedDeck(page, title, slides, timeout = 60_000) {
+  const said = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  await page.getByText(new RegExp(`^((Added|Saved) the presentation "${said(title)}"|LibreOffice drew the slides of "${said(title)}")`)).waitFor({ timeout });
+  await drawnBy(page, title, timeout);
+  const count = await page.evaluate(async (title) => {
+    const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));
+    const all = await new Promise((r) => (db.transaction("presentations").objectStore("presentations").getAll().onsuccess = (e) => r(e.target.result)));
+    return all.find((x) => x.title === title)?.slides.length;
+  }, title);
+  expectEqual(count, slides, `the slides of "${title}"`);
+}
 const thumbLabels = (page, name) => thumbs(page, name).getByTestId("slide-label").allInnerTexts();
 /** The selected slide's label in Preview or Live. */
 const currentLabel = (page, name) => thumbs(page, name).and(page.locator("[aria-current=true]")).getByTestId("slide-label").innerText();
@@ -717,7 +732,7 @@ const ok = await run("web e2e", [
     const save = ed.getByRole("button", { name: "Save", exact: true });
     await expectEnabled(save, 300_000);
     await save.click();
-    await page.getByText('Added the presentation "New presentation": 1 slide').waitFor({ timeout: 60_000 });
+    await savedDeck(page, "New presentation", 1);
     await ed.waitFor({ state: "detached" });
     await page.getByTestId("presentation-item").filter({ hasText: "New presentation" }).click();
     // in the default template, and shown as LibreOffice drew it (from the PDF saved with it)
@@ -1178,7 +1193,7 @@ const ok = await run("web e2e", [
     await expectEnabled(save, 300_000);
     await page.screenshot({ path: `${out}/office-presentation.png` });
     await save.click();
-    await page.getByText('Saved the presentation "Introduction": 2 slides').waitFor({ timeout: 60_000 });
+    await savedDeck(page, "Introduction", 2);
     await dialog.waitFor({ state: "detached" });
     const now = await summary();
     expect(now.source?.endsWith("/Introduction.pptx"), `the PowerPoint file is the presentation's own now: ${now.source}`);
@@ -2540,7 +2555,10 @@ const ok = await run("web e2e", [
     const name = accounts.get(computer);
     stopApi.renameUser(name, `${name}-renamed`);
     await syncNow(p);
-    const kept = await p.evaluate(() => [JSON.parse(localStorage.getItem("presenter.account")).name, localStorage.getItem("presenter.owner")?.split("@")[0]]);
+    // taken in as the sync's answer is handled, which can finish just after
+    const names = () => p.evaluate(() => [JSON.parse(localStorage.getItem("presenter.account")).name, localStorage.getItem("presenter.owner")?.split("@")[0]]);
+    let kept = await names();
+    for (const end = Date.now() + 10_000; kept[0] !== `${name}-renamed` && Date.now() < end; kept = await names()) await p.waitForTimeout(250);
     expectEqual(kept, [`${name}-renamed`, `${name}-renamed`], "the new name, for the sign-in and the library's owner");
     await p.reload();
     await p.getByTestId("topbar").waitFor();

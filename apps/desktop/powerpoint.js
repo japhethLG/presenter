@@ -59,8 +59,12 @@ const unhide = () =>
     ),
   );
 
-/** `screenWidth`: the width a slideshow's window may have, in points (main.js: the screen's). */
-export function createPowerPoint({ screenWidth = () => 1920 } = {}) {
+/**
+ * `screenWidth`: the width a slideshow's window may have, in points, on the
+ * real screen (main.js: the screen's). `stage`: the unseen screen PowerPoint's
+ * windows go on (capture.js slideshowScreen), where there is one.
+ */
+export function createPowerPoint({ screenWidth = () => 1920, stage = null } = {}) {
   if (process.platform !== "darwin") return null;
   /** PowerPoint was running before the companion used it: then it is left running. */
   let wasRunning;
@@ -92,8 +96,19 @@ export function createPowerPoint({ screenWidth = () => 1920 } = {}) {
         const ext = /\.(pptx?|ppsx?|potx?)$/i.exec(name)?.[0] ?? ".pptx";
         const file = open.get(id) ?? join(CONTAINER, `${id}${ext}`);
         if (!open.has(id)) await writeFile(file, bytes);
+        const area = await stage?.area().catch(() => null);
         await osascript(`tell application "Microsoft PowerPoint"
   if not (exists ${deck(file)}) then open ${q(file)}
+  ${
+    // its own window too, unseen
+    area
+      ? `try
+    set w to document window 1 of ${deck(file)}
+    set left position of w to ${area.x + 40}
+    set top of w to ${area.y + 80}
+  end try`
+      : ""
+  }
   return count of slides of ${deck(file)}
 end tell`);
         open.set(id, file);
@@ -125,7 +140,9 @@ end tell`);
       const file = path(id);
       from.set(id, start);
       await unhide();
-      const width = Math.min(1920, Math.floor(screenWidth()));
+      // on the unseen screen, a 1920-wide slide; else at the real screen's left edge
+      const area = await stage?.area().catch(() => null);
+      const width = area ? Math.min(1920, area.width) : Math.min(1920, Math.floor(screenWidth()));
       await osascript(`tell application "Microsoft PowerPoint"
   set p to ${deck(file)}
   try
@@ -148,7 +165,8 @@ end tell`);
   repeat 40 times
     try
       set w to slide show window of p
-      set left position of w to 0
+      set left position of w to ${area ? area.x : 0}
+      ${area ? `set top of w to ${area.y + 40}` : ""}
       set width of w to ${width}
       set height of w to ${Math.round((width * 9) / 16) + 28 + 32}
       if (width of w) is ${width} then exit repeat
@@ -214,6 +232,8 @@ end tell`);
   end try
 end tell`);
       rmSync(file, { force: true });
+      // the unseen screen goes a while after its last presentation
+      if (!open.size) stage?.release();
       // asked straight after the close, PowerPoint still counts the presentation
       if (!wasRunning && !open.size) {
         await new Promise((r) => setTimeout(r, 1000));

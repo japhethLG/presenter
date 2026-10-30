@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placeWindow, screenKey, type ScreenInfo } from "../src/index.ts";
+import { placeWindow, realScreens, screenKey, SLIDESHOW_SCREEN, type ScreenInfo } from "../src/index.ts";
 
 const laptop: ScreenInfo = { label: "Built-in Retina Display", left: 0, top: 0, width: 1512, height: 982, primary: true };
 const projector: ScreenInfo = { label: "EPSON PJ", left: 1512, top: 0, width: 1920, height: 1080, primary: false };
@@ -33,10 +33,19 @@ describe("placeWindow", () => {
     expect(placeWindow("output", [laptop, moved], laptop, choices)).toBe(moved);
   });
 
-  it("a chosen screen that is gone falls back to automatic; \"window\" is always a window", () => {
+  it('a chosen screen that is gone falls back to automatic; "window" is always a window', () => {
     expect(placeWindow("output", [laptop, projector], laptop, { output: screenKey(stageTv) })).toBe(projector);
     expect(placeWindow("output", [laptop, projector], laptop, { output: "window" })).toBeNull();
     // the stage display then has the projector to itself
     expect(placeWindow("stage", [laptop, projector], laptop, { output: "window" })).toBe(projector);
+  });
+});
+
+describe("realScreens", () => {
+  it("leaves out the screen PowerPoint's slideshow plays on, unseen", () => {
+    const laptop = { label: "Built-in Retina Display", left: 0, top: 0, width: 1710, height: 1112, primary: true };
+    const hidden = { label: SLIDESHOW_SCREEN, left: 1710, top: 1112, width: 1920, height: 1200, primary: false };
+    expect(realScreens([laptop, hidden])).toEqual([laptop]);
+    expect(placeWindow("output", realScreens([laptop, hidden]), laptop, {})).toBeNull();
   });
 });

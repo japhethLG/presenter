@@ -9,6 +9,10 @@
 // JPEG, width×height (1920×1080), of the slide in it (16:9, centred below
 // its title bar). Covered windows are captured all the same.
 // It stops when stdin closes (the companion went away) or it is killed.
+//
+//   capture-window --display
+//
+// makes the screen the slideshow plays on, unseen (display.swift).
 // Built by tools/build-capture.sh.
 import CoreGraphics
 import CoreMedia
@@ -19,8 +23,9 @@ import UniformTypeIdentifiers
 import VideoToolbox
 
 let args = CommandLine.arguments
+if args.count == 2 && args[1] == "--display" { slideshowDisplay() }
 guard args.count >= 3 else {
-  FileHandle.standardError.write("usage: capture-window <bundle id> <window title> [width height fps]\n".data(using: .utf8)!)
+  FileHandle.standardError.write("usage: capture-window <bundle id> <window title> [width height fps] | --display\n".data(using: .utf8)!)
   exit(2)
 }
 let bundle = args[1], title = args[2]

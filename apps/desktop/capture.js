@@ -11,7 +11,7 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { app, BrowserWindow, desktopCapturer, ipcMain, session } from "electron";
+import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell, systemPreferences } from "electron";
 import { fileURLToPath } from "node:url";
 
 const page = fileURLToPath(new URL("./capture.html", import.meta.url));
@@ -51,6 +51,20 @@ function watchNative(bundle, title, onFrame) {
 
 export function createCapture() {
   return {
+    /** Whether the app may record the screen (a Mac asks the user; elsewhere, yes). */
+    allowed: async () => process.platform !== "darwin" || systemPreferences.getMediaAccessStatus("screen") === "granted",
+
+    /**
+     * Asks for it: the first time, macOS asks the user itself; after that,
+     * System Settings opens where they allow it (the app must start again
+     * then, as macOS says).
+     */
+    async ask() {
+      if (process.platform !== "darwin") return;
+      await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 0, height: 0 } }).catch(() => {});
+      if (systemPreferences.getMediaAccessStatus("screen") !== "granted") await shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture");
+    },
+
     /** Watches the window titled `title`, a JPEG to `onFrame` each time it changes; resolves with how to stop. */
     async watch(title, onFrame) {
       if (process.platform === "darwin" && existsSync(helper)) return watchNative("com.microsoft.Powerpoint", title, onFrame);

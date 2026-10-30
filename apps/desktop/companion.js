@@ -96,6 +96,7 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
   async function status() {
     const [powerpoint, word] = await Promise.all([installed("PowerPoint"), installed("Word")]);
     const drives = Boolean(await powerpointDriver?.available());
+    const screen = capture ? Boolean(await (capture.allowed?.() ?? true)) : false;
     return {
       app: "Presenter",
       version,
@@ -103,7 +104,8 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
       arch: process.arch,
       office: { powerpoint, word },
       pictures: drives,
-      slideshows: drives && Boolean(capture),
+      slideshows: drives && screen,
+      screenRecording: capture ? screen : undefined,
       editing: editing?.kinds() ?? {},
     };
   }
@@ -148,6 +150,10 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
     };
     const fail = (id, e) => conn.text(JSON.stringify({ id, ok: false, error: String(e?.message ?? e) }));
     const run = async (m, bytes) => {
+      if (m.cmd === "allow-screen") {
+        await capture?.ask?.();
+        return reply(m.id, {});
+      }
       if (m.cmd === "edit" || m.cmd === "done" || m.cmd === "convert") {
         if (!editing) throw new Error("Office can't be driven on this computer yet");
         if (m.cmd === "convert") return reply(m.id, {}, await editing.convert(bytes, m.name));

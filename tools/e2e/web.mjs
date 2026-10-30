@@ -2809,11 +2809,20 @@ const ok = await run("web e2e", [
       for (const href of await links.evaluateAll((as) => as.map((a) => a.href))) expectEqual((await fetch(href, { method: "HEAD" })).status, 200, `${href} is there`);
     } else await dialog.getByText("The downloads aren't on this server.").waitFor();
     await page.screenshot({ path: `${out}/settings-companion.png` });
-    const companion = createCompanion({ version: "9.9.9", port, origins: [origin] });
+    // PowerPoint there (a stand-in), but not yet allowed to record the screen, which its slideshows need
+    let allowed = false;
+    const capture = { allowed: async () => allowed, ask: async () => void (allowed = true), watch: async () => ({ stop: async () => {} }) };
+    const companion = createCompanion({ version: "9.9.9", port, origins: [origin], powerpoint: { available: async () => true }, capture });
     await companion.start();
     try {
       await dialog.getByRole("button", { name: "Check again" }).click();
       await status.getByText("Running: Presenter 9.9.9.", { exact: false }).waitFor();
+      const screen = dialog.getByTestId("companion-screen");
+      await screen.getByText("has to be allowed to record the screen", { exact: false }).waitFor();
+      await page.screenshot({ path: `${out}/settings-companion-screen.png` });
+      await screen.getByRole("button", { name: "Allow screen recording…" }).click();
+      await screen.waitFor({ state: "detached" });
+      expect(allowed, "the companion asked for it");
       // another site's page, or none, gets nothing from it
       expectEqual((await fetch(`http://127.0.0.1:${port}/status`, { headers: { Origin: "https://example.com" } })).status, 403, "another site's page");
       expectEqual((await fetch(`http://127.0.0.1:${port}/status`)).status, 403, "no page at all");

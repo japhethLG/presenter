@@ -682,6 +682,8 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .companion-downloads { display: flex; flex-wrap: wrap; gap: 8px; }
 .companion-downloads .button-like { height: auto; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; color: var(--text-1); text-decoration: none; }
 .companion-steps { display: flex; flex-direction: column; gap: 6px; padding-left: 18px; }
+.companion-screen { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--border)); border-radius: 6px; background: color-mix(in srgb, var(--warn) 8%, transparent); }
+.companion-screen p { margin: 0; }
 .settings-section h3 .scope { font-size: var(--fs-xs); font-weight: 500; color: var(--text-3); }
 .settings-section .row > .field { flex: 1; min-width: 0; }
 .settings-section input:not([type="checkbox"]) { width: 100%; }

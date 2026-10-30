@@ -7,6 +7,11 @@
 // A Mac drives them with AppleScript, in Office's own container (powerpoint.js).
 // The file stays open when the website goes: the user may still be working on
 // it; what is saved after that stays in the container, not in the library.
+//
+// Each file is in a folder of its own, named by a UUID, and found by it: Word
+// and PowerPoint open two files of the same name at once (the user's own
+// "Sermon.docx" beside this one), and a reference by name reaches only one of
+// them.
 import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
@@ -14,21 +19,36 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { CONTAINER, osascript, q } from "./powerpoint.js";
 
-/** The apps that edit each kind of file: AppleScript's name for one open there, and its PDF export. */
+/** The apps that edit each kind of file: what AppleScript calls a file open there, and its PDF export of `target`. */
 const APPS = {
   pptx: {
     app: "Microsoft PowerPoint",
-    ref: (name) => `(presentation ${q(name)})`,
+    kind: "presentation",
+    kinds: "presentations",
     open: (path) => `open ${q(path)}`,
-    pdf: (ref, out) => `save ${ref} in (POSIX file ${q(out)}) as save as PDF`,
+    pdf: (out) => `save target in (POSIX file ${q(out)}) as save as PDF`,
   },
   docx: {
     app: "Microsoft Word",
-    ref: (name) => `(document ${q(name)})`,
+    kind: "document",
+    kinds: "documents",
     open: (path) => `open POSIX file ${q(path)}`,
-    pdf: (ref, out) => `save as ${ref} file name ${q(out)} file format format PDF`,
+    pdf: (out) => `save as target file name ${q(out)} file format format PDF`,
   },
 };
+
+/** AppleScript, in a "tell" to the app: `target`, the file open there from the folder named `key`, or missing value. */
+const find = (app, key) => `set target to missing value
+  repeat with i from 1 to (count of ${app.kinds})
+    if (full name of ${app.kind} i) contains ${q(key)} then set target to ${app.kind} i
+  end repeat`;
+
+/** Whether the file from the folder named `key` is open in its app. */
+const isOpen = async (app, key) =>
+  (await osascript(`tell application "${app.app}"
+  ${find(app, key)}
+  return target is not missing value
+end tell`).catch(() => "false")) === "true";
 
 /** How often it looks for a save, and whether the file is still open, in ms. */
 const POLL_MS = 1500;
@@ -42,7 +62,7 @@ async function sweep() {
   for (const id of existsSync(root) ? readdirSync(root) : []) {
     const name = readdirSync(join(root, id)).find((f) => /\.(pptx|docx)$/i.test(f) && !f.startsWith("~$"));
     const app = name && APPS[name.split(".").pop().toLowerCase()];
-    const open = app && (await running(app.app)) && (await osascript(`tell application "${app.app}" to return exists ${app.ref(name)}`).catch(() => "false")) === "true";
+    const open = app && (await running(app.app)) && (await isOpen(app, id));
     if (!open) rmSync(join(root, id), { recursive: true, force: true });
   }
 }
@@ -56,18 +76,20 @@ export function createEditing() {
       const kind = /\.(pptx|docx)$/i.exec(name)?.[1].toLowerCase();
       const app = APPS[kind];
       if (!app) throw new Error(`${name} can't be drawn by Office`);
-      const folder = join(CONTAINER, "Convert", randomUUID());
+      // named for itself alone: never one of the user's
+      const key = randomUUID();
+      const folder = join(CONTAINER, "Convert", key);
       mkdirSync(folder, { recursive: true });
-      const path = join(folder, name);
-      const out = join(folder, `${name}.pdf`);
+      const path = join(folder, `${key}.${kind}`);
+      const out = join(folder, `${key}.pdf`);
       try {
         await writeFile(path, bytes);
-        const ref = app.ref(name);
         await osascript(
           `tell application "${app.app}"
   ${app.open(path)}
-  ${app.pdf(ref, out)}
-  close ${ref} saving no
+  ${find(app, key)}
+  ${app.pdf(out)}
+  close target saving no
 end tell`,
           300_000,
         );
@@ -93,11 +115,11 @@ end tell`,
         swept = true;
         await sweep().catch(() => {});
       }
-      const folder = join(CONTAINER, "Edit", randomUUID());
+      const key = randomUUID();
+      const folder = join(CONTAINER, "Edit", key);
       mkdirSync(folder, { recursive: true });
       const path = join(folder, name);
       await writeFile(path, bytes);
-      const ref = app.ref(name);
       await osascript(`tell application "${app.app}"
   ${app.open(path)}
   activate
@@ -124,15 +146,20 @@ end tell`);
             let exported;
             if (pdf) {
               const out = join(folder, `.${name}.pdf`);
-              await osascript(`tell application "${app.app}" to ${app.pdf(ref, out)}`, 300_000);
+              await osascript(
+                `tell application "${app.app}"
+  ${find(app, key)}
+  ${app.pdf(out)}
+end tell`,
+                300_000,
+              );
               exported = readFileSync(out);
               rmSync(out, { force: true });
             }
             onSaved(file, exported);
             return;
           }
-          const open = await osascript(`tell application "${app.app}" to return exists ${ref}`).catch(() => "false");
-          if (open !== "true") {
+          if (!(await isOpen(app, key))) {
             stop();
             onClosed();
           }
@@ -155,15 +182,15 @@ end tell`);
           await osascript(
             `tell application "${app.app}"
   activate
-  if exists ${ref} then close ${ref} saving ask
+  ${find(app, key)}
+  if target is not missing value then close target saving ask
 end tell`,
             30 * 60_000,
           );
           // its file gone once it is closed: at once, or once the user has answered the app's question about changes
           void (async () => {
             for (const end = Date.now() + 10 * 60_000; Date.now() < end; await new Promise((r) => setTimeout(r, 2000))) {
-              const open = await osascript(`tell application "${app.app}" to return exists ${ref}`).catch(() => "false");
-              if (open !== "true") return rmSync(folder, { recursive: true, force: true });
+              if (!(await isOpen(app, key))) return rmSync(folder, { recursive: true, force: true });
             }
           })();
         },

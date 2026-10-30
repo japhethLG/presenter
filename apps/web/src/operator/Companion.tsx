@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { companionDownloads, companionStatus, startCompanion, thisSystem, type CompanionDownloads, type CompanionStatus } from "../companion.ts";
+import { askScreenRecording, companionDownloads, companionStatus, startCompanion, thisSystem, type CompanionDownloads, type CompanionStatus } from "../companion.ts";
 import { desktop } from "../platform.ts";
 
 /**
@@ -50,6 +50,22 @@ export function CompanionSettings() {
               ? "Starting it…"
               : "Not running on this computer, or this browser hasn't been allowed to reach it."}
       </p>
+      {status && status !== "checking" && status.pictures && status.screenRecording === false && (
+        <div className="companion-screen" data-testid="companion-screen">
+          <p>
+            To play PowerPoint&rsquo;s slideshows on the output, Presenter has to be allowed to record the screen: in System Settings, Privacy &amp; Security, Screen &amp; System Audio Recording.
+            macOS then asks to quit and reopen it. Till then, the output shows the slides as pictures.
+          </p>
+          <div className="row">
+            <button type="button" onClick={() => void askScreenRecording().then(check, check)}>
+              Allow screen recording…
+            </button>
+            <button type="button" onClick={check}>
+              Check again
+            </button>
+          </div>
+        </div>
+      )}
       {!desktop && status !== "checking" && !status && (
         <div className="row">
           <button type="button" onClick={() => void start()} disabled={starting}>

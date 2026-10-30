@@ -18,6 +18,8 @@ export interface CompanionStatus {
   /** It can draw PowerPoint's slides (as a PDF), and play its slideshows into the output (0.4 and later, on a Mac for now). */
   pictures?: boolean;
   slideshows?: boolean;
+  /** It may record the screen, which a slideshow's pictures need (a Mac asks the user). */
+  screenRecording?: boolean;
   /** The kinds of file it can open in Office to edit (0.4 and later, on a Mac for now). */
   editing?: { pptx?: boolean; docx?: boolean };
 }
@@ -185,6 +187,16 @@ export async function companionStatus(timeoutMs = 1500, { asked = false } = {}):
     return status;
   } catch {
     return null;
+  }
+}
+
+/** Has it ask for leave to record the screen: macOS asks the user, or System Settings opens where they allow it. */
+export async function askScreenRecording() {
+  const c = await CompanionConnection.open();
+  try {
+    await c.send({ cmd: "allow-screen" });
+  } finally {
+    c.close();
   }
 }
 

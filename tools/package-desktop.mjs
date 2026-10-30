@@ -1,7 +1,7 @@
 // Builds the installable desktop app, for this computer or for the targets named:
 //
 //   node tools/package-desktop.mjs                          this computer's (npm run release)
-//   node tools/package-desktop.mjs darwin-arm64 win32-x64   (npm run release:all)
+//   node tools/package-desktop.mjs darwin-arm64 darwin-x64 win32-x64   (npm run release:all)
 //   node tools/package-desktop.mjs darwin-x64              an Intel Mac's (it runs under Rosetta here, to test)
 //
 // A Mac build is release/Presenter-<platform>-<arch>/Presenter.app and
@@ -32,7 +32,7 @@ execFileSync("npm", ["run", "build", "-w", "@ewport/web"], { cwd: root, stdio: "
 // What goes into the app: the main process and the web build, nothing else.
 rmSync(stage, { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });
-for (const file of ["main.js", "preload.cjs", "remote.js", "remote.html"]) cpSync(`${root}apps/desktop/${file}`, `${stage}/${file}`);
+for (const file of ["main.js", "preload.cjs", "remote.js", "remote.html", "companion.js"]) cpSync(`${root}apps/desktop/${file}`, `${stage}/${file}`);
 // shared with the web version (apps/desktop/screens.ts is a link to it)
 cpSync(`${root}packages/core/src/screens.ts`, `${stage}/screens.ts`);
 cpSync(`${root}apps/web/dist`, `${stage}/web`, { recursive: true });
@@ -54,6 +54,8 @@ for (const target of targets) {
     prune: false,
     // Presenter.exe's details (Windows reads them from the file)
     win32metadata: { CompanyName: "Presenter", ProductName: "Presenter", FileDescription: "Presenter" },
+    // presenter:// links, which the website uses to start it (a Mac reads them from Info.plist; Windows's are registered when it runs)
+    protocols: [{ name: "Presenter", schemes: ["presenter"] }],
   });
 
   if (platform === "darwin") {

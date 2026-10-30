@@ -32,13 +32,27 @@ rm -f "$STAGE/site/render.html"
 # with their times, so rsync sees they haven't changed and sends them only once
 mkdir -p "$STAGE/site/office"
 cp -Rp "$OFFICE" "$STAGE/site/office/"
+# the desktop app (the website's companion), as npm run release:all built it for this version: under download/,
+# named in download/latest.json (apps/web/src/companion.ts). Not built: the server's downloads stay as they are.
+VERSION="$(node -p "require('$ROOT/apps/desktop/package.json').version")"
+MAC="Presenter-$VERSION-arm64.dmg"; INTEL="Presenter-$VERSION-x64.dmg"; WIN="Presenter-$VERSION-win32-x64.zip"
+KEEP_DOWNLOADS=()
+if [ -f "$ROOT/release/$MAC" ] && [ -f "$ROOT/release/$INTEL" ] && [ -f "$ROOT/release/$WIN" ]; then
+  mkdir -p "$STAGE/site/download"
+  cp -p "$ROOT/release/$MAC" "$ROOT/release/$INTEL" "$ROOT/release/$WIN" "$STAGE/site/download/"
+  printf '{"version":"%s","mac":"%s","macIntel":"%s","windows":"%s"}\n' "$VERSION" "$MAC" "$INTEL" "$WIN" > "$STAGE/site/download/latest.json"
+  echo "the companion $VERSION for download"
+else
+  echo "no release builds of the companion $VERSION (npm run release:all): the site's downloads stay as they are"
+  KEEP_DOWNLOADS=(--exclude /site/download/)
+fi
 COMMIT="$(git -C "$ROOT" rev-parse --short HEAD)$([ -n "$(git -C "$ROOT" status --porcelain -- apps/web apps/server packages)" ] && echo "-dirty" || true)"
 printf '{"commit":"%s","built":"%s"}\n' "$COMMIT" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$STAGE/site/version.json"
 echo "staged $COMMIT in $STAGE ($(du -sh "$STAGE" | cut -f1))"
 
 if [ $DRY = 1 ]; then exit 0; fi
 ssh clawd 'mkdir -p ~/Desktop/experiments/presenter'
-rsync -a --delete "$STAGE/" clawd:Desktop/experiments/presenter/
+rsync -a --delete ${KEEP_DOWNLOADS[@]+"${KEEP_DOWNLOADS[@]}"} "$STAGE/" clawd:Desktop/experiments/presenter/
 # the AI helper (a user service running the Claude CLI there), before the container that mounts its socket
 ssh clawd 'mkdir -p ~/.local/share/presenter-ai ~/.config/systemd/user \
   && cp ~/Desktop/experiments/presenter/presenter-ai.service ~/.config/systemd/user/ \

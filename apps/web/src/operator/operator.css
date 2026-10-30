@@ -677,6 +677,11 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .settings-section { display: flex; flex-direction: column; gap: 10px; }
 .settings-section + .settings-section { padding-top: 16px; border-top: 1px solid var(--border); }
 .settings-section h3 { display: flex; align-items: baseline; gap: 8px; font-size: var(--fs-md); font-weight: 600; }
+/* the companion app (Companion.tsx): its downloads, a button each, with which computers it is for */
+.companion-status { font-size: var(--fs-md); }
+.companion-downloads { display: flex; flex-wrap: wrap; gap: 8px; }
+.companion-downloads .button-like { height: auto; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; color: var(--text-1); text-decoration: none; }
+.companion-steps { display: flex; flex-direction: column; gap: 6px; padding-left: 18px; }
 .settings-section h3 .scope { font-size: var(--fs-xs); font-weight: 500; color: var(--text-3); }
 .settings-section .row > .field { flex: 1; min-width: 0; }
 .settings-section input:not([type="checkbox"]) { width: 100%; }

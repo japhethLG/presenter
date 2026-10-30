@@ -1,11 +1,16 @@
 // The desktop shell: the web build in a window, plus what a browser can't do
-// well: putting the output window full screen on the second display.
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, screen, session, shell } from "electron";
-import { createWriteStream, existsSync, mkdirSync, renameSync } from "node:fs";
+// well: putting the output window full screen on the second display. It is
+// also the web version's companion (companion.js): started with the computer
+// (--companion), it waits in the menu bar or the tray, without a window, for
+// the website to ask it for PowerPoint and Word.
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, protocol, screen, session, shell, Tray } from "electron";
+import { createWriteStream, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join, normalize } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { COMPANION_PORT, createCompanion } from "./companion.js";
 import { createRemote } from "./remote.js";
 // shared with the web version; in the packaged app it sits next to this file
 import { placeWindow } from "./screens.ts";
@@ -20,6 +25,16 @@ const testing = process.env.PRESENTER_TEST === "1";
 if (testing) app.commandLine.appendSwitch("mute-audio");
 // A separate profile (the tests use a throwaway one, so they never touch real data).
 if (process.env.PRESENTER_USER_DATA) app.setPath("userData", process.env.PRESENTER_USER_DATA);
+
+// One of it at a time: started again (from the dock, a presenter:// link), it is this one that answers.
+if (!app.requestSingleInstanceLock()) app.exit(0);
+/** Started for the website (at login, or a presenter:// link): no window till one is asked for. */
+const companionMode = process.argv.includes("--companion") || process.argv.some((a) => a.startsWith("presenter://companion"));
+const companion = createCompanion({
+  version: app.getVersion(),
+  port: process.env.PRESENTER_COMPANION_PORT ? Number(process.env.PRESENTER_COMPANION_PORT) : COMPANION_PORT,
+  origins: (process.env.PRESENTER_COMPANION_ORIGINS ?? "").split(",").filter(Boolean),
+});
 
 // Serve the build from app://presenter/ rather than file://, so both windows
 // share one real origin (IndexedDB and BroadcastChannel are per origin).
@@ -76,6 +91,46 @@ async function officeFile(version, name) {
   return new Response(res.body, { status: res.status, headers: { "Content-Type": OFFICE_TYPES[name.split(".").pop()] ?? "application/octet-stream" } });
 }
 
+// ---- starting with the computer, as the companion
+
+const LAUNCH_AGENT = join(homedir(), "Library", "LaunchAgents", "io.github.japhethlg.presenter.companion.plist");
+/** Whether it starts with the computer: a Mac's launch agent, Windows's login item. */
+function startsAtLogin() {
+  if (process.platform === "darwin") return existsSync(LAUNCH_AGENT);
+  return app.getLoginItemSettings({ path: process.execPath, args: ["--companion"] }).openAtLogin;
+}
+function setStartsAtLogin(on) {
+  if (process.platform === "darwin") {
+    // a launch agent of its own, which starts it with --companion (a login item can't pass arguments)
+    if (!on) return rmSync(LAUNCH_AGENT, { force: true });
+    mkdirSync(join(LAUNCH_AGENT, ".."), { recursive: true });
+    writeFileSync(
+      LAUNCH_AGENT,
+      `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>Label</key><string>io.github.japhethlg.presenter.companion</string>
+<key>ProgramArguments</key><array><string>${process.execPath}</string><string>--companion</string></array>
+<key>RunAtLoad</key><true/>
+</dict></plist>
+`,
+    );
+  } else app.setLoginItemSettings({ openAtLogin: on, path: process.execPath, args: ["--companion"] });
+}
+
+// ---- presenter:// links: presenter://companion (be running), presenter://open (the window too)
+
+if (!testing) app.setAsDefaultProtocolClient("presenter", ...(app.isPackaged ? [] : [process.execPath, [fileURLToPath(new URL(".", import.meta.url))]]));
+let openWindow = () => {};
+const followLink = (url) => url?.startsWith("presenter://open") && openWindow();
+app.on("open-url", (e, url) => (e.preventDefault(), followLink(url)));
+app.on("second-instance", (_e, argv) => {
+  const link = argv.find((a) => a.startsWith("presenter://"));
+  // started again without a link (the dock, the Start menu): its window
+  if (link) followLink(link);
+  else if (!argv.includes("--companion")) openWindow();
+});
+
 app.whenReady().then(() => {
   // YouTube refuses to play in a page that doesn't say where it is (its error 153), and
   // app:// pages send no Referer: its requests say they come from the app's website
@@ -96,6 +151,70 @@ app.whenReady().then(() => {
     return new Response(res.body, { status: res.status, headers });
   });
 
+  // the companion, for the website (and this app's own pages): another program on its port leaves it off
+  companion.start().catch((e) => console.warn(`The companion can't listen on its port: ${e.message}`));
+  app.on("before-quit", () => void companion.stop());
+  ipcMain.handle("companion:port", () => companion.port() ?? null);
+  // the installed app starts with the computer from its first run: the website counts on it
+  if (app.isPackaged && !testing && !startsAtLogin() && !existsSync(join(app.getPath("userData"), "companion-off"))) setStartsAtLogin(true);
+
+  // The phone remote (remote.js): off until the operator turns it on. Its
+  // commands go to the operator window, which owns the schedule and live state.
+  let main = null;
+  const remote = createRemote({ onCommand: (command) => main?.webContents.send("remote:command", command) });
+  const remotePort = Number(process.env.PRESENTER_REMOTE_PORT ?? 7700);
+  ipcMain.handle("screens:list", (event) => {
+    const { screens: all, operator } = screens(BrowserWindow.fromWebContents(event.sender) ?? main);
+    return { screens: all, operator };
+  });
+  ipcMain.handle("remote:start", () => remote.start(remotePort, process.env.PRESENTER_REMOTE_HOST));
+  ipcMain.handle("remote:stop", () => remote.stop());
+  ipcMain.handle("remote:status", () => remote.status());
+  ipcMain.on("remote:publish", (_event, state) => remote.publish(state));
+  app.on("before-quit", () => void remote.stop());
+
+  // In the menu bar (a Mac) or the tray (Windows) while it runs: its window, starting with the computer, quitting.
+  if (!testing) {
+    const icon = nativeImage.createFromPath(join(web, "icon-192.png")).resize({ width: 18, height: 18 });
+    const tray = new Tray(icon);
+    tray.setToolTip("Presenter");
+    const menu = () =>
+      Menu.buildFromTemplate([
+        { label: "Presenter is ready for the website", enabled: false },
+        { type: "separator" },
+        { label: "Open Presenter", click: () => openWindow() },
+        {
+          label: "Start with this computer",
+          type: "checkbox",
+          checked: startsAtLogin(),
+          click: (item) => {
+            setStartsAtLogin(item.checked);
+            // turned off by hand: not turned on again at the next start
+            if (item.checked) rmSync(join(app.getPath("userData"), "companion-off"), { force: true });
+            else writeFileSync(join(app.getPath("userData"), "companion-off"), "");
+          },
+        },
+        { type: "separator" },
+        { label: "Quit Presenter", click: () => app.quit() },
+      ]);
+    tray.on("click", () => tray.popUpContextMenu(menu()));
+    tray.on("right-click", () => tray.popUpContextMenu(menu()));
+  }
+
+  openWindow = () => {
+    if (main) {
+      if (main.isMinimized()) main.restore();
+      return main.focus();
+    }
+    main = createMainWindow();
+    main.on("closed", () => (main = null));
+  };
+  if (!companionMode || testing) openWindow();
+  else if (process.platform === "darwin") app.dock?.hide();
+});
+
+/** The operator window, and the output and stage windows it opens. */
+function createMainWindow() {
   const main = new BrowserWindow({
     width: 1600,
     height: 1000,
@@ -104,20 +223,7 @@ app.whenReady().then(() => {
     show: !testing,
     webPreferences: { preload: fileURLToPath(new URL("./preload.cjs", import.meta.url)) },
   });
-
-  // The phone remote (remote.js): off until the operator turns it on. Its
-  // commands go to the operator window, which owns the schedule and live state.
-  const remote = createRemote({ onCommand: (command) => main.webContents.send("remote:command", command) });
-  const remotePort = Number(process.env.PRESENTER_REMOTE_PORT ?? 7700);
-  ipcMain.handle("screens:list", () => {
-    const { screens: all, operator } = screens(main);
-    return { screens: all, operator };
-  });
-  ipcMain.handle("remote:start", () => remote.start(remotePort, process.env.PRESENTER_REMOTE_HOST));
-  ipcMain.handle("remote:stop", () => remote.stop());
-  ipcMain.handle("remote:status", () => remote.status());
-  ipcMain.on("remote:publish", (_event, state) => remote.publish(state));
-  app.on("before-quit", () => void remote.stop());
+  if (process.platform === "darwin") void app.dock?.show();
   main.webContents.setWindowOpenHandler(({ url }) => {
     // the app's own windows only: a link that merely names output.html is a web page
     const page = url.startsWith("app://presenter/") ? new URL(url).pathname : "";
@@ -152,6 +258,11 @@ app.whenReady().then(() => {
     if (leave) e.preventDefault();
   });
   void main.loadURL("app://presenter/index.html");
-});
+  return main;
+}
 
-app.on("window-all-closed", () => app.quit());
+// Its windows closed, it keeps running for the website (in the menu bar or the tray); the tests' quits
+app.on("window-all-closed", () => {
+  if (testing) app.quit();
+  else if (process.platform === "darwin") app.dock?.hide();
+});

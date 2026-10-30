@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import {
   ArrowDown, ArrowUp, BookOpen, BookOpenText, CalendarRange, CircleHelp, MonitorPlay, Pause, Play, Sparkles, StickyNote, ExternalLink, Link2, ChevronLeft, ChevronRight, Copy, Download, FileDown, FilePlus, FileUp, Film, FolderOpen, FolderInput, ImageIcon, Keyboard, ListMusic, Megaphone,
-  Menu as MenuIcon, Monitor, MonitorUp, MoreHorizontal, Music, Pencil, Plus, Presentation, Settings as SettingsIcon, MoveHorizontal, Scan, Smartphone, Trash2, TriangleAlert, X, ZoomIn, ZoomOut,
+  Laptop, Menu as MenuIcon, Monitor, MonitorUp, MoreHorizontal, Music, Pencil, Plus, Presentation, Settings as SettingsIcon, MoveHorizontal, Scan, Smartphone, Trash2, TriangleAlert, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { copyTheme, embedOf, isBuiltIn, isKnownItem, linkName, linkSite, MAX_ZOOM, newTheme, pageRect, scrollPage, themesOf, TRANSITIONS, wholePageZoom, zoomPage, type PageView, type ScheduleItem, type TransitionKind } from "@ewport/core";
 import { desktop, openLink, type OutputMode } from "../platform.ts";
@@ -412,6 +412,7 @@ function TopBar({ op, onImport, onImportFolder, onOpenSchedule, onSchedules }: {
               ] satisfies MenuEntry[])),
           { label: "Slides and verses from a document…", icon: Sparkles, hint: "AI", onSelect: () => op.setAiDocument({}) },
           { label: "Settings…", icon: SettingsIcon, onSelect: () => op.setSettingsOpen(true) },
+          { label: "Companion app…", icon: Laptop, hint: "PowerPoint, Word", onSelect: () => op.setSettingsOpen("companion") },
           { label: "Keyboard shortcuts", icon: Keyboard, hint: "?", onSelect: () => op.setHelpOpen(true) },
         ]}
       />

@@ -17,7 +17,7 @@
     "release": "node tools/package-desktop.mjs && E2E_APP=\"release/Presenter-darwin-arm64/Presenter.app\" node tools/e2e/desktop.mjs",
     "desktop": "npm start -w @ewport/desktop",
     "server": "DATA_DIR=apps/server/data PORT=8790 node --disable-warning=ExperimentalWarning apps/server/server.js",
-    "release:all": "node tools/package-desktop.mjs darwin-arm64 win32-x64 && E2E_APP=\"release/Presenter-darwin-arm64/Presenter.app\" node tools/e2e/desktop.mjs"
+    "release:all": "node tools/package-desktop.mjs darwin-arm64 darwin-x64 win32-x64 && E2E_APP=\"release/Presenter-darwin-arm64/Presenter.app\" node tools/e2e/desktop.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.4",

@@ -288,6 +288,8 @@ const ok = await run("web e2e", [
 
   ["imports the demo package and three Bibles", async () => {
     context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+    // the live site reaching the companion on this computer: Chrome's "local network access", allowed as a user would
+    if (process.env.E2E_URL) await context.grantPermissions(["local-network-access"], { origin: new globalThis.URL(process.env.E2E_URL).origin });
     page = await open(context);
     await page.setInputFiles('input[aria-label="Import files"]', [ref.pkg, ...ref.bibles]);
     await page.getByText("RVA.ewb:").waitFor({ timeout: 90_000 });
@@ -2611,6 +2613,39 @@ const ok = await run("web e2e", [
     expectEqual(await p.getByLabel("Output (the audience screen)").locator("option").first().innerText(), "Automatic: Projector (1920×1080)", "automatic, named");
     expectEqual([await p.getByLabel("Open the output when something goes live").isChecked(), await p.getByLabel("Open the stage display when something goes live").isChecked()], [true, false], "going live opens the output, not the stage display, unless set otherwise");
     await two.close();
+  }],
+
+  ["the companion app, in Settings: not running; the downloads the site has; running, it answers this site's pages and no other", async () => {
+    const { createCompanion } = await import("../../apps/desktop/companion.js");
+    const origin = new globalThis.URL(page.url()).origin;
+    // a port of its own: never a companion this computer may be running
+    const port = 47398;
+    await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), port);
+    await mainMenu(page, "Companion app…");
+    const dialog = page.getByRole("dialog", { name: "Settings" });
+    const status = dialog.getByTestId("companion-status");
+    await status.getByText("Not running on this computer", { exact: false }).waitFor();
+    expect(await dialog.getByRole("button", { name: "Start the companion" }).isVisible(), "a way to start it");
+    if (process.env.E2E_URL) {
+      // the site's: one for each system, and each there to download
+      const links = dialog.locator(".companion-downloads a");
+      expectEqual((await links.allInnerTexts()).map((t) => t.split("\n")[0]).sort(), ["Mac with Apple chip", "Mac with Intel chip", "Windows"], "a download for each system");
+      for (const href of await links.evaluateAll((as) => as.map((a) => a.href))) expectEqual((await fetch(href, { method: "HEAD" })).status, 200, `${href} is there`);
+    } else await dialog.getByText("The downloads aren't on this server.").waitFor();
+    await page.screenshot({ path: `${out}/settings-companion.png` });
+    const companion = createCompanion({ version: "9.9.9", port, origins: [origin] });
+    await companion.start();
+    try {
+      await dialog.getByRole("button", { name: "Check again" }).click();
+      await status.getByText("Running: Presenter 9.9.9.", { exact: false }).waitFor();
+      // another site's page, or none, gets nothing from it
+      expectEqual((await fetch(`http://127.0.0.1:${port}/status`, { headers: { Origin: "https://example.com" } })).status, 403, "another site's page");
+      expectEqual((await fetch(`http://127.0.0.1:${port}/status`)).status, 403, "no page at all");
+    } finally {
+      await companion.stop();
+      await page.evaluate(() => localStorage.removeItem("presenter.companionPort"));
+    }
+    await page.keyboard.press("Escape");
   }],
 
   ["an account renamed on the server: a computer signed in to it stays signed in, and takes the new name as the same account", async () => {

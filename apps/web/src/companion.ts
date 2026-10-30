@@ -14,12 +14,19 @@ export interface CompanionStatus {
   platform: string;
   arch: string;
   office: { powerpoint: boolean; word: boolean };
+  /** It can play PowerPoint's slideshows into the output (0.4 and later, on a Mac for now). */
+  slideshows?: boolean;
 }
 
 async function base() {
   // another port (the tests, a developer's second copy): localStorage presenter.companionPort
   const other = Number(localStorage.getItem("presenter.companionPort")) || undefined;
   return `http://127.0.0.1:${other ?? (await desktop?.companion?.port()) ?? COMPANION_PORT}`;
+}
+
+/** Its WebSocket, for commands and a slideshow's pictures (output/PowerPointShow.ts). */
+export async function companionSocket(): Promise<string> {
+  return `${(await base()).replace(/^http/, "ws")}/ws`;
 }
 
 /** What it says of itself; null when it doesn't answer (not installed, not running, or this browser not allowed to ask). */

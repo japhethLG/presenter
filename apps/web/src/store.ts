@@ -185,7 +185,12 @@ export async function sha256(bytes: BufferSource): Promise<string> {
 /** Keeps a file here; returns its hash. `at` is when, so a file whose record is still to be written is never swept (sweepFiles). */
 export async function putFile(bytes: Uint8Array, type: string): Promise<string> {
   const hash = await sha256(bytes as BufferSource);
-  await done((await db()).transaction("files", "readwrite").objectStore("files").put({ hash, blob: new Blob([bytes as BlobPart], { type }), at: Date.now() }));
+  await done(
+    (await db())
+      .transaction("files", "readwrite")
+      .objectStore("files")
+      .put({ hash, blob: new Blob([bytes as BlobPart], { type }), at: Date.now() }),
+  );
   return hash;
 }
 
@@ -289,8 +294,10 @@ export interface DeviceSettings {
   /** Opened when something goes live, if not open yet: the output unless false, the stage display when true. */
   outputOnLive?: boolean;
   stageOnLive?: boolean;
-  /** PowerPoint presentations played by LibreOffice on the output (output/Slideshow.tsx), unless false. */
+  /** PowerPoint presentations played as slideshows on the output (output/Slideshow.tsx), unless false: by PowerPoint, through the companion. */
   liveSlideshows?: boolean;
+  /** Where PowerPoint can't play them: LibreOffice does, when true. */
+  libreOfficeSlideshows?: boolean;
 }
 export const device = (): DeviceSettings => read("device", {});
 export const saveDevice = (d: DeviceSettings) => write("device", d);
@@ -339,10 +346,11 @@ export async function receive(changes: Change[]): Promise<void> {
   if (big.length) {
     // the files of media and Bibles deleted or replaced elsewhere, to free here too
     const gone: string[] = [];
-    for (const c of big) if (c.store === "media" || c.store === "bibles") {
-      const old = await get(c.store, c.id);
-      if (old && (c.data === null || (c.data as { hash?: string }).hash !== old.hash)) gone.push(old.hash);
-    }
+    for (const c of big)
+      if (c.store === "media" || c.store === "bibles") {
+        const old = await get(c.store, c.id);
+        if (old && (c.data === null || (c.data as { hash?: string }).hash !== old.hash)) gone.push(old.hash);
+      }
     const stores = [...new Set(big.map((c) => c.store))];
     const tx = (await db()).transaction(stores, "readwrite");
     for (const c of big) c.data === null ? tx.objectStore(c.store).delete(c.id) : tx.objectStore(c.store).put(c.data);

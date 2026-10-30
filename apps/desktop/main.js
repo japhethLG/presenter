@@ -10,7 +10,9 @@ import { join, normalize } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { createCapture } from "./capture.js";
 import { COMPANION_PORT, createCompanion } from "./companion.js";
+import { createPowerPoint } from "./powerpoint.js";
 import { createRemote } from "./remote.js";
 // shared with the web version; in the packaged app it sits next to this file
 import { placeWindow } from "./screens.ts";
@@ -34,6 +36,9 @@ const companion = createCompanion({
   version: app.getVersion(),
   port: process.env.PRESENTER_COMPANION_PORT ? Number(process.env.PRESENTER_COMPANION_PORT) : COMPANION_PORT,
   origins: (process.env.PRESENTER_COMPANION_ORIGINS ?? "").split(",").filter(Boolean),
+  // a slideshow's window as wide as the screen allows (the one PowerPoint's on, near enough)
+  powerpoint: createPowerPoint({ screenWidth: () => screen.getPrimaryDisplay().workAreaSize.width }),
+  capture: createCapture(),
 });
 
 // Serve the build from app://presenter/ rather than file://, so both windows

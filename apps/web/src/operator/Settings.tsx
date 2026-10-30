@@ -22,7 +22,14 @@ const SECTIONS: { id: SettingsSection; label: string; icon: LucideIcon }[] = [
 let lastSection: SettingsSection = "account";
 
 /** The account (kept on the server), and this computer's own settings (never synced: every computer has its own screens). */
-export function Settings({ section: asked, logo, media, onLogo, onUpload, onClose }: {
+export function Settings({
+  section: asked,
+  logo,
+  media,
+  onLogo,
+  onUpload,
+  onClose,
+}: {
   section?: SettingsSection;
   /** The logo's media path, and the library's media to pick another from. */
   logo: string | undefined;
@@ -66,7 +73,9 @@ export function Settings({ section: asked, logo, media, onLogo, onUpload, onClos
             {section === "account" && <AccountSettings />}
             {section === "logo" && (
               <section className="settings-section" aria-label="Logo">
-                <h3>Logo <span className="scope">Every computer on the account</span></h3>
+                <h3>
+                  Logo <span className="scope">Every computer on the account</span>
+                </h3>
                 <p className="muted">What the Logo button (L) shows on the output in place of the slides: your church's logo, or a welcome picture.</p>
                 <MediaPicker
                   kind="image"
@@ -75,22 +84,24 @@ export function Settings({ section: asked, logo, media, onLogo, onUpload, onClos
                   label="a logo"
                   onUpload={onUpload}
                   onChange={onLogo}
-                  extra={logo && <button type="button" onClick={() => onLogo(undefined)}>Remove</button>}
+                  extra={
+                    logo && (
+                      <button type="button" onClick={() => onLogo(undefined)}>
+                        Remove
+                      </button>
+                    )
+                  }
                 />
               </section>
             )}
             {section === "appearance" && (
               <section className="settings-section" aria-label="Appearance">
-                <h3>Appearance <span className="scope">This computer</span></h3>
+                <h3>
+                  Appearance <span className="scope">This computer</span>
+                </h3>
                 <div className="segmented" role="radiogroup" aria-label="Appearance">
                   {(["dark", "light", "system"] as const).map((a) => (
-                    <button
-                      key={a}
-                      type="button"
-                      role="radio"
-                      aria-checked={(d.appearance ?? "dark") === a}
-                      onClick={() => (change({ ...d, appearance: a }), applyAppearance(a))}
-                    >
+                    <button key={a} type="button" role="radio" aria-checked={(d.appearance ?? "dark") === a} onClick={() => (change({ ...d, appearance: a }), applyAppearance(a))}>
                       {a === "system" ? "Match the computer" : a[0]!.toUpperCase() + a.slice(1)}
                     </button>
                   ))}
@@ -120,17 +131,19 @@ function ScreenSettings({ d, change }: { d: DeviceSettings; change(d: DeviceSett
 
   return (
     <section className="settings-section" aria-label="Screens">
-      <h3>Screens <span className="scope">This computer</span></h3>
+      <h3>
+        Screens <span className="scope">This computer</span>
+      </h3>
       {found === undefined ? null : !found ? (
         canPlace() ? (
           <div className="settings-note">
             <p className="muted">To open the output and stage display on your other screens, the browser needs your permission to see them.</p>
-            <button type="button" onClick={() => void getScreens(true).then(setFound)}>Find my screens</button>
+            <button type="button" onClick={() => void getScreens(true).then(setFound)}>
+              Find my screens
+            </button>
           </div>
         ) : (
-          <p className="muted">
-            This browser can't put windows on other screens; Chrome and Edge can. The output opens in a window: drag it to the projector and click it to fill the screen.
-          </p>
+          <p className="muted">This browser can't put windows on other screens; Chrome and Edge can. The output opens in a window: drag it to the projector and click it to fill the screen.</p>
         )
       ) : (
         <>
@@ -144,14 +157,12 @@ function ScreenSettings({ d, change }: { d: DeviceSettings; change(d: DeviceSett
             return (
               <label key={kind} className="field settings-field">
                 <span>{label}</span>
-                <select
-                  value={d[key] ?? ""}
-                  onChange={(e) => change({ ...d, [key]: e.target.value || undefined })}
-                >
+                <select value={d[key] ?? ""} onChange={(e) => change({ ...d, [key]: e.target.value || undefined })}>
                   <option value="">Automatic: {where(auto, found.screens)}</option>
                   {found.screens.map((s, i) => (
                     <option key={screenKey(s)} value={screenKey(s)}>
-                      {screenName(s, i)}{found.operator && screenKey(found.operator) === screenKey(s) ? ", this screen" : ""}
+                      {screenName(s, i)}
+                      {found.operator && screenKey(found.operator) === screenKey(s) ? ", this screen" : ""}
                     </option>
                   ))}
                   <option value="window">A window on this screen</option>
@@ -171,7 +182,13 @@ function ScreenSettings({ d, change }: { d: DeviceSettings; change(d: DeviceSett
       <label className="check">
         <input type="checkbox" checked={d.liveSlideshows !== false} onChange={(e) => change({ ...d, liveSlideshows: e.target.checked })} /> Play PowerPoint animations on the output
       </label>
-      <p className="muted">LibreOffice plays the presentation itself, in Chrome and Edge. Elsewhere, and while it opens one, the output shows its slides as pictures.</p>
+      <label className="check">
+        <input type="checkbox" disabled={d.liveSlideshows === false} checked={Boolean(d.libreOfficeSlideshows)} onChange={(e) => change({ ...d, libreOfficeSlideshows: e.target.checked })} /> Play them
+        in LibreOffice where PowerPoint can't
+      </label>
+      <p className="muted">
+        PowerPoint plays the presentation itself, through the companion app. LibreOffice, in Chrome and Edge, plays most of it. Otherwise, and while one opens, the output shows its slides as pictures.
+      </p>
     </section>
   );
 }

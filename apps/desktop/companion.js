@@ -8,6 +8,7 @@
 // a browser shows gets nothing: a page's Origin is the browser's to set. Chrome
 // asks the user once before a website may reach it ("local network access").
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { createServer } from "node:http";
 
@@ -22,14 +23,79 @@ async function installed(app) {
   return new Promise((resolve) => execFile("reg", ["query", `HKCR\\${app}.Application\\CurVer`], { windowsHide: true }, (error) => resolve(!error)));
 }
 
-export function createCompanion({ version, port = COMPANION_PORT, origins = [] }) {
+// ---- a WebSocket, by hand (Node has no server of its own, and the app carries no packages)
+
+/** A connection's frames as messages: text (a string) or binary (a Buffer); pings answered. */
+function webSocket(socket, onMessage, onClose) {
+  let buffer = Buffer.alloc(0);
+  let parts = [];
+  let partsText = false;
+  const frame = (opcode, payload) => {
+    const n = payload.length;
+    const head =
+      n < 126
+        ? Buffer.from([0x80 | opcode, n])
+        : n < 65536
+          ? Buffer.from([0x80 | opcode, 126, n >> 8, n & 255])
+          : Buffer.concat([
+              Buffer.from([0x80 | opcode, 127]),
+              (() => {
+                const b = Buffer.alloc(8);
+                b.writeBigUInt64BE(BigInt(n));
+                return b;
+              })(),
+            ]);
+    socket.write(Buffer.concat([head, payload]));
+  };
+  socket.on("data", (chunk) => {
+    buffer = Buffer.concat([buffer, chunk]);
+    for (;;) {
+      if (buffer.length < 2) return;
+      const fin = buffer[0] & 0x80,
+        opcode = buffer[0] & 0x0f,
+        masked = buffer[1] & 0x80;
+      let length = buffer[1] & 0x7f,
+        at = 2;
+      if (length === 126) {
+        if (buffer.length < 4) return;
+        length = buffer.readUInt16BE(2);
+        at = 4;
+      } else if (length === 127) {
+        if (buffer.length < 10) return;
+        length = Number(buffer.readBigUInt64BE(2));
+        at = 10;
+      }
+      const mask = masked ? buffer.subarray(at, at + 4) : null;
+      if (masked) at += 4;
+      if (buffer.length < at + length) return;
+      const payload = Buffer.from(buffer.subarray(at, at + length));
+      if (mask) for (let i = 0; i < payload.length; i++) payload[i] ^= mask[i & 3];
+      buffer = buffer.subarray(at + length);
+      if (opcode === 8) return socket.end();
+      if (opcode === 9) frame(10, payload);
+      if (opcode === 1 || opcode === 2 || opcode === 0) {
+        if (opcode !== 0) (parts = []), (partsText = opcode === 1);
+        parts.push(payload);
+        if (fin) onMessage(partsText ? Buffer.concat(parts).toString("utf8") : Buffer.concat(parts));
+      }
+    }
+  });
+  socket.on("close", onClose);
+  socket.on("error", () => socket.destroy());
+  return { text: (s) => frame(1, Buffer.from(s, "utf8")), binary: (b) => frame(2, b), close: () => socket.end() };
+}
+
+export function createCompanion({ version, port = COMPANION_PORT, origins = [], powerpoint: powerpointDriver = null, capture = null }) {
+  const powerpoint = powerpointDriver;
   const allowed = new Set([SITE, "app://presenter", ...origins]);
   let server = null;
+  /** The pages' connections: ended when it stops. */
+  const sockets = new Set();
 
   /** What it can do here: the Office apps found. */
   async function status() {
     const [powerpoint, word] = await Promise.all([installed("PowerPoint"), installed("Word")]);
-    return { app: "Presenter", version, platform: process.platform, arch: process.arch, office: { powerpoint, word } };
+    return { app: "Presenter", version, platform: process.platform, arch: process.arch, office: { powerpoint, word }, slideshows: Boolean(capture && (await powerpointDriver?.available())) };
   }
 
   async function handle(req, res) {
@@ -52,19 +118,117 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [] }
     res.end(JSON.stringify({ error: "no such request" }));
   }
 
+  /**
+   * A page's connection (ws://127.0.0.1:<port>/ws): its commands, as JSON with
+   * an id, answered with the same id; a file goes in or out as the binary
+   * message after the JSON. While it watches a slideshow, its window's pictures
+   * come as binary messages of their own (a byte 1, then a JPEG).
+   */
+  function connect(conn) {
+    let incoming = null;
+    let watching = null;
+    /** The presentations it opened: closed when it goes. */
+    const docs = new Set();
+    const reply = (id, result, file) => {
+      conn.text(JSON.stringify({ id, ok: true, result, file: file ? file.length : undefined }));
+      if (file) conn.binary(Buffer.concat([Buffer.from([2]), file]));
+    };
+    const fail = (id, e) => conn.text(JSON.stringify({ id, ok: false, error: String(e?.message ?? e) }));
+    const run = async (m, bytes) => {
+      if (!powerpoint) throw new Error("PowerPoint can't be driven on this computer yet");
+      switch (m.cmd) {
+        case "open": {
+          const doc = await powerpoint.open(bytes, m.name);
+          if (docs.has(doc)) await powerpoint.close(doc);
+          docs.add(doc);
+          return reply(m.id, { doc });
+        }
+        case "pdf":
+          return reply(m.id, {}, await powerpoint.pdf(m.doc));
+        case "show": {
+          const title = await powerpoint.show(m.doc, m.from ?? 1);
+          // its window's pictures, to this page
+          await watching?.stop();
+          watching = capture ? await capture.watch(title, (jpeg) => conn.binary(Buffer.concat([Buffer.from([1]), jpeg]))) : null;
+          return reply(m.id, await powerpoint.state(m.doc));
+        }
+        case "step":
+          return reply(m.id, await powerpoint.step(m.doc, m.action));
+        case "state":
+          return reply(m.id, await powerpoint.state(m.doc));
+        case "stop":
+          await watching?.stop();
+          watching = null;
+          await powerpoint.stop(m.doc);
+          return reply(m.id, {});
+        case "close":
+          await watching?.stop();
+          watching = null;
+          if (docs.delete(m.doc)) await powerpoint.close(m.doc);
+          return reply(m.id, {});
+        default:
+          throw new Error(`no such command: ${m.cmd}`);
+      }
+    };
+    return {
+      message(data) {
+        if (typeof data === "string") {
+          let m;
+          try {
+            m = JSON.parse(data);
+          } catch {
+            return;
+          }
+          // a file follows its command
+          if (m.cmd === "open") return void (incoming = m);
+          return void run(m).catch((e) => fail(m.id, e));
+        }
+        const m = incoming;
+        incoming = null;
+        if (m) void run(m, data).catch((e) => fail(m.id, e));
+      },
+      async closed() {
+        await watching?.stop();
+        for (const doc of docs) await powerpoint?.close(doc).catch(() => {});
+      },
+    };
+  }
+
+  function upgrade(req, socket) {
+    const origin = req.headers.origin;
+    if (!origin || !allowed.has(origin) || req.url !== "/ws" || !req.headers["sec-websocket-key"]) return socket.destroy();
+    const accept = createHash("sha1").update(`${req.headers["sec-websocket-key"]}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
+    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    sockets.add(socket);
+    socket.on("close", () => sockets.delete(socket));
+    let page;
+    const conn = webSocket(
+      socket,
+      (data) => page.message(data),
+      () => void page?.closed().catch(() => {}),
+    );
+    page = connect(conn);
+  }
+
   return {
     /** Listens, once; resolves with the port (another program on it: rejects). */
     start: () =>
       new Promise((resolve, reject) => {
         if (server) return resolve(server.address().port);
         const s = createServer((req, res) => void handle(req, res).catch((e) => (res.writeHead(500), res.end(String(e)))));
+        s.on("upgrade", upgrade);
         s.once("error", reject);
         s.listen(port, "127.0.0.1", () => {
           server = s;
           resolve(s.address().port);
         });
       }),
-    stop: () => new Promise((resolve) => (server ? server.close(() => resolve()) : resolve(), (server = null))),
+    stop: () =>
+      new Promise((resolve) => {
+        for (const s of sockets) s.destroy();
+        server ? server.close(() => resolve()) : resolve();
+        server = null;
+      }),
     port: () => server?.address().port,
   };
 }

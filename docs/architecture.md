@@ -467,7 +467,27 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     path: a picture deleted and added again under its name is another file.
     Each path's last URL is shown at once while that is checked, so slides
     don't flash empty.
-  - **A PowerPoint presentation is played by LibreOffice**
+  - **A PowerPoint presentation is played by PowerPoint** when the
+    companion app can on this computer (`/status` `slideshows`: a Mac with
+    PowerPoint, for now): `output/PowerPointShow.ts`, and in the companion
+    `apps/desktop/powerpoint.js` and `capture.js`.
+    - The output sends the presentation's file over the companion's
+      WebSocket (`ws://127.0.0.1:47320/ws`); PowerPoint opens it and runs
+      its slideshow in a window of its own ("browsed by an individual", 16:9
+      below its title bar), which takes no focus from the operator's browser
+      and goes on drawing while other windows cover it.
+    - The companion captures that window (`getDisplayMedia`, without the
+      pointer) and sends its pictures, 1920×1080 JPEGs at up to 30 a
+      second, which the output draws on a canvas over the stage. Everything
+      is PowerPoint's own: Morph, 3D transitions, videos, triggers, fonts.
+    - Clicks as with LibreOffice below (`slideshowSteps` says when a slide's
+      clicks are done). AppleScript can't go to a slide during a show, so a
+      slide chosen in Live starts the show again from it, and Previous from
+      there starts it from the slide before (unbuilt).
+    - A page's presentations are closed when its connection goes, and
+      PowerPoint is quit with the last one when the companion started it.
+  - **Else, when chosen, it is played by LibreOffice** (Settings, Screens:
+    "Play them in LibreOffice where PowerPoint can't", off by default)
     (`output/Slideshow.tsx`, `office.html?show`, `thread.js startShow`)
     when the output can: one whose every slide LibreOffice drew from its
     `.pptx` (`useOperator slideshowOf`). It plays LibreOffice's own

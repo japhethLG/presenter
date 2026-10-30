@@ -142,18 +142,23 @@ end tell`);
     set range type of s to slide show range show all
   end if
   run slide show s
-  -- a 16:9 slide below its title bar (capture.js leaves the bar out), at the screen's left edge, once its
-  -- window is there (its bounds can't be set: its position and size can)
+  -- a 16:9 slide below its title bar, black above and below it where the window's corners round (capture.js
+  -- takes the slide alone), at the screen's left edge, once its window is there (its bounds can't be set: its
+  -- position and size can)
   repeat 40 times
     try
       set w to slide show window of p
       set left position of w to 0
       set width of w to ${width}
-      set height of w to ${Math.round((width * 9) / 16) + 28}
+      set height of w to ${Math.round((width * 9) / 16) + 28 + 32}
       if (width of w) is ${width} then exit repeat
     end try
     delay 0.05
   end repeat
+  -- no pointer in its pictures, wherever the mouse is
+  try
+    set pointer type of slideshow view of slide show window of p to slide show pointer always hidden
+  end try
 end tell`);
       return `PowerPoint Slide Show - [${file
         .split("/")

@@ -117,7 +117,10 @@ export class PowerPointShow {
     if (!bytes) return false;
     const steps = slideshowSteps(bytes);
     // the slides it shows must be the presentation's, one for one
-    if (steps.length !== count) return false;
+    if (steps.length !== count) {
+      console.warn(`PowerPoint would show ${steps.length} slides of ${file}, the app has ${count}`);
+      return false;
+    }
     await this.connect();
     this.doc = (await this.send({ cmd: "open", name: file.split("/").pop() }, bytes))?.doc;
     await this.startAt(0);

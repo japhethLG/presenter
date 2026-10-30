@@ -476,10 +476,21 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
       its slideshow in a window of its own ("browsed by an individual", 16:9
       below its title bar), which takes no focus from the operator's browser
       and goes on drawing while other windows cover it.
-    - The companion captures that window (`getDisplayMedia`, without the
-      pointer) and sends its pictures, 1920×1080 JPEGs at up to 30 a
-      second, which the output draws on a canvas over the stage. Everything
-      is PowerPoint's own: Morph, 3D transitions, videos, triggers, fonts.
+    - The companion captures that window with `capture-window`
+      (`apps/desktop/native/capture-window.swift`, ScreenCaptureKit, built by
+      `tools/build-capture.sh` into the app's Resources), without the
+      pointer, and sends its pictures, 1920×1080 JPEGs at up to 30 a second
+      (measured: 29.5, about 290 KB each), which the output draws on a
+      canvas over the stage. Everything is PowerPoint's own: Morph, 3D
+      transitions, videos, triggers, fonts.
+      - Chrome's capture (`getDisplayMedia` with `cursor: "never"`, and
+        `desktopCapturer`) draws the pointer whenever the operator's mouse is
+        over the window, which spans the screen's width: hence the helper.
+        PowerPoint's own "pointer always hidden" only holds while it is the
+        app in front, which it never is.
+      - The window is a little taller than its slide: PowerPoint centres the
+        slide in black, where the window's corners round, and the helper
+        takes the slide alone, a few points in from each side.
     - Clicks as with LibreOffice below (`slideshowSteps` says when a slide's
       clicks are done). AppleScript can't go to a slide during a show, so a
       slide chosen in Live starts the show again from it, and Previous from

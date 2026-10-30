@@ -64,6 +64,12 @@ Other computers:
   (under Rosetta), run
   `E2E_APP="release/Presenter-darwin-x64/Presenter.app" node tools/e2e/desktop.mjs`.
 
+On a Mac, the companion plays PowerPoint slideshows into the output through
+a small helper, `capture-window`. A Mac build makes it. For `npm run desktop`,
+build it once with `tools/build-capture.sh` (it needs Apple's Command Line
+Tools: `xcode-select --install`). The app asks once for permission to record
+the screen.
+
 If npm's install-script policy skipped Electron's binary download,
 `npm run desktop` fails with Electron missing. Fetch the binary with
 `node node_modules/electron/install.js`.

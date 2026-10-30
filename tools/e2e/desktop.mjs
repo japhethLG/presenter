@@ -12,7 +12,9 @@ import { docx, pdf } from "../../packages/core/test/documentSamples.ts";
 const profile = mkdtempSync(`${tmpdir()}/presenter-e2e-`);
 // the remote on a port the system picks, so a test never clashes with a running app
 // LibreOffice from this repository's .cache (tools/office-files.mjs), not downloaded from the website
-const env = { ...process.env, PRESENTER_TEST: "1", PRESENTER_USER_DATA: profile, PRESENTER_REMOTE_PORT: "0", PRESENTER_REMOTE_HOST: "127.0.0.1", PRESENTER_OFFICE_DIR: `${root}.cache/office` };
+// the companion on a port of its own, so a test never meets one this computer runs
+const COMPANION_PORT = 47397;
+const env = { ...process.env, PRESENTER_TEST: "1", PRESENTER_USER_DATA: profile, PRESENTER_REMOTE_PORT: "0", PRESENTER_REMOTE_HOST: "127.0.0.1", PRESENTER_OFFICE_DIR: `${root}.cache/office`, PRESENTER_COMPANION_PORT: String(COMPANION_PORT) };
 const packagedApp = process.env.E2E_APP;
 const launch = packagedApp
   ? { executablePath: `${packagedApp}/Contents/MacOS/Presenter`, args: [], env }
@@ -55,6 +57,17 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
     await output.getByText("T'was grace that taught").waitFor();
     expectEqual((await outputState(output)).textOnTop, true, "the text is visible, not covered by the background");
     await output.screenshot({ path: `${out}/desktop-output.png` });
+  }],
+
+  ["is the companion: says so in Settings, answers its own pages and no other site", async () => {
+    await main.getByRole("button", { name: "Settings" }).click();
+    const dialog = main.getByRole("dialog", { name: "Settings" });
+    await dialog.getByRole("button", { name: "Companion app", exact: true }).click();
+    await dialog.getByTestId("companion-status").getByText("This app is the companion.", { exact: false }).waitFor();
+    const status = await (await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, { headers: { Origin: "app://presenter" } })).json();
+    expectEqual([status.app, typeof status.office.powerpoint, typeof status.office.word], ["Presenter", "boolean", "boolean"], "its status, with the Office apps it found");
+    expectEqual((await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, { headers: { Origin: "https://example.com" } })).status, 403, "another site's page gets nothing");
+    await main.keyboard.press("Escape");
   }],
 
   ["places the output window", async () => {

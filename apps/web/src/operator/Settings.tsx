@@ -1,20 +1,22 @@
 import { useEffect, useRef, useState } from "react";
-import { Monitor, Star, SunMoon, UserRound, X, type LucideIcon } from "lucide-react";
+import { Laptop, Monitor, Star, SunMoon, UserRound, X, type LucideIcon } from "lucide-react";
 import { placeWindow, screenKey, screenName, type ScreenInfo, type WindowKind } from "@ewport/core";
 import { desktop } from "../platform.ts";
 import { canPlace, getScreens, type Screens } from "../screens.ts";
 import { device, saveDevice, type DeviceSettings } from "../store.ts";
 import { applyAppearance } from "./appearance.ts";
 import { AccountSettings } from "./Account.tsx";
+import { CompanionSettings } from "./Companion.tsx";
 import { MediaPicker } from "./MediaPicker.tsx";
 import { ICON, IconButton } from "./ui.tsx";
 
-export type SettingsSection = "account" | "logo" | "appearance" | "screens";
+export type SettingsSection = "account" | "logo" | "appearance" | "screens" | "companion";
 const SECTIONS: { id: SettingsSection; label: string; icon: LucideIcon }[] = [
   { id: "account", label: "Account", icon: UserRound },
   { id: "logo", label: "Logo", icon: Star },
   { id: "appearance", label: "Appearance", icon: SunMoon },
   { id: "screens", label: "Screens", icon: Monitor },
+  { id: "companion", label: "Companion app", icon: Laptop },
 ];
 /** The section shown last, shown again next time. */
 let lastSection: SettingsSection = "account";
@@ -97,6 +99,7 @@ export function Settings({ section: asked, logo, media, onLogo, onUpload, onClos
               </section>
             )}
             {section === "screens" && <ScreenSettings d={d} change={change} />}
+            {section === "companion" && <CompanionSettings />}
           </div>
         </div>
       </div>

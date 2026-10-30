@@ -86,7 +86,8 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
     await main.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Screens", exact: true }).click();
     const output = main.getByLabel("Output (the audience screen)");
     await output.waitFor();
-    const displays = await app.evaluate(({ screen }) => screen.getAllDisplays().length);
+    // the real ones: never the unseen screen PowerPoint plays on (core/screens.ts SLIDESHOW_SCREEN)
+    const displays = await app.evaluate(({ screen }) => screen.getAllDisplays().filter((d) => d.label !== "Presenter Slideshow").length);
     // automatic, each display, a window
     expectEqual(await output.locator("option").count(), displays + 2, "choices for the output");
     await output.selectOption("window");

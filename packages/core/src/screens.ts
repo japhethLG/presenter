@@ -15,6 +15,14 @@ export interface ScreenInfo {
 export type WindowKind = "output" | "stage";
 
 /**
+ * The screen the desktop app makes for PowerPoint's slideshow while it plays
+ * one (apps/desktop/native/capture-window.swift --display): unseen, off a
+ * corner of the real ones. Never a place for the output or the stage display.
+ */
+export const SLIDESHOW_SCREEN = "Presenter Slideshow";
+export const realScreens = <S extends { label: string }>(screens: S[]) => screens.filter((s) => s.label !== SLIDESHOW_SCREEN);
+
+/**
  * A saved choice: absent for automatic, "window" for a window on the
  * operator's screen, or a screen's key. Screen ids change between sessions and
  * between the browser and the desktop app, so a screen is known by its name

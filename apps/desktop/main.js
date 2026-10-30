@@ -16,7 +16,7 @@ import { COMPANION_PORT, createCompanion } from "./companion.js";
 import { createPowerPoint } from "./powerpoint.js";
 import { createRemote } from "./remote.js";
 // shared with the web version; in the packaged app it sits next to this file
-import { placeWindow } from "./screens.ts";
+import { placeWindow, realScreens } from "./screens.ts";
 
 // The web build: next to this file in the packaged app (tools/package-desktop.mjs),
 // in apps/web/dist when run from the repository.
@@ -33,13 +33,16 @@ if (process.env.PRESENTER_USER_DATA) app.setPath("userData", process.env.PRESENT
 if (!app.requestSingleInstanceLock()) app.exit(0);
 /** Started for the website (at login, or a presenter:// link): no window till one is asked for. */
 const companionMode = process.argv.includes("--companion") || process.argv.some((a) => a.startsWith("presenter://companion"));
+/** PowerPoint's slideshow on an unseen screen (capture.js), unless turned off in the menu bar (a projector misbehaving with it, say). */
+const hiddenOff = () => join(app.getPath("userData"), "hidden-screen-off");
+const capture = createCapture({ hidden: () => !existsSync(hiddenOff()) });
 const companion = createCompanion({
   version: app.getVersion(),
   port: process.env.PRESENTER_COMPANION_PORT ? Number(process.env.PRESENTER_COMPANION_PORT) : COMPANION_PORT,
   origins: (process.env.PRESENTER_COMPANION_ORIGINS ?? "").split(",").filter(Boolean),
   // a slideshow's window as wide as the screen allows (the one PowerPoint's on, near enough)
-  powerpoint: createPowerPoint({ screenWidth: () => screen.getPrimaryDisplay().workAreaSize.width }),
-  capture: createCapture(),
+  powerpoint: createPowerPoint({ screenWidth: () => screen.getPrimaryDisplay().workAreaSize.width, stage: capture.stage }),
+  capture,
   editing: createEditing(),
 });
 
@@ -50,7 +53,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: t
 /** The displays as packages/core/src/screens.ts knows screens, with the one the operator window is on. */
 function screens(operatorWindow) {
   const info = (d) => ({ label: d.label || "", left: d.bounds.x, top: d.bounds.y, width: d.bounds.width, height: d.bounds.height, primary: d.id === screen.getPrimaryDisplay().id });
-  const all = screen.getAllDisplays();
+  const all = realScreens(screen.getAllDisplays());
   const mine = screen.getDisplayMatching(operatorWindow.getBounds());
   return { screens: all.map(info), operator: info(mine), mine };
 }
@@ -202,6 +205,22 @@ app.whenReady().then(() => {
             else writeFileSync(join(app.getPath("userData"), "companion-off"), "");
           },
         },
+        ...(process.platform === "darwin"
+          ? [
+              {
+                label: "Hide PowerPoint on an unseen screen",
+                type: "checkbox",
+                checked: !existsSync(hiddenOff()),
+                click: (item) => {
+                  if (item.checked) rmSync(hiddenOff(), { force: true });
+                  else {
+                    writeFileSync(hiddenOff(), "");
+                    capture.stage.release(true);
+                  }
+                },
+              },
+            ]
+          : []),
         { type: "separator" },
         { label: "Quit Presenter", click: () => app.quit() },
       ]);

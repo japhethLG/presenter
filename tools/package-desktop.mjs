@@ -28,7 +28,7 @@ const targets = process.argv.slice(2).length ? process.argv.slice(2) : [`${proce
 for (const t of targets) if (!/^(darwin|win32|linux)-(arm64|x64)$/.test(t)) throw new Error(`not a target: ${t} (e.g. darwin-arm64, darwin-x64, win32-x64)`);
 
 execFileSync("npm", ["run", "build", "-w", "@ewport/web"], { cwd: root, stdio: "inherit" });
-// a Mac's capture helper (apps/desktop/native/capture-window.swift), for Apple-chip and Intel Macs at once
+// a Mac's capture helper (apps/desktop/native/capture-window/), for Apple-chip and Intel Macs at once
 if (targets.some((t) => t.startsWith("darwin"))) execFileSync(`${root}tools/build-capture.sh`, { stdio: "inherit" });
 
 // What goes into the app: the main process and the web build, nothing else.

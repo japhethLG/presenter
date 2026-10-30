@@ -476,8 +476,36 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
       its slideshow in a window of its own ("browsed by an individual", 16:9
       below its title bar), which takes no focus from the operator's browser
       and goes on drawing while other windows cover it.
+    - **Unseen:** PowerPoint's windows (the slideshow's and the
+      presentation's own) are on a screen nobody sees
+      (`native/capture-window/display.swift`, `capture-window --display`): a
+      virtual screen, 1920×1200 at a pixel a point, made with CoreGraphics'
+      `CGVirtualDisplay` (which macOS has but doesn't document; DeskPad and
+      BetterDisplay use it), placed diagonally off the bottom-right corner of
+      the real screens. They touch at a point, which the pointer can cross:
+      the helper looks 120 times a second and puts it back at the real
+      screen's edge (tried: it works, with a stutter now and then). It is
+      made when a presentation is first opened and goes a minute after the
+      last one closes (`capture.js slideshowScreen`).
+      - macOS keeps screen settings for each set of screens, and a new set
+        starts from defaults: the laptop's "more space" went back to its
+        default while the virtual screen was there. The real screens' modes
+        and places are put back at once and kept for that set
+        (`.permanently`), so it happens at most once per set, mirroring
+        included. A real screen plugged in or out while it is there would
+        make another new set: it goes, macOS sets the real screens up as it
+        kept them, and it comes back, PowerPoint's windows moved onto it
+        again (seen for a few seconds meanwhile). Not yet tried with a
+        projector.
+      - The menu bar's "Hide PowerPoint on an unseen screen" turns it off (a
+        projector misbehaving with it): PowerPoint plays behind the
+        operator's windows again.
+      - The app's screen lists leave it out (`core/screens.ts realScreens`).
+      - Where it can't be made, the slideshow's window is at the real
+        screen's left edge, behind the operator's windows, as before. (Off
+        the screen's edge instead, macOS keeps 40 points of it on the screen.)
     - The companion captures that window with `capture-window`
-      (`apps/desktop/native/capture-window.swift`, ScreenCaptureKit, built by
+      (`apps/desktop/native/capture-window/main.swift`, ScreenCaptureKit, built by
       `tools/build-capture.sh` into the app's Resources), without the
       pointer, and sends its pictures, 1920×1080 JPEGs at up to 30 a second
       (measured: 29.5, about 290 KB each), which the output draws on a

@@ -4,7 +4,7 @@
 // slide below it (powerpoint.js). A Mac asks the user once to let the app
 // record the screen.
 //
-// On a Mac, capture-window (native/capture-window.swift, ScreenCaptureKit)
+// On a Mac, capture-window (native/capture-window/, ScreenCaptureKit)
 // takes them, without the pointer: Chrome's capture draws it whenever the
 // operator's mouse is over the window, which spans the screen. Elsewhere, for
 // now, a hidden window watches it (capture.html), pointer and all.
@@ -49,8 +49,78 @@ function watchNative(bundle, title, onFrame) {
   });
 }
 
-export function createCapture() {
+/**
+ * The unseen screen PowerPoint plays on (capture-window --display), made when
+ * a presentation is first opened, and gone a minute after the last closes:
+ * its place, or null where there is none (not a Mac, no helper, or macOS
+ * wouldn't make it, when PowerPoint's windows go off the real screen's edge).
+ */
+function slideshowScreen(wanted) {
+  let child = null;
+  /** Its place as it last said, and the first time it says it. */
+  let place = null;
+  /** Told when it is placed again (made again after a real screen came or went: macOS moved what was on it). */
+  const moved = new Set();
+  let placed = null;
+  let idle = 0;
+  const start = () => {
+    child = spawn(helper, ["--display"], { stdio: ["pipe", "pipe", "pipe"] });
+    let text = "";
+    placed = new Promise((resolve) => {
+      child.stdout.on("data", (chunk) => {
+        text += chunk;
+        for (let n = text.indexOf("\n"); n >= 0; n = text.indexOf("\n")) {
+          const line = text.slice(0, n);
+          text = text.slice(n + 1);
+          try {
+            const again = place !== null;
+            place = JSON.parse(line);
+            resolve(place);
+            if (again) for (const f of moved) f(place);
+          } catch {}
+        }
+      });
+      child.on("exit", () => {
+        child = null;
+        place = null;
+        resolve(null);
+      });
+      setTimeout(() => resolve(null), 10_000);
+    });
+  };
   return {
+    async area() {
+      clearTimeout(idle);
+      if (process.platform !== "darwin" || !existsSync(helper) || !wanted()) return null;
+      if (!child) start();
+      return place ?? (await placed);
+    },
+    /** `f`, each time it is placed again. */
+    onMove(f) {
+      moved.add(f);
+    },
+    /** Gone a minute from now, or at once (`now`), unless asked for again meanwhile. */
+    release(now = false) {
+      clearTimeout(idle);
+      idle = setTimeout(
+        () => {
+          child?.stdin.end();
+          child?.kill();
+          child = null;
+          place = null;
+        },
+        now ? 0 : 60_000,
+      );
+    },
+  };
+}
+
+/** `hidden`: whether PowerPoint plays on the unseen screen (the menu bar's checkbox; else behind the operator's windows). */
+export function createCapture({ hidden = () => true } = {}) {
+  return {
+    /** Where PowerPoint plays unseen (slideshowScreen). */
+    stage: slideshowScreen(hidden),
+
     /** Whether the app may record the screen (a Mac asks the user; elsewhere, yes). */
     allowed: async () => process.platform !== "darwin" || systemPreferences.getMediaAccessStatus("screen") === "granted",
 

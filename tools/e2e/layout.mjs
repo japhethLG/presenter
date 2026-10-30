@@ -282,7 +282,7 @@ const ok = await run("layout", [
       const label = l.getBoundingClientRect();
       return { box: Math.round(box.width), gap: Math.round(label.width - box.width) };
     }));
-    expect(checks.length === 3 && checks.every((c) => c.box <= 20 && c.gap < 400), `checkboxes beside their words: ${JSON.stringify(checks)}`);
+    expect(checks.length === 4 && checks.every((c) => c.box <= 20 && c.gap < 400), `checkboxes beside their words: ${JSON.stringify(checks)}`);
     await page.screenshot({ path: `${out}/layout-settings-screens.png` });
     await page.keyboard.press("Escape");
     await page.getByPlaceholder("Search titles and lyrics").fill("");

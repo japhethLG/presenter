@@ -1,0 +1,94 @@
+// Pictures of PowerPoint's slideshow window, for the companion (companion.js):
+// found by its title, and sent as JPEGs, 1920×1080, as often as it draws (at
+// most 30 a second). Its title bar is left out: the window is sized to a 16:9
+// slide below it (powerpoint.js). A Mac asks the user once to let the app
+// record the screen.
+//
+// On a Mac, capture-window (native/capture-window.swift, ScreenCaptureKit)
+// takes them, without the pointer: Chrome's capture draws it whenever the
+// operator's mouse is over the window, which spans the screen. Elsewhere, for
+// now, a hidden window watches it (capture.html), pointer and all.
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell, systemPreferences } from "electron";
+import { fileURLToPath } from "node:url";
+
+const page = fileURLToPath(new URL("./capture.html", import.meta.url));
+const preload = fileURLToPath(new URL("./capture-preload.cjs", import.meta.url));
+/** The Mac's capture helper: in the app's Resources, or built here (tools/build-capture.sh). */
+const helper = app.isPackaged ? join(process.resourcesPath, "capture-window") : fileURLToPath(new URL("./bin/capture-window", import.meta.url));
+
+/** The window's pictures by capture-window: its JPEGs, each after its length, on its stdout. */
+function watchNative(bundle, title, onFrame) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(helper, [bundle, title, "1920", "1080", "30"], { stdio: ["pipe", "pipe", "pipe"] });
+    let buffer = Buffer.alloc(0);
+    let errors = "";
+    let started = false;
+    const stop = async () => {
+      child.stdin.end();
+      child.kill();
+    };
+    child.stdout.on("data", (chunk) => {
+      buffer = Buffer.concat([buffer, chunk]);
+      while (buffer.length >= 4 && buffer.length >= 4 + buffer.readUInt32BE(0)) {
+        const n = buffer.readUInt32BE(0);
+        const jpeg = buffer.subarray(4, 4 + n);
+        buffer = buffer.subarray(4 + n);
+        // its first picture: watching
+        if (!started) (started = true), resolve({ stop });
+        onFrame(Buffer.from(jpeg));
+      }
+    });
+    // no picture of it soon: not watching
+    setTimeout(() => started || (child.kill(), reject(new Error(errors.trim() || "PowerPoint's slideshow window sends no pictures"))), 15_000);
+    child.stderr.on("data", (d) => (errors += d));
+    child.on("error", (e) => reject(e));
+    child.on("exit", () => started || reject(new Error(errors.trim() || "PowerPoint's slideshow window can't be captured")));
+  });
+}
+
+export function createCapture() {
+  return {
+    /** Whether the app may record the screen (a Mac asks the user; elsewhere, yes). */
+    allowed: async () => process.platform !== "darwin" || systemPreferences.getMediaAccessStatus("screen") === "granted",
+
+    /**
+     * Asks for it: the first time, macOS asks the user itself; after that,
+     * System Settings opens where they allow it (the app must start again
+     * then, as macOS says).
+     */
+    async ask() {
+      if (process.platform !== "darwin") return;
+      await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 0, height: 0 } }).catch(() => {});
+      if (systemPreferences.getMediaAccessStatus("screen") !== "granted") await shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture");
+    },
+
+    /** Watches the window titled `title`, a JPEG to `onFrame` each time it changes; resolves with how to stop. */
+    async watch(title, onFrame) {
+      if (process.platform === "darwin" && existsSync(helper)) return watchNative("com.microsoft.Powerpoint", title, onFrame);
+      let source;
+      // it appears a moment after the slideshow starts
+      for (let tries = 0; !source && tries < 50; tries++) {
+        source = (await desktopCapturer.getSources({ types: ["window"], thumbnailSize: { width: 0, height: 0 } })).find((s) => s.name === title);
+        if (!source) await new Promise((r) => setTimeout(r, 100));
+      }
+      if (!source) throw new Error("PowerPoint's slideshow window can't be seen (is the app allowed to record the screen?)");
+      // asked for by getDisplayMedia (a session of its own: the app's pages never meet it)
+      const partition = `capture-${Date.now()}`;
+      session.fromPartition(partition).setDisplayMediaRequestHandler((_request, callback) => callback({ video: source }));
+      const win = new BrowserWindow({ show: false, webPreferences: { preload, backgroundThrottling: false, partition } });
+      const listener = (event, jpeg) => event.sender === win.webContents && onFrame(Buffer.from(jpeg));
+      ipcMain.on("capture:frame", listener);
+      await win.loadFile(page);
+      await win.webContents.executeJavaScript("startCapture()", true);
+      return {
+        stop: async () => {
+          ipcMain.removeListener("capture:frame", listener);
+          if (!win.isDestroyed()) win.destroy();
+        },
+      };
+    },
+  };
+}

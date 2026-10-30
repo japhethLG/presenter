@@ -2,25 +2,28 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { forSlideshow, slideshowSteps, type SlideSteps } from "@ewport/core";
 import type { OfficeReply, OfficeRequest, ShowState } from "../office/main.ts";
 import type { BusMessage, LiveState } from "../platform.ts";
-import { get, localFile } from "../store.ts";
+import { companionStatus } from "../companion.ts";
+import { device, get, localFile } from "../store.ts";
+import { PowerPointShow } from "./PowerPointShow.ts";
 
-// A PowerPoint presentation played on the output by LibreOffice itself
-// (office.html?show): its animations, its transitions, its fonts. The
+// A PowerPoint presentation played on the output as a slideshow: by
+// PowerPoint itself when the companion app can play it on this computer
+// (PowerPointShow.ts), else, when the operator chose it as a stand-in, by
+// LibreOffice (office.html?show): its animations, its transitions. The
 // operator's Next and Previous become the slideshow's clicks (BusMessage
-// show-step), and the slideshow answers where it is: LibreOffice decides
-// when a click moves to the next slide, as a click during an animation only
-// finishes it, as in PowerPoint. A slide chosen by the operator (or moved on
-// to by its timing) is played from its start.
+// show-step), and the slideshow answers where it is. A slide chosen by the
+// operator (or moved on to by its timing) is played from its start.
 //
 // The presentation live, or the one likely next (LiveState show, showNext),
-// is opened ahead, unseen, each in a LibreOffice of its own: a second
-// slideshow in the same LibreOffice plays badly (clicks lost), however the
-// first was ended. It covers the stage, and takes the operator's clicks, once
-// it is at a slide's start in step with the operator: a presentation that
-// became ready while one of its slides was live waits for the next slide, as
-// LibreOffice shows that one unbuilt where the app's picture shows it built.
-// Where LibreOffice can't run (Firefox, Safari) or can't open the file, the
-// app's pictures stay.
+// is opened ahead, unseen, each in a layer of its own (for LibreOffice a
+// frame of its own: a second slideshow in the same LibreOffice plays badly,
+// clicks lost, however the first was ended). It covers the stage, and takes
+// the operator's clicks, once it is at a slide's start in step with the
+// operator: a presentation that became ready while one of its slides was live
+// waits for the next slide, as the slideshow shows that one unbuilt where the
+// app's picture shows it built. Where neither can play it (no companion,
+// LibreOffice off or unable to run in Firefox and Safari, a file it can't
+// open), the app's pictures stay.
 
 /** After the slideshow starts, its first slide's own transition plays before it takes a click. */
 const SETTLE_MS = 1500;
@@ -142,16 +145,32 @@ class Show {
 }
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
+/** What plays a presentation on the output: LibreOffice in a frame (Show), or PowerPoint through the companion (PowerPointShow.ts). */
+interface Player {
+  file?: string;
+  onMove: (slide: number) => void;
+  open(file: string, count: number): Promise<boolean>;
+  goTo(index: number): Promise<void>;
+  click(action: "next" | "prev"): Promise<{ index?: number; past?: "end" | "start" }>;
+  dispose(): void;
+}
+type Engine = "powerpoint" | "libreoffice";
+
+/** PowerPoint when the companion can play its slideshows here; else LibreOffice, when the operator chose it as a stand-in. */
+async function engine(): Promise<Engine | null> {
+  if ((await companionStatus())?.slideshows) return "powerpoint";
+  return device().libreOfficeSlideshows ? "libreoffice" : null;
+}
+
 /**
- * The output's slideshow: the frame (kept once a presentation has asked for
+ * The output's slideshow: its layer (a LibreOffice frame, or the canvas
+ * PowerPoint's pictures are drawn on; kept once a presentation has asked for
  * it), whether it covers the stage now, and the operator's clicks for it.
  */
 export function useSlideshow(state: LiveState, bus: BroadcastChannel): { frame: ReactNode; covering: boolean; click(file: string, action: "next" | "prev"): void } {
   const target = state.show ?? state.showNext;
-  const [wanted, setWanted] = useState(false);
-  if (target && !wanted) setWanted(true);
-  const frame = useRef<HTMLIFrameElement>(null);
-  const show = useRef<Show | null>(null);
+  const element = useRef<HTMLIFrameElement & HTMLCanvasElement>(null);
+  const show = useRef<Player | null>(null);
   /** The file open and in step: covering the stage when live. */
   const [ready, setReady] = useState<string | null>(null);
   const [inStep, setInStep] = useState(false);
@@ -161,30 +180,35 @@ export function useSlideshow(state: LiveState, bus: BroadcastChannel): { frame: 
 
   const report = (file: string, ready: boolean) => bus.postMessage({ type: "show", file, ready } satisfies BusMessage);
 
-  // open the presentation wanted, unseen (one at a time; the live one first), in a frame of its own
+  // the presentation wanted (one at a time; the live one first): which engine plays it, in a layer of its own
   const want = target && !failed.current.has(target.file) ? `${target.file}\n${target.count}` : null;
-  const [generation, setGeneration] = useState(0);
-  /** The file this frame was asked to open. */
+  const [layer, setLayer] = useState<{ engine: Engine; file: string; count: number; key: number } | null>(null);
+  /** The layer's file and engine: kept when wanted again, while that engine is still the one (the companion may have started or stopped meanwhile). */
   const opened = useRef<string | null>(null);
   useEffect(() => {
-    if (!want || !frame.current) return;
+    if (!want) return;
     const [file, count] = want.split("\n") as [string, string];
-    if (opened.current === file) return;
-    if (opened.current !== null) {
-      // another presentation in this frame: a new frame, and this runs again once it is there
-      show.current?.dispose();
-      show.current = null;
-      opened.current = null;
-      setReady(null);
-      return setGeneration((g) => g + 1);
-    }
-    opened.current = file;
-    const s = (show.current = new Show(frame.current));
     let stale = false;
-    setReady(null);
+    void engine().then((e) => {
+      if (stale || opened.current === `${e}\n${file}`) return;
+      opened.current = `${e}\n${file}`;
+      setReady(null);
+      if (!e) return (setLayer(null), report(file, false));
+      setLayer((l) => ({ engine: e, file, count: Number(count), key: (l?.key ?? 0) + 1 }));
+    });
+    return () => void (stale = true);
+    // asked again as it goes live or comes off
+  }, [want, Boolean(state.show)]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // its layer there: the presentation opened in it, unseen
+  useEffect(() => {
+    if (!layer || !element.current) return;
+    const { file, count } = layer;
+    const s: Player = (show.current = layer.engine === "powerpoint" ? new PowerPointShow(element.current) : new Show(element.current));
+    let stale = false;
     void s
-      .open(file, Number(count))
-      .catch((e: Error) => (console.warn(`LibreOffice can't play ${file}:`, e.message), false))
+      .open(file, count)
+      .catch((e: Error) => (console.warn(`${layer.engine === "powerpoint" ? "PowerPoint" : "LibreOffice"} can't play ${file}:`, e.message), false))
       .then((ok) => {
         if (stale) return;
         if (!ok) {
@@ -195,8 +219,11 @@ export function useSlideshow(state: LiveState, bus: BroadcastChannel): { frame: 
         setInStep(live.current?.file !== file);
         setReady(file);
       });
-    return () => void (stale = true);
-  }, [want, wanted, generation]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => {
+      stale = true;
+      s.dispose();
+    };
+  }, [layer]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the operator's slide: played from its start, and in step from then on
   const liveFile = state.show?.file,
@@ -256,10 +283,21 @@ export function useSlideshow(state: LiveState, bus: BroadcastChannel): { frame: 
   return {
     covering,
     click,
-    frame: wanted ? (
+    frame: !layer ? null : layer.engine === "powerpoint" ? (
+      <canvas
+        key={layer.key}
+        ref={element}
+        width={1920}
+        height={1080}
+        className={`slideshow${ready ? " ready" : ""}${covering ? " covering" : ""}`}
+        data-file={ready ?? undefined}
+        aria-label="PowerPoint slideshow"
+        aria-hidden={!covering}
+      />
+    ) : (
       <iframe
-        key={generation}
-        ref={frame}
+        key={layer.key}
+        ref={element}
         className={`slideshow${ready ? " ready" : ""}${covering ? " covering" : ""}`}
         data-file={ready ?? undefined}
         src="office.html?show"
@@ -267,6 +305,6 @@ export function useSlideshow(state: LiveState, bus: BroadcastChannel): { frame: 
         tabIndex={-1}
         aria-hidden={!covering}
       />
-    ) : null,
+    ),
   };
 }

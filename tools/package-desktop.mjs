@@ -28,11 +28,14 @@ const targets = process.argv.slice(2).length ? process.argv.slice(2) : [`${proce
 for (const t of targets) if (!/^(darwin|win32|linux)-(arm64|x64)$/.test(t)) throw new Error(`not a target: ${t} (e.g. darwin-arm64, darwin-x64, win32-x64)`);
 
 execFileSync("npm", ["run", "build", "-w", "@ewport/web"], { cwd: root, stdio: "inherit" });
+// a Mac's capture helper (apps/desktop/native/capture-window.swift), for Apple-chip and Intel Macs at once
+if (targets.some((t) => t.startsWith("darwin"))) execFileSync(`${root}tools/build-capture.sh`, { stdio: "inherit" });
 
 // What goes into the app: the main process and the web build, nothing else.
 rmSync(stage, { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });
-for (const file of ["main.js", "preload.cjs", "remote.js", "remote.html", "companion.js"]) cpSync(`${root}apps/desktop/${file}`, `${stage}/${file}`);
+for (const file of ["main.js", "preload.cjs", "remote.js", "remote.html", "companion.js", "powerpoint.js", "editing.js", "capture.js", "capture.html", "capture-preload.cjs"])
+  cpSync(`${root}apps/desktop/${file}`, `${stage}/${file}`);
 // shared with the web version (apps/desktop/screens.ts is a link to it)
 cpSync(`${root}packages/core/src/screens.ts`, `${stage}/screens.ts`);
 cpSync(`${root}apps/web/dist`, `${stage}/web`, { recursive: true });
@@ -56,6 +59,8 @@ for (const target of targets) {
     win32metadata: { CompanyName: "Presenter", ProductName: "Presenter", FileDescription: "Presenter" },
     // presenter:// links, which the website uses to start it (a Mac reads them from Info.plist; Windows's are registered when it runs)
     protocols: [{ name: "Presenter", schemes: ["presenter"] }],
+    // in Contents/Resources, outside the asar: it runs as a program of its own (capture.js)
+    extraResource: platform === "darwin" ? [`${root}apps/desktop/bin/capture-window`] : [],
   });
 
   if (platform === "darwin") {

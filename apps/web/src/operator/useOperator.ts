@@ -4,21 +4,105 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gunzipSync, gzipSync } from "fflate";
 import {
-  DEFAULT_TRANSITION, isBuiltIn, themesOf, writePptx, framesFromFile, lookOfTemplate, templateFileOf, templateFiles, DESIGN_LAYOUTS, PAGE_VIEW, contentKey, pageSlide, templateFromSlides, templateOf, templateSlide, defaultTheme, embedOf, embedSlide, mediaSlide, snapshotSlides, openBible, presentationSlides, readEwScheduleFile, readPptx, readZefania, packSchedule, unpackSchedule, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, scriptureSlides, songSlides,
-  type DocSong, type EwBible, type Fill, type PageView, type EwImport, type PresentationSlide, type HistoryEntry, type Presentation, type NewScheduleItem, type Schedule, type ScheduleItem, type SlideContent, type Song, type Theme,
+  DEFAULT_TRANSITION,
+  isBuiltIn,
+  themesOf,
+  writePptx,
+  framesFromFile,
+  lookOfTemplate,
+  templateFileOf,
+  templateFiles,
+  DESIGN_LAYOUTS,
+  PAGE_VIEW,
+  contentKey,
+  pageSlide,
+  templateFromSlides,
+  templateOf,
+  templateSlide,
+  defaultTheme,
+  embedOf,
+  embedSlide,
+  mediaSlide,
+  snapshotSlides,
+  openBible,
+  presentationSlides,
+  readEwScheduleFile,
+  readPptx,
+  readZefania,
+  packSchedule,
+  unpackSchedule,
+  parsePassage,
+  passageVerses,
+  readEwb,
+  readEwFiles,
+  readEwPackage,
+  scriptureSlides,
+  songSlides,
+  type DocSong,
+  type EwBible,
+  type Fill,
+  type PageView,
+  type EwImport,
+  type PresentationSlide,
+  type HistoryEntry,
+  type Presentation,
+  type NewScheduleItem,
+  type Schedule,
+  type ScheduleItem,
+  type SlideContent,
+  type Song,
+  type Theme,
 } from "@ewport/core";
 import { desktop, forgetMediaUrl, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
-import { device, doc, docs, dropUnusedFiles, get, getAll, putAll, putDoc, putFile, remove, removeAll, saveDevice, sha256, sweepFiles, saveSettings as storeSettings, settings as loadSettings, upgraded, type Collection, type SavedSchedule, type Settings, type StoredMedia } from "../store.ts";
+import {
+  device,
+  doc,
+  docs,
+  dropUnusedFiles,
+  get,
+  getAll,
+  putAll,
+  putDoc,
+  putFile,
+  remove,
+  removeAll,
+  saveDevice,
+  sha256,
+  sweepFiles,
+  saveSettings as storeSettings,
+  settings as loadSettings,
+  upgraded,
+  type Collection,
+  type SavedSchedule,
+  type Settings,
+  type StoredMedia,
+} from "../store.ts";
 import { fetchLink, getFile, linkInfo, onRemoteChange, startSync } from "../sync.ts";
+import { companionStatus, officePdf, type CompanionStatus } from "../companion.ts";
+import type { OfficeApps } from "./Library.tsx";
 import { canPlace, getScreens, placementOf, severalScreens } from "../screens.ts";
 import type { SettingsSection } from "./Settings.tsx";
 import { newSong } from "./SongEditor.tsx";
 import { dragged } from "./drag.ts";
 import type { Tone } from "./ui.tsx";
 
+/** What draws a PowerPoint deck's slides as pictures. */
+type Drawer = "PowerPoint" | "LibreOffice";
+
 const MIME: Record<string, string> = {
-  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", bmp: "image/bmp", svg: "image/svg+xml", webp: "image/webp", avif: "image/avif",
-  mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm", mp3: "audio/mpeg",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  gif: "image/gif",
+  bmp: "image/bmp",
+  svg: "image/svg+xml",
+  webp: "image/webp",
+  avif: "image/avif",
+  mp4: "video/mp4",
+  m4v: "video/mp4",
+  mov: "video/quicktime",
+  webm: "video/webm",
+  mp3: "audio/mpeg",
   pdf: "application/pdf",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
@@ -65,7 +149,7 @@ const presentationFiles = (p: Presentation) => [
   ...(p.source ? [p.source] : []),
 ];
 
-/** A file open in LibreOffice (OfficeEditor.tsx), and what its save makes of it. */
+/** A file open in LibreOffice (OfficeEditor.tsx), or in PowerPoint or Word (OfficeAppEditor.tsx), and what its save makes of it. */
 export interface EditingFile {
   title: string;
   name: string;
@@ -74,7 +158,8 @@ export interface EditingFile {
   isNew?: boolean;
   /** A PDF is saved with it, to draw its pages or slides again from. */
   pdf?: boolean;
-  save(file: ArrayBuffer, pdf: ArrayBuffer): Promise<void>;
+  /** Its file as saved, its PDF (empty unless `pdf`), and the Office app that saved them (none: LibreOffice). */
+  save(file: ArrayBuffer, pdf: ArrayBuffer, by?: "PowerPoint" | "Word"): Promise<void>;
 }
 
 export interface Shown {
@@ -126,6 +211,18 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   const [remote, setRemote] = useState<RemoteStatus>({ on: false });
   const [remoteOpen, setRemoteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  /** The companion here, as it last said (looked for again when this window is focused): what edits and draws files. */
+  const [companion, setCompanion] = useState<CompanionStatus | null>(null);
+  useEffect(() => {
+    const look = () => void companionStatus(800).then(setCompanion);
+    look();
+    addEventListener("focus", look);
+    return () => removeEventListener("focus", look);
+  }, []);
+  const officeApps: OfficeApps = {
+    editor: (kind) => (companion?.editing?.[kind] ? (kind === "docx" ? "Word" : "PowerPoint") : "LibreOffice"),
+    drawer: companion?.pictures ? "PowerPoint" : "LibreOffice",
+  };
   // the Settings dialog, open at a section, or at the one shown last
   const [settingsOpen, setSettingsOpen] = useState<false | true | SettingsSection>(false);
   // what went live, newest first (the schedule panel's History)
@@ -147,23 +244,30 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     setSongs(s.sort((a, b) => a.title.localeCompare(b.title)));
     setThemes(t);
     setPresentations(p.sort((a, b) => a.title.localeCompare(b.title)));
-    setMedia(m.map((x) => x.path).filter((p) => /^(Images|Videos)\//.test(p)).sort());
+    setMedia(
+      m
+        .map((x) => x.path)
+        .filter((p) => /^(Images|Videos)\//.test(p))
+        .sort(),
+    );
     setFiles(m.filter((x) => x.path.startsWith("Files/")).sort((a, b) => a.path.localeCompare(b.path)));
     setLinks(m.filter((x) => x.path.startsWith("Links/") && x.url).sort((a, b) => (a.title ?? "").localeCompare(b.title ?? "")));
     // a Bible synced from another device is fetched the first time (a few MB)
-    const opened = await Promise.all(b.map(async (x) => {
-      const file = await getFile(x.hash);
-      if (!file) return null;
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      // one Bible this version can't read (a newer format, a damaged file) leaves the others working
-      try {
-        if (x.format && x.format !== "ewb" && x.format !== "json") throw new Error(`a newer format (${x.format}): update Presenter`);
-        return [x.id, x.format === "json" ? openBible(JSON.parse(new TextDecoder().decode(gunzipSync(bytes)))) : readEwb(new SQL.Database(bytes))] as const;
-      } catch (e) {
-        setStatus(`${x.name}: can't open it (${(e as Error).message})`, "error");
-        return null;
-      }
-    }));
+    const opened = await Promise.all(
+      b.map(async (x) => {
+        const file = await getFile(x.hash);
+        if (!file) return null;
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        // one Bible this version can't read (a newer format, a damaged file) leaves the others working
+        try {
+          if (x.format && x.format !== "ewb" && x.format !== "json") throw new Error(`a newer format (${x.format}): update Presenter`);
+          return [x.id, x.format === "json" ? openBible(JSON.parse(new TextDecoder().decode(gunzipSync(bytes)))) : readEwb(new SQL.Database(bytes))] as const;
+        } catch (e) {
+          setStatus(`${x.name}: can't open it (${(e as Error).message})`, "error");
+          return null;
+        }
+      }),
+    );
     setBibles(new Map(opened.filter((x) => x !== null)));
   }, []);
 
@@ -249,8 +353,6 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     setStatus(`Added ${made.length} ${made.length === 1 ? "song" : "songs"}${collection ? ` in the collection "${collection}"` : ""}`);
   }
 
-
-
   /** Lyric sheets chosen as such ("Songs from a lyric sheet…"), for LyricSheetImport.tsx. */
   async function importLyricSheets(files: FileList) {
     const read = await Promise.all(Array.from(files).map(async (f) => ({ name: f.name, bytes: await f.arrayBuffer(), as: "lyrics" as const })));
@@ -274,10 +376,14 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     setStatus(`Added the presentation "${p.title}": ${p.slides.length} ${p.slides.length === 1 ? "slide" : "slides"}`);
   }
 
-  /** A document shown as it is: each page a picture on a slide. A Word or PowerPoint file is made a PDF by LibreOffice first. */
+  /** A document shown as it is: each page a picture on a slide. A Word or PowerPoint file is made a PDF first, by Word or PowerPoint through the companion where it can, else by LibreOffice. */
   async function addPages(name: string, bytes: ArrayBuffer, keep: boolean) {
     const d = await import("../documents.ts");
-    const pdf = d.OFFICE_FILES.test(name) ? await d.officeToPdf(name, bytes, setStatus) : bytes;
+    const office = async () => {
+      setStatus(`Drawing ${name}…`);
+      return (await officePdf(name, new Uint8Array(bytes)).catch(() => null)) ?? (await d.officeToPdf(name, bytes, setStatus));
+    };
+    const pdf = d.OFFICE_FILES.test(name) ? await office() : bytes;
     await addPagesOf(name, pdf, keep ? { name, bytes } : undefined);
   }
 
@@ -329,21 +435,29 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     const bytes = own && (pages || own.toLowerCase().endsWith(".pptx")) ? await libraryFile(own) : await asPptx(p);
     if (!bytes) return setStatus(`The file of "${p.title}" isn't on this computer yet`, "error");
     const name = own && (pages || own.toLowerCase().endsWith(".pptx")) ? own.split("/").pop()! : `${fileName(p.title)}.pptx`;
-    setEditingFile({ title: p.title, name, bytes: bytes.slice().buffer, pdf: true, save: (file, pdf) => saveEditedFile(p, name, file, pdf) });
+    setEditingFile({ title: p.title, name, bytes: bytes.slice().buffer, pdf: true, save: (file, pdf, by) => saveEditedFile(p, name, file, pdf, by) });
   }
 
   /**
-   * A deck as LibreOffice draws it, asked for: its own PowerPoint file, or
-   * for one without (from EasyWorship) its file written first, as editing it
-   * would.
+   * A deck as PowerPoint or LibreOffice draws it, asked for: its own
+   * PowerPoint file, or for one without (from EasyWorship) its file written
+   * first, as editing it would.
    */
   async function drawPresentation(p: Presentation) {
     if (!p.source?.toLowerCase().endsWith(".pptx")) return saveDeck(p, `${fileName(p.title)}.pptx`, await asPptx(p), "Saved");
     const bytes = await libraryFile(p.source);
     if (!bytes) return setStatus(`The file of "${p.title}" isn't on this computer yet`, "error");
-    setStatus(`LibreOffice is drawing the slides of "${p.title}"…`);
-    drawLater(p, p.source.split("/").pop()!, bytes, "");
+    const by = await drawer();
+    setStatus(`${by} is drawing the slides of "${p.title}"…`);
+    drawLater(p, p.source.split("/").pop()!, bytes, "", undefined, by);
   }
+
+  /** What draws a deck's slides: PowerPoint, when the companion can drive it here; else LibreOffice, in the browser. */
+  const drawer = async (): Promise<Drawer> => {
+    const status = await companionStatus(800);
+    setCompanion(status);
+    return status?.pictures ? "PowerPoint" : "LibreOffice";
+  };
 
   /** A new presentation: a title slide in the default template, open in LibreOffice; it is kept when saved. */
   async function newPresentation() {
@@ -353,7 +467,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     for (let n = 2; taken.has(title); n++) title = `New presentation ${n}`;
     const p: Presentation = { id: `deck:${crypto.randomUUID()}`, title, slides: [templateSlide(template, "title", [title], [])], looping: false, templateId: template.id };
     const name = `${fileName(title)}.pptx`;
-    setEditingFile({ title, name, bytes: (await asPptx(p)).slice().buffer, isNew: true, pdf: true, save: (file, pdf) => saveEditedFile(p, name, file, pdf) });
+    setEditingFile({ title, name, bytes: (await asPptx(p)).slice().buffer, isNew: true, pdf: true, save: (file, pdf, by) => saveEditedFile(p, name, file, pdf, by) });
   }
 
   /**
@@ -361,22 +475,24 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
    * presentation made from it again: a document's pages drawn again from the
    * PDF LibreOffice saved with it, a deck's slides read again.
    */
-  async function saveEditedFile(p: Presentation, name: string, file: ArrayBuffer, pdf: ArrayBuffer) {
+  async function saveEditedFile(p: Presentation, name: string, file: ArrayBuffer, pdf: ArrayBuffer, by?: "PowerPoint" | "Word") {
     if (p.slides.some((s) => s.page)) await addPagesOf(name, pdf, { name, bytes: file });
-    else await saveDeck(p, name, new Uint8Array(file), presentations.some((x) => x.id === p.id) ? "Saved" : "Added", pdf.byteLength ? pdf : undefined);
+    else
+      await saveDeck(p, name, new Uint8Array(file), presentations.some((x) => x.id === p.id) ? "Saved" : "Added", pdf.byteLength ? pdf : undefined, by === "PowerPoint" ? "PowerPoint" : "LibreOffice");
   }
 
   /**
    * A PowerPoint file as a presentation: the file is kept as the
-   * presentation's own, and its slides are what it shows, as LibreOffice
-   * draws them (drawnSlides), after this: from `pdf`, saved with it in
-   * LibreOffice, else in a hidden LibreOffice; the app's own drawing shows
+   * presentation's own, and its slides are what it shows, as PowerPoint or
+   * LibreOffice draws them (drawnSlides), after this: from `pdf`, saved with
+   * it in LibreOffice, else by PowerPoint through the companion, else in a
+   * hidden LibreOffice; the app's own drawing shows
    * till then (about 20 s for 45 slides, here). Its slides' boxes and pictures are read too, for their words and
    * where LibreOffice can't run; the pictures are the library's own files
    * again, not copies: by the path this app wrote into the file
    * (pptxWrite.ts), else by their content.
    */
-  async function saveDeck(p: Presentation, name: string, bytes: Uint8Array, done = "Saved", pdf?: ArrayBuffer) {
+  async function saveDeck(p: Presentation, name: string, bytes: Uint8Array, done = "Saved", pdf?: ArrayBuffer, pdfBy: Drawer = "LibreOffice") {
     const records = await getAll("media");
     const stored = new Set(records.map((m) => m.path));
     const { presentation, media, skipped } = readPptx(bytes, p.id, p.title, (path) => stored.has(path));
@@ -403,23 +519,29 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     if (before) await dropFilesOf(before, [made]);
     await reload();
     const count = `${made.slides.length} ${made.slides.length === 1 ? "slide" : "slides"}`;
-    setStatus(`${done} the presentation "${p.title}": ${count}; LibreOffice is drawing them…`);
-    drawLater(made, name, bytes, skipped.length ? ` (left out: ${skipped.join(", ")})` : "", pdf);
+    const by = pdf ? pdfBy : await drawer();
+    setStatus(`${done} the presentation "${p.title}": ${count}; ${by} is drawing them…`);
+    drawLater(made, name, bytes, skipped.length ? ` (left out: ${skipped.join(", ")})` : "", pdf, by);
   }
 
   /**
-   * A deck's slides as LibreOffice draws them from its file: from the PDF
-   * saved with it, else made in a hidden LibreOffice (documents.ts
-   * officeToPdf), at 4K with a thumbnail each, under PowerPoint/<id>/. A
-   * slide with a video stays as the app draws it. When the PDF's pages
-   * aren't the deck's slides, it says so, and the deck stays as it was.
+   * A deck's slides as `by` draws them from its file: from the PDF saved with
+   * it, else made by PowerPoint through the companion (companion.ts
+   * officePdf), else in a hidden LibreOffice (documents.ts officeToPdf),
+   * at 4K with a thumbnail each, under PowerPoint/<id>/. A slide with a video
+   * stays as the app draws it. When the PDF's pages aren't the deck's slides,
+   * it says so, and the deck stays as it was.
    */
-  async function drawnSlides(p: Presentation, name: string, bytes: Uint8Array, pdf?: ArrayBuffer) {
+  async function drawnSlides(p: Presentation, name: string, bytes: Uint8Array, pdf?: ArrayBuffer, by: Drawer = "LibreOffice") {
     const d = await import("../documents.ts");
     // quietly: the operator has gone on to other things
     const quiet = () => {};
-    const pages = await d.pdfPages(pdf ?? (await d.officeToPdf(name, bytes.slice().buffer, quiet)), quiet, d.SLIDE_WIDTH, d.THUMB_WIDTH);
-    if (pages.length !== p.slides.length) throw new Error(`LibreOffice drew ${pages.length} slides, not ${p.slides.length}`);
+    const office = !pdf && by === "PowerPoint" ? await officePdf(name, bytes).catch(() => null) : null;
+    // PowerPoint unable after all: LibreOffice
+    const drew: Drawer = pdf || office ? by : "LibreOffice";
+    const made = pdf ?? office ?? (await d.officeToPdf(name, bytes.slice().buffer, quiet));
+    const pages = await d.pdfPages(made, quiet, d.SLIDE_WIDTH, d.THUMB_WIDTH);
+    if (pages.length !== p.slides.length) throw new Error(`${drew} drew ${pages.length} slides, not ${p.slides.length}`);
     const folder = `PowerPoint/${p.id.replace(/[^\w.-]+/g, "-")}`;
     const files: { path: string; bytes: Uint8Array }[] = [];
     const video = (s: PresentationSlide) => [s.background, ...s.texts.map((t) => t.box.fill)].some((f) => f?.kind === "video");
@@ -432,22 +554,22 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
       files.push({ path: file, bytes: page.bytes }, { path: thumb, bytes: page.thumb!.bytes });
       return { ...own, drawn: { file, thumb, width: page.width, height: page.height } };
     });
-    return { slides, files };
+    return { slides, files, drew };
   }
 
   // decks drawn in a hidden LibreOffice, one at a time (it takes a few hundred megabytes while it runs)
   const drawing = useRef(Promise.resolve());
-  /** A deck drawn by LibreOffice after it is kept (from `pdf` when it saved one), unless it changed or went meanwhile. */
-  function drawLater(p: Presentation, name: string, bytes: Uint8Array, left: string, pdf?: ArrayBuffer) {
+  /** A deck drawn by `by` after it is kept (from `pdf` when LibreOffice saved one), unless it changed or went meanwhile. */
+  function drawLater(p: Presentation, name: string, bytes: Uint8Array, left: string, pdf?: ArrayBuffer, by: Drawer = "LibreOffice") {
     drawing.current = drawing.current.then(async () => {
-      const drawn = await drawnSlides(p, name, bytes, pdf).catch((e: Error) => e.message);
+      const drawn = await drawnSlides(p, name, bytes, pdf, by).catch((e: Error) => e.message);
       const now = (await getAll("presentations")).find((x) => x.id === p.id);
       if (!now || now.source !== p.source || JSON.stringify(now.slides) !== JSON.stringify(p.slides)) return;
       if (typeof drawn === "string") return setStatus(`"${p.title}" is shown as the app draws it${left}: ${drawn}`);
       await putAll("media", await storeMedia(drawn.files));
       await putAll("presentations", [{ ...now, slides: drawn.slides }]);
       await reload();
-      setStatus(`LibreOffice drew the slides of "${p.title}"`);
+      setStatus(`${drawn.drew} drew the slides of "${p.title}"`);
     });
   }
 
@@ -568,7 +690,10 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     const kept = imported.songs.length - fresh.length;
     await putAll("songs", fresh);
     const editedThemes = new Set((await getAll("themes")).filter((t) => t.edited).map((t) => t.id));
-    await putAll("themes", imported.themes.filter((t) => !editedThemes.has(t.id)));
+    await putAll(
+      "themes",
+      imported.themes.filter((t) => !editedThemes.has(t.id)),
+    );
     await putAll("presentations", imported.presentations);
     await putAll("media", await storeMedia(imported.media));
     return `${name}: ${imported.songs.length} songs${kept ? ` (${kept} edited here kept)` : ""}, ${imported.themes.length} themes, ${imported.presentations.length} presentations, ${imported.media.length} media files`;
@@ -723,7 +848,16 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     const embed = embedOf(url);
     if (!embed) return null;
     const info = embed.thumbnail ? {} : await linkInfo(url);
-    const record: StoredMedia = { path: `Links/${crypto.randomUUID()}`, hash: "", type: "text/uri-list", size: 0, url, title: title.trim() || embed.site, site: embed.site, ...(info.thumbnail ? { thumbnail: info.thumbnail } : {}) };
+    const record: StoredMedia = {
+      path: `Links/${crypto.randomUUID()}`,
+      hash: "",
+      type: "text/uri-list",
+      size: 0,
+      url,
+      title: title.trim() || embed.site,
+      site: embed.site,
+      ...(info.thumbnail ? { thumbnail: info.thumbnail } : {}),
+    };
     await putAll("media", [record]);
     await reload();
     setStatus(`Added the link "${record.title}"`);
@@ -855,7 +989,9 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
       settings.logo === path && " It is the logo.",
       liveNote(onLive),
       scheduleUses(uses),
-    ].filter(Boolean).join("");
+    ]
+      .filter(Boolean)
+      .join("");
     if (!confirm(`Delete "${name}"?${notes}`)) return;
     takeOff(onLive);
     const record = (await getAll("media")).find((m) => m.path === path);
@@ -891,7 +1027,10 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
       return setStatus(`${file.name}: ${(e as Error).message}`, "error");
     }
     // its songs join the library unless the library has them already
-    await putAll("songs", ew.songs.filter((x) => !songs.some((s) => s.id === x.id)));
+    await putAll(
+      "songs",
+      ew.songs.filter((x) => !songs.some((s) => s.id === x.id)),
+    );
     await putAll("presentations", ew.presentations);
     await putAll("media", await storeMedia(ew.media));
     const items = ew.items.map((item) => ({ ...item, id: crypto.randomUUID() }) as ScheduleItem);
@@ -1135,8 +1274,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     setLive({ item, index });
     if (!desktop && !navigator.userActivation?.isActive) return;
     const d = device();
-    for (const kind of ["output", "stage"] as const)
-      if ((kind === "output" ? d.outputOnLive !== false : d.stageOnLive) && popups.current[kind]?.closed !== false) void openWindow(kind);
+    for (const kind of ["output", "stage"] as const) if ((kind === "output" ? d.outputOnLive !== false : d.stageOnLive) && popups.current[kind]?.closed !== false) void openWindow(kind);
   };
 
   /** Through the live item's slides, and past its end or start into the next or previous item. */
@@ -1257,7 +1395,16 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     if (!live || !key) return;
     if (!showing.current) {
       const item = live.item;
-      const entry: HistoryEntry = { id: crypto.randomUUID(), at: Date.now(), scheduleId: schedule.id, scheduleTitle: schedule.title, item, slides: snapshotSlides(liveSlides), shown: [live.index], last: live.index };
+      const entry: HistoryEntry = {
+        id: crypto.randomUUID(),
+        at: Date.now(),
+        scheduleId: schedule.id,
+        scheduleTitle: schedule.title,
+        item,
+        slides: snapshotSlides(liveSlides),
+        shown: [live.index],
+        last: live.index,
+      };
       const song = songOf(item);
       if (song) entry.song = { title: song.title, author: song.author, copyright: song.copyright };
       const bible = item.type === "scripture" ? bibles.get(item.bibleId) : undefined;
@@ -1389,7 +1536,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
       if (e.defaultPrevented || (t instanceof Element && t.closest('[role="menu"]'))) return;
       // the planner has no Live: only the list of shortcuts
       if (planner) {
-        if (e.key === "?") (e.preventDefault(), setHelpOpen((o) => !o));
+        if (e.key === "?") e.preventDefault(), setHelpOpen((o) => !o);
         return;
       }
       if ((key === "enter" || key === " ") && t instanceof HTMLButtonElement && t !== clicked.current) return;
@@ -1400,8 +1547,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
       else if (key === "l") {
         toggle("logo");
         if (!settings.logo && mode !== "logo") setStatus("No logo chosen yet: the output shows black. Choose one in Settings, under Logo.", "error");
-      }
-      else if (key === "enter" && preview) goLive(preview.item, preview.index);
+      } else if (key === "enter" && preview) goLive(preview.item, preview.index);
       else if (e.key === "?") setHelpOpen((o) => !o);
       else return;
       e.preventDefault();
@@ -1471,20 +1617,135 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   }, []);
 
   return {
-    songs, themes, presentations, media, bibles, schedule, schedules, collections, saveCollection, deleteCollection, settings, toast, setToast,
-    preview, setPreview, live, setLive, mode, toggle, editing, setEditing, editingTheme, setEditingTheme, editPresentation, drawPresentation, editingFile, setEditingFile, editTemplate, newTemplate, renameTemplate, newPresentation, renamePresentation, addDeck, templates, templateFromPresentation, aiTemplateOpen, setAiTemplateOpen,
-    alerts, setAlerts, alertsOpen, setAlertsOpen, drafts, setDrafts, stageMessage, setStageMessage, timerEndsAt, setTimerEndsAt,
-    remote, remoteOpen, setRemoteOpen, switchRemote, helpOpen, setHelpOpen, settingsOpen, setSettingsOpen, history, historyItem, deleteHistory, currentSlides, openWindows, openWindow, toggleWindow,
-    importFiles, importProfile, saveSong, saveTheme, deleteTheme,
-    uploadMedia, deleteSongs, deletePresentation, deleteBible, deleteMedia,
-    documents, setDocuments, importLyricSheets, addDocumentSongs, addDocumentPresentation, addPages, addPptxSlides, downloadOriginal,
-    files, downloadFile, importFile, deleteFile, deleting, setDeleting, deleteNotes, aiFromFile,
-    links, addLink, linkItem, downloadLink, deleteLink, embedPlaying, setEmbedPlaying, livePage, pageView, setPageView,
-    slidesOf, themeOf, previewSong, previewPresentation, previewSlides, liveSlides, liveState,
-    planner, setNote, aiDocument, setAiDocument, applyPlan,
-    saveSchedule, addToSchedule, addAllToSchedule, moveItem, removeItem, dropOnSchedule, applyTheme, newSchedule, downloadSchedule, openSchedule, saveSettings,
-    openScheduleById, duplicateSchedule, deleteSchedule,
-    goLive, step, setStatus, newSong,
+    songs,
+    themes,
+    presentations,
+    media,
+    bibles,
+    schedule,
+    schedules,
+    collections,
+    saveCollection,
+    deleteCollection,
+    settings,
+    toast,
+    setToast,
+    preview,
+    setPreview,
+    live,
+    setLive,
+    mode,
+    toggle,
+    editing,
+    setEditing,
+    editingTheme,
+    setEditingTheme,
+    editPresentation,
+    drawPresentation,
+    editingFile,
+    officeApps,
+    setEditingFile,
+    editTemplate,
+    newTemplate,
+    renameTemplate,
+    newPresentation,
+    renamePresentation,
+    addDeck,
+    templates,
+    templateFromPresentation,
+    aiTemplateOpen,
+    setAiTemplateOpen,
+    alerts,
+    setAlerts,
+    alertsOpen,
+    setAlertsOpen,
+    drafts,
+    setDrafts,
+    stageMessage,
+    setStageMessage,
+    timerEndsAt,
+    setTimerEndsAt,
+    remote,
+    remoteOpen,
+    setRemoteOpen,
+    switchRemote,
+    helpOpen,
+    setHelpOpen,
+    settingsOpen,
+    setSettingsOpen,
+    history,
+    historyItem,
+    deleteHistory,
+    currentSlides,
+    openWindows,
+    openWindow,
+    toggleWindow,
+    importFiles,
+    importProfile,
+    saveSong,
+    saveTheme,
+    deleteTheme,
+    uploadMedia,
+    deleteSongs,
+    deletePresentation,
+    deleteBible,
+    deleteMedia,
+    documents,
+    setDocuments,
+    importLyricSheets,
+    addDocumentSongs,
+    addDocumentPresentation,
+    addPages,
+    addPptxSlides,
+    downloadOriginal,
+    files,
+    downloadFile,
+    importFile,
+    deleteFile,
+    deleting,
+    setDeleting,
+    deleteNotes,
+    aiFromFile,
+    links,
+    addLink,
+    linkItem,
+    downloadLink,
+    deleteLink,
+    embedPlaying,
+    setEmbedPlaying,
+    livePage,
+    pageView,
+    setPageView,
+    slidesOf,
+    themeOf,
+    previewSong,
+    previewPresentation,
+    previewSlides,
+    liveSlides,
+    liveState,
+    planner,
+    setNote,
+    aiDocument,
+    setAiDocument,
+    applyPlan,
+    saveSchedule,
+    addToSchedule,
+    addAllToSchedule,
+    moveItem,
+    removeItem,
+    dropOnSchedule,
+    applyTheme,
+    newSchedule,
+    downloadSchedule,
+    openSchedule,
+    saveSettings,
+    openScheduleById,
+    duplicateSchedule,
+    deleteSchedule,
+    goLive,
+    step,
+    setStatus,
+    newSong,
     /** The output plays the live presentation in LibreOffice (output/Slideshow.tsx). */
     slideshowPlaying: Boolean(liveShow && playing === liveShow.file),
   };

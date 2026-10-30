@@ -145,6 +145,22 @@ export async function get<S extends BigStore>(store: S, key: string): Promise<Bi
 }
 
 /** Stores records here and queues them for the server. */
+// Media records replaced (a document drawn again, its pages under the same
+// paths): told to every window of this app, whose pictures are looked up again
+// (SlideView useMediaUrl). A path alone doesn't say its file changed.
+const mediaChannel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("presenter-media");
+const mediaListeners = new Set<() => void>();
+if (mediaChannel) mediaChannel.onmessage = () => mediaListeners.forEach((f) => f());
+function mediaChanged() {
+  mediaListeners.forEach((f) => f());
+  mediaChannel?.postMessage("changed");
+}
+/** Told when media records change, here or in another window; returns how to stop. */
+export function onMediaChange(f: () => void): () => void {
+  mediaListeners.add(f);
+  return () => void mediaListeners.delete(f);
+}
+
 export async function putAll<S extends BigStore>(store: S, values: BigStores[S][]): Promise<void> {
   if (!values.length) return;
   const replaced = await replacedFiles(store, values);
@@ -156,6 +172,7 @@ export async function putAll<S extends BigStore>(store: S, values: BigStores[S][
   }
   await committed(tx);
   await dropUnusedFiles(replaced);
+  if (store === "media") mediaChanged();
   onChange();
 }
 
@@ -185,7 +202,12 @@ export async function sha256(bytes: BufferSource): Promise<string> {
 /** Keeps a file here; returns its hash. `at` is when, so a file whose record is still to be written is never swept (sweepFiles). */
 export async function putFile(bytes: Uint8Array, type: string): Promise<string> {
   const hash = await sha256(bytes as BufferSource);
-  await done((await db()).transaction("files", "readwrite").objectStore("files").put({ hash, blob: new Blob([bytes as BlobPart], { type }), at: Date.now() }));
+  await done(
+    (await db())
+      .transaction("files", "readwrite")
+      .objectStore("files")
+      .put({ hash, blob: new Blob([bytes as BlobPart], { type }), at: Date.now() }),
+  );
   return hash;
 }
 
@@ -289,8 +311,12 @@ export interface DeviceSettings {
   /** Opened when something goes live, if not open yet: the output unless false, the stage display when true. */
   outputOnLive?: boolean;
   stageOnLive?: boolean;
-  /** PowerPoint presentations played by LibreOffice on the output (output/Slideshow.tsx), unless false. */
+  /** PowerPoint presentations played as slideshows on the output (output/Slideshow.tsx), unless false: by PowerPoint, through the companion. */
   liveSlideshows?: boolean;
+  /** Where PowerPoint can't play them: LibreOffice does, when true. */
+  libreOfficeSlideshows?: boolean;
+  /** The companion was found on this computer (Settings): the app looks for it unasked from then on (companion.ts companionKnown). */
+  companion?: boolean;
 }
 export const device = (): DeviceSettings => read("device", {});
 export const saveDevice = (d: DeviceSettings) => write("device", d);
@@ -339,15 +365,17 @@ export async function receive(changes: Change[]): Promise<void> {
   if (big.length) {
     // the files of media and Bibles deleted or replaced elsewhere, to free here too
     const gone: string[] = [];
-    for (const c of big) if (c.store === "media" || c.store === "bibles") {
-      const old = await get(c.store, c.id);
-      if (old && (c.data === null || (c.data as { hash?: string }).hash !== old.hash)) gone.push(old.hash);
-    }
+    for (const c of big)
+      if (c.store === "media" || c.store === "bibles") {
+        const old = await get(c.store, c.id);
+        if (old && (c.data === null || (c.data as { hash?: string }).hash !== old.hash)) gone.push(old.hash);
+      }
     const stores = [...new Set(big.map((c) => c.store))];
     const tx = (await db()).transaction(stores, "readwrite");
     for (const c of big) c.data === null ? tx.objectStore(c.store).delete(c.id) : tx.objectStore(c.store).put(c.data);
     await committed(tx);
     await dropUnusedFiles(gone);
+    if (stores.includes("media")) mediaChanged();
   }
   for (const store of SMALL) {
     const mine = fresh.filter((c) => c.store === store);

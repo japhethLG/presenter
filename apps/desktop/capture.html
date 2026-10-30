@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Capture</title>
+<script>
+  // A window's pictures (capture.js): its slide, below its title bar, 1920×1080, as JPEGs, one at a time.
+  async function startCapture() {
+    // the window capture.js chose; without the pointer (the operator's, should it pass over the window: getUserMedia would show it)
+    const stream = await navigator.mediaDevices.getDisplayMedia({ audio: false, video: { cursor: "never", frameRate: { max: 30 } } });
+    const reader = new MediaStreamTrackProcessor({ track: stream.getVideoTracks()[0] }).readable.getReader();
+    const canvas = new OffscreenCanvas(1920, 1080);
+    const g = canvas.getContext("2d");
+    let busy = false;
+    void (async () => {
+      for (;;) {
+        const { value: frame, done } = await reader.read();
+        if (done) return;
+        // still sending the last one: this one is passed over
+        if (busy) {
+          frame.close();
+          continue;
+        }
+        busy = true;
+        const w = frame.displayWidth, h = frame.displayHeight;
+        const slide = Math.min(h, Math.round((w * 9) / 16));
+        g.drawImage(frame, 0, h - slide, w, slide, 0, 0, 1920, 1080);
+        frame.close();
+        canvas
+          .convertToBlob({ type: "image/jpeg", quality: 0.85 })
+          .then((b) => b.arrayBuffer())
+          .then((jpeg) => presenterCapture.frame(jpeg))
+          .finally(() => (busy = false));
+      }
+    })();
+  }
+</script>

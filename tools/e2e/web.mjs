@@ -56,6 +56,24 @@ async function open(context, account, { refusals = false, path = "" } = {}) {
   return page;
 }
 
+/** A PDF of 16:9 pages, each one colour ([r, g, b], 0 to 1): as PowerPoint would draw a deck. */
+function pdfOf(colours) {
+  const objects = ["<</Type/Catalog/Pages 2 0 R>>", `<</Type/Pages/Kids[${colours.map((_, i) => `${3 + 2 * i} 0 R`).join(" ")}]/Count ${colours.length}>>`];
+  for (const [i, [r, g, b]] of colours.entries()) {
+    const content = `${r} ${g} ${b} rg 0 0 960 540 re f`;
+    objects.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 960 540]/Contents ${4 + 2 * i} 0 R>>`, `<</Length ${content.length}>>\nstream\n${content}\nendstream`);
+  }
+  let out = "%PDF-1.4\n";
+  const at = objects.map((o, i) => {
+    const offset = out.length;
+    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
+    return offset;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${at.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, "latin1");
+}
+
 /** A small PNG of one colour, [r, g, b]. */
 function png([r, g, b], w = 32, h = 18) {
   const chunk = (type, data) => {
@@ -200,6 +218,8 @@ const storedSchedule = (page) =>
 
 let themesDefault;
 let context, page, output;
+/** A port nothing listens on: where the app looks for the companion, outside the scenarios that run one. */
+const NO_COMPANION = 47395;
 
 const ok = await run("web e2e", [
   ["starts empty without errors", async () => {
@@ -291,6 +311,8 @@ const ok = await run("web e2e", [
     // the live site reaching the companion on this computer: Chrome's "local network access", allowed as a user would
     if (process.env.E2E_URL) await context.grantPermissions(["local-network-access"], { origin: new globalThis.URL(process.env.E2E_URL).origin });
     page = await open(context);
+    // never a companion this computer may be running (it would play presentations in its PowerPoint): one scenario runs its own
+    await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), NO_COMPANION);
     await page.setInputFiles('input[aria-label="Import files"]', [ref.pkg, ...ref.bibles]);
     await page.getByText("RVA.ewb:").waitFor({ timeout: 90_000 });
     await songRows(page).first().waitFor();
@@ -671,7 +693,11 @@ const ok = await run("web e2e", [
     }
   }],
 
-  ["a PowerPoint presentation with animations, live: LibreOffice plays it on the output, a click at a time, opened ahead while in Preview; Live follows its slides; Black over it; off in Settings", async () => {
+  ["a PowerPoint presentation with animations, live, without the companion: LibreOffice plays it on the output when chosen, a click at a time, opened ahead while in Preview; Live follows its slides; Black over it; off in Settings", async () => {
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Screens", exact: true }).click();
+    await page.getByLabel("Play them in LibreOffice where PowerPoint can't").check();
+    await page.keyboard.press("Escape");
     await page.setInputFiles('input[aria-label="Import files"]', { name: "Animated.pptx", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", buffer: Buffer.from(animatedDeck()) });
     await page.getByRole("dialog", { name: "Import Animated.pptx" }).getByRole("button", { name: "Add the presentation" }).click();
     await drawnBy(page, "Animated");
@@ -731,7 +757,156 @@ const ok = await run("web e2e", [
     await page.getByRole("button", { name: "Settings" }).click();
     await settings.getByRole("button", { name: "Screens", exact: true }).click();
     await settings.getByLabel("Play PowerPoint animations on the output").check();
+    await settings.getByLabel("Play them in LibreOffice where PowerPoint can't").uncheck();
     await page.keyboard.press("Escape");
+    await tab(page, "Songs");
+  }],
+
+  ["the same presentation with the companion: PowerPoint plays it (a stand-in here, behind the real companion), its window's pictures drawn on the output, a click at a time; a slide chosen in Live starts its show there; a deck added then is drawn by PowerPoint, and edited in PowerPoint (a stand-in too), each save there coming back", async () => {
+    const { createCompanion } = await import("../../apps/desktop/companion.js");
+    const port = 47394;
+    // its slides' pictures: red, green, blue
+    const colours = ["#c00000", "#00a000", "#0000c0"];
+    const pictures = (await page.evaluate((colours) => colours.map((c) => {
+      const canvas = Object.assign(document.createElement("canvas"), { width: 160, height: 90 });
+      const g = canvas.getContext("2d");
+      g.fillStyle = c;
+      g.fillRect(0, 0, 160, 90);
+      return canvas.toDataURL("image/jpeg").split(",")[1];
+    }), colours)).map((b) => Buffer.from(b, "base64"));
+    // PowerPoint as the companion drives it: its show from a slide, a click at a time (Animated.pptx: three, one, none)
+    const clicks = [3, 1, 0];
+    const asked = [];
+    let at = { slide: 1, click: 0, from: 1, done: false };
+    const powerpoint = {
+      available: async () => true,
+      open: async (bytes) => (asked.push(`open ${bytes.length > 1000}`), "deck"),
+      pdf: async () => (asked.push("pdf"), pdfOf([[0.8, 0, 0], [0, 0.6, 0], [0, 0, 0.8]])),
+      show: async (id, from) => (asked.push(`show from ${from}`), (at = { slide: from, click: 0, from, done: false }), "PowerPoint Slide Show - [deck]"),
+      async step(id, action) {
+        asked.push(action);
+        if (action === "next") {
+          if (at.click < clicks[at.slide - 1]) at.click++;
+          else if (at.slide < clicks.length) at = { ...at, slide: at.slide + 1, click: 0 };
+          else at.done = true;
+        } else if (at.done) at.done = false;
+        else if (at.click > 0) at.click--;
+        else if (at.slide > at.from) at = { ...at, slide: at.slide - 1, click: clicks[at.slide - 2] };
+        return this.state(id);
+      },
+      state: async () => ({ slide: at.slide, done: at.done }),
+      stop: async () => {},
+      close: async () => void asked.push("close"),
+    };
+    const capture = {
+      async watch(title, onFrame) {
+        const timer = setInterval(() => onFrame(pictures[at.slide - 1]), 50);
+        return { stop: async () => clearInterval(timer) };
+      },
+    };
+    // Office as the companion drives it to edit a file: what it was asked, and the user's saves there, by hand
+    let edited;
+    const editing = {
+      kinds: () => ({ pptx: true, docx: true }),
+      async edit(bytes, name, options) {
+        asked.push(`edit ${name}${options.pdf ? " with its PDF" : ""}`);
+        edited = options;
+        return { stop() {}, done: async () => void asked.push("done") };
+      },
+    };
+    const companion = createCompanion({ version: "9.9.9", port, origins: [new globalThis.URL(page.url()).origin], powerpoint, capture, editing });
+    await companion.start();
+    await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), port);
+    /** The colour at the middle of the output's PowerPoint layer: its slide. */
+    const shown = () =>
+      output.evaluate(() => {
+        const [r, g, b] = document.querySelector("canvas.slideshow").getContext("2d").getImageData(960, 540, 1, 1).data;
+        return ["red", "green", "blue"][[r, g, b].indexOf(Math.max(r, g, b))];
+      });
+    const press = async (key, want, colour, what) => {
+      await page.keyboard.press(key);
+      await page.waitForTimeout(500);
+      expectEqual([await currentLabel(page, "Live"), await shown()], [want, colour], what);
+    };
+    try {
+      if (await panel(page, "Live").getByRole("button", { name: "Take off" }).isEnabled()) await panel(page, "Live").getByRole("button", { name: "Take off" }).click();
+      await tab(page, "Presentations");
+      await page.getByTestId("presentation-item").filter({ hasText: "Animated" }).click();
+      // opened ahead in PowerPoint, unseen
+      await output.locator('canvas.slideshow.ready[data-file$="/Animated.pptx"]').waitFor({ state: "attached", timeout: 30_000 });
+      expectEqual(await output.locator(".slideshow.covering").count(), 0, "unseen while in Preview");
+      expectEqual(await output.locator("iframe.slideshow").count(), 0, "no LibreOffice");
+      await page.getByRole("button", { name: "Go live", exact: true }).click();
+      await page.getByRole("region", { name: "Live" }).getByText("Slideshow", { exact: true }).waitFor();
+      await output.locator("canvas.slideshow.covering").waitFor();
+      expectEqual(await shown(), "red", "its first slide, as PowerPoint shows it");
+      await output.screenshot({ path: `${out}/output-powerpoint.png` });
+      await press("ArrowRight", "Slide 1", "red", "the first bullet");
+      await press("ArrowRight", "Slide 1", "red", "the second");
+      await press("ArrowRight", "Slide 1", "red", "the third");
+      await press("ArrowRight", "Slide 2", "green", "the next slide");
+      await press("ArrowRight", "Slide 2", "green", "its box");
+      await press("ArrowRight", "Slide 3", "blue", "the last slide");
+      await press("ArrowRight", "Slide 3", "blue", "past the end: nothing after it");
+      await press("ArrowLeft", "Slide 2", "green", "back: the slide before");
+      await press("ArrowLeft", "Slide 2", "green", "its box taken off");
+      await press("ArrowLeft", "Slide 1", "red", "the first slide");
+      // a slide chosen in Live: PowerPoint's show starts again there, and back from it, from the slide before
+      await thumbs(page, "Live").nth(2).click();
+      await page.waitForTimeout(500);
+      expectEqual([await currentLabel(page, "Live"), await shown()], ["Slide 3", "blue"], "the chosen slide");
+      await press("ArrowLeft", "Slide 2", "green", "back from where its show started");
+      expectEqual(asked.filter((a) => a.startsWith("show") || a.startsWith("open")), ["open true", "show from 1", "show from 3", "show from 2"], "what PowerPoint was asked to open and show");
+      expectEqual(asked.includes("close"), false, "still open");
+      await panel(page, "Live").getByRole("button", { name: "Take off" }).click();
+      await output.waitForFunction(() => !document.querySelector(".slideshow.covering"));
+      // a deck added now: its pictures are PowerPoint's (its PDF), not LibreOffice's
+      await page.setInputFiles('input[aria-label="Import files"]', { name: "Drawn.pptx", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", buffer: Buffer.from(animatedDeck()) });
+      await page.getByRole("dialog", { name: "Import Drawn.pptx" }).getByRole("button", { name: "Add the presentation" }).click();
+      await page.getByText('PowerPoint drew the slides of "Drawn"').waitFor({ timeout: 30_000 });
+      await drawnBy(page, "Drawn");
+      expectEqual(asked.slice(-3), ["open true", "pdf", "close"], "PowerPoint asked for its PDF, and closed it");
+      // edited: in PowerPoint, not LibreOffice; each save there is kept, its pictures PowerPoint's PDF
+      const drawn = page.getByTestId("presentation-item").filter({ hasText: "Drawn" });
+      // in Preview meanwhile: its first slide's picture, as PowerPoint drew it
+      await drawn.click();
+      const picture = () => page.locator("[aria-label=Preview] [data-testid=monitor] [data-testid=drawn-slide] .layer").first().evaluate((l) => l.style.background);
+      await page.locator("[aria-label=Preview] [data-testid=monitor] [data-testid=drawn-slide]").waitFor();
+      const before = await picture();
+      await drawn.hover();
+      await drawn.getByRole("button", { name: "Actions for Drawn" }).click();
+      await page.getByRole("menuitem", { name: "Edit in PowerPoint" }).click();
+      const ed = page.getByRole("dialog", { name: "Edit Drawn.pptx" });
+      await ed.getByText("is open in PowerPoint", { exact: false }).waitFor();
+      await ed.getByTestId("office-app-state").getByText("Not saved yet.").waitFor();
+      expectEqual(asked.at(-1), "edit Drawn.pptx with its PDF", "opened there, with its PDF asked for");
+      expectEqual(await page.locator(".office-editor").count(), 0, "not LibreOffice's editor");
+      await page.screenshot({ path: `${out}/edit-in-powerpoint.png` });
+      // saved there as two slides
+      edited.onSaved(readFileSync(`${root}tools/e2e/fixtures/Welcome.pptx`), pdfOf([[0.9, 0.9, 0], [0, 0.9, 0.9]]));
+      await ed.getByTestId("office-app-state").getByText("Saved at", { exact: false }).waitFor({ timeout: 30_000 });
+      const slides = () =>
+        page.evaluate(async () => {
+          const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));
+          const all = await new Promise((r) => (db.transaction("presentations").objectStore("presentations").getAll().onsuccess = (e) => r(e.target.result)));
+          return all.find((x) => x.title === "Drawn").slides.map((s) => Boolean(s.drawn));
+        });
+      for (const end = Date.now() + 30_000; JSON.stringify(await slides()) !== "[true,true]" && Date.now() < end; await page.waitForTimeout(250));
+      expectEqual(await slides(), [true, true], "its two slides, drawn from the PDF PowerPoint saved with it");
+      expectEqual(asked.filter((a) => a === "pdf").length, 1, "not drawn again by opening it");
+      // Preview shows the new picture under the same path
+      for (const end = Date.now() + 10_000; (await picture()) === before && Date.now() < end; await page.waitForTimeout(200));
+      expect((await picture()) !== before, "Preview's picture is the slide as saved");
+      await ed.getByRole("button", { name: "Done" }).click();
+      await ed.waitFor({ state: "detached" });
+      expectEqual(asked.at(-1), "done", "closed there");
+    } finally {
+      await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), NO_COMPANION);
+      await companion.stop();
+      // the operator looks for it again when its window is focused, as a user's coming back to it does
+      await page.evaluate(() => dispatchEvent(new Event("focus")));
+      await page.waitForTimeout(500);
+    }
     await tab(page, "Songs");
   }],
 
@@ -2629,21 +2804,31 @@ const ok = await run("web e2e", [
     if (process.env.E2E_URL) {
       // the site's: one for each system, and each there to download
       const links = dialog.locator(".companion-downloads a");
+      await links.first().waitFor();
       expectEqual((await links.allInnerTexts()).map((t) => t.split("\n")[0]).sort(), ["Mac with Apple chip", "Mac with Intel chip", "Windows"], "a download for each system");
       for (const href of await links.evaluateAll((as) => as.map((a) => a.href))) expectEqual((await fetch(href, { method: "HEAD" })).status, 200, `${href} is there`);
     } else await dialog.getByText("The downloads aren't on this server.").waitFor();
     await page.screenshot({ path: `${out}/settings-companion.png` });
-    const companion = createCompanion({ version: "9.9.9", port, origins: [origin] });
+    // PowerPoint there (a stand-in), but not yet allowed to record the screen, which its slideshows need
+    let allowed = false;
+    const capture = { allowed: async () => allowed, ask: async () => void (allowed = true), watch: async () => ({ stop: async () => {} }) };
+    const companion = createCompanion({ version: "9.9.9", port, origins: [origin], powerpoint: { available: async () => true }, capture });
     await companion.start();
     try {
       await dialog.getByRole("button", { name: "Check again" }).click();
       await status.getByText("Running: Presenter 9.9.9.", { exact: false }).waitFor();
+      const screen = dialog.getByTestId("companion-screen");
+      await screen.getByText("has to be allowed to record the screen", { exact: false }).waitFor();
+      await page.screenshot({ path: `${out}/settings-companion-screen.png` });
+      await screen.getByRole("button", { name: "Allow screen recording…" }).click();
+      await screen.waitFor({ state: "detached" });
+      expect(allowed, "the companion asked for it");
       // another site's page, or none, gets nothing from it
       expectEqual((await fetch(`http://127.0.0.1:${port}/status`, { headers: { Origin: "https://example.com" } })).status, 403, "another site's page");
       expectEqual((await fetch(`http://127.0.0.1:${port}/status`)).status, 403, "no page at all");
     } finally {
       await companion.stop();
-      await page.evaluate(() => localStorage.removeItem("presenter.companionPort"));
+      await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), NO_COMPANION);
     }
     await page.keyboard.press("Escape");
   }],

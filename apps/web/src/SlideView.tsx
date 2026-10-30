@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { DEFAULT_FONT_SIZE, PAGE_VIEW, pageRect, type Fill, type PageView, type SlideContent, type TextBox, type Theme } from "@ewport/core";
 import { knownMediaUrl, mediaUrl, type OutputMode } from "./platform.ts";
+import { onMediaChange } from "./store.ts";
 import { EmbedLayer } from "./Embed.tsx";
 import "./fonts.css";
 
@@ -23,9 +24,14 @@ function useMediaUrl(path: string | undefined) {
   useEffect(() => {
     let live = true;
     setUrl(path ? knownMediaUrl(path) : undefined);
-    if (path) void mediaUrl(path).then((u) => live && setUrl(u));
+    if (!path) return;
+    const look = () => void mediaUrl(path).then((u) => live && setUrl(u));
+    look();
+    // its file replaced under the same path: the new one
+    const stop = onMediaChange(look);
     return () => {
       live = false;
+      stop();
     };
   }, [path]);
   return url;
@@ -85,7 +91,8 @@ function FitText({ box, lines, defaultSize, className }: { box: TextBox; lines: 
       el.style.fontSize = `${s}px`;
       return el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1;
     };
-    let lo = Math.min(maxSize, (12 * stage.w) / STAGE_W), hi = maxSize;
+    let lo = Math.min(maxSize, (12 * stage.w) / STAGE_W),
+      hi = maxSize;
     if (fits(hi)) lo = hi;
     else
       while (hi - lo > 0.5) {
@@ -100,10 +107,7 @@ function FitText({ box, lines, defaultSize, className }: { box: TextBox; lines: 
 
   const { rect, margins } = box;
   return (
-    <div
-      className={`text-box ${className}`}
-      style={{ left: rect.x * stage.w, top: rect.y * stage.h, width: rect.width * stage.w, height: rect.height * stage.h }}
-    >
+    <div className={`text-box ${className}`} style={{ left: rect.x * stage.w, top: rect.y * stage.h, width: rect.width * stage.w, height: rect.height * stage.h }}>
       {box.fill && (
         <div className="box-fill" style={{ opacity: box.fillOpacity ?? 1 }}>
           <Background fill={box.fill} still />
@@ -155,7 +159,8 @@ function textLayout(theme: Theme | null, caption: boolean): [TextBox | null, Tex
   if (text && theme?.caption && caption) {
     // The main text keeps clear of the credit strip it overlaps, as EasyWorship's
     // renders show (the lyrics centre at 0.46, the middle of 0–0.92, not 0.5).
-    const { rect } = text, top = theme.caption.rect.y;
+    const { rect } = text,
+      top = theme.caption.rect.y;
     if (rect.y < top && rect.y + rect.height > top) return [{ ...text, rect: { ...rect, height: top - rect.y } }, theme.caption];
   }
   if (!text || theme?.caption || !caption || theme?.kind === "song") return [text, theme?.caption ?? null];
@@ -227,11 +232,12 @@ function CustomSlide({ parts }: { parts: NonNullable<SlideContent["custom"]> }) 
   return (
     <>
       {parts.page && <PageImage page={parts.page} />}
-      {!parts.page && parts.images.map((img, i) => (
-        <div key={`i${i}`} className="slide-image" style={{ left: img.rect.x * stage.w, top: img.rect.y * stage.h, width: img.rect.width * stage.w, height: img.rect.height * stage.h }}>
-          <Background fill={{ kind: "image", file: img.file }} />
-        </div>
-      ))}
+      {!parts.page &&
+        parts.images.map((img, i) => (
+          <div key={`i${i}`} className="slide-image" style={{ left: img.rect.x * stage.w, top: img.rect.y * stage.h, width: img.rect.width * stage.w, height: img.rect.height * stage.h }}>
+            <Background fill={{ kind: "image", file: img.file }} />
+          </div>
+        ))}
       {parts.texts.map((t, i) => (
         <FitText key={`t${i}`} box={t.box} lines={t.lines} defaultSize={DEFAULT_FONT_SIZE} className={`${i === 0 ? "main" : "secondary"} filled`} />
       ))}

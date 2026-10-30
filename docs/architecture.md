@@ -467,7 +467,56 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     path: a picture deleted and added again under its name is another file.
     Each path's last URL is shown at once while that is checked, so slides
     don't flash empty.
-  - **A PowerPoint presentation is played by LibreOffice**
+  - **A PowerPoint presentation is played by PowerPoint** when the
+    companion app can on this computer (`/status` `slideshows`: a Mac with
+    PowerPoint, for now): `output/PowerPointShow.ts`, and in the companion
+    `apps/desktop/powerpoint.js` and `capture.js`.
+    - The output sends the presentation's file over the companion's
+      WebSocket (`ws://127.0.0.1:47320/ws`); PowerPoint opens it and runs
+      its slideshow in a window of its own ("browsed by an individual", 16:9
+      below its title bar), which takes no focus from the operator's browser
+      and goes on drawing while other windows cover it.
+    - The companion captures that window with `capture-window`
+      (`apps/desktop/native/capture-window.swift`, ScreenCaptureKit, built by
+      `tools/build-capture.sh` into the app's Resources), without the
+      pointer, and sends its pictures, 1920×1080 JPEGs at up to 30 a second
+      (measured: 29.5, about 290 KB each), which the output draws on a
+      canvas over the stage. Everything is PowerPoint's own: Morph, 3D
+      transitions, videos, triggers, fonts.
+      - Chrome's capture (`getDisplayMedia` with `cursor: "never"`, and
+        `desktopCapturer`) draws the pointer whenever the operator's mouse is
+        over the window, which spans the screen's width: hence the helper.
+        PowerPoint's own "pointer always hidden" only holds while it is the
+        app in front, which it never is.
+      - The window is a little taller than its slide: PowerPoint centres the
+        slide in black, where the window's corners round, and the helper
+        takes the slide alone, a few points in from each side.
+    - Clicks as with LibreOffice below (`slideshowSteps` says when a slide's
+      clicks are done). AppleScript can't go to a slide during a show, so a
+      slide chosen in Live starts the show again from it, and Previous from
+      there starts it from the slide before (unbuilt).
+    - A page's presentations are closed when its connection goes, and
+      PowerPoint is quit with the last one when the companion started it.
+  - **PowerPoint draws the slides, and PowerPoint and Word edit the files,**
+    where the companion can (`/status` `pictures`, `editing`; on a Mac).
+    Only once Settings has found it on this computer does the app look for
+    it unasked (`companion.ts companionKnown`): on a website, looking makes
+    Chrome ask about "local network access".
+    - Drawing: the companion opens the file unseen, exports a PDF (PowerPoint
+      for a deck, Word for a document's pages) and closes it; pdf.js draws
+      the pictures from it as from LibreOffice's (`useOperator drawnSlides`,
+      `addPages`). LibreOffice draws when that fails.
+    - Editing (`OfficeAppEditor.tsx`, `apps/desktop/editing.js`): the file
+      opens in front under its own name, in a folder of its own in Office's
+      container. The companion watches it; each save there (the file still
+      for one poll, 1.5 s) comes back with a PDF exported from the open
+      document, and is kept as a LibreOffice save is. Done closes it there,
+      the app asking about unsaved changes; its folder goes once it is
+      closed (or on the next edit, when the website went first).
+    - Pictures replaced under the same paths (a document drawn again) are
+      looked up again in every window (`store.ts onMediaChange`).
+  - **Else, when chosen, it is played by LibreOffice** (Settings, Screens:
+    "Play them in LibreOffice where PowerPoint can't", off by default)
     (`output/Slideshow.tsx`, `office.html?show`, `thread.js startShow`)
     when the output can: one whose every slide LibreOffice drew from its
     `.pptx` (`useOperator slideshowOf`). It plays LibreOffice's own

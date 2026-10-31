@@ -64,6 +64,9 @@ const desktopStage = stage(
   (dir) => writeFileSync(`${dir}/package.json`, JSON.stringify({ name: "presenter", productName: "Presenter", version, main: "main.js", type: "module" }, null, 2)),
 );
 
+/** A zip for Windows: the files alone, without a Mac's resource forks and attributes (they come out as "._" files). */
+const PLAIN = ["--norsrc", "--noextattr", "--noqtn"];
+
 /** A Mac app signed ad hoc, and a disk image of it with a shortcut to Applications, to drag it onto. */
 function signAndImage(app, name, dmg) {
   execFileSync("codesign", ["--force", "--deep", "--sign", "-", app], { stdio: "inherit" });
@@ -105,9 +108,9 @@ for (const target of targets) {
   } else {
     const zip = `${out}/PresenterCompanion-${version}-${target}.zip`;
     rmSync(zip, { force: true });
-    execFileSync("ditto", ["-c", "-k", "--keepParent", companionDir, zip]);
+    execFileSync("ditto", ["-c", "-k", ...PLAIN, "--keepParent", companionDir, zip]);
     // its files at the archive's top: unpacked into the folder it is installed as
-    execFileSync("ditto", ["-c", "-k", companionDir, `${carry}/Presenter Companion.zip`]);
+    execFileSync("ditto", ["-c", "-k", ...PLAIN, companionDir, `${carry}/Presenter Companion.zip`]);
   }
   console.log(`built ${companionDir}`);
 
@@ -129,7 +132,7 @@ for (const target of targets) {
     // one zip of the folder, to unpack anywhere and run Presenter.exe from
     const zip = `${out}/Presenter-${version}-${target}.zip`;
     rmSync(zip, { force: true });
-    execFileSync("ditto", ["-c", "-k", "--keepParent", appDir, zip]);
+    execFileSync("ditto", ["-c", "-k", ...PLAIN, "--keepParent", appDir, zip]);
     console.log(`built ${appDir}`);
   }
   rmSync(carry, { recursive: true, force: true });
@@ -137,4 +140,3 @@ for (const target of targets) {
 rmSync(companionStage, { recursive: true, force: true });
 rmSync(desktopStage, { recursive: true, force: true });
 unregisterBuilds();
-

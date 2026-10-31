@@ -1,19 +1,17 @@
 // The desktop shell: the web build in a window, plus what a browser can't do
-// well: putting the output window full screen on the second display. It is
-// also the web version's companion (companion.js): started with the computer
-// (--companion), it waits in the menu bar or the tray, without a window, for
-// the website to ask it for PowerPoint and Word.
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, protocol, screen, session, shell, Tray } from "electron";
-import { createWriteStream, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+// well: putting the output window full screen on the second display. PowerPoint
+// and Word are Presenter Companion's (apps/companion), as for the website: this
+// app carries a copy, installs it, and starts it (companion-install.js).
+import { execFileSync } from "node:child_process";
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, screen, session, shell } from "electron";
+import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, normalize } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { createCapture } from "./capture.js";
-import { createEditing } from "./editing.js";
-import { COMPANION_PORT, createCompanion } from "./companion.js";
-import { createPowerPoint } from "./powerpoint.js";
+import { ensureCompanion, startCompanion } from "./companion-install.js";
+import { COMPANION_ID, COMPANION_NAME, forgetStaleCopies, oldCompanion, stopProcess } from "./housekeeping.js";
 import { createRemote } from "./remote.js";
 // shared with the web version; in the packaged app it sits next to this file
 import { placeWindow, realScreens } from "./screens.ts";
@@ -29,22 +27,21 @@ if (testing) app.commandLine.appendSwitch("mute-audio");
 // A separate profile (the tests use a throwaway one, so they never touch real data).
 if (process.env.PRESENTER_USER_DATA) app.setPath("userData", process.env.PRESENTER_USER_DATA);
 
-// One of it at a time: started again (from the dock, a presenter:// link), it is this one that answers.
-if (!app.requestSingleInstanceLock()) app.exit(0);
-/** Started for the website (at login, or a presenter:// link): no window till one is asked for. */
-const companionMode = process.argv.includes("--companion") || process.argv.some((a) => a.startsWith("presenter://companion"));
-/** PowerPoint's slideshow on an unseen screen (capture.js), unless turned off in the menu bar (a projector misbehaving with it, say). */
-const hiddenOff = () => join(app.getPath("userData"), "hidden-screen-off");
-const capture = createCapture({ hidden: () => !existsSync(hiddenOff()) });
-const companion = createCompanion({
-  version: app.getVersion(),
-  port: process.env.PRESENTER_COMPANION_PORT ? Number(process.env.PRESENTER_COMPANION_PORT) : COMPANION_PORT,
-  origins: (process.env.PRESENTER_COMPANION_ORIGINS ?? "").split(",").filter(Boolean),
-  // a slideshow's window as wide as the screen allows (the one PowerPoint's on, near enough)
-  powerpoint: createPowerPoint({ screenWidth: () => screen.getPrimaryDisplay().workAreaSize.width, stage: capture.stage }),
-  capture,
-  editing: createEditing(),
-});
+/** Where the companion answers (apps/companion/companion.js COMPANION_PORT; the tests: a port of their own). */
+const COMPANION_PORT = Number(process.env.PRESENTER_COMPANION_PORT) || 47320;
+
+// One of it at a time: started again (the dock, the Start menu), its window comes forward. Held by
+// this app of before 0.5, in the background as the website's companion: that one stopped, and this
+// one started again (it would only open the old one's window).
+const first = app.requestSingleInstanceLock();
+if (!first)
+  void oldCompanion(COMPANION_PORT).then(async (pid) => {
+    if (pid) {
+      await stopProcess(pid);
+      app.relaunch();
+    }
+    app.exit(0);
+  });
 
 // Serve the build from app://presenter/ rather than file://, so both windows
 // share one real origin (IndexedDB and BroadcastChannel are per origin).
@@ -102,47 +99,53 @@ async function officeFile(version, name) {
   return new Response(res.body, { status: res.status, headers: { "Content-Type": OFFICE_TYPES[name.split(".").pop()] ?? "application/octet-stream" } });
 }
 
-// ---- starting with the computer, as the companion
+// ---- what this app of before 0.5 left: it was the website's companion
 
-const LAUNCH_AGENT = join(homedir(), "Library", "LaunchAgents", "io.github.japhethlg.presenter.companion.plist");
-/** Whether it starts with the computer: a Mac's launch agent, Windows's login item. */
-function startsAtLogin() {
-  if (process.platform === "darwin") return existsSync(LAUNCH_AGENT);
-  return app.getLoginItemSettings({ path: process.execPath, args: ["--companion"] }).openAtLogin;
-}
-function setStartsAtLogin(on) {
+/**
+ * Its start with the computer (--companion) and its presenter:// links let
+ * go: the companion is its own app now. On a Mac its launch agent had the
+ * label Presenter Companion's has, which writes its own over it; one still
+ * starting this app goes.
+ */
+function forgetBeingTheCompanion() {
   if (process.platform === "darwin") {
-    // a launch agent of its own, which starts it with --companion (a login item can't pass arguments)
-    if (!on) return rmSync(LAUNCH_AGENT, { force: true });
-    mkdirSync(join(LAUNCH_AGENT, ".."), { recursive: true });
-    writeFileSync(
-      LAUNCH_AGENT,
-      `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-<key>Label</key><string>io.github.japhethlg.presenter.companion</string>
-<key>ProgramArguments</key><array><string>${process.execPath}</string><string>--companion</string></array>
-<key>RunAtLoad</key><true/>
-</dict></plist>
-`,
-    );
-  } else app.setLoginItemSettings({ openAtLogin: on, path: process.execPath, args: ["--companion"] });
+    const agent = join(homedir(), "Library", "LaunchAgents", `${COMPANION_ID}.plist`);
+    if (existsSync(agent) && !readFileSync(agent, "utf8").includes(`/${COMPANION_NAME}.app/`)) {
+      try {
+        execFileSync("launchctl", ["bootout", `gui/${process.getuid()}/${COMPANION_ID}`], { stdio: "ignore" });
+      } catch {}
+      rmSync(agent, { force: true });
+    }
+  } else {
+    app.setLoginItemSettings({ openAtLogin: false, path: process.execPath, args: ["--companion"] });
+    app.removeAsDefaultProtocolClient("presenter");
+  }
+  for (const marker of ["companion-off", "hidden-screen-off"]) rmSync(join(app.getPath("userData"), marker), { force: true });
 }
 
-// ---- presenter:// links: presenter://companion (be running), presenter://open (the window too)
-
-if (!testing) app.setAsDefaultProtocolClient("presenter", ...(app.isPackaged ? [] : [process.execPath, [fileURLToPath(new URL(".", import.meta.url))]]));
 let openWindow = () => {};
-const followLink = (url) => url?.startsWith("presenter://open") && openWindow();
-app.on("open-url", (e, url) => (e.preventDefault(), followLink(url)));
-app.on("second-instance", (_e, argv) => {
-  const link = argv.find((a) => a.startsWith("presenter://"));
-  // started again without a link (the dock, the Start menu): its window
-  if (link) followLink(link);
-  else if (!argv.includes("--companion")) openWindow();
-});
+app.on("second-instance", () => openWindow());
+// the dock's icon clicked with no window open
+app.on("activate", () => openWindow());
+
+/**
+ * Presenter Companion installed as this app carries it, and running (the
+ * tests: in a folder of their own, PRESENTER_COMPANION_HOME, on their port).
+ */
+async function companionReady() {
+  const home = process.env.PRESENTER_COMPANION_HOME;
+  if ((!app.isPackaged || testing) && !home) return;
+  const appPath = process.platform === "darwin" ? join(process.execPath, "..", "..", "..") : join(process.execPath, "..");
+  const path = await ensureCompanion({ resources: process.resourcesPath, appPath, port: COMPANION_PORT, home });
+  if (!path) return;
+  const env = Object.fromEntries(
+    ["PRESENTER_TEST", "PRESENTER_COMPANION_PORT", "PRESENTER_COMPANION_USER_DATA", "PRESENTER_COMPANION_ORIGINS"].filter((k) => process.env[k]).map((k) => [k, process.env[k]]),
+  );
+  await startCompanion(path, COMPANION_PORT, env);
+}
 
 app.whenReady().then(() => {
+  if (!first) return;
   // YouTube refuses to play in a page that doesn't say where it is (its error 153), and
   // app:// pages send no Referer: its requests say they come from the app's website
   session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ["https://www.youtube.com/*", "https://www.youtube-nocookie.com/*"] }, (details, callback) => {
@@ -162,12 +165,14 @@ app.whenReady().then(() => {
     return new Response(res.body, { status: res.status, headers });
   });
 
-  // the companion, for the website (and this app's own pages): another program on its port leaves it off
-  companion.start().catch((e) => console.warn(`The companion can't listen on its port: ${e.message}`));
-  app.on("before-quit", () => void companion.stop());
-  ipcMain.handle("companion:port", () => companion.port() ?? null);
-  // the installed app starts with the computer from its first run: the website counts on it
-  if (app.isPackaged && !testing && !startsAtLogin() && !existsSync(join(app.getPath("userData"), "companion-off"))) setStartsAtLogin(true);
+  // the companion: its own app, installed and started from here; this app's pages reach it as the website does
+  if (app.isPackaged && !testing) {
+    forgetBeingTheCompanion();
+    void forgetStaleCopies("io.github.japhethlg.presenter", join(process.execPath, "..", "..", ".."), app.getVersion());
+  }
+  const companionStarted = companionReady().catch((e) => console.warn(`Presenter Companion couldn't be installed: ${e.message}`));
+  ipcMain.handle("companion:port", () => COMPANION_PORT);
+  ipcMain.handle("companion:start", () => companionStarted.then(() => companionReady()));
 
   // The phone remote (remote.js): off until the operator turns it on. Its
   // commands go to the operator window, which owns the schedule and live state.
@@ -184,50 +189,6 @@ app.whenReady().then(() => {
   ipcMain.on("remote:publish", (_event, state) => remote.publish(state));
   app.on("before-quit", () => void remote.stop());
 
-  // In the menu bar (a Mac) or the tray (Windows) while it runs: its window, starting with the computer, quitting.
-  if (!testing) {
-    const icon = nativeImage.createFromPath(join(web, "icon-192.png")).resize({ width: 18, height: 18 });
-    const tray = new Tray(icon);
-    tray.setToolTip("Presenter");
-    const menu = () =>
-      Menu.buildFromTemplate([
-        { label: "Presenter is ready for the website", enabled: false },
-        { type: "separator" },
-        { label: "Open Presenter", click: () => openWindow() },
-        {
-          label: "Start with this computer",
-          type: "checkbox",
-          checked: startsAtLogin(),
-          click: (item) => {
-            setStartsAtLogin(item.checked);
-            // turned off by hand: not turned on again at the next start
-            if (item.checked) rmSync(join(app.getPath("userData"), "companion-off"), { force: true });
-            else writeFileSync(join(app.getPath("userData"), "companion-off"), "");
-          },
-        },
-        ...(process.platform === "darwin"
-          ? [
-              {
-                label: "Hide PowerPoint on an unseen screen",
-                type: "checkbox",
-                checked: !existsSync(hiddenOff()),
-                click: (item) => {
-                  if (item.checked) rmSync(hiddenOff(), { force: true });
-                  else {
-                    writeFileSync(hiddenOff(), "");
-                    capture.stage.release(true);
-                  }
-                },
-              },
-            ]
-          : []),
-        { type: "separator" },
-        { label: "Quit Presenter", click: () => app.quit() },
-      ]);
-    tray.on("click", () => tray.popUpContextMenu(menu()));
-    tray.on("right-click", () => tray.popUpContextMenu(menu()));
-  }
-
   openWindow = () => {
     if (main) {
       if (main.isMinimized()) main.restore();
@@ -236,8 +197,7 @@ app.whenReady().then(() => {
     main = createMainWindow();
     main.on("closed", () => (main = null));
   };
-  if (!companionMode || testing) openWindow();
-  else if (process.platform === "darwin") app.dock?.hide();
+  openWindow();
 });
 
 /** The operator window, and the output and stage windows it opens. */
@@ -250,7 +210,6 @@ function createMainWindow() {
     show: !testing,
     webPreferences: { preload: fileURLToPath(new URL("./preload.cjs", import.meta.url)) },
   });
-  if (process.platform === "darwin") void app.dock?.show();
   main.webContents.setWindowOpenHandler(({ url }) => {
     // the app's own windows only: a link that merely names output.html is a web page
     const page = url.startsWith("app://presenter/") ? new URL(url).pathname : "";
@@ -295,8 +254,7 @@ function createMainWindow() {
   return main;
 }
 
-// Its windows closed, it keeps running for the website (in the menu bar or the tray); the tests' quits
+// Its windows closed: on a Mac it stays in the dock, as Mac apps do; elsewhere, and in the tests, it quits
 app.on("window-all-closed", () => {
-  if (testing) app.quit();
-  else if (process.platform === "darwin") app.dock?.hide();
+  if (testing || process.platform !== "darwin") app.quit();
 });

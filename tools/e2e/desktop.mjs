@@ -3,10 +3,16 @@
 //
 //   npm run build && node tools/e2e/desktop.mjs                    the app from the repository
 //   E2E_APP=release/…/Presenter.app node tools/e2e/desktop.mjs     a packaged app (npm run release)
-import { mkdtempSync, rmSync } from "node:fs";
+//
+// A packaged app installs the companion it carries, into a folder of the
+// test's own (PRESENTER_COMPANION_HOME, over an older copy put there first),
+// and starts it with the test's settings: no login item, no menu bar icon, and
+// the system's record of it let go afterwards.
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { _electron, chromium } from "playwright-core";
-import { expect, expectEqual, out, outputState, ref, root, run, startApi, TEST_PASSWORD, watchErrors } from "./lib.mjs";
+import { expect, expectEqual, out, outputState, ref, root, run, startApi, TEST_PASSWORD, unregisterBuilds, watchErrors } from "./lib.mjs";
 import { docx, pdf } from "../../packages/core/test/documentSamples.ts";
 
 const profile = mkdtempSync(`${tmpdir()}/presenter-e2e-`);
@@ -16,6 +22,15 @@ const profile = mkdtempSync(`${tmpdir()}/presenter-e2e-`);
 const COMPANION_PORT = 47397;
 const env = { ...process.env, PRESENTER_TEST: "1", PRESENTER_USER_DATA: profile, PRESENTER_REMOTE_PORT: "0", PRESENTER_REMOTE_HOST: "127.0.0.1", PRESENTER_OFFICE_DIR: `${root}.cache/office`, PRESENTER_COMPANION_PORT: String(COMPANION_PORT) };
 const packagedApp = process.env.E2E_APP;
+/** Where a packaged app installs the companion, and the companion's own profile. */
+const companionHome = mkdtempSync(`${tmpdir()}/presenter-companion-home-`);
+const installedCompanion = `${companionHome}/Presenter Companion.app`;
+if (packagedApp) {
+  Object.assign(env, { PRESENTER_COMPANION_HOME: companionHome, PRESENTER_COMPANION_USER_DATA: mkdtempSync(`${tmpdir()}/presenter-companion-`) });
+  // an older companion there already: the app replaces it
+  mkdirSync(`${installedCompanion}/Contents`, { recursive: true });
+  writeFileSync(`${installedCompanion}/Contents/Info.plist`, "<plist><dict><key>CFBundleShortVersionString</key><string>0.4.0</string></dict></plist>");
+}
 const launch = packagedApp
   ? { executablePath: `${packagedApp}/Contents/MacOS/Presenter`, args: [], env }
   : { args: [`${root}apps/desktop`], env };
@@ -59,14 +74,40 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
     await output.screenshot({ path: `${out}/desktop-output.png` });
   }],
 
-  ["is the companion: says so in Settings, answers its own pages and no other site", async () => {
+  ["Presenter Companion: not this app (it has no server of its own); installed and started by it from the packaged app, over an older one; its pages reach it, no other site", async () => {
     await main.getByRole("button", { name: "Settings" }).click();
     const dialog = main.getByRole("dialog", { name: "Settings" });
     await dialog.getByRole("button", { name: "Companion app", exact: true }).click();
-    await dialog.getByTestId("companion-status").getByText("This app is the companion.", { exact: false }).waitFor();
-    const status = await (await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, { headers: { Origin: "app://presenter" } })).json();
-    expectEqual([status.app, typeof status.office.powerpoint, typeof status.office.word], ["Presenter", "boolean", "boolean"], "its status, with the Office apps it found");
-    expectEqual((await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, { headers: { Origin: "https://example.com" } })).status, 403, "another site's page gets nothing");
+    const status = dialog.getByTestId("companion-status");
+    let fake = null;
+    if (packagedApp) {
+      // the one it carries, installed over the older one and started (the test's settings passed on)
+      for (let i = 0; i < 100 && !(await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, { headers: { Origin: "app://presenter" } }).catch(() => null)); i++) await main.waitForTimeout(200);
+      const version = JSON.parse(readFileSync(`${root}apps/desktop/package.json`, "utf8")).version;
+      const plist = readFileSync(`${installedCompanion}/Contents/Info.plist`, "utf8");
+      expect(plist.includes(`<string>${version}</string>`) && plist.includes("io.github.japhethlg.presenter.companion"), "the companion it carries, installed over the older one");
+      expect(!existsSync(`${packagedApp}/Contents/Resources/Presenter Companion.app`), "carried as an archive, never as an app of its own inside this one");
+      // Settings looked before it was up
+      await dialog.getByRole("button", { name: "Check again" }).click();
+    } else {
+      // from the repository it installs none: Not running, then a companion (a stand-in) found
+      await status.getByText("Not running: start it", { exact: false }).waitFor();
+      const { createCompanion } = await import("../../apps/companion/companion.js");
+      fake = createCompanion({ version: "9.9.9", port: COMPANION_PORT });
+      await fake.start();
+      await dialog.getByRole("button", { name: "Check again" }).click();
+    }
+    try {
+      await status.getByText(`Running: Presenter Companion ${packagedApp ? JSON.parse(readFileSync(`${root}apps/desktop/package.json`, "utf8")).version : "9.9.9"}.`, { exact: false }).waitFor();
+      const answer = await (await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, { headers: { Origin: "app://presenter" } })).json();
+      expectEqual([answer.app, typeof answer.office.powerpoint], ["Presenter Companion", "boolean"], "its status, with the Office apps it found");
+      const pid = await app.evaluate(() => process.pid);
+      expect(answer.pid !== pid, "a process of its own, not this app's");
+      expectEqual((await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, { headers: { Origin: "https://example.com" } })).status, 403, "another site's page gets nothing");
+      await main.screenshot({ path: `${out}/desktop-companion.png` });
+    } finally {
+      await fake?.stop();
+    }
     await main.keyboard.press("Escape");
   }],
 
@@ -226,4 +267,15 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
 
 await app?.close();
 rmSync(profile, { recursive: true, force: true });
+if (packagedApp) {
+  // the companion it started stopped, the system's record of the test's copy let go, and its folders gone
+  const status = await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, { headers: { Origin: "app://presenter" } }).then((r) => r.json(), () => null);
+  if (status?.pid) process.kill(status.pid);
+  try {
+    execFileSync("/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister", ["-u", installedCompanion]);
+  } catch {}
+  rmSync(env.PRESENTER_COMPANION_USER_DATA, { recursive: true, force: true });
+  unregisterBuilds();
+}
+rmSync(companionHome, { recursive: true, force: true });
 process.exit(ok ? 0 : 1);

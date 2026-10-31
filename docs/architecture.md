@@ -470,7 +470,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - **A PowerPoint presentation is played by PowerPoint** when the
     companion app can on this computer (`/status` `slideshows`: a Mac with
     PowerPoint, for now): `output/PowerPointShow.ts`, and in the companion
-    `apps/desktop/powerpoint.js` and `capture.js`.
+    `apps/companion/powerpoint.js` and `capture.js`.
     - The output sends the presentation's file over the companion's
       WebSocket (`ws://127.0.0.1:47320/ws`); PowerPoint opens it and runs
       its slideshow in a window of its own ("browsed by an individual", 16:9
@@ -505,7 +505,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
         screen's left edge, behind the operator's windows, as before. (Off
         the screen's edge instead, macOS keeps 40 points of it on the screen.)
     - The companion captures that window with `capture-window`
-      (`apps/desktop/native/capture-window/main.swift`, ScreenCaptureKit, built by
+      (`apps/companion/native/capture-window/main.swift`, ScreenCaptureKit, built by
       `tools/build-capture.sh` into the app's Resources), without the
       pointer, and sends its pictures, 1920×1080 JPEGs at up to 30 a second
       (measured: 29.5, about 290 KB each), which the output draws on a
@@ -534,7 +534,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
       for a deck, Word for a document's pages) and closes it; pdf.js draws
       the pictures from it as from LibreOffice's (`useOperator drawnSlides`,
       `addPages`). LibreOffice draws when that fails.
-    - Editing (`OfficeAppEditor.tsx`, `apps/desktop/editing.js`): the file
+    - Editing (`OfficeAppEditor.tsx`, `apps/companion/editing.js`): the file
       opens in front under its own name, in a folder of its own in Office's
       container. The companion watches it; each save there (the file still
       for one poll, 1.5 s) comes back with a PDF exported from the open
@@ -704,6 +704,69 @@ It also runs the phone remote:
 `PRESENTER_TEST`, `PRESENTER_USER_DATA`, `PRESENTER_REMOTE_PORT` and
 `PRESENTER_REMOTE_HOST` let the e2e tests run hidden and muted, in a
 throwaway profile, with the remote on a free localhost port.
+
+It carries Presenter Companion and installs it (`companion-install.js`):
+
+- The companion is an app of its own (below), so a website asking for it
+  never opens the desktop app. The desktop app's pages reach it as the
+  website's do (`app://presenter` is an allowed origin), on its port.
+- It carries it as an archive and its version in its Resources
+  (`Presenter Companion.zip`, `companion-version.txt`), never as an app inside
+  its own: the system would take that one for the companion and could start
+  it for a `presenter-companion://` link.
+- At each start, packaged: where there is none it installs it (a Mac:
+  beside the desktop app in Applications, or `~/Applications` when that can't
+  be written to; Windows: `%LOCALAPPDATA%\Programs\Presenter Companion`).
+  An older one is stopped (`/status` gives its `pid`) and replaced where it
+  is; one as new or newer is left alone. Then it is started (a Mac:
+  `open -g`, so it takes no focus). Unpacked without the download's
+  quarantine: the user let the desktop app in, and it is part of it.
+- The desktop app of before 0.5 was the companion: started with
+  `--companion` by a launch agent, answering `presenter://`. 0.5 lets that go
+  (`forgetBeingTheCompanion`): the agent if it still starts this app (the
+  companion writes its own under the same label), Windows's login item and
+  `presenter` link. If 0.4 still runs in the background, it holds the single
+  instance lock: 0.5 sees it on the companion's port (`app: "Presenter"`),
+  stops it and starts itself again.
+- The Mac's record of older copies of the desktop app, or ones on a disk
+  image, is let go (`housekeeping.js forgetStaleCopies`).
+- `PRESENTER_COMPANION_HOME` (the packaged app's test) installs it in a
+  folder of the test's own, and starts it with the test's port and profile
+  and no login item; the test lets go of the system's record afterwards.
+
+## companion
+
+`apps/companion` is Presenter Companion: a small Electron app with no window
+and no dock icon (`LSUIElement`), in the menu bar or the tray. It runs the
+server (`companion.js`, port 47320, origins checked) and drives PowerPoint
+and Word (`powerpoint.js`, `editing.js`, `capture.js`, the Swift helper in
+`native/`).
+
+- The website starts it with `presenter-companion://start`, which only it
+  answers (bundle id `io.github.japhethlg.presenter.companion`). The desktop
+  app starts it itself.
+- Each start it puts itself in order (`housekeeping.js`):
+  - its launch agent (a Mac; the label the 0.4 desktop app used, so it
+    replaces that one) or login item (Windows) points at this copy: written
+    only when it doesn't, after `launchctl bootout` of the loaded one;
+  - the Mac's record of copies gone, on a disk image, translocated or older
+    is let go, never this one nor one as new or newer; Windows's
+    `presenter-companion` link is this copy's;
+  - the companion of before 0.5 (the desktop app) holding its port is
+    stopped.
+- Opened from its disk image, it offers to move itself to Applications; from
+  there it does none of the above.
+- Its menu: starting with the computer, and "Hide PowerPoint on an unseen
+  screen". Its markers (`login-off`, `hidden-screen-off`) are in its own
+  profile.
+- `PRESENTER_COMPANION_PORT`, `PRESENTER_COMPANION_USER_DATA` (never the
+  desktop app's profile, whose single instance lock it would share) and
+  `PRESENTER_TEST` (no menu bar icon, no login item, nothing of the system's
+  touched) are for the tests (`tools/e2e/companion.mjs`).
+- Builds in `release/` are unregistered after packaging and their tests
+  (`lib.mjs unregisterBuilds`), so a link on the build machine doesn't start
+  them.
+- Windows: untested (the test VM has no Office and no signed-in user).
 
 Shells started from VS Code inherit `ELECTRON_RUN_AS_NODE`, which turns
 Electron into plain Node; `npm run desktop` unsets it.

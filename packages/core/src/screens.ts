@@ -16,7 +16,7 @@ export type WindowKind = "output" | "stage";
 
 /**
  * The screen the desktop app makes for PowerPoint's slideshow while it plays
- * one (apps/desktop/native/capture-window.swift --display): unseen, off a
+ * one (apps/companion/native/capture-window --display): unseen, off a
  * corner of the real ones. Never a place for the output or the stage display.
  */
 export const SLIDESHOW_SCREEN = "Presenter Slideshow";

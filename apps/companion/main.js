@@ -1,0 +1,163 @@
+// Presenter Companion: a small app that waits in the menu bar (or the tray),
+// without a window, for the website (and the desktop app) to ask it for
+// PowerPoint and Word (companion.js). It starts with the computer; the website
+// starts it with a presenter-companion:// link, and the desktop app, which
+// carries a copy, installs it and starts it (apps/desktop/main.js).
+//
+// Each start it puts itself in order (housekeeping.js): its login item points
+// at this copy, the Mac's record of copies that are gone or old is let go, and
+// the companion of before 0.5 (the desktop app itself) is stopped if it holds
+// the port.
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { app, dialog, Menu, nativeImage, screen, Tray } from "electron";
+import { createCapture } from "./capture.js";
+import { COMPANION_PORT, createCompanion } from "./companion.js";
+import { createEditing } from "./editing.js";
+import { COMPANION_ID, COMPANION_NAME, COMPANION_SCHEME, forgetStaleCopies, oldCompanion, passing, stopProcess } from "./housekeeping.js";
+import { createPowerPoint } from "./powerpoint.js";
+
+// PRESENTER_TEST=1 (the e2e tests): no menu bar icon, no login item, nothing of the system's touched.
+const testing = process.env.PRESENTER_TEST === "1";
+// a profile of its own (the tests): never the desktop app's, whose lock it would share
+if (process.env.PRESENTER_COMPANION_USER_DATA) app.setPath("userData", process.env.PRESENTER_COMPANION_USER_DATA);
+
+// One of it at a time: started again (a link, a login), this one answers.
+if (!app.requestSingleInstanceLock()) app.exit(0);
+app.on("second-instance", () => {});
+app.on("open-url", (e) => e.preventDefault());
+
+const port = process.env.PRESENTER_COMPANION_PORT ? Number(process.env.PRESENTER_COMPANION_PORT) : COMPANION_PORT;
+/** PowerPoint on an unseen screen (capture.js), unless turned off in the menu bar (a projector misbehaving with it, say). */
+const hiddenOff = () => join(app.getPath("userData"), "hidden-screen-off");
+/** Not started with the computer: turned off by hand, so not turned on again. */
+const loginOff = () => join(app.getPath("userData"), "login-off");
+const capture = createCapture({ hidden: () => !existsSync(hiddenOff()) });
+const companion = createCompanion({
+  version: app.getVersion(),
+  port,
+  origins: (process.env.PRESENTER_COMPANION_ORIGINS ?? "").split(",").filter(Boolean),
+  // a slideshow's window as wide as the screen allows, where there is no unseen screen
+  powerpoint: createPowerPoint({ screenWidth: () => screen.getPrimaryDisplay().workAreaSize.width, stage: capture.stage }),
+  capture,
+  editing: createEditing(),
+});
+
+// ---- starting with the computer
+
+/**
+ * A Mac's launch agent (a login item can't be kept from opening a window on
+ * some systems; this one starts it in the background). Its label is the one
+ * the companion of before 0.5 used: writing it replaces that one.
+ */
+const LAUNCH_AGENT = join(homedir(), "Library", "LaunchAgents", `${COMPANION_ID}.plist`);
+function startsAtLogin() {
+  if (process.platform === "darwin") return existsSync(LAUNCH_AGENT) && readFileSync(LAUNCH_AGENT, "utf8").includes(`<string>${process.execPath}</string>`);
+  return app.getLoginItemSettings({ path: process.execPath }).openAtLogin;
+}
+function setStartsAtLogin(on) {
+  if (process.platform === "darwin") {
+    // the agent loaded now (this copy's, or an old one's) let go before it is written again
+    try {
+      execFileSync("launchctl", ["bootout", `gui/${process.getuid()}/${COMPANION_ID}`], { stdio: "ignore" });
+    } catch {}
+    if (!on) return rmSync(LAUNCH_AGENT, { force: true });
+    mkdirSync(join(LAUNCH_AGENT, ".."), { recursive: true });
+    writeFileSync(
+      LAUNCH_AGENT,
+      `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>Label</key><string>${COMPANION_ID}</string>
+<key>ProgramArguments</key><array><string>${process.execPath}</string></array>
+<key>RunAtLoad</key><true/>
+</dict></plist>
+`,
+    );
+  } else app.setLoginItemSettings({ openAtLogin: on, path: process.execPath, name: COMPANION_NAME });
+}
+
+/** Listens on its port; the companion of before 0.5 holding it is stopped first, another program tried again later. */
+async function listen() {
+  for (;;) {
+    try {
+      return await companion.start();
+    } catch (e) {
+      const old = await oldCompanion(port);
+      if (old) await stopProcess(old);
+      else {
+        console.warn(`The companion can't listen on its port ${port}: ${e.message}`);
+        await new Promise((r) => setTimeout(r, 10_000));
+      }
+    }
+  }
+}
+
+app.whenReady().then(async () => {
+  if (process.platform === "darwin") app.dock?.hide();
+  void listen();
+  app.on("before-quit", () => void companion.stop());
+  if (testing) return;
+
+  // opened from its disk image (or moved aside by Gatekeeper): into Applications, where it can stay
+  if (app.isPackaged && process.platform === "darwin" && passing(process.execPath) && !app.isInApplicationsFolder()) {
+    const { response } = await dialog.showMessageBox({
+      type: "question",
+      buttons: ["Move to Applications", "Not now"],
+      defaultId: 0,
+      message: "Move Presenter Companion to Applications?",
+      detail: "It starts with the computer from there, ready for the website. From the disk image it runs only till the computer restarts.",
+    });
+    if (response === 0) app.moveToApplicationsFolder();
+  }
+  if (app.isPackaged && !passing(process.execPath)) {
+    // this copy is the one a login and a link start
+    if (!existsSync(loginOff()) && !startsAtLogin()) setStartsAtLogin(true);
+    if (process.platform === "darwin") void forgetStaleCopies(COMPANION_ID, join(process.execPath, "..", "..", ".."), app.getVersion());
+    else app.setAsDefaultProtocolClient(COMPANION_SCHEME);
+  }
+
+  const icon = nativeImage.createFromPath(join(import.meta.dirname, "icon.png")).resize({ width: 18, height: 18 });
+  const tray = new Tray(icon);
+  tray.setToolTip(COMPANION_NAME);
+  const menu = () =>
+    Menu.buildFromTemplate([
+      { label: `${COMPANION_NAME} ${app.getVersion()} is ready for the website`, enabled: false },
+      { type: "separator" },
+      {
+        label: "Start with this computer",
+        type: "checkbox",
+        checked: startsAtLogin(),
+        click: (item) => {
+          setStartsAtLogin(item.checked);
+          if (item.checked) rmSync(loginOff(), { force: true });
+          else writeFileSync(loginOff(), "");
+        },
+      },
+      ...(process.platform === "darwin"
+        ? [
+            {
+              label: "Hide PowerPoint on an unseen screen",
+              type: "checkbox",
+              checked: !existsSync(hiddenOff()),
+              click: (item) => {
+                if (item.checked) rmSync(hiddenOff(), { force: true });
+                else {
+                  writeFileSync(hiddenOff(), "");
+                  capture.stage.release(true);
+                }
+              },
+            },
+          ]
+        : []),
+      { type: "separator" },
+      { label: `Quit ${COMPANION_NAME}`, click: () => app.quit() },
+    ]);
+  tray.on("click", () => tray.popUpContextMenu(menu()));
+  tray.on("right-click", () => tray.popUpContextMenu(menu()));
+});
+
+// it has no windows (but a dialog's): it keeps running
+app.on("window-all-closed", () => {});

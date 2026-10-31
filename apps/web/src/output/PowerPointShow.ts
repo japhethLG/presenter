@@ -3,7 +3,7 @@ import { CompanionConnection, type CompanionResult } from "../companion.ts";
 import { get, localFile } from "../store.ts";
 
 // A PowerPoint presentation played by PowerPoint itself, through the companion
-// (the desktop app on this computer, apps/desktop/companion.js): it opens the
+// (Presenter Companion on this computer, apps/companion/companion.js): it opens the
 // file, runs its slideshow in a window of its own, steps it a click at a
 // time, and sends that window's pictures, which this draws on a canvas over
 // the stage. Everything the presentation does, PowerPoint does: Morph, 3D

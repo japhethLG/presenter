@@ -15,4 +15,4 @@ release/
 tools/e2e/out/
 apps/server/data/
 .cache/
-apps/desktop/bin/
+apps/companion/bin/

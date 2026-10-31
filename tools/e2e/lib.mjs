@@ -1,5 +1,6 @@
 // Shared by the end-to-end tests: paths, the EasyWorship reference files, a
 // scenario runner, and checks that run inside the app's pages.
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -160,4 +161,19 @@ export async function signInIfAsked(page, name) {
   await form.getByLabel("Password").fill(TEST_PASSWORD);
   await form.getByRole("button", { name: "Sign in" }).click();
   await page.getByTestId("topbar").waitFor();
+}
+
+/**
+ * The packaged apps in release/ are no installs: the Mac's record of them
+ * (made as they are signed and run) let go, or a presenter-companion:// link
+ * on this computer would start the one in release/ (tools/package-desktop.mjs,
+ * and the packaged apps' tests after their run).
+ */
+export function unregisterBuilds() {
+  if (process.platform !== "darwin") return;
+  const lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
+  for (const app of ["Presenter Companion-darwin-arm64/Presenter Companion.app", "Presenter Companion-darwin-x64/Presenter Companion.app", "Presenter-darwin-arm64/Presenter.app", "Presenter-darwin-x64/Presenter.app"])
+    try {
+      execFileSync(lsregister, ["-u", `${root}release/${app}`], { stdio: "ignore" });
+    } catch {}
 }

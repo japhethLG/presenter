@@ -763,7 +763,7 @@ const ok = await run("web e2e", [
   }],
 
   ["the same presentation with the companion: PowerPoint plays it (a stand-in here, behind the real companion), its window's pictures drawn on the output, a click at a time; a slide chosen in Live starts its show there; a deck added then is drawn by PowerPoint, and edited in PowerPoint (a stand-in too), each save there coming back", async () => {
-    const { createCompanion } = await import("../../apps/desktop/companion.js");
+    const { createCompanion } = await import("../../apps/companion/companion.js");
     const port = 47394;
     // its slides' pictures: red, green, blue
     const colours = ["#c00000", "#00a000", "#0000c0"];
@@ -2791,7 +2791,7 @@ const ok = await run("web e2e", [
   }],
 
   ["the companion app, in Settings: not running; the downloads the site has; running, it answers this site's pages and no other", async () => {
-    const { createCompanion } = await import("../../apps/desktop/companion.js");
+    const { createCompanion } = await import("../../apps/companion/companion.js");
     const origin = new globalThis.URL(page.url()).origin;
     // a port of its own: never a companion this computer may be running
     const port = 47398;
@@ -2802,11 +2802,14 @@ const ok = await run("web e2e", [
     await status.getByText("Not running on this computer", { exact: false }).waitFor();
     expect(await dialog.getByRole("button", { name: "Start the companion" }).isVisible(), "a way to start it");
     if (process.env.E2E_URL) {
-      // the site's: one for each system, and each there to download
-      const links = dialog.locator(".companion-downloads a");
-      await links.first().waitFor();
-      expectEqual((await links.allInnerTexts()).map((t) => t.split("\n")[0]).sort(), ["Mac with Apple chip", "Mac with Intel chip", "Windows"], "a download for each system");
-      for (const href of await links.evaluateAll((as) => as.map((a) => a.href))) expectEqual((await fetch(href, { method: "HEAD" })).status, 200, `${href} is there`);
+      // the site's: the companion's and the desktop app's, one for each system, and each there to download
+      for (const [which, what] of [[".companion-downloads", "the companion"], [".desktop-downloads", "the desktop app"]]) {
+        const links = dialog.locator(`${which} a`);
+        await links.first().waitFor();
+        expectEqual((await links.allInnerTexts()).map((t) => t.split("\n")[0]).sort(), ["Mac with Apple chip", "Mac with Intel chip", "Windows"], `a download of ${what} for each system`);
+        for (const href of await links.evaluateAll((as) => as.map((a) => a.href))) expectEqual((await fetch(href, { method: "HEAD" })).status, 200, `${href} is there`);
+        expect((await links.evaluateAll((as) => as.map((a) => a.href))).every((h) => (which === ".companion-downloads") === /PresenterCompanion-/.test(h)), `${what}'s own files`);
+      }
     } else await dialog.getByText("The downloads aren't on this server.").waitFor();
     await page.screenshot({ path: `${out}/settings-companion.png` });
     // PowerPoint there (a stand-in), but not yet allowed to record the screen, which its slideshows need
@@ -2816,7 +2819,7 @@ const ok = await run("web e2e", [
     await companion.start();
     try {
       await dialog.getByRole("button", { name: "Check again" }).click();
-      await status.getByText("Running: Presenter 9.9.9.", { exact: false }).waitFor();
+      await status.getByText("Running: Presenter Companion 9.9.9.", { exact: false }).waitFor();
       const screen = dialog.getByTestId("companion-screen");
       await screen.getByText("has to be allowed to record the screen", { exact: false }).waitFor();
       await page.screenshot({ path: `${out}/settings-companion-screen.png` });

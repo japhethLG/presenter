@@ -1,15 +1,16 @@
-// The companion: the desktop app running on this computer for the website
-// (apps/desktop/companion.js), which reaches what a web page can't (PowerPoint,
-// Word). It answers on 127.0.0.1, to this site's pages only; Chrome asks the
-// user once before a website may reach it. In the desktop app it is the app
-// itself, on the port its bridge says.
+// The companion: Presenter Companion, a small app running on this computer for
+// the website and the desktop app (apps/companion), which reaches what a web
+// page can't (PowerPoint, Word). It answers on 127.0.0.1, to this site's pages
+// and the desktop app's only; Chrome asks the user once before a website may
+// reach it. The desktop app carries a copy and installs it.
 import { desktop } from "./platform.ts";
 import { device, saveDevice } from "./store.ts";
 
-/** Where it listens (apps/desktop/companion.js COMPANION_PORT). */
+/** Where it listens (apps/companion/companion.js COMPANION_PORT). */
 const COMPANION_PORT = 47320;
 
 export interface CompanionStatus {
+  /** "Presenter Companion"; "Presenter" before 0.5, when the desktop app was the companion. */
   app: string;
   version: string;
   platform: string;
@@ -55,7 +56,7 @@ interface Reply {
 }
 
 /**
- * A connection to the companion (its WebSocket, apps/desktop/companion.js
+ * A connection to the companion (its WebSocket, apps/companion/companion.js
  * connect): commands one at a time, each answered; a slideshow's pictures
  * (a byte 1, then a JPEG) to `onPicture`. What it opened in PowerPoint is
  * closed when the connection is.
@@ -200,11 +201,18 @@ export async function askScreenRecording() {
   }
 }
 
-/** Starts it by its link (presenter://companion; the browser asks once), and waits for it to answer: its status, or null. */
+/**
+ * Starts it, and waits for it to answer: its status, or null. The desktop app
+ * installs it and starts it; a website, by its link (presenter-companion://,
+ * which only Presenter Companion answers; the browser asks once).
+ */
 export async function startCompanion(waitMs = 15_000): Promise<CompanionStatus | null> {
-  const link = document.createElement("a");
-  link.href = "presenter://companion";
-  link.click();
+  if (desktop?.companion?.start) await desktop.companion.start().catch(() => {});
+  else {
+    const link = document.createElement("a");
+    link.href = "presenter-companion://start";
+    link.click();
+  }
   for (const end = Date.now() + waitMs; Date.now() < end; await new Promise((r) => setTimeout(r, 1000))) {
     const s = await companionStatus(1500, { asked: true });
     if (s) return s;
@@ -212,12 +220,15 @@ export async function startCompanion(waitMs = 15_000): Promise<CompanionStatus |
   return null;
 }
 
-/** The downloads the site has (tools/deploy.sh writes download/latest.json): file names under download/. */
-export interface CompanionDownloads {
-  version: string;
+/** The downloads the site has (tools/deploy.sh writes download/latest.json): file names under download/, the companion's, and the desktop app's (0.5 and later). */
+export interface Downloads {
   mac?: string;
   macIntel?: string;
   windows?: string;
+}
+export interface CompanionDownloads extends Downloads {
+  version: string;
+  desktop?: Downloads;
 }
 export async function companionDownloads(): Promise<CompanionDownloads | null> {
   try {

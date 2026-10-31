@@ -45,29 +45,33 @@ The desktop app keeps its library to itself. **Sync** in its top bar signs it
 in to an account on a server, to share the library with the web version and
 other computers.
 
-To build the installable Mac app, run `npm run release`. It writes
-`release/Presenter-<version>-arm64.dmg` and `release/Presenter-darwin-arm64/Presenter.app`,
-then runs the desktop e2e tests on the packaged app.
+To build the installable Mac apps, run `npm run release`. It writes
+Presenter Companion (`release/PresenterCompanion-<version>-arm64.dmg`), the
+small background app the website uses for PowerPoint and Word, and the
+desktop app (`release/Presenter-<version>-arm64.dmg`), which carries the
+companion and installs it. Then it runs the tests on both packaged apps.
 
 The app is signed ad hoc, not with an Apple developer ID, so another Mac
 asks before opening a downloaded copy: right-click it, choose Open, and
 confirm once.
 
 Other computers:
-- `npm run release:all` also builds the Windows app,
-  `release/Presenter-<version>-win32-x64.zip`: unzip it anywhere and run
-  `Presenter.exe`. It is not signed, so Windows SmartScreen warns the first
+- `npm run release:all` also builds the Windows apps,
+  `release/PresenterCompanion-<version>-win32-x64.zip` and
+  `release/Presenter-<version>-win32-x64.zip`: unzip one anywhere and run
+  its `.exe`. It is not signed, so Windows SmartScreen warns the first
   time: **More info**, then **Run anyway**. It is built on the Mac and has
   not been run on Windows yet.
-- `node tools/package-desktop.mjs darwin-x64` builds the Intel Mac app,
-  `release/Presenter-<version>-x64.dmg`. To test it on an Apple Silicon Mac
+- `node tools/package-desktop.mjs darwin-x64` builds the Intel Mac apps,
+  `release/PresenterCompanion-<version>-x64.dmg` and `release/Presenter-<version>-x64.dmg`. To test it on an Apple Silicon Mac
   (under Rosetta), run
   `E2E_APP="release/Presenter-darwin-x64/Presenter.app" node tools/e2e/desktop.mjs`.
 
-On a Mac, the companion plays PowerPoint slideshows into the output through
-a small helper, `capture-window`. A Mac build makes it. For `npm run desktop`,
-build it once with `tools/build-capture.sh` (it needs Apple's Command Line
-Tools: `xcode-select --install`). The app asks once for permission to record
+Presenter Companion runs from the repository with `npm run companion`. On a
+Mac it plays PowerPoint slideshows into the output through a small helper,
+`capture-window`. A Mac build makes it; for `npm run companion`, build it once
+with `tools/build-capture.sh` (it needs Apple's Command Line Tools:
+`xcode-select --install`). The companion asks once for permission to record
 the screen.
 
 If npm's install-script policy skipped Electron's binary download,

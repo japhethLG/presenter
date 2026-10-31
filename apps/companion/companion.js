@@ -1,6 +1,6 @@
-// The companion: what the web version asks of this computer through the desktop
-// app, which keeps running for it in the background (main.js --companion). A
-// web page can't reach PowerPoint or Word; this can.
+// The companion's server: what the website (and the desktop app) asks of this
+// computer through Presenter Companion, which keeps running for it in the
+// background (main.js). A web page can't reach PowerPoint or Word; this can.
 //
 // It listens on 127.0.0.1 only, and answers only the app's own pages: the
 // website, the desktop app (app://presenter), and those named in
@@ -98,7 +98,8 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
     const drives = Boolean(await powerpointDriver?.available());
     const screen = capture ? Boolean(await (capture.allowed?.() ?? true)) : false;
     return {
-      app: "Presenter",
+      app: "Presenter Companion",
+      pid: process.pid,
       version,
       platform: process.platform,
       arch: process.arch,

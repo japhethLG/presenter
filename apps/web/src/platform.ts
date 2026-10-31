@@ -109,8 +109,8 @@ export interface RemoteState {
 }
 
 interface DesktopBridge {
-  /** The companion's port (apps/desktop/companion.js); not in desktop apps before 0.3. */
-  companion?: { port(): Promise<number | null> };
+  /** Presenter Companion (apps/companion): its port; starting it (installed first, as the desktop app carries it; 0.5 and later). Not in desktop apps before 0.3. */
+  companion?: { port(): Promise<number | null>; start?(): Promise<void> };
   /** The displays, and the one the operator window is on. */
   screens: { list(): Promise<import("./screens.ts").Screens> };
   remote: {

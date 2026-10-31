@@ -1,88 +1,140 @@
-// Builds the installable desktop app, for this computer or for the targets named:
+// Builds the installable apps, Presenter Companion and the desktop app (which
+// carries the companion, to install it), for this computer or for the targets
+// named:
 //
 //   node tools/package-desktop.mjs                          this computer's (npm run release)
 //   node tools/package-desktop.mjs darwin-arm64 darwin-x64 win32-x64   (npm run release:all)
 //   node tools/package-desktop.mjs darwin-x64              an Intel Mac's (it runs under Rosetta here, to test)
 //
-// A Mac build is release/Presenter-<platform>-<arch>/Presenter.app and
-// release/Presenter-<version>-<arch>.dmg; a Windows build is the folder
-// release/Presenter-win32-x64 (Presenter.exe inside) and
-// release/Presenter-<version>-win32-x64.zip. Windows builds are made on a Mac
-// and not signed: Windows SmartScreen warns before the first start
-// ("More info", then "Run anyway").
+// A Mac build is release/<app>-<platform>-<arch>/<app>.app and a disk image;
+// a Windows build is the folder release/<app>-win32-x64 and a zip of it:
 //
-// The app is signed ad hoc (arm64 Macs run only signed code), not with a
-// developer ID, so another Mac will warn before opening a downloaded copy:
-// right-click → Open, once.
+//   release/PresenterCompanion-<version>-<arm64|x64>.dmg, -win32-x64.zip   the companion, for the website
+//   release/Presenter-<version>-<arm64|x64>.dmg, -win32-x64.zip            the desktop app
+//
+// The desktop app carries the companion as an archive, with its version
+// (apps/desktop/companion-install.js), never as an app inside its own: the
+// system would take that one for the companion.
+//
+// Windows builds are made on a Mac and not signed: Windows SmartScreen warns
+// before the first start ("More info", then "Run anyway"). Mac apps are signed
+// ad hoc (arm64 Macs run only signed code), not with a developer ID, so
+// another Mac will warn before opening a downloaded copy: right-click → Open,
+// once.
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { packager } from "@electron/packager";
-import { root } from "./e2e/lib.mjs";
+import { root, unregisterBuilds } from "./e2e/lib.mjs";
 
-const pkg = JSON.parse(readFileSync(`${root}apps/desktop/package.json`, "utf8"));
+const version = JSON.parse(readFileSync(`${root}apps/desktop/package.json`, "utf8")).version;
+const companionVersion = JSON.parse(readFileSync(`${root}apps/companion/package.json`, "utf8")).version;
+if (companionVersion !== version) throw new Error(`the desktop app is ${version} and the companion ${companionVersion}: they are released together`);
 const electron = JSON.parse(readFileSync(`${root}node_modules/electron/package.json`, "utf8")).version;
-const stage = `${root}release/stage`;
 const out = `${root}release`;
 
 const targets = process.argv.slice(2).length ? process.argv.slice(2) : [`${process.platform}-${process.arch}`];
 for (const t of targets) if (!/^(darwin|win32|linux)-(arm64|x64)$/.test(t)) throw new Error(`not a target: ${t} (e.g. darwin-arm64, darwin-x64, win32-x64)`);
 
 execFileSync("npm", ["run", "build", "-w", "@ewport/web"], { cwd: root, stdio: "inherit" });
-// a Mac's capture helper (apps/desktop/native/capture-window/), for Apple-chip and Intel Macs at once
+// a Mac's capture helper (apps/companion/native/capture-window/), for Apple-chip and Intel Macs at once
 if (targets.some((t) => t.startsWith("darwin"))) execFileSync(`${root}tools/build-capture.sh`, { stdio: "inherit" });
 
-// What goes into the app: the main process and the web build, nothing else.
-rmSync(stage, { recursive: true, force: true });
-mkdirSync(stage, { recursive: true });
-for (const file of ["main.js", "preload.cjs", "remote.js", "remote.html", "companion.js", "powerpoint.js", "editing.js", "capture.js", "capture.html", "capture-preload.cjs"])
-  cpSync(`${root}apps/desktop/${file}`, `${stage}/${file}`);
-// shared with the web version (apps/desktop/screens.ts is a link to it)
-cpSync(`${root}packages/core/src/screens.ts`, `${stage}/screens.ts`);
-cpSync(`${root}apps/web/dist`, `${stage}/web`, { recursive: true });
-writeFileSync(`${stage}/package.json`, JSON.stringify({ name: "presenter", productName: "Presenter", version: pkg.version, main: "main.js", type: "module" }, null, 2));
+/** A folder with an app's files: its main process, and a package.json naming it. */
+function stage(name, files, extra = () => {}) {
+  const dir = `${out}/stage-${name}`;
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  for (const [from, to] of files) cpSync(from, `${dir}/${to}`, { recursive: true, dereference: true });
+  extra(dir);
+  return dir;
+}
+const companionStage = stage(
+  "companion",
+  ["main.js", "companion.js", "powerpoint.js", "editing.js", "capture.js", "capture.html", "capture-preload.cjs", "housekeeping.js", "icon.png"].map((f) => [`${root}apps/companion/${f}`, f]),
+  (dir) => writeFileSync(`${dir}/package.json`, JSON.stringify({ name: "presenter-companion", productName: "Presenter Companion", version, main: "main.js", type: "module" }, null, 2)),
+);
+const desktopStage = stage(
+  "desktop",
+  [
+    ...["main.js", "preload.cjs", "remote.js", "remote.html", "companion-install.js", "housekeeping.js"].map((f) => [`${root}apps/desktop/${f}`, f]),
+    // shared with the web version (apps/desktop/screens.ts is a link to it)
+    [`${root}packages/core/src/screens.ts`, "screens.ts"],
+    [`${root}apps/web/dist`, "web"],
+  ],
+  (dir) => writeFileSync(`${dir}/package.json`, JSON.stringify({ name: "presenter", productName: "Presenter", version, main: "main.js", type: "module" }, null, 2)),
+);
+
+/** A Mac app signed ad hoc, and a disk image of it with a shortcut to Applications, to drag it onto. */
+function signAndImage(app, name, dmg) {
+  execFileSync("codesign", ["--force", "--deep", "--sign", "-", app], { stdio: "inherit" });
+  const folder = `${out}/dmg`;
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(folder);
+  execFileSync("ditto", [app, `${folder}/${name}.app`]);
+  symlinkSync("/Applications", `${folder}/Applications`);
+  rmSync(dmg, { force: true });
+  execFileSync("hdiutil", ["create", "-volname", name, "-srcfolder", folder, "-ov", "-format", "UDZO", dmg], { stdio: "inherit" });
+  rmSync(folder, { recursive: true, force: true });
+}
 
 for (const target of targets) {
   const [platform, arch] = target.split("-");
+  const common = { out, appVersion: version, electronVersion: electron, platform, arch, asar: true, overwrite: true, prune: false };
+
+  // ---- Presenter Companion: no window, no dock icon; started by its own link, presenter-companion://
+  const [companionDir] = await packager({
+    ...common,
+    dir: companionStage,
+    name: "Presenter Companion",
+    appBundleId: "io.github.japhethlg.presenter.companion",
+    win32metadata: { CompanyName: "Presenter", ProductName: "Presenter Companion", FileDescription: "Presenter Companion" },
+    protocols: [{ name: "Presenter Companion", schemes: ["presenter-companion"] }],
+    extendInfo: { LSUIElement: true },
+    // in Contents/Resources, outside the asar: it runs as a program of its own (capture.js)
+    extraResource: platform === "darwin" ? [`${root}apps/companion/bin/capture-window`] : [],
+  });
+  // what the desktop app carries: an archive of it, and its version
+  const carry = `${out}/carry-${target}`;
+  rmSync(carry, { recursive: true, force: true });
+  mkdirSync(carry);
+  writeFileSync(`${carry}/companion-version.txt`, version);
+  if (platform === "darwin") {
+    const app = `${companionDir}/Presenter Companion.app`;
+    signAndImage(app, "Presenter Companion", `${out}/PresenterCompanion-${version}-${arch}.dmg`);
+    execFileSync("ditto", ["-c", "-k", "--keepParent", app, `${carry}/Presenter Companion.zip`]);
+  } else {
+    const zip = `${out}/PresenterCompanion-${version}-${target}.zip`;
+    rmSync(zip, { force: true });
+    execFileSync("ditto", ["-c", "-k", "--keepParent", companionDir, zip]);
+    // its files at the archive's top: unpacked into the folder it is installed as
+    execFileSync("ditto", ["-c", "-k", companionDir, `${carry}/Presenter Companion.zip`]);
+  }
+  console.log(`built ${companionDir}`);
+
+  // ---- the desktop app, carrying the companion
   const [appDir] = await packager({
-    dir: stage,
-    out,
+    ...common,
+    dir: desktopStage,
     name: "Presenter",
     appBundleId: "io.github.japhethlg.presenter",
-    appVersion: pkg.version,
-    electronVersion: electron,
-    platform,
-    arch,
-    asar: true,
-    overwrite: true,
-    prune: false,
     // Presenter.exe's details (Windows reads them from the file)
     win32metadata: { CompanyName: "Presenter", ProductName: "Presenter", FileDescription: "Presenter" },
-    // presenter:// links, which the website uses to start it (a Mac reads them from Info.plist; Windows's are registered when it runs)
-    protocols: [{ name: "Presenter", schemes: ["presenter"] }],
-    // in Contents/Resources, outside the asar: it runs as a program of its own (capture.js)
-    extraResource: platform === "darwin" ? [`${root}apps/desktop/bin/capture-window`] : [],
+    extraResource: [`${carry}/Presenter Companion.zip`, `${carry}/companion-version.txt`],
   });
-
   if (platform === "darwin") {
     const app = `${appDir}/Presenter.app`;
-    execFileSync("codesign", ["--force", "--deep", "--sign", "-", app], { stdio: "inherit" });
-    // the disk image holds the app and a shortcut to Applications, to drag it onto
-    const dmg = `${out}/Presenter-${pkg.version}-${arch}.dmg`;
-    const folder = `${out}/dmg`;
-    rmSync(folder, { recursive: true, force: true });
-    mkdirSync(folder);
-    execFileSync("ditto", [app, `${folder}/Presenter.app`]);
-    symlinkSync("/Applications", `${folder}/Applications`);
-    rmSync(dmg, { force: true });
-    execFileSync("hdiutil", ["create", "-volname", "Presenter", "-srcfolder", folder, "-ov", "-format", "UDZO", dmg], { stdio: "inherit" });
-    rmSync(folder, { recursive: true, force: true });
-    console.log(`built ${app}\nand   ${dmg}`);
+    signAndImage(app, "Presenter", `${out}/Presenter-${version}-${arch}.dmg`);
+    console.log(`built ${app}`);
   } else {
     // one zip of the folder, to unpack anywhere and run Presenter.exe from
-    const zip = `${out}/Presenter-${pkg.version}-${target}.zip`;
+    const zip = `${out}/Presenter-${version}-${target}.zip`;
     rmSync(zip, { force: true });
     execFileSync("ditto", ["-c", "-k", "--keepParent", appDir, zip]);
-    console.log(`built ${appDir}\nand   ${zip}`);
+    console.log(`built ${appDir}`);
   }
+  rmSync(carry, { recursive: true, force: true });
 }
-rmSync(stage, { recursive: true, force: true });
+rmSync(companionStage, { recursive: true, force: true });
+rmSync(desktopStage, { recursive: true, force: true });
+unregisterBuilds();
+

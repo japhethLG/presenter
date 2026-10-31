@@ -32,18 +32,23 @@ rm -f "$STAGE/site/render.html"
 # with their times, so rsync sees they haven't changed and sends them only once
 mkdir -p "$STAGE/site/office"
 cp -Rp "$OFFICE" "$STAGE/site/office/"
-# the desktop app (the website's companion), as npm run release:all built it for this version: under download/,
-# named in download/latest.json (apps/web/src/companion.ts). Not built: the server's downloads stay as they are.
+# Presenter Companion and the desktop app, as npm run release:all built them for this version: under download/,
+# named in download/latest.json (apps/web/src/companion.ts: the companion's at its top, the desktop app's under
+# "desktop"). Not built: the server's downloads stay as they are.
 VERSION="$(node -p "require('$ROOT/apps/desktop/package.json').version")"
-MAC="Presenter-$VERSION-arm64.dmg"; INTEL="Presenter-$VERSION-x64.dmg"; WIN="Presenter-$VERSION-win32-x64.zip"
+C_MAC="PresenterCompanion-$VERSION-arm64.dmg"; C_INTEL="PresenterCompanion-$VERSION-x64.dmg"; C_WIN="PresenterCompanion-$VERSION-win32-x64.zip"
+D_MAC="Presenter-$VERSION-arm64.dmg"; D_INTEL="Presenter-$VERSION-x64.dmg"; D_WIN="Presenter-$VERSION-win32-x64.zip"
 KEEP_DOWNLOADS=()
-if [ -f "$ROOT/release/$MAC" ] && [ -f "$ROOT/release/$INTEL" ] && [ -f "$ROOT/release/$WIN" ]; then
+ALL_BUILT=1
+for f in "$C_MAC" "$C_INTEL" "$C_WIN" "$D_MAC" "$D_INTEL" "$D_WIN"; do [ -f "$ROOT/release/$f" ] || ALL_BUILT=0; done
+if [ "$ALL_BUILT" = 1 ]; then
   mkdir -p "$STAGE/site/download"
-  cp -p "$ROOT/release/$MAC" "$ROOT/release/$INTEL" "$ROOT/release/$WIN" "$STAGE/site/download/"
-  printf '{"version":"%s","mac":"%s","macIntel":"%s","windows":"%s"}\n' "$VERSION" "$MAC" "$INTEL" "$WIN" > "$STAGE/site/download/latest.json"
-  echo "the companion $VERSION for download"
+  for f in "$C_MAC" "$C_INTEL" "$C_WIN" "$D_MAC" "$D_INTEL" "$D_WIN"; do cp -p "$ROOT/release/$f" "$STAGE/site/download/"; done
+  printf '{"version":"%s","mac":"%s","macIntel":"%s","windows":"%s","desktop":{"mac":"%s","macIntel":"%s","windows":"%s"}}\n' \
+    "$VERSION" "$C_MAC" "$C_INTEL" "$C_WIN" "$D_MAC" "$D_INTEL" "$D_WIN" > "$STAGE/site/download/latest.json"
+  echo "Presenter Companion and the desktop app $VERSION for download"
 else
-  echo "no release builds of the companion $VERSION (npm run release:all): the site's downloads stay as they are"
+  echo "no release builds of $VERSION (npm run release:all): the site's downloads stay as they are"
   KEEP_DOWNLOADS=(--exclude /site/download/)
 fi
 COMMIT="$(git -C "$ROOT" rev-parse --short HEAD)$([ -n "$(git -C "$ROOT" status --porcelain -- apps/web apps/server packages)" ] && echo "-dirty" || true)"

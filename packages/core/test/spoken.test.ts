@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import { BOOK_NAMES, findSpoken, formatRef, type BibleBook, type HeardContext } from "../src/index.ts";
+import { KJV_VERSES } from "./fixtures/kjvVerses.ts";
+
+const books: BibleBook[] = KJV_VERSES.map((chapters, i) => ({ number: i + 1, name: BOOK_NAMES.en![i]![0], abbrev: BOOK_NAMES.en![i]![1], chapters }));
+
+/** What was heard, as "John 3:16", "John 3:16-18", or "Psalms 23" for a chapter. */
+function heard(text: string, context?: HeardContext): string[] {
+  return findSpoken(text, books, context).heard.map(({ passage: p }) => {
+    const from = formatRef({ book: p.book, ...p.from }, books);
+    if (p.from.verse === 1 && p.to.verse === books[p.book - 1]!.chapters[p.from.chapter - 1] && p.from.chapter === p.to.chapter) return from.replace(/:1$/, "");
+    return p.to.verse === p.from.verse ? from : `${from}-${p.to.verse}`;
+  });
+}
+
+describe("references in speech", () => {
+  it("hears English, as recognition writes it", () => {
+    expect(heard("please turn with me to the gospel of john chapter three verse sixteen for god so loved the world")).toEqual(["John 3:16"]);
+    expect(heard("and in first corinthians thirteen four love is patient")).toEqual(["1 Corinthians 13:4"]);
+    expect(heard("romans eight twenty eight")).toEqual(["Romans 8:28"]);
+    expect(heard("psalm one hundred nineteen verse one hundred five")).toEqual(["Psalms 119:105"]);
+    expect(heard("let's read psalm twenty three")).toEqual(["Psalms 23"]);
+    expect(heard("proverbs three thirteen through eighteen")).toEqual(["Proverbs 3:13-18"]);
+    expect(heard("second timothy three sixteen and first john one nine")).toEqual(["2 Timothy 3:16", "1 John 1:9"]);
+    expect(heard("jude three")).toEqual(["Jude 1:3"]);
+  });
+
+  it("hears digits, with or without the colon", () => {
+    expect(heard("john 3:16")).toEqual(["John 3:16"]);
+    expect(heard("john 3 16")).toEqual(["John 3:16"]);
+    expect(heard("john 316")).toEqual(["John 3:16"]);
+    expect(heard("psalm 119 105")).toEqual(["Psalms 119:105"]);
+  });
+
+  it("hears Cebuano: Spanish numbers, its own, and the books' Cebuano names", () => {
+    expect(heard("ablihi ang inyong biblia sa juan kapitulo tres bersikulo disisais")).toEqual(["John 3:16"]);
+    expect(heard("atong basahon ang salmo kapitulo baynte tres")).toEqual(["Psalms 23"]);
+    expect(heard("sa roma otso bersikulo baynte otso")).toEqual(["Romans 8:28"]);
+    expect(heard("karon adto ta sa lukas tres bersikulo kwatro")).toEqual(["Luke 3:4"]);
+    expect(heard("sa genesis kapitulo usa bersikulo usa")).toEqual(["Genesis 1:1"]);
+    expect(heard("basaha ang una nga corinto kapitulo trese bersikulo kwatro")).toEqual(["1 Corinthians 13:4"]);
+    expect(heard("sa mga taga-efeso dos otso hangtod nuwebe")).toEqual(["Ephesians 2:8-9"]);
+    expect(heard("mateo napulog unom bersikulo baynte kwatro")).toEqual(["Matthew 16:24"]);
+  });
+
+  it("forgives a letter wrong", () => {
+    expect(heard("katong basahon ang salmo kapitulo beinty tres")).toEqual(["Psalms 23"]);
+    expect(heard("juan kapitulo tres berso dicisais")).toEqual(["John 3:16"]);
+    expect(heard("first corintheans thirteen four")).toEqual(["1 Corinthians 13:4"]);
+    // as recognition hears Cebuano: l for r, u for w
+    expect(heard("una nga korinto kapitulo krese belsikulo kuato")).toEqual(["1 Corinthians 13:4"]);
+    expect(heard("katong basahon ang sarmo kapitulo baynty tres")).toEqual(["Psalms 23"]);
+  });
+
+  it("hears a verse alone as one of the passage being read", () => {
+    const { heard: found, context } = findSpoken("our text is proverbs three thirteen", books);
+    expect(found).toHaveLength(1);
+    expect(heard("now look at verse fourteen", context)).toEqual(["Proverbs 3:14"]);
+    expect(heard("verses fifteen to seventeen", context)).toEqual(["Proverbs 3:15-17"]);
+    expect(heard("sa bersikulo disiotso", context)).toEqual(["Proverbs 3:18"]);
+    expect(heard("then chapter four", context)).toEqual(["Proverbs 4"]);
+    // without a passage, "verse fourteen" is nothing
+    expect(heard("now look at verse fourteen")).toEqual([]);
+  });
+
+  it("doesn't take everyday words for books", () => {
+    expect(heard("mark my words")).toEqual([]);
+    expect(heard("mark one thing")).toEqual([]);
+    expect(heard("he lost his job two years ago")).toEqual([]);
+    expect(heard("john said one thing")).toEqual([]);
+    expect(heard("the acts of kindness")).toEqual([]);
+    expect(heard("in the numbers")).toEqual([]);
+    // but with "chapter", or a verse, they are
+    expect(heard("mark chapter one")).toEqual(["Mark 1"]);
+    expect(heard("mark one one")).toEqual(["Mark 1:1"]);
+  });
+
+  it("only hears chapters and verses the Bible has", () => {
+    expect(heard("john twenty five one")).toEqual([]);
+    expect(heard("genesis one forty")).toEqual([]);
+    // "one nineteen" is 119 where 1:19 isn't
+    expect(heard("psalm one nineteen")).toEqual(["Psalms 119"]);
+    expect(heard("jude thirty")).toEqual([]);
+  });
+
+  it("says where each was heard", () => {
+    const text = "Today, John 3:16. Then Romans eight twenty eight!";
+    const found = findSpoken(text, books).heard;
+    expect(found.map((h) => text.slice(h.start, h.end))).toEqual(["John 3:16", "Romans eight twenty eight"]);
+  });
+});

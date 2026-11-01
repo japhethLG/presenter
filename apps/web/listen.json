@@ -1,0 +1,9 @@
+{
+  "about": "Listening for verses: Meta's Omnilingual ASR (CTC 300M, int8, as sherpa-onnx exports it; Apache 2.0), speech to text in 1,600 languages, Cebuano and English among them. Not in git: tools/listen-files.mjs downloads these files into .cache/listen/<version>/ and checks them; the site serves them at listen/<version>/, and the desktop app keeps a copy once asked for.",
+  "version": "omniasr-ctc-300m-int8-2025-11-12",
+  "from": "https://huggingface.co/csukuangfj/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12/resolve/main/",
+  "files": {
+    "model.int8.onnx": "e7c4e54ee4c4c47829cc6667d5d00ed8ea7bef1dcfeef0fce766f77752a2726c",
+    "tokens.txt": "a7a044c52cb29cbe8b0dc1953e92cefd4ca16b0ed968177b6beab21f9a7d0b31"
+  }
+}

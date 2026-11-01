@@ -1,0 +1,89 @@
+// Listening for verses (docs/roadmap.md, 9): what speech recognition hears,
+// piece by piece, turned into suggestions. A reference cut in two between
+// pieces is still heard (each piece is read with the one before it); a verse
+// quoted, or named, sets the passage being read, which "verse eighteen" alone
+// is of, for five minutes; the same suggestion doesn't come again for two.
+import type { BibleBook } from "./model.ts";
+import type { VerseIndex } from "./quoted.ts";
+import type { Passage } from "./scripture.ts";
+import { findSpoken, type HeardContext } from "./spoken.ts";
+
+export interface Suggestion {
+  passage: Passage;
+  /** "reference", "chapter" and "verse" as findSpoken; "quote": its words were heard. */
+  kind: "reference" | "chapter" | "verse" | "quote";
+  /** Seconds since listening began, when the piece it was heard in began. */
+  at: number;
+  /** The words it was heard in. */
+  words: string;
+}
+
+export class Hearing {
+  private previous = "";
+  private previousAt = 0;
+  private context?: HeardContext;
+  private contextAt = 0;
+  private readonly said = new Map<string, number>();
+
+  private readonly books: BibleBook[];
+  private readonly index?: VerseIndex;
+  private readonly options: { forget: number; repeat: number };
+
+  constructor(books: BibleBook[], index?: VerseIndex, options = { forget: 300, repeat: 120 }) {
+    this.books = books;
+    this.index = index;
+    this.options = options;
+  }
+
+  /** The passage being read, as the operator shows it (a verse of it may be said alone next). */
+  reading(context: HeardContext | undefined, at: number): void {
+    this.context = context;
+    this.contextAt = at;
+  }
+
+  /** A piece's text, heard `at` seconds in: what it suggests, in the order said. */
+  add(text: string, at: number): Suggestion[] {
+    if (!text.trim()) {
+      this.previous = "";
+      return [];
+    }
+    if (this.context && at - this.contextAt > this.options.forget) this.context = undefined;
+    // the piece before, if it was just before (not after a long silence)
+    const previous = at - this.previousAt <= 30 ? this.previous : "";
+    const both = previous ? `${previous} ${text}` : text;
+    const fresh = previous ? previous.length + 1 : 0;
+    this.previous = text;
+    this.previousAt = at;
+
+    const out: { start: number; s: Suggestion }[] = [];
+    const quoted = this.index?.find(both) ?? [];
+    const anchors = quoted.map((q) => ({ at: q.end, context: { book: q.ref.book, chapter: q.ref.chapter } }));
+    for (const q of quoted)
+      if (q.end > fresh)
+        out.push({
+          start: q.start,
+          s: {
+            passage: { book: q.ref.book, from: { chapter: q.ref.chapter, verse: q.ref.verse }, to: { chapter: q.ref.chapter, verse: q.to ?? q.ref.verse } },
+            kind: "quote",
+            at,
+            words: both.slice(q.start, q.end),
+          },
+        });
+    const spoken = findSpoken(both, this.books, this.context, anchors);
+    for (const h of spoken.heard) if (h.end > fresh) out.push({ start: h.start, s: { passage: h.passage, kind: h.kind, at, words: both.slice(h.start, h.end) } });
+    if (spoken.context && (spoken.context.book !== this.context?.book || spoken.context.chapter !== this.context?.chapter || out.length)) {
+      this.context = spoken.context;
+      this.contextAt = at;
+    }
+
+    const suggestions: Suggestion[] = [];
+    for (const { s } of out.sort((a, b) => a.start - b.start)) {
+      const key = `${s.passage.book} ${s.passage.from.chapter}:${s.passage.from.verse}-${s.passage.to.chapter}:${s.passage.to.verse}`;
+      const last = this.said.get(key);
+      if (last !== undefined && at - last < this.options.repeat) continue;
+      this.said.set(key, at);
+      suggestions.push(s);
+    }
+    return suggestions;
+  }
+}

@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import { BOOK_NAMES, formatRef, Hearing, VerseIndex, type BibleBook, type Suggestion } from "../src/index.ts";
+import { KJV_SOME } from "./fixtures/kjvSome.ts";
+import { KJV_VERSES } from "./fixtures/kjvVerses.ts";
+
+const books: BibleBook[] = KJV_VERSES.map((chapters, i) => ({ number: i + 1, name: BOOK_NAMES.en![i]![0], abbrev: BOOK_NAMES.en![i]![1], chapters }));
+const index = new VerseIndex(KJV_SOME);
+
+const ref = (s: Suggestion) => {
+  const p = s.passage;
+  const from = formatRef({ book: p.book, ...p.from }, books);
+  return `${s.kind} ${p.to.verse === p.from.verse ? from : `${from}-${p.to.verse}`}`;
+};
+const quoted = (text: string) => index.find(text).map((q) => formatRef(q.ref, books) + (q.to ? `-${q.to}` : ""));
+
+describe("verses quoted", () => {
+  it("finds a verse by its words, as recognition writes them", () => {
+    expect(quoted("happy is the man that findeth wisdom and the man that getteth understanding")).toEqual(["Proverbs 3:13"]);
+    // a word misheard ("angre") costs a run of three, not the match
+    expect(quoted("and verse thirteen says he will bless them that fear the lord both small angre")).toEqual(["Psalms 115:13"]);
+    expect(quoted("for in much wisdom is much grief okay which one is it")).toEqual(["Ecclesiastes 1:18"]);
+  });
+
+  it("makes one range of verses quoted on", () => {
+    expect(quoted("for god so loved the world that he gave his only begotten son for god sent not his son into the world to condemn the world")).toEqual(["John 3:16-17"]);
+  });
+
+  it("doesn't take common words for a verse", () => {
+    expect(quoted("the fear of the lord and the lord is good")).toEqual([]);
+    expect(quoted("and it came to pass that he said unto them")).toEqual([]);
+    expect(quoted("the man that")).toEqual([]);
+  });
+});
+
+describe("hearing a sermon, piece by piece", () => {
+  it("hears a reference cut between two pieces, once", () => {
+    const h = new Hearing(books, index);
+    expect(h.add("turn with me to john chapter", 0).map(ref)).toEqual([]);
+    expect(h.add("three verse sixteen for god so loved the world", 5).map(ref)).toEqual(["reference John 3:16"]);
+    // the quote that follows is the same verse, suggested already
+    expect(h.add("that he gave his only begotten son", 10).map(ref)).toEqual([]);
+  });
+
+  it("takes the passage being read from a quote", () => {
+    const h = new Hearing(books, index);
+    expect(h.add("happy is the man that findeth wisdom and the man that getteth understanding", 4).map(ref)).toEqual(["quote Proverbs 3:13"]);
+    expect(h.add("look at verse eighteen in the same chapter", 16).map(ref)).toEqual(["verse Proverbs 3:18"]);
+  });
+
+  it("forgets the passage after five minutes, and suggests again after two", () => {
+    const h = new Hearing(books, index);
+    expect(h.add("proverbs chapter fourteen look at verse twenty one", 794).map(ref)).toEqual(["chapter Proverbs 14:1-35", "verse Proverbs 14:21"]);
+    // 25 minutes on, "verse thirteen" isn't Proverbs 14's
+    expect(h.add("and verse thirteen says", 2323).map(ref)).toEqual([]);
+    expect(h.add("proverbs fourteen twenty one", 2330).map(ref)).toEqual(["reference Proverbs 14:21"]);
+    expect(h.add("again proverbs fourteen twenty one", 2340).map(ref)).toEqual([]);
+  });
+
+  it("takes the passage the operator shows", () => {
+    const h = new Hearing(books);
+    h.reading({ book: 19, chapter: 23 }, 0);
+    expect(h.add("verse two", 30).map(ref)).toEqual(["verse Psalms 23:2"]);
+  });
+});

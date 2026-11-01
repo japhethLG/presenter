@@ -321,6 +321,9 @@ export interface DeviceSettings {
   companion?: boolean;
   /** The History panel's list: in one list (absent), or under Live's tabs. */
   historyByTab?: boolean;
+  /** Listening for verses (operator/useListening.ts): the microphone (the default one when absent), and the Bible suggestions are in (the first when absent). */
+  listenDevice?: string;
+  listenBible?: string;
 }
 export const device = (): DeviceSettings => read("device", {});
 export const saveDevice = (d: DeviceSettings) => write("device", d);

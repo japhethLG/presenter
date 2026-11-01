@@ -20,7 +20,7 @@ const profile = mkdtempSync(`${tmpdir()}/presenter-e2e-`);
 // LibreOffice from this repository's .cache (tools/office-files.mjs), not downloaded from the website
 // the companion on a port of its own, so a test never meets one this computer runs
 const COMPANION_PORT = 47397;
-const env = { ...process.env, PRESENTER_TEST: "1", PRESENTER_USER_DATA: profile, PRESENTER_REMOTE_PORT: "0", PRESENTER_REMOTE_HOST: "127.0.0.1", PRESENTER_OFFICE_DIR: `${root}.cache/office`, PRESENTER_COMPANION_PORT: String(COMPANION_PORT) };
+const env = { ...process.env, PRESENTER_TEST: "1", PRESENTER_USER_DATA: profile, PRESENTER_REMOTE_PORT: "0", PRESENTER_REMOTE_HOST: "127.0.0.1", PRESENTER_OFFICE_DIR: `${root}.cache/office`, PRESENTER_LISTEN_DIR: `${root}.cache/listen`, PRESENTER_COMPANION_PORT: String(COMPANION_PORT) };
 // a test's companion left running on that port (a run stopped before its end): stopped, as the tests expect none there
 const left = await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, { headers: { Origin: "app://presenter" }, signal: AbortSignal.timeout(1500) }).then((r) => r.json(), () => null);
 if (left?.pid) {
@@ -214,6 +214,27 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
     await dialog.getByRole("button", { name: "Add the presentation" }).click();
     await main.getByText('Added the presentation "Notes": 1 slide').waitFor({ timeout: 120_000 });
     expectEqual(await main.evaluate(() => crossOriginIsolated), false, "the operator window itself isn't isolated (its video players keep working)");
+  }],
+
+  ["listening for verses: its frame isolated in app:// (threads), the speech model through the app, loaded in its worker", async () => {
+    const loaded = await main.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const f = document.createElement("iframe");
+          f.hidden = true;
+          f.src = "listen.html";
+          addEventListener("message", (e) => {
+            if (e.source !== f.contentWindow) return;
+            if (e.data.type === "listen") f.contentWindow.postMessage({ type: "load" }, location.origin);
+            else if (e.data.type === "loaded") resolve(e.data);
+            else if (e.data.type === "failed") reject(new Error(e.data.message));
+          });
+          document.body.append(f);
+        }),
+    );
+    expect(loaded.threads >= 1, `the model loaded, on ${loaded.threads} threads`);
+    const frame = main.frames().find((f) => f.url().endsWith("listen.html"));
+    expectEqual(await frame.evaluate(() => crossOriginIsolated), true, "the listening frame is isolated");
   }],
 
   ["a song's link opens in the system's browser, never as an app window", async () => {

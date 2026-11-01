@@ -64,6 +64,8 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - `songs.html` is the public songs page, at `/songs` and `/songs/<song>`.
   - `office.html` is LibreOffice, in a hidden frame of the operator window
     (see "LibreOffice in the browser").
+  - `listen.html` is listening for verses, in another hidden frame (see
+    "Listening for verses").
   - `render.html` is used only by the render check.
 
   How the addresses reach the pages is under "Pages and their addresses".
@@ -620,6 +622,44 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     browser it opens only while the click or key that went live still counts
     (`navigator.userActivation`), since pop-ups need one: a phone remote's
     change doesn't open it.
+- **Listening for verses** (docs/roadmap.md, 9): Listen in the top bar hears
+  the preacher and suggests the verses said or quoted, in a strip above
+  Preview and Live (`HeardStrip` in `App.tsx`, `operator/useListening.ts`); a
+  click previews one, a double-click puts it live.
+  - The microphone and the speech model are in a hidden frame,
+    `listen.html` (`src/listen/main.ts`), served with
+    `Document-Isolation-Policy: isolate-and-credentialless` like LibreOffice's,
+    so its worker (`worker.ts`) has threads: ONNX Runtime's WebAssembly runs
+    the model on up to four (half the cores). Without the isolation (Firefox,
+    Safari) it runs on one. An AudioWorklet hands the microphone's sound,
+    at 16 kHz, straight to the worker.
+  - The worker cuts the sound into pieces at the speaker's pauses
+    (`speech.ts Pieces`), reads each piece when it ends (`final`), and reads
+    the piece going on about every 1.5 s when it has the time (not `final`),
+    so a reference shows a second or two after it's said. A piece it would
+    read too late (30 s) is skipped and the strip says "Falling behind".
+  - The model: Omnilingual ASR CTC 300M v2, int8 (`listen.json`, pinned by
+    SHA-256; `tools/listen-files.mjs` puts it in `.cache/listen`, the dev and
+    test servers serve it from there, `tools/deploy.sh` puts it on the site at
+    `listen/<version>/`). The browser keeps it in the worker's cache
+    (`listen-model`, which the offline copy's `sw.js` leaves alone); the
+    desktop app keeps it in its user data (`main.js officeFile`, folder
+    `listen`; `PRESENTER_LISTEN_DIR` for a local copy). Settings, Listening
+    downloads it ahead of a service.
+  - Text to suggestions is core's: `findSpoken` (`spoken.ts`) for references
+    said, `VerseIndex` (`quoted.ts`) for verses quoted, by runs of three words
+    (indexed for every Bible in the library when listening starts: about 0.4 s
+    and 50 MB a Bible), and `Hearing` (`hearing.ts`) for the stream: a piece
+    read with the one before, the passage being read (named, quoted or live)
+    kept five minutes for "verse eighteen", nothing suggested twice in two
+    minutes. `passageRef` writes a suggestion as the reference a scripture
+    item takes.
+  - Settings, Listening (this computer): the microphone, the Bible
+    suggestions are in (`listenDevice`, `listenBible`).
+  - `node tools/listen.mjs <recording>` runs a recording through the same
+    steps, natively (onnxruntime-node), for trying a church's sermons.
+  - The desktop app asks macOS for the microphone
+    (`NSMicrophoneUsageDescription`, `systemPreferences.askForMediaAccess`).
 - **Live's tabs** (`core/liveTabs.ts`, `LiveTabStrip` in `App.tsx`): each
   kind of thing that goes live has a tab, Words (songs and verses; apart as
   Songs and Bible in Settings, `liveTabs`, synced), Presentations and Media,

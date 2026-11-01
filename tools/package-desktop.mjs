@@ -147,6 +147,8 @@ for (const target of targets) {
     appBundleId: "io.github.japhethlg.presenter",
     // Presenter.exe's details (Windows reads them from the file)
     win32metadata: { CompanyName: "Presenter", ProductName: "Presenter", FileDescription: "Presenter" },
+    // listening for verses: macOS asks for the microphone with this, and refuses it without
+    extendInfo: { NSMicrophoneUsageDescription: "Presenter listens to the preacher to suggest the Bible verses said. The sound stays on this computer." },
     extraResource: [`${carry}/Presenter Companion.zip`, `${carry}/companion-version.txt`],
   });
   if (platform === "darwin") {

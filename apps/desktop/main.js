@@ -3,7 +3,7 @@
 // and Word are Presenter Companion's (apps/companion), as for the website: this
 // app carries a copy, installs it, and starts it (companion-install.js).
 import { execFileSync } from "node:child_process";
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, screen, session, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, screen, session, shell, systemPreferences } from "electron";
 import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, normalize } from "node:path";
@@ -74,16 +74,17 @@ function windowBounds(which, choice, operatorWindow) {
 const SITE = "https://bigclawdprojects.crabdance.com/presenter/";
 const OFFICE_TYPES = { js: "text/javascript", wasm: "application/wasm", metadata: "application/json" };
 const downloading = new Map();
-async function officeFile(version, name) {
-  const local = process.env.PRESENTER_OFFICE_DIR && join(process.env.PRESENTER_OFFICE_DIR, version, name);
-  const kept = join(app.getPath("userData"), "office", version, name);
+async function officeFile(version, name, folder = "office") {
+  const override = folder === "office" ? process.env.PRESENTER_OFFICE_DIR : process.env.PRESENTER_LISTEN_DIR;
+  const local = override && join(override, version, name);
+  const kept = join(app.getPath("userData"), folder, version, name);
   const file = local && existsSync(local) ? local : kept;
   if (file === kept && !existsSync(kept)) {
     if (!downloading.has(kept))
       downloading.set(
         kept,
         (async () => {
-          const res = await net.fetch(`${SITE}office/${version}/${name}`);
+          const res = await net.fetch(`${SITE}${folder}/${version}/${name}`);
           if (!res.ok) throw new Error(`${res.status}`);
           mkdirSync(join(kept, ".."), { recursive: true });
           await pipeline(Readable.fromWeb(res.body), createWriteStream(`${kept}.part`));
@@ -93,7 +94,7 @@ async function officeFile(version, name) {
     try {
       await downloading.get(kept);
     } catch (e) {
-      return new Response(`LibreOffice couldn't be downloaded: ${e.message}`, { status: 502 });
+      return new Response(`${folder === "office" ? "LibreOffice" : "The speech model"} couldn't be downloaded: ${e.message}`, { status: 502 });
     }
   }
   const res = await net.fetch(pathToFileURL(file).toString());
@@ -187,14 +188,23 @@ app.whenReady().then(() => {
     if (!details.requestHeaders.Referer) details.requestHeaders.Referer = "https://bigclawdprojects.crabdance.com/";
     callback({ requestHeaders: details.requestHeaders });
   });
+  // the microphone (listening for verses): on a Mac, macOS asks the user first (Info.plist says why); the rest is allowed as before
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
+    const microphone = permission === "media" && (details.mediaTypes ?? []).includes("audio");
+    if (microphone && process.platform === "darwin") void systemPreferences.askForMediaAccess("microphone").then(callback, () => callback(false));
+    else callback(true);
+  });
   protocol.handle("app", async (request) => {
     const path = normalize(decodeURIComponent(new URL(request.url).pathname)).replace(/^([/\\])+/, "");
     if (path.startsWith("..")) return new Response("not found", { status: 404 });
     const office = /^office[/\\]([\w.-]+)[/\\](soffice\.[\w.]+)$/.exec(path);
     if (office) return officeFile(office[1], office[2]);
+    // the speech model for listening for verses (apps/web/listen.json): downloaded once, kept beside LibreOffice
+    const listen = /^listen[/\\]([\w.-]+)[/\\](model\.int8\.onnx|tokens\.txt)$/.exec(path);
+    if (listen) return officeFile(listen[1], listen[2], "listen");
     const res = await net.fetch(pathToFileURL(join(web, path || "index.html")).toString());
-    if (path !== "office.html") return res;
-    // LibreOffice's frame, isolated alone (apps/web/src/office/main.ts)
+    if (path !== "office.html" && path !== "listen.html") return res;
+    // LibreOffice's frame and the listening frame, each isolated alone (apps/web/src/office/main.ts, listen/main.ts)
     const headers = new Headers(res.headers);
     headers.set("Document-Isolation-Policy", "isolate-and-credentialless");
     return new Response(res.body, { status: res.status, headers });

@@ -32,6 +32,10 @@
 		# LibreOffice for the browser: its frame is isolated alone (apps/web/src/office/main.ts), and its
 		# files, under their version's folder, never change. The desktop app fetches them from here.
 		header /office.html Document-Isolation-Policy isolate-and-credentialless
+		# listening for verses: its frame is isolated the same way (apps/web/src/listen/main.ts); the speech model,
+		# under its version's folder, never changes
+		header /listen.html Document-Isolation-Policy isolate-and-credentialless
+		header /listen/* Cache-Control "public, max-age=31536000, immutable"
 		@office path_regexp ^/office/[^/]+/soffice\.
 		header @office {
 			Cache-Control "public, max-age=31536000, immutable"

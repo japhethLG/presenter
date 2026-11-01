@@ -10,7 +10,8 @@
 // LibreOffice for the browser (office/<OFFICE>/soffice.*, about 60 MB to
 // download) isn't part of a build: it is kept, in a cache of its own, the first
 // time a Word or PowerPoint file is drawn as pages, and builds share it until
-// its version changes (apps/web/office.json).
+// its version changes (apps/web/office.json). The speech model for listening
+// for verses isn't either: the listening frame keeps it (src/listen/worker.ts).
 /* global VERSION, FILES, OFFICE */
 const CACHE = `presenter-${VERSION}`;
 const OFFICE_CACHE = `presenter-office-${OFFICE}`;
@@ -35,6 +36,8 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   // the sync server's answers are never kept here
   if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.includes("/api/")) return;
+  // the speech model (about 350 MB) is kept by the listening frame's worker, in a cache of its own
+  if (url.pathname.startsWith(new URL("listen/", self.registration.scope).pathname)) return;
   if (url.pathname.startsWith(new URL(`office/${OFFICE}/`, self.registration.scope).pathname)) {
     e.respondWith(
       caches.open(OFFICE_CACHE).then(async (cache) => {

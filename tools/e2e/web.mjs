@@ -5,8 +5,10 @@
 //   E2E_URL=https://…/presenter/ node tools/e2e/web.mjs   against a deployed copy
 //
 // Needs reference/extract (tools/re/extract.sh) and Google Chrome.
-import { spawn } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 import { unzipSync, zipSync } from "fflate";
 import { chromium } from "playwright-core";
@@ -28,9 +30,18 @@ const server = process.env.E2E_URL ? null : spawn("npx", ["vite", ...(process.en
   stdio: "ignore",
   env: { ...process.env, PRESENTER_API_PORT: String(API_PORT) },
 });
+// The microphone, for listening for verses: Chrome's stand-in, saying a reference (macOS's say), again and again.
+const SAID = "Please turn with me to the gospel of John, chapter three, verse sixteen.";
+const microphone = join(mkdtempSync(join(tmpdir(), "presenter-e2e-")), "said.wav");
+execFileSync("say", ["-o", `${microphone}.aiff`, SAID]);
+execFileSync("afconvert", ["-f", "WAVE", "-d", "LEI16@16000", "-c", "1", `${microphone}.aiff`, microphone]);
 // Muted: these runs must never play sound. Chrome's default autoplay policy is
 // kept on purpose; the output window has to work under it.
-const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--mute-audio"] });
+const browser = await chromium.launch({
+  channel: "chrome",
+  headless: true,
+  args: ["--mute-audio", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--use-file-for-fake-audio-capture=${microphone}`],
+});
 const errors = [];
 
 // Each browser context is a computer, signed in to its own account unless it is given one.
@@ -1779,6 +1790,34 @@ const ok = await run("web e2e", [
     await bibleSelect(page).locator("option", { hasText: "Cebuano Ang Biblia (Bugna Version)" }).waitFor({ state: "attached", timeout: 30_000 });
     await bibleSelect(page).selectOption({ label: "King James Version" });
     await tab(page, "Songs");
+  }],
+
+  ["listens for verses: a reference said is suggested above Preview, and previewed with a click", async () => {
+    // the Bible suggestions are in, and the microphones, in Settings
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    const settings = page.getByRole("dialog", { name: "Settings" });
+    await settings.getByRole("button", { name: "Listening" }).click();
+    await settings.getByLabel("Bible for suggestions").selectOption({ label: "King James Version" });
+    await settings.getByLabel("Microphone").locator("option").nth(1).waitFor({ state: "attached" });
+    await settings.screenshot({ path: `${out}/settings-listening.png` });
+    await settings.getByRole("button", { name: "Close" }).click();
+    // Listen: the speech model loads, the microphone (Chrome's stand-in) is heard
+    await page.getByRole("button", { name: "Listen for verses" }).click();
+    const strip = page.getByRole("region", { name: "Heard" });
+    await strip.getByLabel("Microphone level").waitFor({ timeout: 60_000 });
+    const chip = strip.getByRole("listitem").filter({ hasText: "John 3:16" });
+    await chip.waitFor({ timeout: 60_000 });
+    expectEqual(await chip.locator(".heard-kind").innerText(), "said", "a reference said");
+    await page.screenshot({ path: `${out}/listening.png` });
+    // said again and again (the stand-in loops): one suggestion, not one each time
+    await page.waitForTimeout(8_000);
+    expectEqual(await strip.getByRole("listitem").filter({ hasText: "John 3:16" }).count(), 1, "suggested once");
+    // nothing went live by itself; a click previews it
+    await chip.click();
+    await page.waitForFunction(() => document.querySelector("[aria-label=Preview] [data-testid=slide-label]")?.textContent === "John 3:16");
+    await strip.getByRole("button", { name: "Stop listening" }).click();
+    await strip.waitFor({ state: "detached" });
+    expect(await page.getByRole("button", { name: "Listen for verses" }).isVisible(), "Listen is off again");
   }],
 
   ["adds pictures from the computer: by its button, dropped on the tab, or imported; a name taken by another file gets a number", async () => {

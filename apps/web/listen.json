@@ -1,0 +1,9 @@
+{
+  "about": "Listening for verses: Meta's Omnilingual ASR, CTC 300M v2 (December 2025; Apache 2.0), speech to text in 1,600 languages, Cebuano and English among them, in the sherpa-onnx export (csukuangfj2/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-v2-2026-02-05 on Hugging Face, model.onnx SHA-256 32432a0afa53180d08553de33baec1a36a43141bded193a26bcf2bed0bcd9c13), made int8 here with onnxruntime 1.19.2's quantize_dynamic(weight_type=QuantType.QUInt8), as sherpa-onnx made its int8 of v1. Not in git: tools/listen-files.mjs downloads these files into .cache/listen/<version>/ and checks them; the site serves them at listen/<version>/, and the desktop app keeps a copy once asked for.",
+  "version": "omniasr-ctc-300m-v2-int8-2026-02-05",
+  "from": "https://bigclawdprojects.crabdance.com/presenter/listen/omniasr-ctc-300m-v2-int8-2026-02-05/",
+  "files": {
+    "model.int8.onnx": "bc858d4e4a83e9a457e2fff4bf85a77404908bc1e6336f2ec228e18a2e452308",
+    "tokens.txt": "7d99997ef207ff14c2cfe825f2aa037528ea250113cc3c6392bfe49326884ba6"
+  }
+}

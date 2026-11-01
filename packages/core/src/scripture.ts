@@ -76,3 +76,12 @@ export function formatRef(ref: VerseRef, books: BibleBook[]): string {
   const book = books.find((b) => b.number === ref.book);
   return `${book?.name ?? ref.book} ${ref.chapter}:${ref.verse}`;
 }
+
+/** A passage as a reference parsePassage reads back: "John 3:16", "John 3:16-18", "Psalms 23" (a whole chapter), "Ruth 1:22-2:3". */
+export function passageRef(p: Passage, books: BibleBook[]): string {
+  const book = books.find((b) => b.number === p.book);
+  const name = book?.name ?? String(p.book);
+  if (p.from.chapter !== p.to.chapter) return `${name} ${p.from.chapter}:${p.from.verse}-${p.to.chapter}:${p.to.verse}`;
+  if (p.from.verse === 1 && p.to.verse === book?.chapters[p.from.chapter - 1]) return `${name} ${p.from.chapter}`;
+  return p.from.verse === p.to.verse ? `${name} ${p.from.chapter}:${p.from.verse}` : `${name} ${p.from.chapter}:${p.from.verse}-${p.to.verse}`;
+}

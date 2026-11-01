@@ -21,6 +21,7 @@
     "fflate": "^0.8.3",
     "lucide-react": "^1.62.0",
     "mammoth": "^1.13.0",
+    "onnxruntime-web": "^1.31.1",
     "pdfjs-dist": "^6.4.299",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

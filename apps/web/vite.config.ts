@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
-import { defineConfig, type Plugin } from "vite";
+import { defaultClientConditions, defineConfig, type Plugin } from "vite";
+import listen from "./listen.json" with { type: "json" };
 import office from "./office.json" with { type: "json" };
 
 // The sync server (apps/server) runs beside the dev and preview servers.
@@ -13,7 +14,7 @@ const api = { "/api": `http://127.0.0.1:${process.env.PRESENTER_API_PORT ?? 8790
  * Writes sw.js, the offline copy (sw.js beside this file), with the list of
  * this build's files and a version that changes whenever any of them does.
  */
-const PAGES = ["index", "plan", "output", "stage", "songs", "office"];
+const PAGES = ["index", "plan", "output", "stage", "songs", "office", "listen"];
 
 /** The pages people open by address: /plan, /songs, /songs/<song> (deploy/Caddyfile does the same on the site). */
 export function routePage(path: string): string | null {
@@ -87,6 +88,36 @@ function officeFiles(): Plugin {
   };
 }
 
+/**
+ * Listening for verses (src/listen/main.ts): its frame is isolated as
+ * LibreOffice's is, and the dev and test servers serve the speech model
+ * (listen/<version>/*) from .cache/listen (tools/listen-files.mjs). The site
+ * serves it from beside the build (tools/deploy.sh).
+ */
+function listenFiles(): Plugin {
+  const dir = resolve(import.meta.dirname, "../../.cache/listen", listen.version);
+  const serve = (req: { url?: string }, res: import("node:http").ServerResponse, next: () => void) => {
+    const path = (req.url ?? "").split("?")[0]!.replace(/^\//, "");
+    if (path === "listen.html") res.setHeader("Document-Isolation-Policy", OFFICE_ISOLATION);
+    const own = `listen/${listen.version}/`;
+    const name = path.startsWith(own) ? path.slice(own.length) : "";
+    if (!(name in listen.files)) return next();
+    const file = resolve(dir, name);
+    if (!existsSync(file)) {
+      res.statusCode = 404;
+      return res.end("The speech model isn't here yet: run node tools/listen-files.mjs");
+    }
+    res.setHeader("Content-Type", name.endsWith(".txt") ? "text/plain; charset=utf-8" : "application/octet-stream");
+    res.setHeader("Content-Length", statSync(file).size);
+    createReadStream(file).pipe(res);
+  };
+  return {
+    name: "listen-files",
+    configureServer: (server) => void server.middlewares.use(serve),
+    configurePreviewServer: (server) => void server.middlewares.use(serve),
+  };
+}
+
 function offlineCopy(): Plugin {
   return {
     name: "offline-copy",
@@ -118,7 +149,10 @@ function offlineCopy(): Plugin {
 // Pages: the operator console and the output and stage windows it opens.
 export default defineConfig({
   base: "./",
-  plugins: [react(), officeFiles(), offlineCopy(), pageRoutes()],
+  plugins: [react(), officeFiles(), listenFiles(), offlineCopy(), pageRoutes()],
+  // ONNX Runtime (src/listen/worker.ts) with its WebAssembly glue as a file of its own, which its threads load
+  resolve: { conditions: ["onnxruntime-web-use-extern-wasm", ...defaultClientConditions] },
+  worker: { format: "es" },
   server: { proxy: api },
   preview: { proxy: api },
   build: {
@@ -133,6 +167,8 @@ export default defineConfig({
         songs: resolve(import.meta.dirname, "songs.html"),
         // LibreOffice, in a hidden frame of the operator window
         office: resolve(import.meta.dirname, "office.html"),
+        // listening for verses, in a hidden frame of the operator window
+        listen: resolve(import.meta.dirname, "listen.html"),
         // test-only: tools/e2e/render.mjs compares it with EasyWorship's renders
         render: resolve(import.meta.dirname, "render.html"),
       },

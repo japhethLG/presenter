@@ -11,8 +11,9 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ensureCompanion, startCompanion } from "./companion-install.js";
-import { COMPANION_ID, COMPANION_NAME, forgetStaleCopies, oldCompanion, stopProcess } from "./housekeeping.js";
+import { COMPANION_ID, COMPANION_NAME, forgetStaleCopies, oldCompanion, passing, stopProcess } from "./housekeeping.js";
 import { createRemote } from "./remote.js";
+import { createUpdater } from "./updates.js";
 // shared with the web version; in the packaged app it sits next to this file
 import { placeWindow, realScreens } from "./screens.ts";
 
@@ -146,8 +147,40 @@ async function companionReady() {
   await startCompanion(path, COMPANION_PORT, env);
 }
 
+// ---- updates (updates.js): a newer version from the website, downloaded and unpacked beside this one; the
+// operator window offers "Restart to update", and it goes in as the app quits (by then, anyway: the next start is it)
+
+/** The packaged app updates itself (the tests: only when they say from where). */
+const updater =
+  app.isPackaged && !passing(process.execPath) && (!testing || process.env.PRESENTER_UPDATE_URL)
+    ? createUpdater({
+        which: "desktop",
+        version: app.getVersion(),
+        log: (m) => console.log(`updates: ${m}`),
+        onReady: (update) => {
+          available = update;
+          for (const w of BrowserWindow.getAllWindows()) w.webContents.send("update:ready", update);
+        },
+      })
+    : null;
+/** A newer version: staged (to restart into), or only to be downloaded by hand ({ version, manual }). */
+let available = null;
+app.on("will-quit", () => void updater?.swapOnExit());
+
 app.whenReady().then(() => {
   if (!first) return;
+  ipcMain.handle("update:status", () => available);
+  ipcMain.handle("update:install", () => {
+    if (!updater?.ready) return false;
+    updater.installOnQuit(true);
+    app.quit();
+    return true;
+  });
+  if (updater) {
+    const look = () => void updater.check();
+    setTimeout(look, testing ? 500 : 30_000);
+    setInterval(look, 4 * 3_600_000).unref();
+  }
   // YouTube refuses to play in a page that doesn't say where it is (its error 153), and
   // app:// pages send no Referer: its requests say they come from the app's website
   session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ["https://www.youtube.com/*", "https://www.youtube-nocookie.com/*"] }, (details, callback) => {

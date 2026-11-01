@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -70,7 +70,7 @@ import {
   type ScheduleItem,
   type TransitionKind,
 } from "@ewport/core";
-import { desktop, openLink, type OutputMode } from "../platform.ts";
+import { desktop, openLink, type DesktopUpdate, type OutputMode } from "../platform.ts";
 import { SyncButton } from "./Account.tsx";
 import { applyUpdate, useUpdateReady } from "../offline.ts";
 import { account, isDesktop, plannerUrl, songsPageUrl } from "../sync.ts";
@@ -496,9 +496,47 @@ function NoteInput({ initial, onDone }: { initial: string; onDone(note: string |
   );
 }
 
-/** Shown once a newer version of the web app has been fetched; it loads when pressed, never by itself. */
+/** A newer version of the desktop app (updates.js), as it says: staged, or to download by hand. */
+function useDesktopUpdate(): DesktopUpdate | null {
+  const [update, setUpdate] = useState<DesktopUpdate | null>(null);
+  useEffect(() => {
+    if (!desktop?.updates) return;
+    void desktop.updates.status().then((u) => u && setUpdate(u));
+    return desktop.updates.onReady(setUpdate);
+  }, []);
+  return update;
+}
+
+/**
+ * Shown once a newer version has been fetched; it goes in when pressed, never by itself: the web app's (a reload),
+ * the desktop app's (a restart; quit meanwhile, it goes in anyway, and the next start is the new one).
+ */
 function UpdateButton({ live }: { live: boolean }) {
-  if (!useUpdateReady()) return null;
+  const web = useUpdateReady();
+  const app = useDesktopUpdate();
+  if (app?.manual)
+    return (
+      <button
+        type="button"
+        className="bar-btn update-btn"
+        title={`Presenter ${app.version} is out. This copy can't update itself (it runs from its disk image, or can't be written to): download it from the website.`}
+        onClick={() => openLink(new URL("/presenter/", "https://bigclawdprojects.crabdance.com").href)}
+      >
+        <Download {...ICON} aria-hidden /> {app.version} is out
+      </button>
+    );
+  if (app)
+    return (
+      <button
+        type="button"
+        className="bar-btn update-btn"
+        title={`Presenter ${app.version} is ready. Restart to use it; quitting puts it in too.`}
+        onClick={() => (!live || confirm("Restarting takes what is live off the output for a moment. Restart now?")) && void desktop?.updates?.install()}
+      >
+        <Download {...ICON} aria-hidden /> Restart to update
+      </button>
+    );
+  if (!web) return null;
   return (
     <button
       type="button"

@@ -839,5 +839,49 @@ and Word (`powerpoint.js`, `editing.js`, `capture.js`, the Swift helper in
     pictures of the app's windows, the app's console and the slideshow's
     messages (`desktop-app.log`), Chromium's log, and the companion's trace.
 
+## updates
+
+`apps/companion/updates.js`, shared by both apps (the desktop app links it, as
+it does `housekeeping.js`):
+
+- **What's new:** `download/latest.json` on the site (`tools/deploy.sh`) names
+  each app's file for each computer and, under `files`, its SHA-256 and size.
+  Each app looks at it 30–60 s after it starts and every 4 hours
+  (`PRESENTER_UPDATE_URL` points the tests at a site of their own).
+- **Staged:** a newer version is downloaded to the temp folder, checked
+  against its SHA-256 and size, and unpacked beside the app as a hidden
+  sibling (`.Presenter Companion-update.app`, `.Presenter-win32-x64-update`):
+  from its disk image on a Mac (`hdiutil attach`, `ditto`), its zip on Windows
+  (`tar`). The companion's gets its `version.txt`. A copy that runs from its
+  disk image, that macOS moved aside, or whose folder can't be written to is
+  only told of it (`manual`).
+- **Put in place as the app quits** (`swapOnExit`, on `will-quit`): a script
+  waits for the app's process to end, moves the app aside (`.old-<pid>`), the
+  staged one into its place, removes the old one, and starts it again when
+  asked (`open`, carrying the app's `PRESENTER_*` settings; `Start-Process`).
+  If the new one can't go in, the old one is put back.
+  - On Windows the script is started by Windows itself (WMI's
+    `Win32_Process.Create`): Electron's job ends every process the app started
+    as it quits, detached or not. It moves the app's folder again for up to
+    15 s while its helper processes let go of its files.
+  - The script runs without `ELECTRON_RUN_AS_NODE` (set for processes Electron
+    starts): with it, the app started again would run as plain Node, and exit.
+  - It says what it did in the temp folder: `presenter-update-companion.log`,
+    `presenter-update-desktop.log`.
+- **When:** the desktop app's operator window offers Restart to update
+  (`presenterDesktop.updates`, the top bar's update button); a quit puts it
+  in anyway. The companion restarts into it by itself when no page is
+  connected (`busy()`), and from its menu.
+- While an update is put in place, a marker beside the app
+  (`<app>.updating`) says so: the desktop app waits on it (`updateSettled`)
+  before it installs or starts the companion, which may be updating itself at
+  the same moment. One older than 2 minutes is stale. Each start sweeps what an
+  earlier update left beside it.
+- The version is the app's own (`app.getVersion()`: its package.json, in its
+  archive), not a Mac's Info.plist.
+- Tested by `tools/e2e/update.mjs` (Mac) and `tools/e2e/windows/update.mjs`
+  (in `run.sh`): an install of each packaged app, a "newer" one (99.0.0) on a
+  site of the test's own, and the app coming back as it.
+
 Shells started from VS Code inherit `ELECTRON_RUN_AS_NODE`, which turns
 Electron into plain Node; `npm run desktop` unsets it.

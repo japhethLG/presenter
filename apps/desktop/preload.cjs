@@ -12,6 +12,16 @@ contextBridge.exposeInMainWorld("presenterDesktop", {
   screens: {
     list: () => ipcRenderer.invoke("screens:list"),
   },
+  /** A newer version of this app (updates.js): staged, to restart into; or one to download by hand (`manual`). 0.8 and later. */
+  updates: {
+    status: () => ipcRenderer.invoke("update:status"),
+    install: () => ipcRenderer.invoke("update:install"),
+    onReady: (callback) => {
+      const listener = (_event, update) => callback(update);
+      ipcRenderer.on("update:ready", listener);
+      return () => ipcRenderer.removeListener("update:ready", listener);
+    },
+  },
   remote: {
     start: () => ipcRenderer.invoke("remote:start"),
     stop: () => ipcRenderer.invoke("remote:stop"),

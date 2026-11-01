@@ -51,9 +51,23 @@ small background app the website uses for PowerPoint and Word, and the
 desktop app (`release/Presenter-<version>-arm64.dmg`), which carries the
 companion and installs it. Then it runs the tests on both packaged apps.
 
-The app is signed ad hoc, not with an Apple developer ID, so another Mac
-asks before opening a downloaded copy: right-click it, choose Open, and
-confirm once.
+The apps are signed with a certificate of our own ("Presenter Developer",
+self-signed, in the build Mac's keychain; ad hoc on a Mac without it), not an
+Apple developer ID, so another Mac asks before opening a downloaded copy:
+right-click it, choose Open, and confirm once. One certificate for every
+version keeps what macOS has allowed the apps (recording the screen) from one
+version to the next.
+
+Updates (desktop app and Presenter Companion, 0.8 and later): each looks at
+the website's newest version when it starts and every 4 hours, downloads a
+newer one in the background, checks it against the SHA-256 the site gives,
+and unpacks it beside itself.
+- The desktop app shows **Restart to update** in its top bar (it asks first if
+  something is live); quitting puts the update in too.
+- Presenter Companion puts it in by itself while no page uses it (between
+  services); its menu has **Restart to update** too.
+- A copy that can't replace itself (run from its disk image, or a folder it
+  can't write to) says a newer version is out, to download by hand.
 
 Other computers:
 - `npm run release:all` also builds the Windows apps,

@@ -19,10 +19,7 @@
           "bytes": 90630
         }
       },
-      "runs": [
-        "browser",
-        "native"
-      ],
+      "runs": ["browser", "native"],
       "m4": {
         "browser": {
           "perSecond": 0.22,
@@ -52,13 +49,11 @@
           "bytes": 90630
         }
       },
-      "runs": [
-        "native"
-      ],
+      "runs": ["browser", "native"],
       "m4": {
         "browser": {
-          "perSecond": 0.6,
-          "memoryGB": 3.0
+          "perSecond": 0.65,
+          "memoryGB": 3.9
         },
         "native": {
           "perSecond": 0.11,
@@ -105,9 +100,7 @@
           "bytes": 30719241
         }
       },
-      "runs": [
-        "browser"
-      ],
+      "runs": ["browser"],
       "m4": {
         "browser": {
           "perReading": 0.55,
@@ -154,9 +147,7 @@
           "bytes": 53693315
         }
       },
-      "runs": [
-        "browser"
-      ],
+      "runs": ["browser"],
       "m4": {
         "browser": {
           "perReading": 1.0,
@@ -203,9 +194,7 @@
           "bytes": 156750845
         }
       },
-      "runs": [
-        "browser"
-      ],
+      "runs": ["browser"],
       "m4": {
         "browser": {
           "perReading": 2.9,
@@ -252,9 +241,7 @@
           "bytes": 193505017
         }
       },
-      "runs": [
-        "gpu"
-      ],
+      "runs": ["gpu"],
       "m4": {
         "gpu": {
           "perReading": null,

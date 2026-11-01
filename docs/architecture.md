@@ -635,7 +635,9 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     Safari) it runs on one. An AudioWorklet hands the microphone's sound,
     at 16 kHz, straight to the worker.
   - The models (`listen.json`): Meta's Omnilingual ASR, CTC, v2, int8, 300M
-    (page or native) and 1B (native only: too big for a page); OpenAI's
+    and 1B (each in the page or native; the 1B's page needs about 3.9 GB and
+    reads at the speaker's pauses on an M4, 0.65 s a second of speech; a model
+    file past 2 GB, ONNX's limit, is native only); OpenAI's
     Whisper tiny, base and small (8-bit, page) and large-v3-turbo (4-bit,
     graphics chip only), through Transformers.js on the same ONNX Runtime.
     Omnilingual hears 1,600 languages, Cebuano and English mixed; Whisper
@@ -650,8 +652,8 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     pointed at our copies (`env.remoteHost`), never at Hugging Face.
   - The desktop app runs Omnilingual natively (`apps/desktop/listen.js`, a
     utility process, `listen-worker.js`, with ONNX Runtime for Node; DirectML
-    on Windows, else the processor): about four times the page's speed, and
-    the 1B. The worker cuts the pieces as ever and asks for each to be read
+    on Windows, else the processor): about four times the page's speed (1B:
+    0.11 s a second of speech, keeping up word by word). The worker cuts the pieces as ever and asks for each to be read
     (`read`): the frame passes it to the operator window, whose preload
     (`presenterDesktop.listen.read`) passes it to the main process. The
     packaged app carries that platform's ONNX Runtime binaries only, unpacked

@@ -439,8 +439,8 @@ to try a church's own sermons.
 
 **More models, a system check, streaming** (2 November,
 `feature/listening-models`).
-- Models (Settings, Listening): Meta's Omnilingual 300M (page or native) and
-  1B (desktop app, native: about 1 GB, too big for a page), and OpenAI's
+- Models (Settings, Listening): Meta's Omnilingual 300M and 1B (about 1 GB),
+  each in the page or natively, and OpenAI's
   Whisper tiny, base, small (page) and large-v3-turbo (graphics chip). Whisper
   hears one language, told it, and no Cebuano; on the English sermon Whisper
   base found as many as Omnilingual (32 against 30 and 33), small no more at
@@ -453,7 +453,9 @@ to try a church's own sermons.
   WebAssembly-capable C compiler macOS doesn't have.
 - The desktop app runs Omnilingual natively (ONNX Runtime for Node): four
   times the page's speed (300M: 0.04 s a second of speech on an M4, natively;
-  1B: 0.11), and DirectML on Windows.
+  1B: 0.11), and DirectML on Windows. The 1B in a page (Chrome, four
+  threads): 0.65 s a second of speech and about 3.9 GB, so it keeps up at the
+  speaker's pauses rather than word by word.
 - The system check times the 300M on this computer and judges every model
   from that: which keeps up, which is too slow, which needs more memory than
   there is, which can't run here. It recommends the largest Omnilingual that

@@ -5,7 +5,7 @@
 // in the desktop app), and the other models' costs are scaled from what they
 // cost on an Apple M4 (apps/web/listen.json `m4`). Speed seen while listening,
 // when there is some, counts over the estimate.
-import type { ListenDevice, ListenModel } from "./protocol.ts";
+import { type ListenDevice, type ListenModel, modelBytes } from "./protocol.ts";
 
 export interface Machine {
   /** Memory, in GB: the desktop app knows it; a browser says only "at least" (Chrome stops at 8). */
@@ -32,8 +32,8 @@ export interface Verdict {
 
 /** What 300M took on the M4, by way of running: the yardstick for the speed test. */
 export const YARDSTICK = { wasm: 0.22, native: 0.04 } as const;
-/** A page's WebAssembly can't hold a model past this (its memory stops at 4 GB). */
-const PAGE_LIMIT_GB = 3.5;
+/** A page can't load a model file past this: ONNX's limit for one file, and WebAssembly's memory stops at 4 GB. */
+const PAGE_LIMIT_BYTES = 2e9;
 
 const kind = (device: ListenDevice) => (device === "native" ? "native" : device === "webgpu" ? "gpu" : "browser");
 
@@ -41,12 +41,12 @@ export function judge(model: ListenModel, device: ListenDevice, machine: Machine
   const v = (status: Status, why: string, cost?: number): Verdict => ({ model, device, status, why, cost });
   if (device === "native" && (!machine.native || !model.runs.includes("native"))) return v("unavailable", machine.native ? "Not run natively." : "Only in the desktop app (and not on Intel Macs).");
   if (device === "webgpu" && !machine.gpu) return v("unavailable", "This computer's browser has no WebGPU.");
-  if (device === "wasm" && !model.runs.includes("browser")) return v("unavailable", "Too big for a page: the desktop app runs it natively.");
+  if (device === "wasm" && !model.runs.includes("browser")) return v("unavailable", "Doesn't run in a page.");
   if (device === "webgpu" && !model.runs.includes("gpu") && !model.runs.includes("browser")) return v("unavailable", "Not on the graphics chip.");
 
   const m4 = model.m4[kind(device)] ?? model.m4.browser;
   const memory = m4?.memoryGB ?? 1;
-  if (device !== "native" && memory > PAGE_LIMIT_GB) return v("unavailable", "Too big for a page: the desktop app runs it natively.");
+  if (device !== "native" && modelBytes(model) > PAGE_LIMIT_BYTES) return v("unavailable", "Too big for a page: the desktop app runs it natively.");
   const total = machine.memoryGB ?? machine.memoryAtLeastGB;
   if (total !== undefined && memory > total * 0.6 && !(machine.memoryGB === undefined && total >= 8))
     return v("memory", `Needs about ${memory.toFixed(1)} GB of memory; this computer has ${machine.memoryGB ? `${Math.round(total)} GB` : `at least ${total} GB`}.`);

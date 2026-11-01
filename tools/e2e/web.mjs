@@ -2093,8 +2093,9 @@ const ok = await run("web e2e", [
       const machine = await settings.getByTestId("machine").innerText();
       expect(/cores/.test(machine) && /speed in the page/.test(machine), `what the check found: ${machine}`);
       const row = (name) => settings.getByRole("radio", { name: new RegExp(`^${name}`) });
-      // a browser doesn't run models natively; the 1B is the desktop app's
-      expect(/Not here/.test(await row("Omnilingual 1B").innerText()), "the 1B isn't for a page");
+      // a browser doesn't run models natively: the 1B runs in the page too, more slowly
+      const big = await row("Omnilingual 1B").innerText();
+      expect(/Works|Too slow/.test(big) && /in the page/.test(big), `the 1B in a page: ${big}`);
       expect(/Works|Recommended/.test(await row("Omnilingual 300M").innerText()), "the 300M works here");
       expect(/no Cebuano/.test(await row("Whisper base").innerText()), "Whisper says it has no Cebuano");
       // choosing Whisper asks its language; back to the 300M for the rest

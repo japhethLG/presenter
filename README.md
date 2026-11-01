@@ -156,8 +156,8 @@ Settings → Listening chooses the microphone (the sound board's feed is best),
 the Bible, and the speech model. **Check this computer** times it and says
 which models keep up here:
 - Meta's Omnilingual 300M and 1B hear English, Cebuano and 1,600 other
-  languages, mixed. The 1B is better at Cebuano and runs in the desktop app
-  only (about 1 GB).
+  languages, mixed. The 1B is better at Cebuano (about 1 GB); in a browser it
+  needs a fast computer, and the desktop app runs it four times as fast.
 - OpenAI's Whisper (tiny, base, small, large-v3-turbo) hears one language at a
   time, English or Tagalog, and no Cebuano.
 

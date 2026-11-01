@@ -16,7 +16,7 @@
 import * as ort from "onnxruntime-web/webgpu";
 import mjsUrl from "onnxruntime-web/ort-wasm-simd-threaded.jsep.mjs?url";
 import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm?url";
-import type { ListenModel, ListenReply, WorkerRequest } from "./protocol.ts";
+import { type ListenModel, type ListenReply, MODELS, type WorkerRequest } from "./protocol.ts";
 import { agreed, decodeWords, normalize, type Piece, Pieces, RATE, readTokens, type Word } from "./speech.ts";
 
 const reply = (message: ListenReply, transfer: Transferable[] = []) => postMessage(message, { transfer });
@@ -175,8 +175,9 @@ async function fetchFile(url: string, keep: boolean, progress?: (loaded: number,
   if (loaded !== bytes.length) bytes = bytes.slice(0, loaded);
   if (cache)
     try {
-      // an older version's files go first, making room
-      for (const req of await cache.keys()) if (!req.url.startsWith(url.slice(0, url.lastIndexOf("/") + 1)) && req.url.includes("/listen/omniasr-")) await cache.delete(req);
+      // older versions' files go first, making room (another model's stay: the check uses the 300M)
+      const current = new Set(MODELS.map((m) => m.folder));
+      for (const req of await cache.keys()) if (!current.has(new URL(req.url).pathname.split("/").at(-2) ?? "")) await cache.delete(req);
       await cache.put(url, new Response(bytes, { headers: { "Content-Type": "application/octet-stream" } }));
     } catch (e) {
       // no room (a private window, a full disk): it's used all the same, and downloaded again next time

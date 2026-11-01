@@ -2,7 +2,8 @@
 // window's listening frame cuts the sound into pieces; a model the desktop app
 // runs natively (apps/web/listen.json, "native") reads them here, in a utility
 // process (listen-worker.js) with ONNX Runtime for Node: faster than the page's
-// WebAssembly, and with room for the models too big for a page. The model's
+// WebAssembly (the 1B keeps up word by word here, at the pauses in a page),
+// and with room for a model too big for a page. The model's
 // files are downloaded from the site the first time, and kept in the profile
 // beside the page's copies (main.js keptFile).
 import { existsSync, readFileSync } from "node:fs";

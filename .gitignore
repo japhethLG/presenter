@@ -15,4 +15,6 @@ release/
 tools/e2e/out/
 apps/server/data/
 .cache/
+# finished builds kept here, too big for git: LibreOffice for the browser (docs/libreoffice-wasm.md)
+builds/
 apps/companion/bin/

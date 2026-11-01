@@ -24,6 +24,13 @@ transitions.
   and its metadata. That is 55 MB brotli-compressed, about as much as
   ZetaOffice's.
 - **Driven by** zetajs 1.2.0, the version the recipe's own smoke test ships.
+- **Where the build is kept:** the site serves it (`office/<version>/` on
+  clawd), and a copy of the finished build is kept in `builds/<version>/` (not
+  in git): the engine files, their brotli copies, `build-info.json`,
+  `SOURCE.txt` and the licences. The build machine itself was deleted on
+  1 November 2026. To rebuild, start over from "Building it again".
+  `.cache/office/<version>/`, which `tools/office-files.mjs` fills from the
+  site, is a working cache that may be deleted.
 
 ## Building it again
 

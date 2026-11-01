@@ -23,7 +23,7 @@ rough: **S** is about a day, **M** a few days, **L** a week or more.
 | 11 | PowerPoint animations on the output | Done on a Mac and Windows through Presenter Companion: PowerPoint itself plays the slideshow, unseen, its pictures streamed to the output, and draws the slides; PowerPoint and Word edit the files, each save coming back. LibreOffice 26.8 (built for the browser here) is the stand-in where there is no companion: slideshows off by default, drawing and editing as before |
 | — | A new name | Waiting on a choice |
 
-The desktop app is 0.5.0: it has everything above. Presenter Companion, the small app the website (and the desktop app, which installs it) uses for PowerPoint and Word, is its own app since 0.5.0, on a Mac and Windows.
+The desktop app is 0.6.0: it has everything above. Presenter Companion, the small app the website (and the desktop app, which installs it) uses for PowerPoint and Word, is its own app since 0.5.0; since 0.6.0 it drives PowerPoint and Word on Windows too, tested there with real Office.
 
 ## The ranking
 

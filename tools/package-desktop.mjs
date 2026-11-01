@@ -22,7 +22,7 @@
 // another Mac will warn before opening a downloaded copy: right-click → Open,
 // once.
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { packager } from "@electron/packager";
 import { root, unregisterBuilds } from "./e2e/lib.mjs";
 
@@ -62,7 +62,9 @@ const companionStage = stage(
 const desktopStage = stage(
   "desktop",
   [
-    ...["main.js", "preload.cjs", "remote.js", "remote.html", "companion-install.js", "housekeeping.js", "updates.js"].map((f) => [`${root}apps/desktop/${f}`, f]),
+    ...["main.js", "preload.cjs", "remote.js", "remote.html", "companion-install.js", "housekeeping.js", "updates.js", "listen.js", "listen-worker.js"].map((f) => [`${root}apps/desktop/${f}`, f]),
+    // the speech models listen.js may run natively
+    [`${root}apps/web/listen.json`, "listen.json"],
     // shared with the web version (apps/desktop/screens.ts is a link to it)
     [`${root}packages/core/src/screens.ts`, "screens.ts"],
     [`${root}apps/web/dist`, "web"],
@@ -139,9 +141,17 @@ for (const target of targets) {
   }
   console.log(`built ${companionDir}`);
 
-  // ---- the desktop app, carrying the companion
+  // ---- the desktop app, carrying the companion, and ONNX Runtime for Node for this platform alone (listen-worker.js; none for Intel Macs)
+  rmSync(`${desktopStage}/node_modules`, { recursive: true, force: true });
+  const ort = `${root}node_modules/onnxruntime-node`;
+  const binary = `bin/napi-v6/${platform}/${arch}`;
+  cpSync(`${root}node_modules/onnxruntime-common`, `${desktopStage}/node_modules/onnxruntime-common`, { recursive: true });
+  for (const part of ["package.json", "dist", ...(existsSync(`${ort}/${binary}`) ? [binary] : [])])
+    cpSync(`${ort}/${part}`, `${desktopStage}/node_modules/onnxruntime-node/${part}`, { recursive: true });
   const [appDir] = await packager({
     ...common,
+    // its native libraries outside the archive, where the system can load them
+    asar: { unpack: "**/node_modules/onnxruntime-node/bin/**" },
     dir: desktopStage,
     name: "Presenter",
     appBundleId: "io.github.japhethlg.presenter",

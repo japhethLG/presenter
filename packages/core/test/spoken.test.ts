@@ -35,6 +35,13 @@ describe("references in speech", () => {
     expect(heard("turn to proverbs 28")).toEqual(["Proverbs 28"]);
     expect(heard("proverbs 1620")).toEqual(["Proverbs 16:20"]);
     expect(heard("mark 11 people came")).toEqual([]);
+    // as Whisper writes them: capitals, punctuation, digits, ranges with a dash
+    expect(heard("Turn with me to Romans 8:28-30.")).toEqual(["Romans 8:28-30"]);
+    expect(heard("John 3:16–18, the Gospel.")).toEqual(["John 3:16-18"]);
+    expect(heard("And in First Corinthians 13:4, love is patient.")).toEqual(["1 Corinthians 13:4"]);
+    expect(heard("Psalm 119, verse 105.")).toEqual(["Psalms 119:105"]);
+    expect(heard("in 1 John 1:9 we read")).toEqual(["1 John 1:9"]);
+    expect(heard("we have 3 - 4 people")).toEqual([]);
     // a number recognition wrote twice, digits and word
     expect(heard("first peter 1 verse 1eight")).toEqual(["1 Peter 1:8"]);
   });

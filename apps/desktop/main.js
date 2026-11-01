@@ -12,6 +12,7 @@ import { pipeline } from "node:stream/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ensureCompanion, startCompanion } from "./companion-install.js";
 import { COMPANION_ID, COMPANION_NAME, forgetStaleCopies, oldCompanion, passing, stopProcess } from "./housekeeping.js";
+import { createListener } from "./listen.js";
 import { createRemote } from "./remote.js";
 import { createUpdater } from "./updates.js";
 // shared with the web version; in the packaged app it sits next to this file
@@ -74,12 +75,17 @@ function windowBounds(which, choice, operatorWindow) {
 const SITE = "https://bigclawdprojects.crabdance.com/presenter/";
 const OFFICE_TYPES = { js: "text/javascript", wasm: "application/wasm", metadata: "application/json" };
 const downloading = new Map();
-async function officeFile(version, name, folder = "office") {
+/**
+ * A file of the site's kept in the profile (LibreOffice's, a speech model's): its
+ * path, downloaded the first time. PRESENTER_OFFICE_DIR and PRESENTER_LISTEN_DIR
+ * (the tests) have them already.
+ */
+async function keptFile(folder, version, name) {
   const override = folder === "office" ? process.env.PRESENTER_OFFICE_DIR : process.env.PRESENTER_LISTEN_DIR;
   const local = override && join(override, version, name);
+  if (local && existsSync(local)) return local;
   const kept = join(app.getPath("userData"), folder, version, name);
-  const file = local && existsSync(local) ? local : kept;
-  if (file === kept && !existsSync(kept)) {
+  if (!existsSync(kept)) {
     if (!downloading.has(kept))
       downloading.set(
         kept,
@@ -91,11 +97,16 @@ async function officeFile(version, name, folder = "office") {
           renameSync(`${kept}.part`, kept);
         })().finally(() => downloading.delete(kept)),
       );
-    try {
-      await downloading.get(kept);
-    } catch (e) {
-      return new Response(`${folder === "office" ? "LibreOffice" : "The speech model"} couldn't be downloaded: ${e.message}`, { status: 502 });
-    }
+    await downloading.get(kept);
+  }
+  return kept;
+}
+async function officeFile(version, name, folder = "office") {
+  let file;
+  try {
+    file = await keptFile(folder, version, name);
+  } catch (e) {
+    return new Response(`${folder === "office" ? "LibreOffice" : "The speech model"} couldn't be downloaded: ${e.message}`, { status: 502 });
   }
   const res = await net.fetch(pathToFileURL(file).toString());
   return new Response(res.body, { status: res.status, headers: { "Content-Type": OFFICE_TYPES[name.split(".").pop()] ?? "application/octet-stream" } });
@@ -199,9 +210,10 @@ app.whenReady().then(() => {
     if (path.startsWith("..")) return new Response("not found", { status: 404 });
     const office = /^office[/\\]([\w.-]+)[/\\](soffice\.[\w.]+)$/.exec(path);
     if (office) return officeFile(office[1], office[2]);
-    // the speech model for listening for verses (apps/web/listen.json): downloaded once, kept beside LibreOffice
-    const listen = /^listen[/\\]([\w.-]+)[/\\](model\.int8\.onnx|tokens\.txt)$/.exec(path);
-    if (listen) return officeFile(listen[1], listen[2], "listen");
+    // a speech model for listening for verses (apps/web/listen.json): downloaded once, kept beside LibreOffice.
+    // Its files: the model (Whisper's under onnx/), its weights, tokens, and Whisper's settings
+    const listen = /^listen[/\\]([\w-][\w.-]*)[/\\]((?:onnx[/\\])?[\w-][\w.-]*\.(?:onnx|weights|txt|json))$/.exec(path);
+    if (listen) return officeFile(listen[1], listen[2].replace(/\\/g, "/"), "listen");
     const res = await net.fetch(pathToFileURL(join(web, path || "index.html")).toString());
     if (path !== "office.html" && path !== "listen.html") return res;
     // LibreOffice's frame and the listening frame, each isolated alone (apps/web/src/office/main.ts, listen/main.ts)
@@ -217,6 +229,13 @@ app.whenReady().then(() => {
   }
   const companionStarted = companionReady().catch((e) => console.warn(`Presenter Companion couldn't be installed: ${e.message}`));
   ipcMain.handle("companion:port", () => COMPANION_PORT);
+
+  // listening for verses: a model run natively (listen.js), and this computer for the system check
+  const listener = createListener({ keptFile });
+  ipcMain.handle("listen:read", (_event, model, sound) => listener.read(String(model), sound));
+  ipcMain.handle("listen:unload", () => listener.unload());
+  ipcMain.handle("listen:system", () => listener.system());
+  app.on("will-quit", () => listener.unload());
   ipcMain.handle("companion:start", () => companionStarted.then(() => companionReady()));
 
   // The phone remote (remote.js): off until the operator turns it on. Its

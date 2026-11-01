@@ -95,19 +95,19 @@ function officeFiles(): Plugin {
  * serves it from beside the build (tools/deploy.sh).
  */
 function listenFiles(): Plugin {
-  const dir = resolve(import.meta.dirname, "../../.cache/listen", listen.version);
   const serve = (req: { url?: string }, res: import("node:http").ServerResponse, next: () => void) => {
-    const path = (req.url ?? "").split("?")[0]!.replace(/^\//, "");
+    const path = decodeURIComponent((req.url ?? "").split("?")[0]!.replace(/^\//, ""));
     if (path === "listen.html") res.setHeader("Document-Isolation-Policy", OFFICE_ISOLATION);
-    const own = `listen/${listen.version}/`;
-    const name = path.startsWith(own) ? path.slice(own.length) : "";
-    if (!(name in listen.files)) return next();
-    const file = resolve(dir, name);
+    // only the catalog's files, by name
+    const model = listen.models.find((m) => path.startsWith(`listen/${m.folder}/`));
+    const name = model ? path.slice(`listen/${model.folder}/`.length) : "";
+    if (!model || !(name in model.files)) return next();
+    const file = resolve(import.meta.dirname, "../../.cache/listen", model.folder, name);
     if (!existsSync(file)) {
       res.statusCode = 404;
-      return res.end("The speech model isn't here yet: run node tools/listen-files.mjs");
+      return res.end(`The speech model isn't here yet: run node tools/listen-files.mjs ${model.id}`);
     }
-    res.setHeader("Content-Type", name.endsWith(".txt") ? "text/plain; charset=utf-8" : "application/octet-stream");
+    res.setHeader("Content-Type", name.endsWith(".txt") ? "text/plain; charset=utf-8" : name.endsWith(".json") ? "application/json" : "application/octet-stream");
     res.setHeader("Content-Length", statSync(file).size);
     createReadStream(file).pipe(res);
   };

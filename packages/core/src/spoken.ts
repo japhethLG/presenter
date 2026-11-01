@@ -140,7 +140,7 @@ const CHAPTER = ["chapter", "chapters", "kapitulo", "capitulo", "kapitolo", "cha
 const VERSE = ["verse", "verses", "bersikulo", "versikulo", "versiculo", "bersikulo", "berso", "v"];
 const TO = ["to", "through", "thru", "until", "hangtod", "hasta", "ngadto"];
 const ORDINAL: Record<string, number> = {};
-words(ORDINAL, "first 1st one i una unang primera primero ikauna|second 2nd two ii ikaduha ikaduhang segunda segundo|third 3rd three iii ikatulo ikatulong tercera tercero", 1);
+words(ORDINAL, "first 1st 1 one i una unang primera primero ikauna|second 2nd 2 two ii ikaduha ikaduhang segunda segundo|third 3rd 3 three iii ikatulo ikatulong tercera tercero", 1);
 
 const lookup = (table: Record<string, number>, w: string): number | undefined => {
   if (w in table) return table[w];
@@ -222,7 +222,9 @@ function numberAt(t: Token[], i: number): { values: number[][]; next: number } |
 
 function tokens(text: string): Token[] {
   const out: Token[] = [];
-  for (const m of text.matchAll(/[\p{L}\p{N}]+(?:['’-][\p{L}]+)*(?::\d+)?/gu)) out.push({ word: plain(m[0]).replace(/’/g, "'"), start: m.index, end: m.index + m[0].length });
+  // a dash between numbers is "to" ("3:16-18", "3:16–18", as Whisper writes ranges)
+  for (const m of text.matchAll(/[\p{L}\p{N}]+(?:['’-][\p{L}]+)*(?::\d+)?|(?<=\d\s*)[-–—](?=\s*\d)/gu))
+    out.push({ word: /^[-–—]$/.test(m[0]) ? "to" : plain(m[0]).replace(/’/g, "'"), start: m.index, end: m.index + m[0].length });
   // "nag-ingon", "kap-atan" stay whole; "taga-roma" splits; "1eighteen" (a number written twice by recognition) is "eighteen"
   for (const t of out) {
     const glued = /^\d+([a-z]+)$/.exec(t.word);

@@ -4,16 +4,19 @@
 // experiment"). It cuts and reads the sound as the app does
 // (apps/web/src/listen/speech.ts), with the same model, run natively.
 //
-// usage: node tools/listen.mjs <recording> [--bible <zefania.xml>] [--model <folder>] [--threads 4]
+// usage: node tools/listen.mjs <recording> [--bible <zefania.xml>] [--model <id>] [--language en] [--threads 4]
 //   any sound file macOS's afconvert reads (mp3, m4a, wav…); prints
 //   "[12:34] text" a piece, "  → John 3:16" for each suggestion, and a count
 //   at the end. With a Bible (Zefania XML, as the app imports), verses quoted
-//   without their reference are found too, in its words. --model tries
-//   another model (a folder with model.int8.onnx and tokens.txt).
+//   without their reference are found too, in its words. --model is a model
+//   of apps/web/listen.json (omni-300m when not given: omni-1b, whisper-base…),
+//   or a folder with an Omnilingual model.int8.onnx and tokens.txt;
+//   --language is Whisper's (en, tl), which it is told rather than guessing.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { env, pipeline } from "@huggingface/transformers";
 import * as ort from "onnxruntime-node";
 import { Hearing } from "../packages/core/src/hearing.ts";
 import { BOOK_NAMES, openBible, readZefania } from "../packages/core/src/openBible.ts";
@@ -21,14 +24,14 @@ import { VerseIndex } from "../packages/core/src/quoted.ts";
 import { formatRef } from "../packages/core/src/scripture.ts";
 import { KJV_VERSES } from "../packages/core/test/fixtures/kjvVerses.ts";
 import { decode, normalize, Pieces, RATE, readTokens } from "../apps/web/src/listen/speech.ts";
-import { listenFiles } from "./listen-files.mjs";
+import { catalog, listenFiles } from "./listen-files.mjs";
 
 const args = process.argv.slice(2);
 const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
 const threads = Number(option("--threads")) || 4;
 const recording = args.find((a, i) => !a.startsWith("--") && !args[i - 1]?.startsWith("--"));
 if (!recording) {
-  console.error("usage: node tools/listen.mjs <recording> [--bible <zefania.xml>] [--threads 4]");
+  console.error("usage: node tools/listen.mjs <recording> [--bible <zefania.xml>] [--model <id>] [--language en] [--threads 4]");
   process.exit(2);
 }
 
@@ -55,9 +58,27 @@ function sound(file) {
   }
 }
 
-const dir = option("--model") ?? (await listenFiles());
-const tokens = readTokens(readFileSync(join(dir, "tokens.txt"), "utf8"));
-const session = await ort.InferenceSession.create(join(dir, "model.int8.onnx"), { intraOpNumThreads: threads });
+/** The model's reading of one piece of sound: its text. */
+async function reader(asked = "omni-300m") {
+  const model = catalog.models.find((m) => m.id === asked);
+  const dir = model ? await listenFiles(model.id) : asked;
+  if (model?.family === "whisper") {
+    // Transformers.js on ONNX Runtime for Node, from the files fetched, never from the internet
+    env.allowRemoteModels = false;
+    env.localModelPath = join(dir, "..");
+    const asr = await pipeline("automatic-speech-recognition", model.folder, { device: "cpu", dtype: model.dtype === "quantized" ? "q8" : model.dtype });
+    const language = option("--language") ?? "en";
+    return async (sound) => (await asr(sound, { language, task: "transcribe" })).text.trim();
+  }
+  const tokens = readTokens(readFileSync(join(dir, "tokens.txt"), "utf8"));
+  const session = await ort.InferenceSession.create(join(dir, "model.int8.onnx"), { intraOpNumThreads: threads });
+  return async (sound) => {
+    const out = await session.run({ x: new ort.Tensor("float32", normalize(sound), [1, sound.length]) });
+    const logits = out[session.outputNames[0]];
+    return decode(logits.data, logits.dims[1], tokens);
+  };
+}
+const read = await reader(option("--model"));
 const bible = option("--bible") && openBible(readZefania(readFileSync(option("--bible"), "utf8")));
 const books = bible ? bible.books : KJV_VERSES.map((chapters, i) => ({ number: i + 1, name: BOOK_NAMES.en[i][0], abbrev: BOOK_NAMES.en[i][1], chapters }));
 const index = bible && new VerseIndex(books.flatMap((b) => bible.bookVerses(b.number)));
@@ -74,9 +95,7 @@ let found = 0;
 let busy = 0;
 for (const piece of pieces) {
   const t = performance.now();
-  const out = await session.run({ x: new ort.Tensor("float32", normalize(piece.sound), [1, piece.sound.length]) });
-  const logits = out[session.outputNames[0]];
-  const text = decode(logits.data, logits.dims[1], tokens);
+  const text = await read(piece.sound);
   busy += performance.now() - t;
   console.log(`[${clock(piece.start)}] ${text}`);
   for (const s of hearing.add(text, piece.start)) {

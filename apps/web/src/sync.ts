@@ -6,7 +6,7 @@
 //
 // The web version always has an account on its own server. The desktop app
 // keeps its library to itself until it is signed in to one.
-import { cursor, forgetLibrary, getAll, keepFile, localFile, outbox, queueEverything, receive, sent, setCursor, smallOutbox, whenChanged, type Change, type Store } from "./store.ts";
+import { cursor, dropUnusedFiles, forgetLibrary, getAll, keepFile, localFile, outbox, queueEverything, receive, sent, setCursor, smallOutbox, whenChanged, type Change, type Store } from "./store.ts";
 import type { DocBlock, DocumentPlan, TemplateStyle } from "@ewport/core";
 
 export interface Account {
@@ -370,7 +370,12 @@ export function getFile(hash: string): Promise<Blob | undefined> {
 /** Fetches every file the library names that isn't here yet, Bibles first, so a service never waits on one. */
 async function prefetch() {
   const hashes = [...(await getAll("bibles")).map((b) => b.hash), ...(await getAll("media")).map((m) => m.hash)].filter(Boolean);
-  for (const hash of hashes) if (!(await localFile(hash))) await getFile(hash);
+  for (const hash of hashes)
+    if (!(await localFile(hash))) {
+      await getFile(hash);
+      // its record deleted while it came (a delete here, or synced from elsewhere): not kept for nothing
+      await dropUnusedFiles([hash]);
+    }
 }
 
 // ---- when to sync

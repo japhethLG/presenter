@@ -233,14 +233,19 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .slide-panel .panel-head { gap: 10px; }
 .live .eyebrow { color: var(--live); display: inline-flex; align-items: center; gap: 6px; }
 .live .eyebrow::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 3px var(--live-soft); }
-/* Live's tabs: a row under Live's title, each kind's last item and where it was left, sharing the width; the one on the output marked as on air */
-.live-tabs { flex: none; display: flex; gap: 4px; height: 34px; padding: 4px 8px; border-bottom: 1px solid var(--surface-0); overflow-x: auto; scrollbar-width: none; }
-.live-tab { flex: 1 1 0; min-width: 120px; max-width: 320px; display: flex; align-items: center; border: 1px solid var(--border); border-radius: var(--r-1); background: var(--surface-2); }
+/* Live's tabs: in Live's title bar (Preview and Live stay level), each kind's last item and where it was left, sharing its width; the one on the output marked as on air */
+.live-tabs { flex: 1; min-width: 0; display: flex; align-items: stretch; gap: 4px; height: 100%; padding: 5px 0; overflow-x: auto; scrollbar-width: none; }
+.live-tab { flex: 1 1 0; min-width: 96px; max-width: 320px; display: flex; align-items: center; border: 1px solid var(--border); border-radius: var(--r-1); background: var(--surface-2); }
 .live-tab:hover { background: var(--surface-3); }
+.live-tab[data-on] { flex-grow: 2; }
+/* a tab's × on the one on the output, and on any pointed at: the room is the titles' */
+.live-tab:not([data-on]):not(:hover):not(:focus-within) .live-tab-close { width: 0; margin: 0; padding: 0; opacity: 0; overflow: hidden; }
 .live-tab[data-on] { border-color: var(--live); box-shadow: inset 0 -2px 0 var(--live); background: var(--surface-1); }
 .live-tab > button[role="tab"] { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 6px; padding: 0 4px 0 8px; border: 0; background: none; font-size: var(--fs-sm); color: var(--text-2); }
 .live-tab[data-on] > button[role="tab"] { color: var(--text-1); }
 .live-tab-icon { flex: none; color: var(--text-3); }
+/* the output plays the presentation's own slideshow */
+.slideshow-mark { flex: none; display: inline-flex; color: var(--live); }
 .live-tab[data-on] .live-tab-icon { color: var(--live); }
 .live-tab-item { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .live-tab-at { flex: none; font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }

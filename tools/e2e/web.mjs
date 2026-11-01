@@ -764,7 +764,7 @@ const ok = await run("web e2e", [
     await output.locator('iframe.slideshow.ready[data-file$="/Animated.pptx"]').waitFor({ state: "attached", timeout: 120_000 });
     expectEqual(await output.locator("iframe.slideshow.covering").count(), 0, "unseen while in Preview");
     await page.getByRole("button", { name: "Go live", exact: true }).click();
-    const tag = page.getByRole("region", { name: "Live" }).getByText("Slideshow", { exact: true });
+    const tag = page.getByRole("region", { name: "Live" }).getByRole("img", { name: "Slideshow" });
     await tag.waitFor({ timeout: 120_000 });
     await output.locator("iframe.slideshow.covering").waitFor();
     await output.waitForFunction(() => !document.querySelector(".leaving"));
@@ -849,7 +849,7 @@ const ok = await run("web e2e", [
       expectEqual(await output.locator(".slideshow.covering").count(), 0, "unseen while in Preview");
       expectEqual(await output.locator("iframe.slideshow").count(), 0, "no LibreOffice");
       await page.getByRole("button", { name: "Go live", exact: true }).click();
-      await page.getByRole("region", { name: "Live" }).getByText("Slideshow", { exact: true }).waitFor();
+      await page.getByRole("region", { name: "Live" }).getByRole("img", { name: "Slideshow" }).waitFor();
       await output.locator("canvas.slideshow.covering").waitFor();
       expectEqual(await shown(), "red", "its first slide, as PowerPoint shows it");
       await output.screenshot({ path: `${out}/output-powerpoint.png` });
@@ -943,11 +943,11 @@ const ok = await run("web e2e", [
       try {
         // Live empty, its tabs too
         if (await live.getByRole("button", { name: "Take off" }).isEnabled()) await live.getByRole("button", { name: "Take off" }).click();
-        while (await live.getByRole("button", { name: /^Close the .* tab$/ }).count())
-          await live
-            .getByRole("button", { name: /^Close the .* tab$/ })
-            .first()
-            .click();
+        while (await live.getByRole("tab").count()) {
+          // (a tab's × shows on the one on the output, and on one pointed at)
+          await live.locator(".live-tab").first().hover();
+          await live.getByRole("button", { name: /^Close the .* tab$/ }).first().click();
+        }
         expectEqual(await liveTabs(), [], "no tabs while one kind has gone live, or none");
 
         // the sermon: PowerPoint plays it, two clicks in
@@ -1023,15 +1023,11 @@ const ok = await run("web e2e", [
         await page.waitForTimeout(500);
         // Live's tabs left empty for what follows
         if (await panel(page, "Live").getByRole("button", { name: "Take off" }).isEnabled()) await panel(page, "Live").getByRole("button", { name: "Take off" }).click();
-        while (
-          await panel(page, "Live")
-            .getByRole("button", { name: /^Close the .* tab$/ })
-            .count()
-        )
-          await panel(page, "Live")
-            .getByRole("button", { name: /^Close the .* tab$/ })
-            .first()
-            .click();
+        while (await panel(page, "Live").getByRole("tab").count()) {
+          // (a tab's × shows on the one on the output, and on one pointed at)
+          await panel(page, "Live").locator(".live-tab").first().hover();
+          await panel(page, "Live").getByRole("button", { name: /^Close the .* tab$/ }).first().click();
+        }
       }
       await tab(page, "Songs");
     },

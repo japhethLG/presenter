@@ -162,6 +162,8 @@ export function App({ planner = false }: { planner?: boolean }) {
   const lyricsInput = useRef<HTMLInputElement>(null);
   const scheduleInput = useRef<HTMLInputElement>(null);
   const { preview, live } = op;
+  /** Live's tabs show when there is more than one to switch between (or some, and none on the output). */
+  const liveStrip = Object.keys(op.tabs.shown).length > 1 || (!live && Object.keys(op.tabs.shown).length > 0);
   const [pickerOpen, setPickerOpen] = useState(false);
   // an editor takes the library's place, with more of the height
   const editorOpen = Boolean(op.editing || op.editingTheme);
@@ -305,14 +307,9 @@ export function App({ planner = false }: { planner?: boolean }) {
                 onSelect={(i) => live && op.setLive({ ...live, index: i })}
                 empty="Nothing is live. Press Go live, or double-click an item."
                 bar={<LiveControls op={op} />}
-                tabs={Object.keys(op.tabs.shown).length > 1 || (!live && Object.keys(op.tabs.shown).length) ? <LiveTabStrip op={op} /> : undefined}
-                tag={
-                  op.slideshowPlaying && (
-                    <span className="mode-tag" title="The output plays this PowerPoint presentation in LibreOffice, with its animations: Next plays its next animation, or goes on to its next slide">
-                      Slideshow
-                    </span>
-                  )
-                }
+                tabs={liveStrip ? <LiveTabStrip op={op} /> : undefined}
+                // the strip's tab says it, where there is a strip
+                tag={op.slideshowPlaying && !liveStrip && <SlideshowMark />}
                 page={op.livePage}
                 pageView={op.pageView}
                 onPageView={op.setPageView}
@@ -950,6 +947,20 @@ function PageControls({ page, view, onChange }: { page: { width: number; height:
  */
 const TAB_ICONS: Record<LiveTab, typeof Music> = { words: Type, songs: Music, bible: BookOpen, presentations: Presentation, media: ImageIcon };
 
+/** The output plays the live presentation as its own slideshow (PowerPoint's, or LibreOffice's): an icon, not words, in Live's title bar or its tab. */
+function SlideshowMark() {
+  return (
+    <span
+      className="slideshow-mark"
+      role="img"
+      aria-label="Slideshow"
+      title="The output plays this presentation's own slideshow, with its animations: Next plays its next animation, or goes on to its next slide"
+    >
+      <MonitorPlay size={14} strokeWidth={1.75} aria-hidden />
+    </span>
+  );
+}
+
 function LiveTabStrip({ op }: { op: Operator }) {
   const order = liveTabs(op.grouping);
   return (
@@ -974,7 +985,7 @@ function LiveTabStrip({ op }: { op: Operator }) {
               title={`${LIVE_TAB_TITLES[tab]}: ${x.item.title}${at ? ` (${at})` : ""}. Key ${i + 1}`}
               onClick={() => op.switchTab(tab)}
             >
-              <Icon className="live-tab-icon" size={14} strokeWidth={1.75} aria-hidden />
+              {on && tab === "presentations" && op.slideshowPlaying ? <SlideshowMark /> : <Icon className="live-tab-icon" size={14} strokeWidth={1.75} aria-hidden />}
               <span className="live-tab-item">{x.item.title}</span>
               {at && <span className="live-tab-at">{at}</span>}
             </button>

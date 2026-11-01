@@ -125,7 +125,7 @@ try {
     };
   });
   await page.getByRole("button", { name: "Go live", exact: true }).click();
-  await page.getByRole("region", { name: "Live" }).getByText("Slideshow", { exact: true }).waitFor({ timeout: 60_000 });
+  await page.getByRole("region", { name: "Live" }).getByRole("img", { name: "Slideshow" }).waitFor({ timeout: 60_000 });
   await output.locator("canvas.slideshow.covering").waitFor();
   await page.waitForTimeout(2000);
   const label = () => page.locator("[aria-label=Live] [data-testid=slide-thumb][aria-current=true] [data-testid=slide-label]").innerText();

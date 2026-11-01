@@ -598,7 +598,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     - **Where it can't play.** Firefox, Safari, a file it can't open, an
       output that doesn't answer within 3 s, or Settings' "Play PowerPoint
       animations on the output" turned off: the pictures, a slide a
-      press. The Live panel says "Slideshow" while it plays.
+      press. While it plays, Live shows a slideshow icon (in its title bar, or on the presentation's tab).
     - **Measured** (1920×1080, and at twice the pixels): 25–60 frames a
       second during animations.
     - **Not played yet:** videos and sounds on slides (the browser build has

@@ -75,7 +75,7 @@ const PLAIN = ["--norsrc", "--noextattr", "--noqtn"];
 
 /**
  * What the Mac apps are signed with: the certificate "Presenter Developer" in this Mac's keychain when it has one
- * (self-signed, made once; its key kept in ~/.config/presenter-signing), else ad hoc. One certificate for every
+ * (self-signed, made once; its key kept in ~/.config/presenter-signing and the project's git-ignored signing/), else ad hoc. One certificate for every
  * build keeps what macOS lets an app do (record the screen, control PowerPoint and Word) from one version to the
  * next: macOS knows the app by its identifier and this certificate. Ad hoc, each build is a stranger to it.
  * PRESENTER_SIGN_IDENTITY names another (its SHA-1), or "-" for ad hoc.

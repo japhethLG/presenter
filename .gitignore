@@ -17,4 +17,6 @@ apps/server/data/
 .cache/
 # finished builds kept here, too big for git: LibreOffice for the browser (docs/libreoffice-wasm.md)
 builds/
+# the Mac apps' signing certificate and its private key (tools/package-desktop.mjs): never in git
+signing/
 apps/companion/bin/

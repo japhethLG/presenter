@@ -56,7 +56,12 @@ self-signed, in the build Mac's keychain; ad hoc on a Mac without it), not an
 Apple developer ID, so another Mac asks before opening a downloaded copy:
 right-click it, choose Open, and confirm once. One certificate for every
 version keeps what macOS has allowed the apps (recording the screen) from one
-version to the next.
+version to the next. The certificate and its private key are kept in
+`~/.config/presenter-signing` and in the project's `signing/` folder (never in
+git). To build on another Mac, put it in that Mac's keychain once:
+`security import signing/identity.p12 -k ~/Library/Keychains/login.keychain-db -P "$(cat signing/p12.pass)" -T /usr/bin/codesign`.
+Lose it, and the next version is signed differently: macOS asks for screen
+recording once more.
 
 Updates (desktop app and Presenter Companion, 0.8 and later): each looks at
 the website's newest version when it starts and every 4 hours, downloads a

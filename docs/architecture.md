@@ -404,9 +404,11 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   with the slides that were shown. The history then compares those words with
   the item's slides now to say "changed since" or "deleted". It's a large
   store, `history`, synced like the others.
-  - One entry lasts while the same thing stays live: `contentKey` (the song,
+  - One entry lasts while the same thing stays in its tab of Live (other
+    tabs going on the output meanwhile don't end it): `contentKey` (the song,
     passage, file, presentation or link) ignores which schedule, library or
-    history it was taken live from. `shown` keeps the slides in the order
+    history it was taken live from. The panel lists them in one list, or
+    under Live's tabs (`historyByTab`, per computer). `shown` keeps the slides in the order
     first shown, and `last` the one on screen when it left.
   - The schedule panel's History section lists it.
   - An entry previewed or taken live is its item with the id
@@ -618,6 +620,29 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     browser it opens only while the click or key that went live still counts
     (`navigator.userActivation`), since pop-ups need one: a phone remote's
     change doesn't open it.
+- **Live's tabs** (`core/liveTabs.ts`, `LiveTabStrip` in `App.tsx`): each
+  kind of thing that goes live has a tab, Words (songs and verses; apart as
+  Songs and Bible in Settings, `liveTabs`, synced), Presentations and Media,
+  which keeps its last item and slide. Going live puts the item in its tab and
+  that tab on the output; the others stay as they were. Back (Backspace, the
+  Live bar's ↶, the phone remote's Back) puts the tab on the output before
+  back there; 1, 2, 3 (4) pick one; a tab's × empties it. The tabs are kept
+  most recent first (`recent`), so closing one, or Take off, leaves Back the
+  one before. The strip shows when there is more than one tab to switch
+  between.
+  - The Presentations tab's PowerPoint slideshow is kept while another tab is
+    on the output (`LiveState.held`, before `showNext`): the output keeps its
+    layer, PowerPoint stays at its slide and click, and coming back is
+    `goTo` the same slide, which does nothing, so no click is lost, on a Mac
+    too. One deck is kept so: another deck in that tab's history reopens at
+    its slide. The tab says the click its slideshow had played (BusMessage
+    `show` `click`).
+  - An answer from the output for a presentation no longer on the output (its
+    tab left meanwhile) moves nothing, and the operator's wait for a click's
+    answer moves Live only if that presentation is still there.
+  - A video (the output's own, not another site's player) goes on where it was
+    when Live comes back to its tab (`LiveState.resume`, `ResumeVideoContext`);
+    taken live again, it starts from its beginning.
 - **Live, emptied.** The Live bar's Take off (✕) empties Live: the output
   shows nothing, without showing something else first. Deleting what is live
   (or the picture behind it) asks, saying it is live, and takes it off.

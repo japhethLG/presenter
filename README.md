@@ -101,6 +101,8 @@ Keyboard in the operator window:
 | ← ↑ PageUp           | previous slide                 |
 | Enter                | take the preview live          |
 | B / C / L            | Black / Clear (text) / Logo    |
+| Backspace            | back to Live's tab on the output before |
+| 1 / 2 / 3            | Live's tabs: Words / Presentations / Media |
 | ?                    | the list of shortcuts          |
 | ⌘S / Ctrl+S          | save, in the song or theme editor |
 
@@ -112,14 +114,25 @@ the right, the library underneath. Drag the dividers to resize them. Black,
 Clear, Logo and the transition sit under the Live monitor. The song and theme
 editors open in the library's place, so Live stays in view.
 
+Live's tabs: songs and verses (**Words**), **Presentations** and **Media**
+each have a tab in Live, which keeps what it showed last and where. A verse
+shown in the middle of the sermon goes in Words; the sermon's slides wait in
+Presentations at their slide, its PowerPoint show at its click. **Back**
+(Backspace, or ↶ under Live) returns to the tab on the output before, as it
+was left; 1, 2, 3 pick a tab, and a tab's × closes it. Settings → Live's tabs
+can give songs and verses a tab each. The History panel lists everything in
+one list, or **By tab**.
+
 **Settings** (the gear in the top bar, or Settings… in the main menu) has
-four pages. Account and Logo belong to the account, so every computer
-signed in to it shares them; Appearance and Screens belong to the computer.
+six pages. Account, Logo and Live's tabs belong to the account, so every computer
+signed in to it shares them; Appearance, Screens and Companion app belong to the computer.
 - **Account:** see below.
 - **Logo:** see below.
+- **Live's tabs:** songs and verses together in Words, or apart (Songs, Bible).
 - **Appearance:** dark, light, or matching the computer, for the operator
   window. The output and stage display don't change.
 - **Screens:** where the output and the stage display open (below).
+- **Companion app:** whether Presenter Companion runs here, and its downloads.
 
 Screens: **Settings → Screens** chooses where the output and the stage display
 open.
@@ -150,8 +163,9 @@ Phone remote (desktop app):
 
 - **Remote** turns on a small server on the local network and shows a 4-digit
   PIN and the address to open on a phone.
-- The phone gets Previous/Next, Black/Clear/Logo, and the live item's slides
-  and the schedule to tap.
+- The phone gets Previous/Next, Black/Clear/Logo, Back (to Live's tab on the
+  output before, when there is one), and the live item's slides and the
+  schedule to tap.
 - It is off until turned on, the PIN changes every time, and **Turn off**
   stops the server.
 - After five wrong PINs in a row, a device is shut out for five minutes.

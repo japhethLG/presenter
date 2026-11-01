@@ -14,8 +14,10 @@ import { PowerPointShow } from "./PowerPointShow.ts";
 // show-step), and the slideshow answers where it is. A slide chosen by the
 // operator (or moved on to by its timing) is played from its start.
 //
-// The presentation live, or the one likely next (LiveState show, showNext),
-// is opened ahead, unseen, each in a layer of its own (for LibreOffice a
+// The presentation live, else the one in Live's Presentations tab while
+// another tab is on the output (LiveState held: kept as it was, at its slide
+// and click, to go back to), else the one likely next (showNext), is opened
+// ahead, unseen, each in a layer of its own (for LibreOffice a
 // frame of its own: a second slideshow in the same LibreOffice plays badly,
 // clicks lost, however the first was ended). It covers the stage, and takes
 // the operator's clicks, once it is at a slide's start in step with the
@@ -148,6 +150,8 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K>
 /** What plays a presentation on the output: LibreOffice in a frame (Show), or PowerPoint through the companion (PowerPointShow.ts). */
 interface Player {
   file?: string;
+  /** Clicks played on its slide. */
+  clicks: number;
   onMove: (slide: number) => void;
   open(file: string, count: number): Promise<boolean>;
   goTo(index: number): Promise<void>;
@@ -168,7 +172,7 @@ async function engine(): Promise<Engine | null> {
  * it), whether it covers the stage now, and the operator's clicks for it.
  */
 export function useSlideshow(state: LiveState, bus: BroadcastChannel): { frame: ReactNode; covering: boolean; click(file: string, action: "next" | "prev"): void } {
-  const target = state.show ?? state.showNext;
+  const target = state.show ?? state.held ?? state.showNext;
   const element = useRef<HTMLIFrameElement & HTMLCanvasElement>(null);
   const show = useRef<Player | null>(null);
   /** The file open and in step: covering the stage when live. */
@@ -262,7 +266,7 @@ export function useSlideshow(state: LiveState, bus: BroadcastChannel): { frame: 
       if (lastLive.current === key) return;
       lastLive.current = key;
       setInStep(true);
-      bus.postMessage({ type: "show", file: ready, ready: true, index: slide } satisfies BusMessage);
+      bus.postMessage({ type: "show", file: ready, ready: true, index: slide, click: 0 } satisfies BusMessage);
     };
 
   const click = (file: string, action: "next" | "prev") => {
@@ -273,7 +277,7 @@ export function useSlideshow(state: LiveState, bus: BroadcastChannel): { frame: 
         // a slide LibreOffice moved on to (or back to) itself: in step from here
         if (index !== undefined && lastLive.current !== `${file}\n${index}`) setInStep(true);
         if (index !== undefined) lastLive.current = `${file}\n${index}`;
-        bus.postMessage({ type: "show", file, ready: true, index, past } satisfies BusMessage);
+        bus.postMessage({ type: "show", file, ready: true, index, past, click: s.clicks } satisfies BusMessage);
       },
       (e: Error) => (console.warn(`The slideshow can't take the click (${action}):`, e.message), report(file, false)),
     );

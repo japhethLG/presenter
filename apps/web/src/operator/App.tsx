@@ -42,11 +42,14 @@ import {
   Smartphone,
   Trash2,
   TriangleAlert,
+  Undo2,
   X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
 import {
+  LIVE_TAB_TITLES,
+  liveTabs,
   copyTheme,
   embedOf,
   isBuiltIn,
@@ -300,6 +303,7 @@ export function App({ planner = false }: { planner?: boolean }) {
                 onSelect={(i) => live && op.setLive({ ...live, index: i })}
                 empty="Nothing is live. Press Go live, or double-click an item."
                 bar={<LiveControls op={op} />}
+                tabs={Object.keys(op.tabs.shown).length > 1 || (!live && Object.keys(op.tabs.shown).length) ? <LiveTabStrip op={op} /> : undefined}
                 tag={
                   op.slideshowPlaying && (
                     <span className="mode-tag" title="The output plays this PowerPoint presentation in LibreOffice, with its animations: Next plays its next animation, or goes on to its next slide">
@@ -460,6 +464,8 @@ export function App({ planner = false }: { planner?: boolean }) {
           media={op.media}
           onLogo={(logo) => op.saveSettings({ ...op.settings, logo })}
           onUpload={op.uploadMedia}
+          liveTabs={op.grouping}
+          onLiveTabs={(liveTabs) => op.saveSettings({ ...op.settings, liveTabs })}
           onClose={() => op.setSettingsOpen(false)}
         />
       )}
@@ -935,6 +941,46 @@ function PageControls({ page, view, onChange }: { page: { width: number; height:
   );
 }
 
+/**
+ * Live's tabs (core/liveTabs.ts): each kind's last item, where it was left (a
+ * presentation's slide, and the click on it its slideshow had played), the one
+ * on the output marked. A tab's number is its key.
+ */
+function LiveTabStrip({ op }: { op: Operator }) {
+  const order = liveTabs(op.grouping);
+  return (
+    <div className="live-tabs" role="tablist" aria-label="Live's tabs">
+      {order.map((tab, i) => {
+        const x = op.tabs.shown[tab];
+        if (!x) return null;
+        const on = op.tabs.active === tab;
+        const count = op.slidesOf(x.item).length;
+        const show = op.slideshowOf(x.item);
+        const click = show && op.showAt?.file === show.file && op.showAt.index === x.index ? op.showAt.click : 0;
+        const at = count > 1 ? `${x.index + 1}/${count}${click ? ` · click ${click}` : ""}` : "";
+        return (
+          <div key={tab} className="live-tab" data-on={on || undefined}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={on}
+              aria-label={`${LIVE_TAB_TITLES[tab]} tab: ${x.item.title}${at ? `, ${at}` : ""}`}
+              aria-keyshortcuts={String(i + 1)}
+              title={`${LIVE_TAB_TITLES[tab]}: ${x.item.title}${at ? ` (${at})` : ""}. Key ${i + 1}`}
+              onClick={() => op.switchTab(tab)}
+            >
+              <span className="live-tab-kind">{LIVE_TAB_TITLES[tab]}</span>
+              <span className="live-tab-item">{x.item.title}</span>
+              {at && <span className="live-tab-at">{at}</span>}
+            </button>
+            <IconButton icon={X} className="live-tab-close" label={`Close the ${LIVE_TAB_TITLES[tab]} tab`} onClick={() => op.closeTab(tab)} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function LiveControls({ op }: { op: Operator }) {
   const t = op.liveState.transition;
   return (
@@ -963,6 +1009,13 @@ function LiveControls({ op }: { op: Operator }) {
       </div>
       {/* Live empty: the output shows nothing, without having to show something else first */}
       <IconButton icon={X} label="Take off: Live is empty" disabled={!op.live} onClick={() => op.setLive(null)} />
+      <IconButton
+        icon={Undo2}
+        label={op.backTo ? `Back to ${op.backTo.item.title}, as it was left (Backspace)` : "Back: to the tab on the output before (Backspace)"}
+        aria-keyshortcuts="Backspace"
+        disabled={!op.backTo}
+        onClick={op.back}
+      />
       <span className="spacer" />
       <div className="transition-picker">
         <select
@@ -1005,6 +1058,8 @@ const SHORTCUTS: [string, string[]][] = [
   ["Next slide", ["→", "↓", "Space", "Page Down"]],
   ["Previous slide", ["←", "↑", "Page Up"]],
   ["Put the preview live", ["Enter"]],
+  ["Back to the tab on the output before", ["Backspace"]],
+  ["Live's tabs (Words, Presentations, Media)", ["1", "2", "3"]],
   ["Black", ["B"]],
   ["Clear the text", ["C"]],
   ["Logo", ["L"]],

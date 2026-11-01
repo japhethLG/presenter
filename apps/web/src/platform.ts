@@ -36,6 +36,14 @@ export interface LiveState {
   show?: SlideshowAt;
   /** A PowerPoint presentation likely to go live next (in Preview, or next in the schedule): the output has it ready. */
   showNext?: Omit<SlideshowAt, "index">;
+  /**
+   * The presentation in Live's Presentations tab while another tab is on the
+   * output (a verse in the middle of the sermon): its slideshow is kept as it
+   * was, at its slide and click, to go back to. It comes before `showNext`.
+   */
+  held?: SlideshowAt;
+  /** Live came back to a tab (Back, a tab picked): a video goes on where it was when it left the output. */
+  resume?: boolean;
 }
 
 /** A presentation's PowerPoint file, played as a slideshow: at which of its slides, out of how many. */
@@ -56,7 +64,7 @@ export type BusMessage =
   | { type: "live"; state: LiveState }
   | { type: "hello" }
   | { type: "show-step"; file: string; action: "next" | "prev" }
-  | { type: "show"; file: string; ready: boolean; index?: number; past?: "end" | "start" };
+  | { type: "show"; file: string; ready: boolean; index?: number; past?: "end" | "start"; click?: number };
 
 export const outputBus = () => new BroadcastChannel("presenter-output");
 
@@ -94,7 +102,7 @@ export function openLink(url: string) {
 // ---- the desktop app's extras (apps/desktop/preload.cjs); absent in a browser
 
 export type RemoteStatus = { on: false } | { on: true; pin: string; port: number; urls: string[] };
-export type RemoteCommand = { cmd: "next" | "prev" | "black" | "clear" | "logo" } | { cmd: "go"; item: string; slide: number };
+export type RemoteCommand = { cmd: "next" | "prev" | "black" | "clear" | "logo" | "back" } | { cmd: "go"; item: string; slide: number };
 /** What phones see: the live item and slide, the output's mode, the schedule. */
 export interface RemoteState {
   itemTitle?: string;
@@ -106,6 +114,8 @@ export interface RemoteState {
   slides: string[];
   mode: OutputMode;
   schedule: { id: string; title: string }[];
+  /** What Back goes to: the title of the item in the tab on the output before (Live's tabs). */
+  back?: string;
 }
 
 interface DesktopBridge {

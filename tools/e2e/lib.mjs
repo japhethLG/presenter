@@ -164,9 +164,9 @@ export async function signInIfAsked(page, name) {
 }
 
 /**
- * The packaged apps in release/ are no installs: the Mac's record of them
+ * The packaged apps in release/apps.noindex are no installs: the Mac's record of them
  * (made as they are signed and run) let go, or a presenter-companion:// link
- * on this computer would start the one in release/ (tools/package-desktop.mjs,
+ * on this computer would start one of them (tools/package-desktop.mjs,
  * and the packaged apps' tests after their run).
  */
 export function unregisterBuilds() {
@@ -174,6 +174,6 @@ export function unregisterBuilds() {
   const lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
   for (const app of ["Presenter Companion-darwin-arm64/Presenter Companion.app", "Presenter Companion-darwin-x64/Presenter Companion.app", "Presenter-darwin-arm64/Presenter.app", "Presenter-darwin-x64/Presenter.app"])
     try {
-      execFileSync(lsregister, ["-u", `${root}release/${app}`], { stdio: "ignore" });
+      execFileSync(lsregister, ["-u", `${root}release/apps.noindex/${app}`], { stdio: "ignore" });
     } catch {}
 }

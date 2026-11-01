@@ -67,7 +67,7 @@ Other computers:
 - `node tools/package-desktop.mjs darwin-x64` builds the Intel Mac apps,
   `release/PresenterCompanion-<version>-x64.dmg` and `release/Presenter-<version>-x64.dmg`. To test it on an Apple Silicon Mac
   (under Rosetta), run
-  `E2E_APP="release/Presenter-darwin-x64/Presenter.app" node tools/e2e/desktop.mjs`.
+  `E2E_APP="release/apps.noindex/Presenter-darwin-x64/Presenter.app" node tools/e2e/desktop.mjs`.
 
 Presenter Companion runs from the repository with `npm run companion`. On a
 Mac it plays PowerPoint slideshows into the output through a small helper,

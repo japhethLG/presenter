@@ -139,7 +139,7 @@ async function companionReady() {
   const path = await ensureCompanion({ resources: process.resourcesPath, appPath, port: COMPANION_PORT, home });
   if (!path) return;
   const env = Object.fromEntries(
-    ["PRESENTER_TEST", "PRESENTER_COMPANION_PORT", "PRESENTER_COMPANION_USER_DATA", "PRESENTER_COMPANION_ORIGINS", "PRESENTER_COMPANION_TRACE"]
+    ["PRESENTER_TEST", "PRESENTER_COMPANION_PORT", "PRESENTER_COMPANION_USER_DATA", "PRESENTER_COMPANION_ORIGINS", "PRESENTER_COMPANION_TRACE", "PRESENTER_COMPANION_NO_OFFICE"]
       .filter((k) => process.env[k])
       .map((k) => [k, process.env[k]]),
   );

@@ -58,7 +58,7 @@ export interface SlidePanelProps {
   monitorTools?: ReactNode;
   /** Beside the title: how Live is shown, when that is worth knowing. */
   tag?: ReactNode;
-  /** In the title's place: Live's tabs, when there is more than one to switch between. */
+  /** A row under the title: Live's tabs, when there is more than one to switch between. */
   tabs?: ReactNode;
 }
 
@@ -86,10 +86,11 @@ export function SlidePanel({ kind, title, slides, theme, index, mode, logo, onSe
     <section className={`panel slide-panel ${kind}`} aria-label={name}>
       <header className="panel-head">
         <span className="eyebrow">{name}</span>
-        {tabs ?? <span className="panel-title">{title ?? ""}</span>}
+        <span className="panel-title">{title ?? ""}</span>
         {kind === "live" && mode && mode !== "normal" && <span className="mode-tag">{mode}</span>}
         {tag}
       </header>
+      {tabs}
       <div className="slide-body" ref={bodyRef}>
         <div className="monitor-wrap">
           <div

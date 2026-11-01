@@ -35,14 +35,17 @@ const hiddenOff = () => join(app.getPath("userData"), "hidden-screen-off");
 /** Not started with the computer: turned off by hand, so not turned on again. */
 const loginOff = () => join(app.getPath("userData"), "login-off");
 const capture = createCapture({ hidden: () => !existsSync(hiddenOff()) });
+// PRESENTER_COMPANION_NO_OFFICE=1 (the desktop app's tests on a Mac): PowerPoint and Word left alone, as if absent,
+// so a test never drives the Office apps of whoever runs it (the Windows tests, in their VM, drive Office on purpose)
+const noOffice = process.env.PRESENTER_COMPANION_NO_OFFICE === "1";
 const companion = createCompanion({
   version: app.getVersion(),
   port,
   origins: (process.env.PRESENTER_COMPANION_ORIGINS ?? "").split(",").filter(Boolean),
   // a slideshow's window as wide as the screen allows, where there is no unseen screen
-  powerpoint: createPowerPoint({ screenWidth: () => screen.getPrimaryDisplay().workAreaSize.width, stage: capture.stage }),
+  powerpoint: noOffice ? undefined : createPowerPoint({ screenWidth: () => screen.getPrimaryDisplay().workAreaSize.width, stage: capture.stage }),
   capture,
-  editing: createEditing(),
+  editing: noOffice ? undefined : createEditing(),
 });
 
 // ---- starting with the computer

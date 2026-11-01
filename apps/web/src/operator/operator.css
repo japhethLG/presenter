@@ -233,18 +233,18 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .slide-panel .panel-head { gap: 10px; }
 .live .eyebrow { color: var(--live); display: inline-flex; align-items: center; gap: 6px; }
 .live .eyebrow::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 3px var(--live-soft); }
-/* Live's tabs: each kind's last item, where it was left; the one on the output marked as on air */
-.live-tabs { flex: 1; min-width: 0; display: flex; align-items: stretch; gap: 4px; height: 100%; padding: 5px 0; overflow-x: auto; scrollbar-width: none; }
-.live-tab { flex: 0 1 auto; min-width: 0; max-width: 260px; display: flex; align-items: center; border: 1px solid var(--border); border-radius: var(--r-1); background: var(--surface-2); }
+/* Live's tabs: a row under Live's title, each kind's last item and where it was left, sharing the width; the one on the output marked as on air */
+.live-tabs { flex: none; display: flex; gap: 4px; height: 34px; padding: 4px 8px; border-bottom: 1px solid var(--surface-0); overflow-x: auto; scrollbar-width: none; }
+.live-tab { flex: 1 1 0; min-width: 120px; max-width: 320px; display: flex; align-items: center; border: 1px solid var(--border); border-radius: var(--r-1); background: var(--surface-2); }
 .live-tab:hover { background: var(--surface-3); }
 .live-tab[data-on] { border-color: var(--live); box-shadow: inset 0 -2px 0 var(--live); background: var(--surface-1); }
-.live-tab > button[role="tab"] { flex: 1; min-width: 0; height: 100%; display: flex; align-items: baseline; gap: 6px; padding: 0 4px 0 8px; border: 0; background: none; font-size: var(--fs-sm); color: var(--text-2); }
+.live-tab > button[role="tab"] { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 6px; padding: 0 4px 0 8px; border: 0; background: none; font-size: var(--fs-sm); color: var(--text-2); }
 .live-tab[data-on] > button[role="tab"] { color: var(--text-1); }
-.live-tab-kind { flex: none; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
-.live-tab[data-on] .live-tab-kind { color: var(--live); }
-.live-tab-item { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-tab-icon { flex: none; color: var(--text-3); }
+.live-tab[data-on] .live-tab-icon { color: var(--live); }
+.live-tab-item { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .live-tab-at { flex: none; font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
-.live-tab .live-tab-close { flex: none; width: 22px; height: 22px; margin-right: 2px; opacity: 0.7; }
+.live-tab .live-tab-close { flex: none; width: 22px; height: 22px; margin-right: 2px; opacity: 0.6; }
 .live-tab .live-tab-close:hover { opacity: 1; }
 .mode-tag { font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 6px; border-radius: var(--r-1); background: var(--live-fill); color: #fff; }
 .slide-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }

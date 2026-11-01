@@ -34,7 +34,8 @@ const packagedApp = process.env.E2E_APP;
 const companionHome = mkdtempSync(`${tmpdir()}/presenter-companion-home-`);
 const installedCompanion = `${companionHome}/Presenter Companion.app`;
 if (packagedApp) {
-  Object.assign(env, { PRESENTER_COMPANION_HOME: companionHome, PRESENTER_COMPANION_USER_DATA: mkdtempSync(`${tmpdir()}/presenter-companion-`) });
+  // (the companion it installs leaves this Mac's PowerPoint and Word alone: a test never drives them)
+  Object.assign(env, { PRESENTER_COMPANION_HOME: companionHome, PRESENTER_COMPANION_USER_DATA: mkdtempSync(`${tmpdir()}/presenter-companion-`), PRESENTER_COMPANION_NO_OFFICE: "1" });
   // an older companion there already: the app replaces it
   mkdirSync(`${installedCompanion}/Contents`, { recursive: true });
   writeFileSync(`${installedCompanion}/Contents/Info.plist`, "<plist><dict><key>CFBundleShortVersionString</key><string>0.4.0</string></dict></plist>");

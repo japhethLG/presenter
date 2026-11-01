@@ -31,6 +31,9 @@ const companionVersion = JSON.parse(readFileSync(`${root}apps/companion/package.
 if (companionVersion !== version) throw new Error(`the desktop app is ${version} and the companion ${companionVersion}: they are released together`);
 const electron = JSON.parse(readFileSync(`${root}node_modules/electron/package.json`, "utf8")).version;
 const out = `${root}release`;
+// the apps themselves, and what goes into them, apart: in a folder Spotlight skips (".noindex"), or macOS would
+// register each build found there again, and a presenter-companion:// link could start one (lib.mjs unregisterBuilds)
+const build = `${out}/apps.noindex`;
 
 const targets = process.argv.slice(2).length ? process.argv.slice(2) : [`${process.platform}-${process.arch}`];
 for (const t of targets) if (!/^(darwin|win32|linux)-(arm64|x64)$/.test(t)) throw new Error(`not a target: ${t} (e.g. darwin-arm64, darwin-x64, win32-x64)`);
@@ -41,7 +44,7 @@ if (targets.some((t) => t.startsWith("darwin"))) execFileSync(`${root}tools/buil
 
 /** A folder with an app's files: its main process, and a package.json naming it. */
 function stage(name, files, extra = () => {}) {
-  const dir = `${out}/stage-${name}`;
+  const dir = `${build}/stage-${name}`;
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   for (const [from, to] of files) cpSync(from, `${dir}/${to}`, { recursive: true, dereference: true });
@@ -73,7 +76,7 @@ const PLAIN = ["--norsrc", "--noextattr", "--noqtn"];
 /** A Mac app signed ad hoc, and a disk image of it with a shortcut to Applications, to drag it onto. */
 function signAndImage(app, name, dmg) {
   execFileSync("codesign", ["--force", "--deep", "--sign", "-", app], { stdio: "inherit" });
-  const folder = `${out}/dmg`;
+  const folder = `${build}/dmg`;
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(folder);
   execFileSync("ditto", [app, `${folder}/${name}.app`]);
@@ -85,7 +88,7 @@ function signAndImage(app, name, dmg) {
 
 for (const target of targets) {
   const [platform, arch] = target.split("-");
-  const common = { out, appVersion: version, electronVersion: electron, platform, arch, asar: true, overwrite: true, prune: false };
+  const common = { out: build, appVersion: version, electronVersion: electron, platform, arch, asar: true, overwrite: true, prune: false };
 
   // ---- Presenter Companion: no window, no dock icon; started by its own link, presenter-companion://
   const [companionDir] = await packager({
@@ -100,7 +103,7 @@ for (const target of targets) {
     extraResource: platform === "darwin" ? [`${root}apps/companion/bin/capture-window`] : platform === "win32" ? [`${root}apps/companion/windows`] : [],
   });
   // what the desktop app carries: an archive of it, and its version
-  const carry = `${out}/carry-${target}`;
+  const carry = `${build}/carry-${target}`;
   rmSync(carry, { recursive: true, force: true });
   mkdirSync(carry);
   writeFileSync(`${carry}/companion-version.txt`, version);

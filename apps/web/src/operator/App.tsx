@@ -42,6 +42,7 @@ import {
   Smartphone,
   Trash2,
   TriangleAlert,
+  Type,
   Undo2,
   X,
   ZoomIn,
@@ -50,6 +51,7 @@ import {
 import {
   LIVE_TAB_TITLES,
   liveTabs,
+  type LiveTab,
   copyTheme,
   embedOf,
   isBuiltIn,
@@ -946,6 +948,8 @@ function PageControls({ page, view, onChange }: { page: { width: number; height:
  * presentation's slide, and the click on it its slideshow had played), the one
  * on the output marked. A tab's number is its key.
  */
+const TAB_ICONS: Record<LiveTab, typeof Music> = { words: Type, songs: Music, bible: BookOpen, presentations: Presentation, media: ImageIcon };
+
 function LiveTabStrip({ op }: { op: Operator }) {
   const order = liveTabs(op.grouping);
   return (
@@ -958,6 +962,7 @@ function LiveTabStrip({ op }: { op: Operator }) {
         const show = op.slideshowOf(x.item);
         const click = show && op.showAt?.file === show.file && op.showAt.index === x.index ? op.showAt.click : 0;
         const at = count > 1 ? `${x.index + 1}/${count}${click ? ` · click ${click}` : ""}` : "";
+        const Icon = TAB_ICONS[tab];
         return (
           <div key={tab} className="live-tab" data-on={on || undefined}>
             <button
@@ -969,7 +974,7 @@ function LiveTabStrip({ op }: { op: Operator }) {
               title={`${LIVE_TAB_TITLES[tab]}: ${x.item.title}${at ? ` (${at})` : ""}. Key ${i + 1}`}
               onClick={() => op.switchTab(tab)}
             >
-              <span className="live-tab-kind">{LIVE_TAB_TITLES[tab]}</span>
+              <Icon className="live-tab-icon" size={14} strokeWidth={1.75} aria-hidden />
               <span className="live-tab-item">{x.item.title}</span>
               {at && <span className="live-tab-at">{at}</span>}
             </button>

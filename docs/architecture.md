@@ -790,9 +790,15 @@ and Word (`powerpoint.js`, `editing.js`, `capture.js`, the Swift helper in
   touched) are for the tests (`tools/e2e/companion.mjs`).
   `PRESENTER_COMPANION_TRACE` (a file) has it write there what it is asked,
   what it asks Office, and what fails; the desktop app passes it on.
-- Builds in `release/` are unregistered after packaging and their tests
-  (`lib.mjs unregisterBuilds`), so a link on the build machine doesn't start
-  them.
+  `PRESENTER_COMPANION_NO_OFFICE=1` has it leave PowerPoint and Word alone, as
+  if absent: the desktop app's tests on a Mac pass it on, so they never drive
+  the Office apps of whoever runs them (the Windows tests drive Office on
+  purpose, in their VM).
+- The packaged apps are built in `release/apps.noindex/` (the `.dmg` and
+  `.zip` files beside it in `release/`): Spotlight skips a folder named
+  `.noindex`, and would otherwise register each build it found again. They are
+  also unregistered after packaging and their tests (`lib.mjs
+  unregisterBuilds`), so a link on the build machine doesn't start them.
 - **Windows** (`windows.js`, `windows/office-host.ps1`, `windows/capture.ps1`,
   in the app's Resources outside its archive): PowerPoint and Word through
   their COM objects, from one PowerShell kept running, as the signed-in

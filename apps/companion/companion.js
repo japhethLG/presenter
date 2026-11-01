@@ -9,7 +9,7 @@
 // asks the user once before a website may reach it ("local network access").
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { appendFileSync, existsSync } from "node:fs";
 import { createServer } from "node:http";
 
 /** Where the web version looks for it (apps/web/src/companion.ts). */
@@ -137,6 +137,7 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
    * message after the JSON. While it watches a slideshow, its window's pictures
    * come as binary messages of their own (a byte 1, then a JPEG).
    */
+  let pages = 0;
   function connect(conn) {
     let incoming = null;
     let watching = null;
@@ -149,8 +150,10 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
       conn.text(JSON.stringify({ id, ok: true, result, file: file ? file.length : undefined }));
       if (file) conn.binary(Buffer.concat([Buffer.from([2]), file]));
     };
-    const fail = (id, e) => conn.text(JSON.stringify({ id, ok: false, error: String(e?.message ?? e) }));
+    const fail = (id, e) => (trace(`page ${page} failed: ${e?.message ?? e}`), conn.text(JSON.stringify({ id, ok: false, error: String(e?.message ?? e) })));
+    const page = ++pages;
     const run = async (m, bytes) => {
+      trace(`page ${page} ${m.cmd} ${m.doc ?? m.name ?? ""} ${m.from ?? m.action ?? ""}`);
       if (m.cmd === "allow-screen") {
         await capture?.ask?.();
         return reply(m.id, {});
@@ -236,6 +239,7 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
         if (m) void run(m, data).catch((e) => fail(m.id, e));
       },
       async closed() {
+        trace(`page ${page} gone: closing ${[...docs].join(", ") || "nothing"}`);
         for (const session of edits.values()) session.stop();
         edits.clear();
         await watching?.stop();
@@ -281,4 +285,10 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
       }),
     port: () => server?.address().port,
   };
+}
+
+/** What the companion is asked, and what it fails at, in a file of the tests' own (PRESENTER_COMPANION_TRACE). */
+export function trace(line) {
+  const file = process.env.PRESENTER_COMPANION_TRACE;
+  if (file) appendFileSync(file, `${new Date().toISOString().slice(11, 23)} ${line}\n`);
 }

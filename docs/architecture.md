@@ -763,6 +763,8 @@ and Word (`powerpoint.js`, `editing.js`, `capture.js`, the Swift helper in
   desktop app's profile, whose single instance lock it would share) and
   `PRESENTER_TEST` (no menu bar icon, no login item, nothing of the system's
   touched) are for the tests (`tools/e2e/companion.mjs`).
+  `PRESENTER_COMPANION_TRACE` (a file) has it write there what it is asked,
+  what it asks Office, and what fails; the desktop app passes it on.
 - Builds in `release/` are unregistered after packaging and their tests
   (`lib.mjs unregisterBuilds`), so a link on the build machine doesn't start
   them.
@@ -791,12 +793,20 @@ and Word (`powerpoint.js`, `editing.js`, `capture.js`, the Swift helper in
     `clicks`).
   - Editing: the file opens in front in a window of its own; Done closes it
     as its window's close would (the app asks about changes not saved).
+  - PowerPoint or Word quits (when the companion started it and nothing is
+    left open in it) after the command that closed the last file, once the
+    script holds nothing of it (else it keeps running), and is waited for: a
+    file opened in it while it still quits would go with it. A presentation
+    is got again after its show ends (what was got of it no longer answers).
   - The desktop app installs the companion into
     `%LOCALAPPDATA%\Programs\Presenter Companion` (Windows's `tar` unpacks it),
     with its version in `version.txt`; the companion's login item (the Run
     key) and `presenter-companion` link point at the copy running.
   - Tested in a Parallels VM (`tools/e2e/windows/run.sh`): Office there must
-    be activated, or PowerPoint's sign-in prompt blocks it.
+    be activated and its license accepted, or its first-run dialogs block
+    PowerPoint. A failed or stalled desktop test leaves in `.cache/win/out`
+    pictures of the app's windows, the app's console and the slideshow's
+    messages (`desktop-app.log`), Chromium's log, and the companion's trace.
 
 Shells started from VS Code inherit `ELECTRON_RUN_AS_NODE`, which turns
 Electron into plain Node; `npm run desktop` unsets it.

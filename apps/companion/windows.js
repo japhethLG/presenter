@@ -15,6 +15,7 @@ import { writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { trace } from "./companion.js";
 
 /** Where the companion keeps the files it opens in Office: its own folder. */
 export const WINDOWS_FOLDER = join(process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local"), "Presenter Companion", "Office");
@@ -85,6 +86,7 @@ export function officeHost() {
       child.stdin.write(`${JSON.stringify({ id, op, ...args })}\n`);
       const timer = setTimeout(() => waiting.get(id)?.({ id, ok: false, error: `Office took too long (${op})` }), timeoutMs);
       const m = await answer;
+      trace(`  office ${op} ${args.path ? args.path.split(/[\\/]/).pop() : ""} ${m.ok ? "ok" : `failed: ${m.error}`}`);
       clearTimeout(timer);
       waiting.delete(id);
       if (!m.ok) throw new Error(m.error ?? `Office couldn't do that (${op})`);

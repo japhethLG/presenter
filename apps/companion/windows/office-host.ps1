@@ -126,6 +126,8 @@ function App($kind, [bool]$start = $true) {
   if ($apps[$kind]) {
     try { [void]$apps[$kind].Name; return $apps[$kind] } catch { $apps.Remove($kind) }
   }
+  # one this quit still going: gone first (a file opened in it would go with it)
+  if ($quit[$kind]) { Wait-Process -Id $quit[$kind] -Timeout 20 -ErrorAction SilentlyContinue; $quit.Remove($kind) }
   $running = [bool](Get-Process $proc -ErrorAction SilentlyContinue)
   if (-not $running -and -not $start) { return $null }
   if ($running) {
@@ -158,11 +160,26 @@ function ShowOf($p) {
   foreach ($w in $a.SlideShowWindows) { if ($w.Presentation.FullName -eq $p.FullName) { return $w } }
   return $null
 }
-function Quit($kind) {
+# Quit: the app quit once the command is done, when this started it and nothing is left open in it. Not during the
+# command: what the command still holds of it (a presentation closed, its window) would keep it running, and a file
+# opened in it while it quits goes with it.
+$quitting = @{}
+# the apps this quit, by kind: their process
+$quit = @{}
+function Quit($kind) { $quitting[$kind] = $true }
+function QuitNow($kind) {
   $a = App $kind $false
   if (-not $a -or -not $started[$kind]) { return }
   $left = if ($kind -eq "docx") { $a.Documents.Count } else { $a.Presentations.Count + $a.SlideShowWindows.Count }
-  if ($left -eq 0) { $a.Quit(); $apps.Remove($kind); $started.Remove($kind) }
+  if ($left -ne 0) { return }
+  $p = Proc $kind
+  $a.Quit()
+  $apps.Remove($kind); $started.Remove($kind)
+  [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($a)
+  $a = $null
+  [GC]::Collect(); [GC]::WaitForPendingFinalizers(); [GC]::Collect()
+  # gone before the next command (else that would find it still running, and use it)
+  if ($p) { $quit[$kind] = $p.Id; $p | Wait-Process -Timeout 15 -ErrorAction SilentlyContinue }
 }
 function ExportPdf($kind, $d, $out) {
   if ($kind -eq "docx") { $d.ExportAsFixedFormat($out, 17) } else { $d.SaveCopyAs($out, 32) }
@@ -243,7 +260,9 @@ function Run($m) {
     "ppt.stop" { $p = Deck $m.path; $w = ShowOf $p; if ($w) { $w.View.Exit() }; return @{} }
     "ppt.close" {
       $p = Doc "pptx" $m.path
-      if ($p) { $w = ShowOf $p; if ($w) { $w.View.Exit() }; $p.Close() }
+      # (its show ended, what was got of it no longer answers: got again)
+      if ($p) { $w = ShowOf $p; if ($w) { $w.View.Exit(); $w = $null; $p = Doc "pptx" $m.path }; if ($p) { $p.Close() } }
+      $p = $null
       Quit "pptx"
       return @{}
     }
@@ -312,6 +331,8 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
   } catch {
     $answer = @{ id = $id; ok = $false; error = $_.Exception.Message }
   }
+  foreach ($kind in @($quitting.Keys)) { try { QuitNow $kind } catch {} }
+  $quitting.Clear()
   [Console]::Out.WriteLine(($answer | ConvertTo-Json -Compress -Depth 6))
   [Console]::Out.Flush()
 }

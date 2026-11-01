@@ -40,6 +40,17 @@ export class PowerPointShow {
   steps: SlideSteps[] = [];
   /** PowerPoint moves on by itself only on its timings, which are off: nothing to tell. */
   onMove: (slide: number) => void = () => {};
+  /**
+   * The operator's slides and clicks, one at a time, each from where the one
+   * before left the show: a slide chosen while a slow click still goes on
+   * (PowerPoint taking its time over a transition) isn't another click.
+   */
+  private turn: Promise<unknown> = Promise.resolve();
+  private inTurn<T>(f: () => Promise<T>): Promise<T> {
+    const done = this.turn.then(f, f);
+    this.turn = done.catch(() => {});
+    return done;
+  }
 
   constructor(private canvas: HTMLCanvasElement) {}
 
@@ -102,7 +113,10 @@ export class PowerPointShow {
   }
 
   /** The operator's slide, from its start: the next one by a click when its clicks are played, any other by starting there. */
-  async goTo(index: number) {
+  goTo(index: number) {
+    return this.inTurn(() => this.goToNow(index));
+  }
+  private async goToNow(index: number) {
     if (this.at?.slide === index) return;
     if (this.at && index === this.at.slide + 1 && this.clicks >= (this.steps[this.at.slide]?.clicks ?? 0)) {
       await this.state(await this.send({ cmd: "step", doc: this.doc, action: "next" }));
@@ -113,7 +127,10 @@ export class PowerPointShow {
   }
 
   /** The operator's Next or Previous: a click, or past the presentation's end or start. */
-  async click(action: "next" | "prev"): Promise<{ index?: number; past?: "end" | "start" }> {
+  click(action: "next" | "prev") {
+    return this.inTurn(() => this.clickNow(action));
+  }
+  private async clickNow(action: "next" | "prev"): Promise<{ index?: number; past?: "end" | "start" }> {
     const was = this.at ?? (await this.state());
     const step = this.steps[was.slide];
     if (action === "next") {
@@ -134,7 +151,10 @@ export class PowerPointShow {
       await this.startAt(was.slide - 1);
       return { index: was.slide - 1 };
     }
-    const now = await this.state(await this.send({ cmd: "step", doc: this.doc, action: "prev" }));
+    let now = await this.state(await this.send({ cmd: "step", doc: this.doc, action: "prev" }));
+    // at its slide's start still: PowerPoint took a step back of the slide's own (an effect begun with it, a float, which it
+    // undoes first; no click of the operator's), so once more, onto the slide before
+    if (now.slide === was.slide && this.clicks <= 0 && was.slide > 0) now = await this.state(await this.send({ cmd: "step", doc: this.doc, action: "prev" }));
     // back onto the slide before: it shows built
     this.clicks = now.slide !== was.slide ? (this.steps[now.slide]?.clicks ?? 0) : Math.max(0, this.clicks - 1);
     return { index: now.slide };

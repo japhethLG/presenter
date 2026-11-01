@@ -43,8 +43,11 @@ win powershell -NoProfile -Command "
 "
 node_in_vm() { win cmd /c "set ELECTRON_RUN_AS_NODE=1&& \"%LOCALAPPDATA%\\PresenterDev\\electron\\electron.exe\" $*"; }
 status=0
+STARTED="$(win powershell -NoProfile -Command "(Get-Date).ToString('s')" | tr -d '\r')"
 echo "== the companion, through its WebSocket"
 node_in_vm "\"$WINROOT\\tools\\e2e\\windows\\companion.mjs\" \"%LOCALAPPDATA%\\PresenterDev\\pkg\\Presenter Companion-win32-x64\\Presenter Companion.exe\"" || status=1
+# what it left of Office (a failed run: a deck still open, its show still playing), gone before the next test: the PowerPoint and Word started since
+win powershell -NoProfile -Command "Get-Process POWERPNT, WINWORD -ErrorAction SilentlyContinue | ? { \$_.StartTime -gt (Get-Date '$STARTED') } | Stop-Process -Force" || true
 echo "== the desktop app, installing the companion, playing a deck on the output"
 node_in_vm "\"$WINROOT\\tools\\e2e\\windows\\desktop.mjs\" \"%LOCALAPPDATA%\\PresenterDev\\desk\\Presenter-win32-x64\\Presenter.exe\"" || status=1
 win powershell -NoProfile -Command "Get-Process 'Presenter', 'Presenter Companion' -ErrorAction SilentlyContinue | Stop-Process -Force" || true

@@ -63,7 +63,7 @@ Other computers:
   time: **More info**, then **Run anyway**.
 - `tools/e2e/windows/run.sh` builds the Windows apps and tests them with
   real PowerPoint and Word, in a Parallels VM ("Windows 11", or
-  `E2E_WINDOWS_VM`) with Office installed and activated and a user signed in.
+  `E2E_WINDOWS_VM`) with Office installed and activated (its license accepted) and a user signed in.
 - `node tools/package-desktop.mjs darwin-x64` builds the Intel Mac apps,
   `release/PresenterCompanion-<version>-x64.dmg` and `release/Presenter-<version>-x64.dmg`. To test it on an Apple Silicon Mac
   (under Rosetta), run

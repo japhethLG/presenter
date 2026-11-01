@@ -162,7 +162,11 @@ console.log(t(), "pictures so far", pictures);
 writeFileSync(`${here}out/pkg-1.jpg`, lastPicture);
 // its first slide's three clicks, then the next slide
 const steps = [];
-for (let i = 0; i < 4; i++) steps.push((await ok({ cmd: "step", doc, action: "next" })).result);
+// a click at an operator's pace: one while an animation still plays only finishes it (as in PowerPoint)
+for (let i = 0; i < 4; i++) {
+  steps.push((await ok({ cmd: "step", doc, action: "next" })).result);
+  await wait(1500);
+}
 console.log(t(), "steps", JSON.stringify(steps));
 if (steps.map((r) => r.slide).join() !== "1,1,1,2") fail(`three clicks on the first slide, then the second: ${steps.map((r) => r.slide)}`);
 await wait(1500);

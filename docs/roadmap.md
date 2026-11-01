@@ -25,7 +25,7 @@ rough: **S** is about a day, **M** a few days, **L** a week or more.
 | 13 | Updates for the desktop apps | Done in 0.8.0: both apps download a newer version from the site, check it, and put it in (the desktop app on Restart to update or quit; the companion by itself between services); Mac builds signed with one self-signed certificate, so macOS's permissions last across versions |
 | — | A new name | Waiting on a choice |
 
-The desktop app is 0.7.3: it has everything above. Presenter Companion, the small app the website (and the desktop app, which installs it) uses for PowerPoint and Word, is its own app since 0.5.0; since 0.6.0 it drives PowerPoint and Word on Windows too, tested there with real Office.
+The desktop app is 0.8.0: it has everything above. Presenter Companion, the small app the website (and the desktop app, which installs it) uses for PowerPoint and Word, is its own app since 0.5.0; since 0.6.0 it drives PowerPoint and Word on Windows too, tested there with real Office.
 
 ## The ranking
 

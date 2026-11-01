@@ -167,6 +167,16 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .heard-chip:first-child { border-color: var(--accent); }
 .heard-ref { font-weight: 600; }
 .heard-kind { font-size: 11px; color: var(--text-3); }
+/* Settings, Listening: the speech models, as the system check judged them */
+.model-list { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 12px; }
+.model-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; text-align: left; height: auto; padding: 8px 10px; }
+.model-row[aria-checked="true"] { border-color: var(--accent); }
+.model-name { font-weight: 600; }
+.model-about { grid-column: 1 / -1; font-size: var(--fs-xs); white-space: normal; }
+.model-status { font-size: var(--fs-xs); color: var(--text-2); align-self: center; }
+.model-status.recommended { color: var(--accent); font-weight: 600; }
+.model-status.slow, .model-status.memory { color: var(--warn); }
+.model-status.unavailable { color: var(--text-3); }
 .mode-label { font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); padding: 2px 6px; border-radius: 3px; background: var(--accent-soft); }
 
 .splitter { background: var(--surface-0); position: relative; z-index: 3; touch-action: none; }

@@ -437,11 +437,44 @@ book names and Spanish numbers come through, misheard more than English.
 through the same steps and prints the transcript and the suggestions: the way
 to try a church's own sermons.
 
+**More models, a system check, streaming** (2 November,
+`feature/listening-models`).
+- Models (Settings, Listening): Meta's Omnilingual 300M (page or native) and
+  1B (desktop app, native: about 1 GB, too big for a page), and OpenAI's
+  Whisper tiny, base, small (page) and large-v3-turbo (graphics chip). Whisper
+  hears one language, told it, and no Cebuano; on the English sermon Whisper
+  base found as many as Omnilingual (32 against 30 and 33), small no more at
+  three times the work.
+- Whisper runs through Transformers.js on the same ONNX Runtime, from our own
+  copies of its files. whisper.apr, a Rust engine with "streaming", was tried:
+  on this M4 it read 3–4 times slower than ONNX Runtime natively (tiny 1.3 s
+  against 0.45 s for 11 s of speech), its own figure in Chrome is 0.62 s a
+  second of speech against ONNX Runtime's 0.05, and its browser build needs a
+  WebAssembly-capable C compiler macOS doesn't have.
+- The desktop app runs Omnilingual natively (ONNX Runtime for Node): four
+  times the page's speed (300M: 0.04 s a second of speech on an M4, natively;
+  1B: 0.11), and DirectML on Windows.
+- The system check times the 300M on this computer and judges every model
+  from that: which keeps up, which is too slow, which needs more memory than
+  there is, which can't run here. It recommends the largest Omnilingual that
+  keeps up.
+- Streaming: no model here streams word by word (each reads a whole stretch of
+  sound). The closest, as whisper_streaming does it: the piece going on is read
+  again every 1.5 s from its last settled word, and words two readings agree
+  on are settled; suggestions come from settled words. A reference shows one
+  to three seconds after it's said.
+- Omnilingual 1B against 300M: on synthesized Cebuano it heard "Juan
+  kapitulo 3 versikulo 16" where the 300M heard "njuan kapitulo ei 6"
+  (suggesting a wrong Psalm 20); on the English sermon, about the same.
+
 **Still to do.**
-- Bisaya sermons, recorded at the church, through `tools/listen.mjs`.
-- Speed on a modest Windows laptop (the Windows VM): WebAssembly is about a
-  quarter of native speed. If it can't keep up, the desktop app could run the
-  model natively.
+- Bisaya sermons, recorded at the church, through `tools/listen.mjs`: the
+  1B's lead on Cebuano is from synthesized speech so far.
+- Omnilingual 3B (native only, about 3 GB): Meta publishes it as PyTorch;
+  converting it to ONNX is next. The 7B (about 25 GB at full precision) needs
+  a computer with more memory than 24 GB to convert, and few church computers
+  could run it.
+- Speed on a modest Windows laptop (the Windows VM), page and native.
 
 **Others do this too**, for comparison: SmartVerses
 ([Capterra](https://www.capterra.com/p/10050638/SmartVerses/)), Pewbeam

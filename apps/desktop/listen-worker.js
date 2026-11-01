@@ -13,7 +13,7 @@ import ort from "onnxruntime-node";
 let session = null;
 let tokens = [];
 
-// as apps/web/src/listen/speech.ts: what the model was trained on, and its characters out
+// as apps/web/src/listen/speech.ts: what the model was trained on, and its words out, with when each was said (20 ms a frame)
 function normalize(x) {
   let mean = 0;
   for (const v of x) mean += v;
@@ -24,9 +24,10 @@ function normalize(x) {
   return x.map((v) => (v - mean) / sd);
 }
 
-function decode(logits, frames) {
+function decodeWords(logits, frames) {
   const size = logits.length / frames;
-  let text = "";
+  const words = [];
+  let word = null;
   let prev = -1;
   for (let f = 0; f < frames; f++) {
     let best = 0;
@@ -36,13 +37,18 @@ function decode(logits, frames) {
         top = logits[o];
         best = k;
       }
-    if (best !== prev && best !== 0) text += tokens[best] ?? "";
+    if (best !== prev && best !== 0) {
+      const t = (tokens[best] ?? "").replace(/<[^>]*>/g, "");
+      if (/^\s+$/.test(t)) word = null;
+      else if (t) {
+        if (!word) words.push((word = { word: "", start: f / 50, end: f / 50 }));
+        word.word += t.trim();
+        word.end = (f + 1) / 50;
+      }
+    } else if (best === prev && best !== 0 && word) word.end = (f + 1) / 50;
     prev = best;
   }
-  return text
-    .replace(/<[^>]*>/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  return words.filter((w) => w.word);
 }
 
 function readTokens(text) {
@@ -77,7 +83,8 @@ process.parentPort.on("message", async ({ data: m }) => {
       const sound = Float32Array.from(m.sound);
       const out = await session.run({ x: new ort.Tensor("float32", normalize(sound), [1, sound.length]) });
       const logits = out[session.outputNames[0]];
-      answer({ type: "text", text: decode(logits.data, logits.dims[1]) });
+      const words = decodeWords(logits.data, logits.dims[1]);
+      answer({ type: "text", text: words.map((w) => w.word).join(" "), words });
     }
   } catch (e) {
     answer({ type: "failed", message: e instanceof Error ? e.message : String(e) });

@@ -330,6 +330,8 @@ export interface DeviceSettings {
   listenLanguage?: string;
   /** Speed seen while listening, by "<model>:<how it ran>": seconds of work per second of speech, or per reading (Whisper). */
   listenMeasured?: Record<string, number>;
+  /** The last system check's findings (listen/check.ts Machine). */
+  listenCheck?: import("./listen/check.ts").Machine;
 }
 export const device = (): DeviceSettings => read("device", {});
 export const saveDevice = (d: DeviceSettings) => write("device", d);

@@ -1,6 +1,7 @@
 // What the operator window and the listening frame (listen.html, main.ts)
 // say to each other with postMessage, and the frame to its worker (worker.ts).
 import catalog from "../../listen.json";
+import type { Word } from "./speech.ts";
 
 /** A speech model of apps/web/listen.json. */
 export interface ListenModel {
@@ -35,7 +36,9 @@ export type ListenRequest =
   /** Sound to hear as if from the microphone: 16 kHz mono (tests, and trying a recording). */
   | { type: "hear"; sound: Float32Array }
   /** The desktop app's reading of a piece (`read` asked for it), for a model run natively. */
-  | { type: "read-text"; id: number; text?: string; error?: string };
+  | { type: "read-text"; id: number; text?: string; words?: Word[]; error?: string }
+  /** The system check's speed test: the loaded model reads this many seconds of sound (`timed`). */
+  | { type: "time"; seconds: number };
 
 export type ListenReply =
   /** The frame is up; "unsupported" in a browser without what it needs (WebAssembly, AudioWorklet). */
@@ -51,12 +54,15 @@ export type ListenReply =
    * A piece's text: `final` once the speaker paused, else what was heard of it
    * so far (read again as it goes on). `at` is when the piece began, seconds
    * since listening began; `took` how long the model took, in seconds.
+   * `settled`: of what was heard so far, the words two readings agreed on.
    */
-  | { type: "heard"; text: string; at: number; final: boolean; took: number; seconds: number }
+  | { type: "heard"; text: string; at: number; final: boolean; took: number; seconds: number; settled?: string }
   /** Pieces came faster than this computer could read them; some were skipped. */
   | { type: "behind" }
   /** A model run natively: the desktop app is asked to read this piece (the operator window passes it on). */
   | { type: "read"; id: number; sound: Float32Array }
+  /** The speed test's answer: seconds the model took to read `seconds` of sound. */
+  | { type: "timed"; took: number; seconds: number }
   | { type: "failed"; message: string };
 
 /** The frame to its worker. */
@@ -64,4 +70,5 @@ export type WorkerRequest =
   | { type: "load"; model: ListenModel; base: string; keep: boolean; threads: number; device: ListenDevice; language?: string }
   | { type: "sound"; sound: Float32Array }
   | { type: "flush" }
-  | { type: "read-text"; id: number; text?: string; error?: string };
+  | { type: "read-text"; id: number; text?: string; words?: Word[]; error?: string }
+  | { type: "time"; seconds: number };

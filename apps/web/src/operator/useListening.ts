@@ -4,6 +4,7 @@
 // suggestion; nothing goes live by itself.
 import { Hearing, parsePassage, type Passage, type Suggestion, VerseIndex, type EwBible, type HeardContext } from "@ewport/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type Machine, YARDSTICK } from "../listen/check.ts";
 import { DEFAULT_MODEL, type ListenDevice, type ListenModel, type ListenReply, type ListenRequest, MODELS } from "../listen/protocol.ts";
 import { desktop } from "../platform.ts";
 import { device, saveDevice } from "../store.ts";
@@ -70,11 +71,15 @@ export interface Listening {
   model?: { id: string; device: ListenDevice; threads: number };
   /** Loads a model as asked (the system check's trial), or this computer's choice. */
   load(choice?: Partial<ListenChoice>): Promise<void>;
+  /** The system check: what this computer is, and how fast it reads (kept in its settings, `listenCheck`). */
+  check(): Promise<Machine>;
 }
 
 let frame: Promise<HTMLIFrameElement> | null = null;
 /** The frame's window, for telling its messages from others' (LibreOffice's frame says "failed" too). */
 let frameWindow: Window | null = null;
+/** Whether the frame has WebGPU. */
+let frameGpu = false;
 
 /** The listening frame, started once. */
 function listenFrame(): Promise<HTMLIFrameElement> {
@@ -87,6 +92,7 @@ function listenFrame(): Promise<HTMLIFrameElement> {
     const ready = (e: MessageEvent<ListenReply>) => {
       if (e.source !== f.contentWindow || e.origin !== location.origin || e.data.type !== "listen") return;
       removeEventListener("message", ready);
+      frameGpu = e.data.gpu;
       if (e.data.state === "unsupported") reject(new Error("This browser can't listen: use Chrome or Edge, or the desktop app."));
       else resolve(f);
     };
@@ -143,9 +149,9 @@ export function useListening({ bibles, liveBible, livePassage }: { bibles: Map<s
     if (reading) hearing.current?.reading(reading, lastAt.current);
   }, [reading]);
 
-  const onHeard = useCallback((text: string, at: number, final: boolean) => {
+  const onHeard = useCallback((text: string, at: number, final: boolean, shown = text) => {
     lastAt.current = at;
-    setWords(text);
+    setWords(shown);
     const found = hearing.current?.add(text, at, final) ?? [];
     if (!found.length) return;
     setSuggestions((old) => {
@@ -174,11 +180,12 @@ export function useListening({ bibles, liveBible, livePassage }: { bibles: Map<s
       } else if (m.type === "read") {
         // a model the desktop app runs natively: the piece goes to it, its text back to the frame
         const f = frameWindow;
-        const answer = (text?: string, error?: string) => f?.postMessage({ type: "read-text", id: m.id, text, error } satisfies ListenRequest, location.origin);
+        const answer = (out?: { text: string; words?: { word: string; start: number; end: number }[] }, error?: string) =>
+          f?.postMessage({ type: "read-text", id: m.id, text: out?.text, words: out?.words, error } satisfies ListenRequest, location.origin);
         if (!desktop?.listen) answer(undefined, "Only the desktop app runs models natively.");
         else
           desktop.listen.read(using.current.model.id, m.sound).then(
-            (text) => answer(text),
+            (out) => answer(typeof out === "string" ? { text: out } : out),
             (err: unknown) => answer(undefined, err instanceof Error ? err.message : String(err)),
           );
       } else if (m.type === "listening") {
@@ -187,7 +194,8 @@ export function useListening({ bibles, liveBible, livePassage }: { bibles: Map<s
       } else if (m.type === "stopped") setState("off");
       else if (m.type === "level") setLevel(m.level);
       else if (m.type === "heard") {
-        onHeard(m.text, m.at, m.final);
+        // early, only the words two readings agreed on make suggestions (a word misheard once isn't a verse); the rest is shown
+        onHeard(m.final ? m.text : (m.settled ?? m.text), m.at, m.final, m.text);
         if (m.final) measure(using.current.model, using.current.device, m.took, m.seconds);
       } else if (m.type === "behind") setBehind(true);
       else if (m.type === "devices") setDevices(m.devices);
@@ -272,11 +280,53 @@ export function useListening({ bibles, liveBible, livePassage }: { bibles: Map<s
     [loaded],
   );
 
+  /** The loaded model's time to read `seconds` of sound. */
+  const time = useCallback(async (seconds: number) => {
+    const f = await listenFrame();
+    return new Promise<number>((resolve, reject) => {
+      const done = (e: MessageEvent<ListenReply>) => {
+        if (e.source !== f.contentWindow) return;
+        if (e.data.type === "timed") resolve(e.data.took);
+        else if (e.data.type === "failed") reject(new Error(e.data.message));
+        else return;
+        removeEventListener("message", done);
+      };
+      addEventListener("message", done);
+      send(f, { type: "time", seconds });
+    });
+  }, []);
+
+  const check = useCallback(async (): Promise<Machine> => {
+    const system = await desktop?.listen?.system();
+    const yardstick = MODELS.find((m) => m.id === DEFAULT_MODEL)!;
+    const speed: Machine["speed"] = {};
+    for (const how of ["wasm", ...(system?.native ? ["native" as const] : [])] as const) {
+      await loaded({ model: yardstick, device: how });
+      // once to warm up, then timed
+      await time(3);
+      const took = await time(8);
+      speed[how] = YARDSTICK[how] / (took / 8);
+    }
+    // the model chosen is loaded again when listening starts
+    using.current = listenChoice();
+    const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+    const machine: Machine = {
+      memoryGB: system?.memoryGB,
+      memoryAtLeastGB: system ? undefined : memory,
+      cpus: system?.cpus ?? navigator.hardwareConcurrency ?? 2,
+      gpu: frameGpu,
+      native: Boolean(system?.native),
+      speed,
+    };
+    saveDevice({ ...device(), listenCheck: machine });
+    return machine;
+  }, [loaded, time]);
+
   const listDevices = useCallback(() => void listenFrame().then((f) => send(f, { type: "devices" })), []);
   const hear = useCallback((sound: Float32Array) => void listenFrame().then((f) => send(f, { type: "hear", sound }, [sound.buffer])), []);
   const clear = useCallback(() => setSuggestions([]), []);
 
-  return { state, progress, message, level, words, suggestions, behind, microphone, devices, start, stop, prepare, listDevices, clear, hear, bible, model, load };
+  return { state, progress, message, level, words, suggestions, behind, microphone, devices, start, stop, prepare, listDevices, clear, hear, bible, model, load, check };
 }
 
 /** The microphone and Bible chosen for listening, on this device. */

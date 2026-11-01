@@ -314,7 +314,8 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
       // with the pause around it that the listening frame cuts pieces at
       const pause = Array(8000).fill(0);
       const sound = [...pause, ...Array.from({ length: (wav.length - at) / 2 }, (_, i) => wav.readInt16LE(at + i * 2) / 32768), ...pause];
-      const text = await main.evaluate((s) => window.presenterDesktop.listen.read("omni-300m", Float32Array.from(s)), sound);
+      const { text, words } = await main.evaluate((s) => window.presenterDesktop.listen.read("omni-300m", Float32Array.from(s)), sound);
+      expect(words.length > 3 && words.every((w, i) => w.end > w.start && (i === 0 || w.start >= words[i - 1].end)), `word by word, in order: ${JSON.stringify(words)}`);
       expect(/john/i.test(text) && /sixteen|16/i.test(text), `heard: ${text}`);
       await main.evaluate(() => window.presenterDesktop.listen.unload());
     },

@@ -148,12 +148,22 @@ one list, or **By tab**.
 ("John three sixteen", "Juan tres bersikulo disisais") or quoted without their
 reference, in a strip above Preview and Live. Click a suggestion to preview
 it, double-click to put it live: nothing goes live by itself. "Verse
-eighteen" on its own is of the passage last named, quoted or shown. It hears
-English, Cebuano and other languages, mixed, on this computer: the sound never
-leaves it. The speech model (about 330 MB) downloads the first time; Settings
-→ Listening downloads it ahead of a service and chooses the microphone (the
-sound board's feed is best) and the Bible. To try it on a recorded sermon:
-`node tools/listen.mjs sermon.mp3 [--bible bible.xml]`.
+eighteen" on its own is of the passage last named, quoted or shown. Words
+show as they're heard, a second or two behind the preacher. It all happens on
+this computer: the sound never leaves it.
+
+Settings → Listening chooses the microphone (the sound board's feed is best),
+the Bible, and the speech model. **Check this computer** times it and says
+which models keep up here:
+- Meta's Omnilingual 300M and 1B hear English, Cebuano and 1,600 other
+  languages, mixed. The 1B is better at Cebuano and runs in the desktop app
+  only (about 1 GB).
+- OpenAI's Whisper (tiny, base, small, large-v3-turbo) hears one language at a
+  time, English or Tagalog, and no Cebuano.
+
+A model downloads the first time it's used; Download and check gets it ahead
+of a service. To try one on a recorded sermon: `node tools/listen.mjs
+sermon.mp3 [--bible bible.xml] [--model omni-1b]`.
 
 **Settings** (the gear in the top bar, or Settings… in the main menu) has
 seven pages. Account, Logo and Live's tabs belong to the account, so every computer
@@ -161,8 +171,8 @@ signed in to it shares them; Listening, Appearance, Screens and Companion app be
 - **Account:** see below.
 - **Logo:** see below.
 - **Live's tabs:** songs and verses together in Words, or apart (Songs, Bible).
-- **Listening:** the microphone, the Bible suggestions are in, and the speech
-  model's download.
+- **Listening:** the microphone, the Bible suggestions are in, the speech
+  model (with a check of what this computer can run), and its download.
 - **Appearance:** dark, light, or matching the computer, for the operator
   window. The output and stage display don't change.
 - **Screens:** where the output and the stage display open (below).

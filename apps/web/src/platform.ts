@@ -149,8 +149,8 @@ interface DesktopBridge {
   };
   /** Listening for verses: models run natively (apps/desktop/listen.js), and this computer, for the system check. Not in desktop apps before 0.10. */
   listen?: {
-    /** One piece of sound (16 kHz mono) read by a model of apps/web/listen.json: its text. The model is loaded (and downloaded) the first time. */
-    read(model: string, sound: Float32Array): Promise<string>;
+    /** One piece of sound (16 kHz mono) read by a model of apps/web/listen.json: its text, word by word with when each was said. The model is loaded (and downloaded) the first time. */
+    read(model: string, sound: Float32Array): Promise<{ text: string; words?: { word: string; start: number; end: number }[] }>;
     /** Lets the model go (another was chosen, or listening stopped for good). */
     unload(): Promise<void>;
     system(): Promise<SystemInfo>;

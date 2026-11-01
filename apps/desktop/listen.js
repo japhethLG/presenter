@@ -81,7 +81,8 @@ export function createListener({ keptFile }) {
   return {
     async read(id, sound) {
       await load(id);
-      return (await ask({ type: "read", sound })).text;
+      const { text, words } = await ask({ type: "read", sound });
+      return { text, words };
     },
     unload() {
       child?.kill();

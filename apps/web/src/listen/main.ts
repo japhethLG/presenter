@@ -84,7 +84,7 @@ addEventListener("message", (e: MessageEvent<ListenRequest>) => {
     // half the computer's cores, up to four: PowerPoint and the output need some too. One, where the frame isn't isolated.
     const threads = crossOriginIsolated ? Math.max(1, Math.min(4, Math.floor((navigator.hardwareConcurrency || 2) / 2))) : 1;
     toWorker({ type: "load", model, base: new URL("listen/", location.href).href, keep, threads, device: m.device, language: m.language });
-  } else if (m.type === "read-text") toWorker(m);
+  } else if (m.type === "read-text" || m.type === "time") toWorker(m);
   else if (m.type === "start") start(m.device).catch(failed);
   else if (m.type === "stop") {
     stop();

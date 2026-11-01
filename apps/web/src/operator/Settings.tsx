@@ -9,7 +9,9 @@ import { AccountSettings } from "./Account.tsx";
 import { CompanionSettings } from "./Companion.tsx";
 import { MediaPicker } from "./MediaPicker.tsx";
 import { ICON, IconButton } from "./ui.tsx";
-import type { Listening } from "./useListening.ts";
+import { type Status, verdicts } from "../listen/check.ts";
+import { type ListenDevice, MODELS, modelBytes } from "../listen/protocol.ts";
+import { type Listening, listenChoice, measuredPace } from "./useListening.ts";
 
 export type SettingsSection = "account" | "logo" | "live" | "listening" | "appearance" | "screens" | "companion";
 const SECTIONS: { id: SettingsSection; label: string; icon: LucideIcon }[] = [
@@ -156,11 +158,41 @@ export function Settings({
   );
 }
 
+const STATUS_LABEL: Record<Status, string> = { recommended: "Recommended", works: "Works", slow: "Too slow", memory: "Not enough memory", unavailable: "Not here" };
+const RUN_LABEL: Record<ListenDevice, string> = { wasm: "in the page", webgpu: "on the graphics chip", native: "natively, in the desktop app" };
+const megabytes = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`);
+
 function ListeningSettings({ d, change, listening, bibles }: { d: DeviceSettings; change(d: DeviceSettings): void; listening: Listening; bibles: { id: string; name: string }[] }) {
   const [ready, setReady] = useState<"no" | "getting" | "yes">("no");
+  const [checking, setChecking] = useState(false);
+  const [checkError, setCheckError] = useState<string>();
   const { listDevices } = listening;
   useEffect(() => listDevices(), [listDevices]);
   const { progress } = listening;
+  const machine = d.listenCheck;
+  const chosen = listenChoice();
+  const all = machine ? verdicts(MODELS, machine, measuredPace) : [];
+  const verdictOf = (id: string) => all.find((v) => v.model.id === id);
+  const percent = progress?.total ? ` ${Math.round((progress.loaded / progress.total) * 100)}%` : "";
+  const choose = (v: { model: { id: string }; device: ListenDevice }) => {
+    change({ ...d, listenModel: v.model.id, listenRun: v.device });
+    setReady("no");
+  };
+  const runCheck = () => {
+    setChecking(true);
+    setCheckError(undefined);
+    listening
+      .check()
+      .then((m) => {
+        const next = { ...device(), listenCheck: m };
+        // nothing chosen yet: the recommended one
+        const best = verdicts(MODELS, m, measuredPace).find((v) => v.status === "recommended");
+        change(!d.listenModel && best ? { ...next, listenModel: best.model.id, listenRun: best.device } : next);
+      })
+      .catch((e: unknown) => setCheckError(e instanceof Error ? e.message : String(e)))
+      .finally(() => setChecking(false));
+  };
+
   return (
     <section className="settings-section" aria-label="Listening">
       <h3>
@@ -168,7 +200,7 @@ function ListeningSettings({ d, change, listening, bibles }: { d: DeviceSettings
       </h3>
       <p className="muted">
         Listen (in the top bar) hears the preacher and suggests the verses said (&ldquo;John three sixteen&rdquo;, &ldquo;Juan tres disisais&rdquo;) or quoted, above Preview. A click previews one;
-        nothing goes live by itself. It works in English, Cebuano and other languages, mixed, on this computer: the sound never leaves it.
+        nothing goes live by itself. The sound never leaves this computer.
       </p>
       <label className="field">
         <span>Microphone</span>
@@ -193,8 +225,65 @@ function ListeningSettings({ d, change, listening, bibles }: { d: DeviceSettings
           ))}
         </select>
       </label>
+
+      <h4 className="eyebrow">Speech model</h4>
+      <div className="row">
+        <button type="button" disabled={checking} onClick={runCheck}>
+          {checking ? `Checking this computer…${percent}` : machine ? "Check again" : "Check this computer"}
+        </button>
+        <span className="muted" data-testid="machine">
+          {machine
+            ? [
+                machine.memoryGB ? `${Math.round(machine.memoryGB)} GB memory` : machine.memoryAtLeastGB ? `at least ${machine.memoryAtLeastGB} GB memory` : "",
+                `${machine.cpus} cores`,
+                machine.gpu ? "graphics chip (WebGPU)" : "no WebGPU",
+                machine.native ? "runs models natively" : "",
+                machine.speed.wasm ? `${Math.round(machine.speed.wasm * 100)}% of an M4's speed in the page` : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            : "Which models this computer can run, and how fast. It downloads the smallest model (330 MB) to time it."}
+        </span>
+      </div>
+      {checkError && <p className="warn-text">{checkError}</p>}
+      <div className="model-list" role="radiogroup" aria-label="Speech model">
+        {MODELS.map((m) => {
+          const v = verdictOf(m.id);
+          const on = chosen.model.id === m.id;
+          const off = v && (v.status === "unavailable" || v.status === "memory");
+          return (
+            <button
+              key={m.id}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              className="model-row"
+              disabled={Boolean(off) && !on}
+              onClick={() => choose(v ?? { model: m, device: m.runs.includes("browser") ? "wasm" : m.runs.includes("gpu") ? "webgpu" : "native" })}
+            >
+              <span className="model-name">
+                {m.name} <span className="muted">{megabytes(modelBytes(m))}</span>
+              </span>
+              {v && <span className={`model-status ${v.status}`}>{STATUS_LABEL[v.status]}</span>}
+              <span className="model-about muted">
+                {m.languages}
+                {v ? `. ${v.status === "unavailable" || v.status === "memory" ? "" : `Runs ${RUN_LABEL[v.device]}. `}${v.why}` : ""}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {chosen.model.family === "whisper" && (
+        <label className="field">
+          <span>Whisper hears</span>
+          <select aria-label="Whisper's language" value={chosen.language} onChange={(e) => change({ ...d, listenLanguage: e.target.value })}>
+            <option value="en">English</option>
+            <option value="tl">Tagalog</option>
+          </select>
+        </label>
+      )}
       <p className="muted">
-        The speech model, about 330 MB, is downloaded once and kept on this computer. Download it before a service, so listening works without the internet.
+        {chosen.model.name}, {megabytes(modelBytes(chosen.model))}, is downloaded once and kept on this computer. Download it before a service, so listening works without the internet.
       </p>
       <div className="row">
         <button
@@ -208,7 +297,7 @@ function ListeningSettings({ d, change, listening, bibles }: { d: DeviceSettings
             );
           }}
         >
-          {ready === "yes" ? "Ready" : ready === "getting" ? (progress?.total ? `Downloading… ${Math.round((progress.loaded / progress.total) * 100)}%` : "Getting ready…") : "Download and check"}
+          {ready === "yes" ? "Ready" : ready === "getting" ? (percent ? `Downloading…${percent}` : "Getting ready…") : "Download and check"}
         </button>
         {ready === "yes" && <span className="muted">On this computer, ready to listen.</span>}
         {ready === "no" && listening.message && <span className="warn-text">{listening.message}</span>}

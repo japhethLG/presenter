@@ -10,6 +10,7 @@ import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readFileSync
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { bundleVersion, COMPANION_ID, COMPANION_NAME, companionPlan, knownCopies, passing, stopProcess } from "./housekeeping.js";
+import { updateSettled } from "./updates.js";
 
 const run = (cmd, args) =>
   new Promise((resolve, reject) =>
@@ -101,7 +102,10 @@ export async function ensureCompanion({ resources, appPath, port, home }) {
   const mine = carried(resources);
   if (!mine) return null;
   const place = placeFor(appPath, home);
+  // (the companion updating itself meanwhile: done first, rather than met half moved)
+  await updateSettled(place);
   const now = await installed(place, home);
+  if (now && now.path !== place) await updateSettled(now.path);
   const plan = companionPlan(now?.version ?? null, mine.version);
   if (plan === "keep") return now.path;
   // an older one: stopped (its files can't be replaced while it runs, on Windows), and replaced where it is when that can be written to
@@ -118,6 +122,7 @@ export async function ensureCompanion({ resources, appPath, port, home }) {
  * `env`: what the tests pass on (its port, a profile of its own, no menu bar).
  */
 export async function startCompanion(path, port, env = {}) {
+  await updateSettled(path);
   if (await companionRunning(port)) return;
   if (process.platform === "darwin") await run("open", ["-g", ...Object.entries(env).flatMap(([k, v]) => ["--env", `${k}=${v}`]), "-a", path]);
   else spawn(join(path, `${COMPANION_NAME}.exe`), [], { detached: true, stdio: "ignore", env: { ...process.env, ...env } }).unref();

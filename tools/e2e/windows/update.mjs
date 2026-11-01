@@ -73,7 +73,7 @@ const running = (exe) =>
     .split(/\s+/)
     .filter(Boolean)
     .map(Number);
-const leftovers = () => readdirSync(home).filter((f) => f.includes("-update") || f.includes(".old-"));
+const leftovers = () => readdirSync(home).filter((f) => f.includes("-update") || f.includes(".old-") || f.endsWith(".updating"));
 
 try {
   // the companion: nothing uses it, so it takes the update by itself and starts again as it
@@ -87,7 +87,8 @@ try {
     const v = readFileSync(join(dirname(companion), "version.txt"), "utf8").trim();
     if (v !== NEW) fail(`its version.txt says ${v}`);
     if (versionOf(companion) !== NEW) fail("the app in its place isn't the new one");
-    if (leftovers().length) fail(`left beside it: ${leftovers()}`);
+    // (the old one goes once its helpers have let go of its files)
+    if (!(await until(() => !leftovers().length, 20_000))) fail(`left beside it: ${leftovers()}`);
     process.kill((await status()).pid);
   }
 
@@ -108,7 +109,7 @@ try {
   if (!(await until(async () => versionOf(desktop) === NEW, 60_000))) fail("the desktop app in its place isn't the new one");
   else if (!(await until(async () => running(desktop).length > 0, 60_000))) fail("the new desktop app didn't start");
   else console.log(t(), "the desktop app came back as", NEW);
-  if (leftovers().length) fail(`left beside them: ${leftovers()}`);
+  if (!(await until(() => !leftovers().length, 20_000))) fail(`left beside them: ${leftovers()}`);
   if (!asked.includes("/latest.json")) fail(`asked of the website: ${asked}`);
 } catch (e) {
   fail(e.message.split("\n")[0]);

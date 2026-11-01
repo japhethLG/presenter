@@ -9,7 +9,7 @@
 // It goes in only where the app can be replaced: a copy that runs from a disk
 // image, or that macOS moved aside (passing), or whose folder can't be written
 // to, is only told of (the site's downloads, by hand).
-import { execFile, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { accessSync, constants, createWriteStream, existsSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -36,6 +36,18 @@ export function updateFor(latest, which, platform = process.platform, arch = pro
   const about = file && latest.files?.[file];
   if (!file || !about?.sha256) return null;
   return { version: latest.version, file, sha256: about.sha256, size: about.size };
+}
+
+/** Beside an app while an update puts it in place (updates.js swapOnExit): its copy is half moved. */
+export const updatingMarker = (location) => `${location}.updating`;
+
+/** Till the update being put in place at `location` (if any) is done: at most `ms`; a marker older than 2 minutes is a stale one. */
+export async function updateSettled(location, ms = 60_000) {
+  const marker = updatingMarker(location);
+  for (const end = Date.now() + ms; existsSync(marker) && Date.now() < end; await new Promise((r) => setTimeout(r, 250)))
+    try {
+      if (Date.now() - statSync(marker).mtimeMs > 120_000) rmSync(marker, { force: true });
+    } catch {}
 }
 
 /** The app's own copy: on a Mac its .app, elsewhere the folder its program is in. */
@@ -69,6 +81,10 @@ export function createUpdater({ which, version, onReady = () => {}, log = () => 
 
   /** What the script that puts an update in place said: in the temp folder, the last one's (presenter-update-<which>.log). */
   const swapLog = () => openSync(join(tmpdir(), `presenter-update-${which}.log`), "w");
+  // what an earlier update left beside it (an old copy a quit couldn't remove, an update unpacked but never put in): gone
+  try {
+    for (const f of readdirSync(dirname(location))) if (f.startsWith(`${name}.old-`) || f === basename(staging)) rmSync(join(dirname(location), f), { recursive: true, force: true });
+  } catch {}
   const replaceable = () => !passing(location) && writable(dirname(location)) && writable(location);
 
   async function download(update, to) {
@@ -170,38 +186,60 @@ export function createUpdater({ which, version, onReady = () => {}, log = () => 
       log(`${ready.version}: put in place as this quits${relaunch || always ? ", then started" : ""}`);
       const again = relaunch || always;
       const env = Object.entries(process.env).filter(([k]) => k.startsWith("PRESENTER_"));
-      const logFd = swapLog();
       // what the script runs in: without ELECTRON_RUN_AS_NODE (set for processes Electron starts, and passed on by open), which
       // would start the app as plain Node, gone at once
       const scriptEnv = { ...process.env };
       delete scriptEnv.ELECTRON_RUN_AS_NODE;
       const old = `${location}.old-${process.pid}`;
+      // While it is put in place, a marker beside it, which the script removes when done: the desktop app, which also
+      // installs and starts the companion (companion-install.js), waits on it rather than meeting it half moved
+      const marker = updatingMarker(location);
+      writeFileSync(marker, String(Date.now()));
       if (mac) {
         const q = (s) => `'${s.replaceAll("'", "'\\''")}'`;
         const script = [
           `while kill -0 ${process.pid} 2>/dev/null; do sleep 0.2; done`,
           `mv ${q(location)} ${q(old)} && mv ${q(staging)} ${q(location)} && rm -rf ${q(old)} || { [ -e ${q(location)} ] || mv ${q(old)} ${q(location)}; }`,
           // (its own settings, PRESENTER_*, carried on: open starts it afresh, without this process's environment)
+          `rm -f ${q(marker)}`,
           again ? `open ${background ? "-g " : ""}${env.map(([k, v]) => `--env ${q(`${k}=${v}`)} `).join("")}-a ${q(location)}${args.length ? ` --args ${args.map(q).join(" ")}` : ""}` : ":",
         ].join("\n");
+        const logFd = swapLog();
         spawn("/bin/sh", ["-c", `set -x\n${script}`], { detached: true, stdio: ["ignore", logFd, logFd], env: scriptEnv }).unref();
       } else {
         const q = (s) => `'${s.replaceAll("'", "''")}'`;
         const exe = join(location, basename(process.execPath));
         // (its helper processes may hold its files a moment after it has gone: the move tried again for up to 15 s)
         const script = [
+          `"waiting for ${process.pid}"`,
           `try { Wait-Process -Id ${process.pid} -Timeout 60 -ErrorAction SilentlyContinue } catch {}`,
-          "$moved = $false",
-          `for ($i = 0; $i -lt 30 -and -not $moved; $i++) { try { Move-Item -LiteralPath ${q(location)} -Destination ${q(old)} -ErrorAction Stop; $moved = $true } catch { Start-Sleep -Milliseconds 500 } }`,
-          `if ($moved) { try { Move-Item -LiteralPath ${q(staging)} -Destination ${q(location)} -ErrorAction Stop; Remove-Item -LiteralPath ${q(old)} -Recurse -Force -ErrorAction SilentlyContinue } catch { if (-not (Test-Path -LiteralPath ${q(location)})) { Move-Item -LiteralPath ${q(old)} -Destination ${q(location)} } } }`,
-          again ? `Start-Process -FilePath ${q(exe)}${args.length ? ` -ArgumentList ${args.map(q).join(",")}` : ""}` : "",
+          "$moved = $false; $why = ''",
+          `for ($i = 0; $i -lt 30 -and -not $moved; $i++) { try { Move-Item -LiteralPath ${q(location)} -Destination ${q(old)} -ErrorAction Stop; $moved = $true } catch { $why = $_.Exception.Message; Start-Sleep -Milliseconds 500 } }`,
+          `if ($moved) { "moved aside after $i tries" } else { "couldn't move it aside: $why" }`,
+          `if ($moved) { try { Move-Item -LiteralPath ${q(staging)} -Destination ${q(location)} -ErrorAction Stop; "put in place" } catch { "couldn't put it in place: " + $_.Exception.Message; if (-not (Test-Path -LiteralPath ${q(location)})) { Move-Item -LiteralPath ${q(old)} -Destination ${q(location)} } } }`,
+          `Remove-Item -LiteralPath ${q(marker)} -Force -ErrorAction SilentlyContinue`,
+          again
+            ? `if (Test-Path -LiteralPath ${q(exe)}) { "starting it"; Start-Process -FilePath ${q(exe)}${args.length ? ` -ArgumentList ${args.map(q).join(",")}` : ""} } else { "not there to start" }`
+            : "",
+          // the old one gone, once its helpers have let go of its files (the next start sweeps what is left)
+          `for ($i = 0; $i -lt 30 -and (Test-Path -LiteralPath ${q(old)}); $i++) { Remove-Item -LiteralPath ${q(old)} -Recurse -Force -ErrorAction SilentlyContinue; if (Test-Path -LiteralPath ${q(old)}) { Start-Sleep -Milliseconds 500 } }`,
+          `if (Test-Path -LiteralPath ${q(old)}) { "the old one is left" } else { "the old one removed" }`,
         ].join("; ");
-        spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script], {
-          detached: true,
-          stdio: ["ignore", logFd, logFd],
-          env: scriptEnv,
-          windowsHide: true,
-        }).unref();
+        // Started by Windows (WMI), not by this app: Electron's job ends every process it started as it quits, detached
+        // or not. It runs with Windows' environment, not this app's: its own settings (PRESENTER_*) set first.
+        const settings = env.map(([k, v]) => `$env:${k} = ${q(v)}`).join("; ");
+        const body = `& { ${settings}${settings ? "; " : ""}Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue; ${script} } *> ${q(join(tmpdir(), `presenter-update-${which}.log`))}`;
+        const line = `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand ${Buffer.from(body, "utf16le").toString("base64")}`;
+        try {
+          execFileSync(
+            "powershell.exe",
+            ["-NoProfile", "-NonInteractive", "-Command", `$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = ${q(line)} }; exit $r.ReturnValue`],
+            { windowsHide: true, timeout: 30_000 },
+          );
+        } catch (e) {
+          log(`update: couldn't start what puts it in place: ${e.message}`);
+          return false;
+        }
       }
       return true;
     },

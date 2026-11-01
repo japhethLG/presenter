@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { appLocation, updateFor } from "./updates.js";
+import { existsSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { appLocation, updateFor, updateSettled, updatingMarker } from "./updates.js";
 
 const latest = {
   version: "0.8.0",
@@ -32,5 +35,18 @@ describe("updates", () => {
   it("the app's own copy: a Mac's .app, else its program's folder", () => {
     expect(appLocation("/Applications/Presenter Companion.app/Contents/MacOS/Presenter Companion", "darwin")).toBe("/Applications/Presenter Companion.app");
     expect(appLocation("/Users/me/AppData/Local/Programs/Presenter Companion/Presenter Companion.exe", "win32")).toBe("/Users/me/AppData/Local/Programs/Presenter Companion");
+  });
+
+  it("waits while an update is put in place (its marker), and not on a stale one", async () => {
+    const app = join(mkdtempSync(join(tmpdir(), "updates-test-")), "Presenter Companion");
+    await updateSettled(app, 50); // none: at once
+    writeFileSync(updatingMarker(app), "");
+    const started = Date.now();
+    await updateSettled(app, 400);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(350); // it waited, the marker still there
+    const old = (Date.now() - 5 * 60_000) / 1000;
+    utimesSync(updatingMarker(app), old, old);
+    await updateSettled(app, 2000);
+    expect(existsSync(updatingMarker(app))).toBe(false); // stale: removed, not waited on
   });
 });

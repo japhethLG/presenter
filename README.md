@@ -14,6 +14,8 @@ EasyWorship's own data.
 - [docs/architecture.md](docs/architecture.md): how the code is laid out.
 - [docs/ui-plan.md](docs/ui-plan.md): the planned revamp of the operator
   window.
+- [docs/signing.md](docs/signing.md): the certificate the Mac apps are signed
+  with, where its key is kept, and how to use it on another Mac.
 - [docs/roadmap.md](docs/roadmap.md): features to explore next, researched
   and ranked, with the decisions they need.
 
@@ -61,7 +63,7 @@ version to the next. The certificate and its private key are kept in
 git). To build on another Mac, put it in that Mac's keychain once:
 `security import signing/identity.p12 -k ~/Library/Keychains/login.keychain-db -P "$(cat signing/p12.pass)" -T /usr/bin/codesign`.
 Lose it, and the next version is signed differently: macOS asks for screen
-recording once more.
+recording once more. All of it: [docs/signing.md](docs/signing.md).
 
 Updates (desktop app and Presenter Companion, 0.8 and later): each looks at
 the website's newest version when it starts and every 4 hours, downloads a

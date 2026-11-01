@@ -848,6 +848,9 @@ it does `housekeeping.js`):
   each app's file for each computer and, under `files`, its SHA-256 and size.
   Each app looks at it 30–60 s after it starts and every 4 hours
   (`PRESENTER_UPDATE_URL` points the tests at a site of their own).
+- **Signed alike:** every Mac build is signed with one certificate
+  ([signing.md](signing.md)), so macOS keeps what it allowed the app (screen
+  recording) across an update.
 - **Staged:** a newer version is downloaded to the temp folder, checked
   against its SHA-256 and size, and unpacked beside the app as a hidden
   sibling (`.Presenter Companion-update.app`, `.Presenter-win32-x64-update`):

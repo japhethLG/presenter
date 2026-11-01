@@ -118,11 +118,23 @@ export interface RemoteState {
   back?: string;
 }
 
+/** A newer version of the desktop app (apps/companion/updates.js): `manual` when it can't replace itself (run from its disk image, say). */
+export interface DesktopUpdate {
+  version: string;
+  manual?: boolean;
+}
+
 interface DesktopBridge {
   /** Presenter Companion (apps/companion): its port; starting it (installed first, as the desktop app carries it; 0.5 and later). Not in desktop apps before 0.3. */
   companion?: { port(): Promise<number | null>; start?(): Promise<void> };
   /** The displays, and the one the operator window is on. */
   screens: { list(): Promise<import("./screens.ts").Screens> };
+  /** A newer version of the desktop app: staged (Restart to update), or to download by hand. Not in desktop apps before 0.8. */
+  updates?: {
+    status(): Promise<DesktopUpdate | null>;
+    install(): Promise<boolean>;
+    onReady(callback: (update: DesktopUpdate) => void): () => void;
+  };
   remote: {
     start(): Promise<RemoteStatus>;
     stop(): Promise<RemoteStatus>;

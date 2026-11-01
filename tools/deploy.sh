@@ -44,8 +44,13 @@ for f in "$C_MAC" "$C_INTEL" "$C_WIN" "$D_MAC" "$D_INTEL" "$D_WIN"; do [ -f "$RO
 if [ "$ALL_BUILT" = 1 ]; then
   mkdir -p "$STAGE/site/download"
   for f in "$C_MAC" "$C_INTEL" "$C_WIN" "$D_MAC" "$D_INTEL" "$D_WIN"; do cp -p "$ROOT/release/$f" "$STAGE/site/download/"; done
-  printf '{"version":"%s","mac":"%s","macIntel":"%s","windows":"%s","desktop":{"mac":"%s","macIntel":"%s","windows":"%s"}}\n' \
-    "$VERSION" "$C_MAC" "$C_INTEL" "$C_WIN" "$D_MAC" "$D_INTEL" "$D_WIN" > "$STAGE/site/download/latest.json"
+  # each file's SHA-256 and size: what the apps' updates check a download against (apps/companion/updates.js)
+  FILES="$(for f in "$C_MAC" "$C_INTEL" "$C_WIN" "$D_MAC" "$D_INTEL" "$D_WIN"; do
+    printf '"%s":{"sha256":"%s","size":%s}\n' "$f" "$(shasum -a 256 "$ROOT/release/$f" | cut -d' ' -f1)" "$(stat -f%z "$ROOT/release/$f")"
+  done | paste -sd, -)"
+  printf '{"version":"%s","mac":"%s","macIntel":"%s","windows":"%s","desktop":{"mac":"%s","macIntel":"%s","windows":"%s"},"files":{%s}}\n' \
+    "$VERSION" "$C_MAC" "$C_INTEL" "$C_WIN" "$D_MAC" "$D_INTEL" "$D_WIN" "$FILES" > "$STAGE/site/download/latest.json"
+  node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$STAGE/site/download/latest.json"
   echo "Presenter Companion and the desktop app $VERSION for download"
 else
   echo "no release builds of $VERSION (npm run release:all): the site's downloads stay as they are"

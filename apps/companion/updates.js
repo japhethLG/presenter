@@ -11,7 +11,7 @@
 // to, is only told of (the site's downloads, by hand).
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { accessSync, constants, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, constants, createWriteStream, existsSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { Readable } from "node:stream";
@@ -67,6 +67,8 @@ export function createUpdater({ which, version, onReady = () => {}, log = () => 
   let checking = null;
   let relaunch = false;
 
+  /** What the script that puts an update in place said: in the temp folder, the last one's (presenter-update-<which>.log). */
+  const swapLog = () => openSync(join(tmpdir(), `presenter-update-${which}.log`), "w");
   const replaceable = () => !passing(location) && writable(dirname(location)) && writable(location);
 
   async function download(update, to) {
@@ -165,27 +167,41 @@ export function createUpdater({ which, version, onReady = () => {}, log = () => 
      */
     swapOnExit({ always = false, args = [], background = false } = {}) {
       if (!ready || !existsSync(staging)) return false;
+      log(`${ready.version}: put in place as this quits${relaunch || always ? ", then started" : ""}`);
       const again = relaunch || always;
+      const env = Object.entries(process.env).filter(([k]) => k.startsWith("PRESENTER_"));
+      const logFd = swapLog();
+      // what the script runs in: without ELECTRON_RUN_AS_NODE (set for processes Electron starts, and passed on by open), which
+      // would start the app as plain Node, gone at once
+      const scriptEnv = { ...process.env };
+      delete scriptEnv.ELECTRON_RUN_AS_NODE;
       const old = `${location}.old-${process.pid}`;
       if (mac) {
         const q = (s) => `'${s.replaceAll("'", "'\\''")}'`;
         const script = [
           `while kill -0 ${process.pid} 2>/dev/null; do sleep 0.2; done`,
           `mv ${q(location)} ${q(old)} && mv ${q(staging)} ${q(location)} && rm -rf ${q(old)} || { [ -e ${q(location)} ] || mv ${q(old)} ${q(location)}; }`,
-          again ? `open ${background ? "-g " : ""}-a ${q(location)}${args.length ? ` --args ${args.map(q).join(" ")}` : ""}` : ":",
+          // (its own settings, PRESENTER_*, carried on: open starts it afresh, without this process's environment)
+          again ? `open ${background ? "-g " : ""}${env.map(([k, v]) => `--env ${q(`${k}=${v}`)} `).join("")}-a ${q(location)}${args.length ? ` --args ${args.map(q).join(" ")}` : ""}` : ":",
         ].join("\n");
-        spawn("/bin/sh", ["-c", script], { detached: true, stdio: "ignore" }).unref();
+        spawn("/bin/sh", ["-c", `set -x\n${script}`], { detached: true, stdio: ["ignore", logFd, logFd], env: scriptEnv }).unref();
       } else {
         const q = (s) => `'${s.replaceAll("'", "''")}'`;
         const exe = join(location, basename(process.execPath));
+        // (its helper processes may hold its files a moment after it has gone: the move tried again for up to 15 s)
         const script = [
           `try { Wait-Process -Id ${process.pid} -Timeout 60 -ErrorAction SilentlyContinue } catch {}`,
-          "Start-Sleep -Milliseconds 500",
-          `try { Move-Item -LiteralPath ${q(location)} -Destination ${q(old)} -ErrorAction Stop; Move-Item -LiteralPath ${q(staging)} -Destination ${q(location)} -ErrorAction Stop; Remove-Item -LiteralPath ${q(old)} -Recurse -Force -ErrorAction SilentlyContinue }`,
-          `catch { if (-not (Test-Path -LiteralPath ${q(location)})) { Move-Item -LiteralPath ${q(old)} -Destination ${q(location)} } }`,
+          "$moved = $false",
+          `for ($i = 0; $i -lt 30 -and -not $moved; $i++) { try { Move-Item -LiteralPath ${q(location)} -Destination ${q(old)} -ErrorAction Stop; $moved = $true } catch { Start-Sleep -Milliseconds 500 } }`,
+          `if ($moved) { try { Move-Item -LiteralPath ${q(staging)} -Destination ${q(location)} -ErrorAction Stop; Remove-Item -LiteralPath ${q(old)} -Recurse -Force -ErrorAction SilentlyContinue } catch { if (-not (Test-Path -LiteralPath ${q(location)})) { Move-Item -LiteralPath ${q(old)} -Destination ${q(location)} } } }`,
           again ? `Start-Process -FilePath ${q(exe)}${args.length ? ` -ArgumentList ${args.map(q).join(",")}` : ""}` : "",
         ].join("; ");
-        spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+        spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script], {
+          detached: true,
+          stdio: ["ignore", logFd, logFd],
+          env: scriptEnv,
+          windowsHide: true,
+        }).unref();
       }
       return true;
     },

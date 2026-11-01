@@ -51,5 +51,9 @@ win powershell -NoProfile -Command "Get-Process POWERPNT, WINWORD -ErrorAction S
 echo "== the desktop app, installing the companion, playing a deck on the output"
 node_in_vm "\"$WINROOT\\tools\\e2e\\windows\\desktop.mjs\" \"%LOCALAPPDATA%\\PresenterDev\\desk\\Presenter-win32-x64\\Presenter.exe\"" || status=1
 win powershell -NoProfile -Command "Get-Process 'Presenter', 'Presenter Companion' -ErrorAction SilentlyContinue | Stop-Process -Force" || true
+echo "== updates: both apps, from a website of the test's own (version 99.0.0)"
+(cd "$ROOT" && node tools/e2e/windows/update-site.mjs "$ROOT" "$VERSION")
+node_in_vm "\"$WINROOT\\tools\\e2e\\windows\\update.mjs\" \"%LOCALAPPDATA%\\PresenterDev\\pkg\\Presenter Companion-win32-x64\\Presenter Companion.exe\" \"%LOCALAPPDATA%\\PresenterDev\\desk\\Presenter-win32-x64\\Presenter.exe\"" || status=1
+win powershell -NoProfile -Command "Get-Process 'Presenter', 'Presenter Companion' -ErrorAction SilentlyContinue | Stop-Process -Force" || true
 echo "pictures in $ROOT/.cache/win/out"
 exit $status

@@ -53,7 +53,7 @@ function stage(name, files, extra = () => {}) {
 }
 const companionStage = stage(
   "companion",
-  ["main.js", "companion.js", "powerpoint.js", "editing.js", "windows.js", "capture.js", "capture.html", "capture-preload.cjs", "housekeeping.js", "icon.png"].map((f) => [
+  ["main.js", "companion.js", "powerpoint.js", "editing.js", "windows.js", "capture.js", "capture.html", "capture-preload.cjs", "housekeeping.js", "updates.js", "icon.png"].map((f) => [
     `${root}apps/companion/${f}`,
     f,
   ]),
@@ -62,7 +62,7 @@ const companionStage = stage(
 const desktopStage = stage(
   "desktop",
   [
-    ...["main.js", "preload.cjs", "remote.js", "remote.html", "companion-install.js", "housekeeping.js"].map((f) => [`${root}apps/desktop/${f}`, f]),
+    ...["main.js", "preload.cjs", "remote.js", "remote.html", "companion-install.js", "housekeeping.js", "updates.js"].map((f) => [`${root}apps/desktop/${f}`, f]),
     // shared with the web version (apps/desktop/screens.ts is a link to it)
     [`${root}packages/core/src/screens.ts`, "screens.ts"],
     [`${root}apps/web/dist`, "web"],

@@ -24,7 +24,7 @@ rough: **S** is about a day, **M** a few days, **L** a week or more.
 | 12 | Live's tabs: back to the sermon after a verse | Done: Words, Presentations and Media tabs, each where it was left (a PowerPoint at its slide and click, its show kept), Back (Backspace, the phone remote), History by tab |
 | — | A new name | Waiting on a choice |
 
-The desktop app is 0.7.1: it has everything above. Presenter Companion, the small app the website (and the desktop app, which installs it) uses for PowerPoint and Word, is its own app since 0.5.0; since 0.6.0 it drives PowerPoint and Word on Windows too, tested there with real Office.
+The desktop app is 0.7.2: it has everything above. Presenter Companion, the small app the website (and the desktop app, which installs it) uses for PowerPoint and Word, is its own app since 0.5.0; since 0.6.0 it drives PowerPoint and Word on Windows too, tested there with real Office.
 
 ## The ranking
 

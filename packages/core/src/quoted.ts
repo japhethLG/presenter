@@ -25,9 +25,22 @@ interface Word {
   end: number;
 }
 
+/** Words said as one that the KJV writes as two ("happy is every one that retaineth her", "for ever"). */
+const TWO: Record<string, string[]> = {
+  everyone: ["every", "one"],
+  anyone: ["any", "one"],
+  forever: ["for", "ever"],
+  forevermore: ["for", "evermore"],
+  today: ["to", "day"],
+  tomorrow: ["to", "morrow"],
+};
+
 function wordsOf(text: string): Word[] {
   const out: Word[] = [];
-  for (const m of text.matchAll(/[\p{L}\p{N}]+(?:['’][\p{L}]+)*/gu)) out.push({ word: plain(m[0]).replace(/['’]/g, ""), start: m.index, end: m.index + m[0].length });
+  for (const m of text.matchAll(/[\p{L}\p{N}]+(?:['’][\p{L}]+)*/gu)) {
+    const word = plain(m[0]).replace(/['’]/g, "");
+    for (const w of TWO[word] ?? [word]) out.push({ word: w, start: m.index, end: m.index + m[0].length });
+  }
   return out;
 }
 
@@ -46,6 +59,8 @@ export class VerseIndex {
   private readonly refs: VerseRef[] = [];
   /** Each run's verses (indexes into refs), runs in more than COMMON verses left out. */
   private readonly verses = new Map<number, number[]>();
+  /** The runs left out: in a quote, they don't break its row ("happy is every one that retaineth her": "every one that" is in hundreds). */
+  private readonly common = new Set<number>();
 
   constructor(all: Iterable<Verse>) {
     const runs = new Map<number, number[]>();
@@ -62,7 +77,9 @@ export class VerseIndex {
         else if (list.length <= COMMON) list.push(i);
       }
     }
-    for (const [r, list] of runs) if (list.length <= COMMON) this.verses.set(r, list);
+    for (const [r, list] of runs)
+      if (list.length <= COMMON) this.verses.set(r, list);
+      else this.common.add(r);
   }
 
   /** The verses quoted in `text`, best first, each at most once; a quote over consecutive verses is one, with `to`. */
@@ -70,8 +87,11 @@ export class VerseIndex {
     const w = wordsOf(text);
     // per verse: its score, and where in the text its runs were
     const hits = new Map<number, { score: number; start: number; end: number; last: number; row: number; most: number }>();
-    for (let k = 0; k + 2 < w.length; k++) {
-      const list = this.verses.get(run(w[k]!.word, w[k + 1]!.word, w[k + 2]!.word));
+    const runs = w.slice(2).map((_, k) => run(w[k]!.word, w[k + 1]!.word, w[k + 2]!.word));
+    // runs k after `last`, the ones between too common to tell (two at most)
+    const onFrom = (last: number, k: number) => k - last <= 3 && runs.slice(last + 1, k).every((r) => this.common.has(r));
+    for (let k = 0; k < runs.length; k++) {
+      const list = this.verses.get(runs[k]!);
       if (!list) continue;
       // a run in one verse is worth 1; in 40, a little
       const weight = 1 / Math.sqrt(list.length);
@@ -81,7 +101,7 @@ export class VerseIndex {
         else {
           h.score += weight;
           h.end = w[k + 2]!.end;
-          h.row = h.last === k - 1 ? h.row + 1 : 1;
+          h.row = onFrom(h.last, k) ? h.row + 1 : 1;
           h.most = Math.max(h.most, h.row);
           h.last = k;
         }

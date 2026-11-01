@@ -693,6 +693,17 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - `node tools/listen.mjs <recording> [--model <id>]` runs a recording
     through the same steps, natively (onnxruntime-node; Transformers.js on it
     for Whisper), for trying a church's sermons and comparing models.
+    `--replay <its output>` hears the transcript again without the model (for
+    changes to `spoken.ts`, `quoted.ts`, `hearing.ts`); `--key <key.json>`
+    scores the suggestions against an answer key: references to show found
+    and missed, suggestions the key hasn't. `tools/listen-key.mjs <recording>`
+    makes the key: Gemini (3.8 Flash, through the Antigravity CLI, `agy`)
+    listens to the recording in 10.5-minute parts, each told where the last
+    left off, and lists every reference with its time, kind (said in full, in
+    part, read, quoted, alluded to, a book named) and whether an operator would
+    show it. The recording goes to Google, so only sermons that may be shared;
+    keys and recordings stay out of git. `tools/sound.mjs` reads and writes
+    the sound for both.
   - The desktop app asks macOS for the microphone
     (`NSMicrophoneUsageDescription`, `systemPreferences.askForMediaAccess`).
 - **Live's tabs** (`core/liveTabs.ts`, `LiveTabStrip` in `App.tsx`): each

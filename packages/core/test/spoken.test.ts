@@ -75,6 +75,13 @@ describe("references in speech", () => {
     expect(heard("verses fifteen to seventeen", context)).toEqual(["Proverbs 3:15-17"]);
     expect(heard("sa bersikulo disiotso", context)).toEqual(["Proverbs 3:18"]);
     expect(heard("then chapter four", context)).toEqual(["Proverbs 4"]);
+    // recognition's slips (a sermon, docs/roadmap.md 9): "16:20" with its first figure lost, "eight" run into "and", "says" isn't "sais"
+    const sixteen = findSpoken("turn with me to proverbs chapter 16 and look at verse 20", books).context;
+    expect(heard("extend mercy to the poor and then this proverbs 620", sixteen)).toEqual(["Proverbs 16:20"]);
+    expect(heard("proverbs 620")).toEqual(["Proverbs 6:20"]);
+    expect(heard("proverbs twenty eightand look at verse 1fourteen")).toEqual(["Proverbs 28", "Proverbs 28:14"]);
+    expect(heard("one more thing proverbs twentynine eihteen proverbs chapter twentynine verse eigteen")).toEqual(["Proverbs 29:18", "Proverbs 29:18"]);
+    expect(heard("listen to what psalm 115 says i'm going to read it to you verses 12 and 13")).toEqual(["Psalms 115", "Psalms 115:12-13"]);
     // without a passage, "verse fourteen" is nothing
     expect(heard("now look at verse fourteen")).toEqual([]);
   });

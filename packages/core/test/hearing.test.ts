@@ -19,6 +19,8 @@ describe("verses quoted", () => {
     // a word misheard ("angre") costs a run of three, not the match
     expect(quoted("and verse thirteen says he will bless them that fear the lord both small angre")).toEqual(["Psalms 115:13"]);
     expect(quoted("for in much wisdom is much grief okay which one is it")).toEqual(["Ecclesiastes 1:18"]);
+    // "everyone", as said, is the KJV's "every one"
+    expect(quoted("and he says happy is everyone that retaineth her")).toEqual(["Proverbs 3:18"]);
   });
 
   it("makes one range of verses quoted on", () => {

@@ -469,9 +469,28 @@ to try a church's own sermons.
   kapitulo 3 versikulo 16" where the 300M heard "njuan kapitulo ei 6"
   (suggesting a wrong Psalm 20); on the English sermon, about the same.
 
+**An answer key** (2 November). Gemini, which hears audio, listed every
+reference in the English sermon (`tools/listen-key.mjs`): 79, of which 21 an
+operator would show; the rest are phrases quoted in passing ("God manifest in
+the flesh"), allusions (Jesus at twelve in the temple) and books named. Scored
+against it (`tools/listen.mjs --replay … --key …`), the 1B's transcript found
+20 of the 21 and suggested 3 wrong verses, all from numbers misheard:
+"Proverbs 16:20" heard as "proverbs 620" (now the chapter being read, 16, when
+its last figure matches), "twenty eightand" ("eight" run into "and", now
+split, as is "twentynine"), and "Psalm 115 says" read as "sais", Cebuano for
+six (a short word is a number only as said). The miss was "happy is everyone
+that retaineth her": the KJV's "every one" (compounds the KJV writes as two
+words are split), and "every one that", in hundreds of verses, broke the
+quote's row (a run too common to count now bridges it). After: 21 of 21, none
+wrong; Whisper small the same, the 300M 19 and one wrong, Whisper base 20 and
+one wrong, all from garbled words.
+- "Turn to John 3:16", "verse 17", "the next verse", a verse read without its
+  reference: all came through in this sermon. Allusions and phrases in passing
+  aren't suggested, and an operator wouldn't show them.
+
 **Still to do.**
-- Bisaya sermons, recorded at the church, through `tools/listen.mjs`: the
-  1B's lead on Cebuano is from synthesized speech so far.
+- Bisaya sermons, recorded at the church, through `tools/listen.mjs` and an
+  answer key: the 1B's lead on Cebuano is from synthesized speech so far.
 - Omnilingual 3B (native only, about 3 GB): Meta publishes it as PyTorch;
   converting it to ONNX is next. The 7B (about 25 GB at full precision) needs
   a computer with more memory than 24 GB to convert, and few church computers

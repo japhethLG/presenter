@@ -208,6 +208,8 @@ function createMainWindow() {
     title: "Presenter",
     backgroundColor: "#1d1f23",
     show: !testing,
+    // Windows's default menu bar (File, Edit, View, Window) hidden: Alt shows it, and its shortcuts work
+    autoHideMenuBar: true,
     webPreferences: { preload: fileURLToPath(new URL("./preload.cjs", import.meta.url)) },
   });
   main.webContents.setWindowOpenHandler(({ url }) => {

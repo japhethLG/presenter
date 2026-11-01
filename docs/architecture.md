@@ -766,7 +766,37 @@ and Word (`powerpoint.js`, `editing.js`, `capture.js`, the Swift helper in
 - Builds in `release/` are unregistered after packaging and their tests
   (`lib.mjs unregisterBuilds`), so a link on the build machine doesn't start
   them.
-- Windows: untested (the test VM has no Office and no signed-in user).
+- **Windows** (`windows.js`, `windows/office-host.ps1`, `windows/capture.ps1`,
+  in the app's Resources outside its archive): PowerPoint and Word through
+  their COM objects, from one PowerShell kept running, as the signed-in
+  user. Commands are JSON lines; files are found by their full path in the
+  companion's folder (`%LOCALAPPDATA%\Presenter Companion\Office`), never by
+  name. The C# both scripts need is compiled once by PowerShell's `Add-Type`
+  and kept in the companion's cache (nothing to install). A COM message filter
+  waits out PowerPoint's and Word's busy moments (up to 30 s) instead of
+  failing ("Call was rejected by callee").
+  - A slideshow runs "browsed by an individual" without its scrollbar, in a
+    window sized for a 1920×1080 slide (DPI-aware: in pixels), placed left of
+    every screen and out of the taskbar and Alt+Tab (a tool window): nobody
+    sees it, and the pointer can't reach it. No unseen screen is needed: unlike
+    macOS, Windows lets a window be wholly off the screens.
+  - Its pictures: `capture.ps1`, `PrintWindow` with
+    `PW_RENDERFULLCONTENT` (PowerPoint's DirectX drawing too), off-screen and
+    without the pointer, JPEGs as `capture-window` sends them, only when they
+    change: 25 a second during a transition (the test VM, x64 under
+    emulation on ARM).
+  - PowerPoint goes to a slide during a show (`GotoSlide`): a slide chosen in
+    Live is gone to in the same show, and Previous goes back past it
+    (`seek` in the show's answer). It also says its clicks (`click`,
+    `clicks`).
+  - Editing: the file opens in front in a window of its own; Done closes it
+    as its window's close would (the app asks about changes not saved).
+  - The desktop app installs the companion into
+    `%LOCALAPPDATA%\Programs\Presenter Companion` (Windows's `tar` unpacks it),
+    with its version in `version.txt`; the companion's login item (the Run
+    key) and `presenter-companion` link point at the copy running.
+  - Tested in a Parallels VM (`tools/e2e/windows/run.sh`): Office there must
+    be activated, or PowerPoint's sign-in prompt blocks it.
 
 Shells started from VS Code inherit `ELECTRON_RUN_AS_NODE`, which turns
 Electron into plain Node; `npm run desktop` unsets it.

@@ -192,10 +192,13 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
           return reply(m.id, {}, await powerpoint.pdf(m.doc));
         case "show": {
           const title = await powerpoint.show(m.doc, m.from ?? 1);
-          // its window's pictures, to this page
-          await watching?.stop();
-          watching = capture ? await capture.watch(title, (jpeg) => conn.binary(Buffer.concat([Buffer.from([1]), jpeg]))) : null;
-          return reply(m.id, await powerpoint.state(m.doc));
+          // its window's pictures, to this page (the same window, on Windows, where a slide is gone to in the same show: watched still)
+          if (watching?.title !== title) {
+            await watching?.stop();
+            watching = capture ? { title, ...(await capture.watch(title, (jpeg) => conn.binary(Buffer.concat([Buffer.from([1]), jpeg])))) } : null;
+          }
+          // `seek`: a slide can be gone to in this show (Windows), not only by starting it again there (a Mac)
+          return reply(m.id, { ...(await powerpoint.state(m.doc)), seek: Boolean(powerpoint.seeks) });
         }
         case "step":
           return reply(m.id, await powerpoint.step(m.doc, m.action));

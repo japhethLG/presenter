@@ -6,23 +6,25 @@
 //
 // On a Mac, capture-window (native/capture-window/, ScreenCaptureKit)
 // takes them, without the pointer: Chrome's capture draws it whenever the
-// operator's mouse is over the window, which spans the screen. Elsewhere, for
-// now, a hidden window watches it (capture.html), pointer and all.
+// operator's mouse is over the window, which spans the screen. On Windows,
+// windows/capture.ps1 (PrintWindow), by the window's handle ("hwnd:<n>",
+// windows.js), off every screen and without the pointer. Elsewhere a hidden
+// window watches it (capture.html), pointer and all.
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell, systemPreferences } from "electron";
 import { fileURLToPath } from "node:url";
+import { powershell } from "./windows.js";
 
 const page = fileURLToPath(new URL("./capture.html", import.meta.url));
 const preload = fileURLToPath(new URL("./capture-preload.cjs", import.meta.url));
 /** The Mac's capture helper: in the app's Resources, or built here (tools/build-capture.sh). */
 const helper = app.isPackaged ? join(process.resourcesPath, "capture-window") : fileURLToPath(new URL("./bin/capture-window", import.meta.url));
 
-/** The window's pictures by capture-window: its JPEGs, each after its length, on its stdout. */
-function watchNative(bundle, title, onFrame) {
+/** The window's pictures by a helper (capture-window, capture.ps1): its JPEGs, each after its length, on its stdout. */
+function watchNative(child, onFrame) {
   return new Promise((resolve, reject) => {
-    const child = spawn(helper, [bundle, title, "1920", "1080", "30"], { stdio: ["pipe", "pipe", "pipe"] });
     let buffer = Buffer.alloc(0);
     let errors = "";
     let started = false;
@@ -137,7 +139,9 @@ export function createCapture({ hidden = () => true } = {}) {
 
     /** Watches the window titled `title`, a JPEG to `onFrame` each time it changes; resolves with how to stop. */
     async watch(title, onFrame) {
-      if (process.platform === "darwin" && existsSync(helper)) return watchNative("com.microsoft.Powerpoint", title, onFrame);
+      if (title.startsWith("hwnd:")) return watchNative(powershell("capture.ps1", ["-Hwnd", title.slice(5), "-Width", "1920", "-Height", "1080", "-Fps", "30"]), onFrame);
+      if (process.platform === "darwin" && existsSync(helper))
+        return watchNative(spawn(helper, ["com.microsoft.Powerpoint", title, "1920", "1080", "30"], { stdio: ["pipe", "pipe", "pipe"] }), onFrame);
       let source;
       // it appears a moment after the slideshow starts
       for (let tries = 0; !source && tries < 50; tries++) {

@@ -12,10 +12,10 @@ import { get, localFile } from "../store.ts";
 // It steps as output/Slideshow.tsx's LibreOffice show does (the same calls):
 // the operator's Next is PowerPoint's next click; once a slide's clicks have
 // played (core/pptxShow.ts slideshowSteps), Next on the last slide goes on to
-// the next item. A slide chosen by the operator plays from its start: on a
-// Mac PowerPoint can't go to a slide in a show, so the show starts again from
-// it (and can't go back before it: Previous there starts it again from the
-// slide before).
+// the next item. A slide chosen by the operator plays from its start. On
+// Windows PowerPoint goes to it in the same show; on a Mac it can't, so the
+// show starts again from it (and can't go back before it: Previous there
+// starts it again from the slide before).
 
 /** The presentation's bytes, as this computer has it (the operator keeps every file the library names). */
 export async function localBytes(file: string): Promise<Uint8Array | undefined> {
@@ -94,9 +94,11 @@ export class PowerPointShow {
 
   /** Its show (again) from a slide (from 0), at its start. */
   private async startAt(index: number) {
-    this.from = index;
     this.clicks = 0;
-    await this.state(await this.send({ cmd: "show", doc: this.doc, from: index + 1 }));
+    const r = await this.send({ cmd: "show", doc: this.doc, from: index + 1 });
+    // where PowerPoint goes to a slide in the same show (Windows), Previous goes back past it as in PowerPoint
+    this.from = r.seek ? 0 : index;
+    await this.state(r);
   }
 
   /** The operator's slide, from its start: the next one by a click when its clicks are played, any other by starting there. */

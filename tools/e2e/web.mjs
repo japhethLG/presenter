@@ -1140,6 +1140,8 @@ const ok = await run("web e2e", [
     page.once("dialog", (d) => d.accept());
     await menu("Youth", "Delete");
     await card("Youth").waitFor({ state: "detached" });
+    // said once its file is gone too (the card goes first)
+    await page.getByText('Deleted the template "Youth"', { exact: true }).waitFor();
     expectEqual(await templateFilesOf(made.id), [], "its file gone with it");
     await tab(page, "Songs");
   }],
@@ -1804,7 +1806,8 @@ const ok = await run("web e2e", [
     // Listen: the speech model loads, the microphone (Chrome's stand-in) is heard
     await page.getByRole("button", { name: "Listen for verses" }).click();
     const strip = page.getByRole("region", { name: "Heard" });
-    await strip.getByLabel("Microphone level").waitFor({ timeout: 60_000 });
+    // the first time, the model (about 330 MB) downloads first: a minute or more from the site
+    await strip.getByLabel("Microphone level").waitFor({ timeout: process.env.E2E_URL ? 600_000 : 60_000 });
     const chip = strip.getByRole("listitem").filter({ hasText: "John 3:16" });
     await chip.waitFor({ timeout: 60_000 });
     expectEqual(await chip.locator(".heard-kind").innerText(), "said", "a reference said");

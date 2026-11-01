@@ -21,6 +21,14 @@ const profile = mkdtempSync(`${tmpdir()}/presenter-e2e-`);
 // the companion on a port of its own, so a test never meets one this computer runs
 const COMPANION_PORT = 47397;
 const env = { ...process.env, PRESENTER_TEST: "1", PRESENTER_USER_DATA: profile, PRESENTER_REMOTE_PORT: "0", PRESENTER_REMOTE_HOST: "127.0.0.1", PRESENTER_OFFICE_DIR: `${root}.cache/office`, PRESENTER_COMPANION_PORT: String(COMPANION_PORT) };
+// a test's companion left running on that port (a run stopped before its end): stopped, as the tests expect none there
+const left = await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, { headers: { Origin: "app://presenter" }, signal: AbortSignal.timeout(1500) }).then((r) => r.json(), () => null);
+if (left?.pid) {
+  try {
+    process.kill(left.pid);
+  } catch {}
+  for (let i = 0; i < 25 && (await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, { headers: { Origin: "app://presenter" } }).then(() => true, () => false)); i++) await new Promise((r) => setTimeout(r, 200));
+}
 const packagedApp = process.env.E2E_APP;
 /** Where a packaged app installs the companion, and the companion's own profile. */
 const companionHome = mkdtempSync(`${tmpdir()}/presenter-companion-home-`);

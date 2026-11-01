@@ -221,6 +221,62 @@ let context, page, output;
 /** A port nothing listens on: where the app looks for the companion, outside the scenarios that run one. */
 const NO_COMPANION = 47395;
 
+/**
+ * PowerPoint as the companion drives it, stood in for (Animated.pptx: three
+ * clicks on its first slide, one on its second, none on its third), and its
+ * slideshow window's pictures (red, green, blue: its slides). `asked`: what it
+ * was asked; `shown()`: the colour in the middle of the output's PowerPoint layer.
+ */
+async function standInPowerPoint() {
+  // its slides' pictures: red, green, blue
+  const colours = ["#c00000", "#00a000", "#0000c0"];
+  const pictures = (await page.evaluate((colours) => colours.map((c) => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 160, height: 90 });
+    const g = canvas.getContext("2d");
+    g.fillStyle = c;
+    g.fillRect(0, 0, 160, 90);
+    return canvas.toDataURL("image/jpeg").split(",")[1];
+  }), colours)).map((b) => Buffer.from(b, "base64"));
+  // PowerPoint as the companion drives it: its show from a slide, a click at a time (Animated.pptx: three, one, none)
+  const clicks = [3, 1, 0];
+  const asked = [];
+  let at = { slide: 1, click: 0, from: 1, done: false };
+  const powerpoint = {
+    available: async () => true,
+    open: async (bytes) => (asked.push(`open ${bytes.length > 1000}`), "deck"),
+    pdf: async () => (asked.push("pdf"), pdfOf([[0.8, 0, 0], [0, 0.6, 0], [0, 0, 0.8]])),
+    show: async (id, from) => (asked.push(`show from ${from}`), (at = { slide: from, click: 0, from, done: false }), "PowerPoint Slide Show - [deck]"),
+    async step(id, action) {
+      asked.push(action);
+      if (action === "next") {
+        if (at.click < clicks[at.slide - 1]) at.click++;
+        else if (at.slide < clicks.length) at = { ...at, slide: at.slide + 1, click: 0 };
+        else at.done = true;
+      } else if (at.done) at.done = false;
+      else if (at.click > 0) at.click--;
+      else if (at.slide > at.from) at = { ...at, slide: at.slide - 1, click: clicks[at.slide - 2] };
+      return this.state(id);
+    },
+    state: async () => ({ slide: at.slide, done: at.done }),
+    stop: async () => {},
+    close: async () => void asked.push("close"),
+  };
+  const capture = {
+    async watch(title, onFrame) {
+      const timer = setInterval(() => onFrame(pictures[at.slide - 1]), 50);
+      return { stop: async () => clearInterval(timer) };
+    },
+  };
+  /** The colour at the middle of the output's PowerPoint layer: its slide. */
+  const shown = () =>
+    output.evaluate(() => {
+      const [r, g, b] = document.querySelector("canvas.slideshow").getContext("2d").getImageData(960, 540, 1, 1).data;
+      return ["red", "green", "blue"][[r, g, b].indexOf(Math.max(r, g, b))];
+    });
+  return { powerpoint, capture, asked, shown, at: () => at };
+}
+
+
 const ok = await run("web e2e", [
   ["starts empty without errors", async () => {
     const empty = await browser.newContext();
@@ -765,45 +821,7 @@ const ok = await run("web e2e", [
   ["the same presentation with the companion: PowerPoint plays it (a stand-in here, behind the real companion), its window's pictures drawn on the output, a click at a time; a slide chosen in Live starts its show there; a deck added then is drawn by PowerPoint, and edited in PowerPoint (a stand-in too), each save there coming back", async () => {
     const { createCompanion } = await import("../../apps/companion/companion.js");
     const port = 47394;
-    // its slides' pictures: red, green, blue
-    const colours = ["#c00000", "#00a000", "#0000c0"];
-    const pictures = (await page.evaluate((colours) => colours.map((c) => {
-      const canvas = Object.assign(document.createElement("canvas"), { width: 160, height: 90 });
-      const g = canvas.getContext("2d");
-      g.fillStyle = c;
-      g.fillRect(0, 0, 160, 90);
-      return canvas.toDataURL("image/jpeg").split(",")[1];
-    }), colours)).map((b) => Buffer.from(b, "base64"));
-    // PowerPoint as the companion drives it: its show from a slide, a click at a time (Animated.pptx: three, one, none)
-    const clicks = [3, 1, 0];
-    const asked = [];
-    let at = { slide: 1, click: 0, from: 1, done: false };
-    const powerpoint = {
-      available: async () => true,
-      open: async (bytes) => (asked.push(`open ${bytes.length > 1000}`), "deck"),
-      pdf: async () => (asked.push("pdf"), pdfOf([[0.8, 0, 0], [0, 0.6, 0], [0, 0, 0.8]])),
-      show: async (id, from) => (asked.push(`show from ${from}`), (at = { slide: from, click: 0, from, done: false }), "PowerPoint Slide Show - [deck]"),
-      async step(id, action) {
-        asked.push(action);
-        if (action === "next") {
-          if (at.click < clicks[at.slide - 1]) at.click++;
-          else if (at.slide < clicks.length) at = { ...at, slide: at.slide + 1, click: 0 };
-          else at.done = true;
-        } else if (at.done) at.done = false;
-        else if (at.click > 0) at.click--;
-        else if (at.slide > at.from) at = { ...at, slide: at.slide - 1, click: clicks[at.slide - 2] };
-        return this.state(id);
-      },
-      state: async () => ({ slide: at.slide, done: at.done }),
-      stop: async () => {},
-      close: async () => void asked.push("close"),
-    };
-    const capture = {
-      async watch(title, onFrame) {
-        const timer = setInterval(() => onFrame(pictures[at.slide - 1]), 50);
-        return { stop: async () => clearInterval(timer) };
-      },
-    };
+    const { powerpoint, capture, asked, shown } = await standInPowerPoint();
     // Office as the companion drives it to edit a file: what it was asked, and the user's saves there, by hand
     let edited;
     const editing = {
@@ -817,12 +835,6 @@ const ok = await run("web e2e", [
     const companion = createCompanion({ version: "9.9.9", port, origins: [new globalThis.URL(page.url()).origin], powerpoint, capture, editing });
     await companion.start();
     await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), port);
-    /** The colour at the middle of the output's PowerPoint layer: its slide. */
-    const shown = () =>
-      output.evaluate(() => {
-        const [r, g, b] = document.querySelector("canvas.slideshow").getContext("2d").getImageData(960, 540, 1, 1).data;
-        return ["red", "green", "blue"][[r, g, b].indexOf(Math.max(r, g, b))];
-      });
     const press = async (key, want, colour, what) => {
       await page.keyboard.press(key);
       await page.waitForTimeout(500);
@@ -909,6 +921,121 @@ const ok = await run("web e2e", [
     }
     await tab(page, "Songs");
   }],
+
+  [
+    "Live's tabs: a verse in the middle of the sermon leaves its PowerPoint show as it was, at its slide and click; Back returns there, a deck in Preview meanwhile not taking its place; 1, 2, 3 pick a tab; Media its own; a tab closed; History by tab",
+    async () => {
+      const { createCompanion } = await import("../../apps/companion/companion.js");
+      const port = 47394;
+      const { powerpoint, capture, asked, shown } = await standInPowerPoint();
+      const companion = createCompanion({ version: "9.9.9", port, origins: [new globalThis.URL(page.url()).origin], powerpoint, capture });
+      await companion.start();
+      await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), port);
+      const live = panel(page, "Live");
+      /** Live's tabs, as their names say, the one on the output marked with *. */
+      const liveTabs = () => live.getByRole("tab").evaluateAll((ts) => ts.map((t) => `${t.getAttribute("aria-selected") === "true" ? "*" : ""}${t.getAttribute("aria-label")}`));
+      const press = async (key, want, colour, what) => {
+        await page.keyboard.press(key);
+        await page.waitForTimeout(500);
+        expectEqual([await currentLabel(page, "Live"), await shown()], [want, colour], what);
+      };
+      const opened = () => asked.filter((a) => a.startsWith("show") || a.startsWith("open"));
+      try {
+        // Live empty, its tabs too
+        if (await live.getByRole("button", { name: "Take off" }).isEnabled()) await live.getByRole("button", { name: "Take off" }).click();
+        while (await live.getByRole("button", { name: /^Close the .* tab$/ }).count())
+          await live
+            .getByRole("button", { name: /^Close the .* tab$/ })
+            .first()
+            .click();
+        expectEqual(await liveTabs(), [], "no tabs while one kind has gone live, or none");
+
+        // the sermon: PowerPoint plays it, two clicks in
+        await tab(page, "Presentations");
+        await page.getByTestId("presentation-item").filter({ hasText: "Animated" }).click();
+        await output.locator('canvas.slideshow.ready[data-file$="/Animated.pptx"]').waitFor({ state: "attached", timeout: 30_000 });
+        await page.getByRole("button", { name: "Go live", exact: true }).click();
+        await output.locator("canvas.slideshow.covering").waitFor();
+        await press("ArrowRight", "Slide 1", "red", "its first bullet");
+        await press("ArrowRight", "Slide 1", "red", "its second");
+        const before = opened();
+
+        // the preacher asks for a verse: it goes live in Words; the sermon waits in Presentations, its show unseen as it was
+        await scheduleItem(page, "Jn 3:16-18").dblclick();
+        await output.getByText("For God so loved the world", { exact: false }).first().waitFor();
+        await output.waitForFunction(() => !document.querySelector(".slideshow.covering"));
+        expectEqual(await liveTabs(), ["*Words tab: Jn 3:16-18 (KJV), 1/3", "Presentations tab: Animated, 1/3 · click 2"], "two tabs: the verse on the output, the sermon where it was left");
+        expectEqual(await output.locator('canvas.slideshow[data-file$="/Animated.pptx"]').count(), 1, "the sermon's show kept, unseen");
+        await page.screenshot({ path: `${out}/live-tabs.png` });
+        // another deck in Preview meanwhile: the output keeps the sermon's show rather than opening that one ahead
+        await tab(page, "Presentations");
+        await page.getByTestId("presentation-item").filter({ hasText: "Drawn" }).click();
+        await page.waitForTimeout(800);
+        expectEqual(await output.locator('canvas.slideshow[data-file$="/Animated.pptx"]').count(), 1, "still the sermon's show");
+
+        // Back: the sermon, at its slide and click, its show as it was (not opened or started again)
+        await page.keyboard.press("Backspace");
+        await output.locator("canvas.slideshow.covering").waitFor();
+        expectEqual([await currentLabel(page, "Live"), await shown()], ["Slide 1", "red"], "back at its first slide");
+        expectEqual(await liveTabs(), ["Words tab: Jn 3:16-18 (KJV), 1/3", "*Presentations tab: Animated, 1/3 · click 2"], "the sermon's tab on the output");
+        await press("ArrowRight", "Slide 1", "red", "its third bullet: the click after the two before the verse");
+        await press("ArrowRight", "Slide 2", "green", "then its next slide");
+        expectEqual(opened(), before, "PowerPoint wasn't asked to open or start it again");
+        // Back again: the verse, where it was
+        await page.keyboard.press("Backspace");
+        await output.getByText("For God so loved the world", { exact: false }).first().waitFor();
+        expectEqual(await currentLabel(page, "Live"), "John 3:16", "the verse again");
+        // 2: Presentations; 1: Words
+        await page.keyboard.press("2");
+        await output.locator("canvas.slideshow.covering").waitFor();
+        expectEqual(await currentLabel(page, "Live"), "Slide 2", "2: the sermon");
+
+        // a picture: Media, a tab of its own, after the others
+        await scheduleItem(page, "Vivid Gradient Still.jpg").dblclick();
+        await output.waitForFunction(() => !document.querySelector(".slideshow.covering"));
+        expectEqual(await liveTabs(), ["Words tab: Jn 3:16-18 (KJV), 1/3", "Presentations tab: Animated, 2/3", "*Media tab: Vivid Gradient Still.jpg"], "Words, Presentations, Media, in that order");
+        // its tab closed: the one before it (the sermon) on the output again
+        await live.getByRole("button", { name: "Close the Media tab" }).click();
+        await output.locator("canvas.slideshow.covering").waitFor();
+        expectEqual(await liveTabs(), ["Words tab: Jn 3:16-18 (KJV), 1/3", "*Presentations tab: Animated, 2/3"], "Media closed");
+        // the Back button says where it goes
+        expectEqual(await live.getByRole("button", { name: /^Back/ }).getAttribute("aria-label"), "Back to Jn 3:16-18 (KJV), as it was left (Backspace)", "Back names the verse");
+
+        // History: one entry for the sermon, through the verse in its middle; by tab, under Words, Presentations, Media
+        const history = page.getByRole("region", { name: "History" });
+        if ((await history.getByRole("button", { name: /^History/ }).getAttribute("aria-expanded")) !== "true") await history.getByRole("button", { name: /^History/ }).click();
+        await history.getByRole("radio", { name: "By tab" }).click();
+        const groups = await history.locator(".history-tab").allInnerTexts();
+        expectEqual(
+          groups.map((g) => g.toLowerCase()),
+          ["words", "presentations", "media"],
+          "grouped under Live's tabs",
+        );
+        const sermon = history.getByRole("group", { name: "Presentations" }).getByTestId("history-entry").filter({ hasText: "Animated" });
+        expectEqual((await sermon.first().getByTestId("history-slides").innerText()).split(" · ").slice(0, 2), ["Slide 1", "Slide 2"], "the sermon's entry goes on through the verse");
+        await history.getByRole("radio", { name: "One list" }).click();
+        expectEqual(await history.locator(".history-tab").count(), 0, "one list again");
+      await history.getByRole("button", { name: /^History/ }).click();
+      } finally {
+        await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), NO_COMPANION);
+        await companion.stop();
+        await page.evaluate(() => dispatchEvent(new Event("focus")));
+        await page.waitForTimeout(500);
+        // Live's tabs left empty for what follows
+        if (await panel(page, "Live").getByRole("button", { name: "Take off" }).isEnabled()) await panel(page, "Live").getByRole("button", { name: "Take off" }).click();
+        while (
+          await panel(page, "Live")
+            .getByRole("button", { name: /^Close the .* tab$/ })
+            .count()
+        )
+          await panel(page, "Live")
+            .getByRole("button", { name: /^Close the .* tab$/ })
+            .first()
+            .click();
+      }
+      await tab(page, "Songs");
+    },
+  ],
 
   ["slide templates, edited in LibreOffice: a built-in one through it as it was, then reset; made by AI (a stand-in here), set as default for a new presentation; taken from a PowerPoint's look; a new one, renamed and deleted with its file", async () => {
     await tab(page, "Themes");

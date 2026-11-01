@@ -52,6 +52,18 @@ import {
   type SlideContent,
   type Song,
   type Theme,
+  backLive,
+  closeLive,
+  liveTabOf,
+  liveTabs,
+  mapLive,
+  NO_LIVE_TABS,
+  previousLive,
+  putLive,
+  regroupLive,
+  switchLive,
+  type LiveTab,
+  type LiveTabsState,
 } from "@ewport/core";
 import { desktop, forgetMediaUrl, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
 import {
@@ -192,7 +204,22 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   const setStatus = (text: string, tone: Tone = "info") => setToast({ text, tone });
 
   const [preview, setPreview] = useState<Shown | null>(null);
-  const [live, setLive] = useState<Shown | null>(null);
+  // Live's tabs (core/liveTabs.ts): what each kind shows, and which is on the output; `live` is that one's
+  const [tabs, setTabs] = useState<LiveTabsState<Shown>>(NO_LIVE_TABS);
+  const grouping = settings.liveTabs ?? "words";
+  const live = tabs.active ? (tabs.shown[tabs.active] ?? null) : null;
+  /** Something live, in its kind's tab, which goes on the output; null (Take off): nothing on the output. */
+  const setLive = useCallback(
+    (x: Shown | null) => {
+      setResumed(false);
+      setTabs((t) => putLive(t, x, grouping));
+    },
+    [grouping],
+  );
+  /** Live came back to a tab (Back, a tab picked or left on the output by another's closing): its video goes on where it was. */
+  const [resumed, setResumed] = useState(false);
+  // songs and verses put together or apart in Settings: the tabs as that has them
+  useEffect(() => setTabs((t) => regroupLive(t, grouping)), [grouping]);
   const [mode, setMode] = useState<OutputMode>("normal");
   const [editing, setEditing] = useState<{ song: Song; isNew: boolean } | null>(null);
   const [editingTheme, setEditingTheme] = useState<{ theme: Theme; isNew: boolean } | null>(null);
@@ -900,8 +927,14 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     return n ? ` It is in ${n === 1 ? "a schedule" : `${n} schedules`}, which will show it as missing.` : "";
   };
   /** Something deleted while it is live is taken off the output: the confirmation says so. */
-  const liveNote = (uses: (x: ScheduleItem) => boolean) => (live && uses(live.item) ? " It is live: deleting it takes it off the output." : "");
-  const takeOff = (uses: (x: ScheduleItem) => boolean) => live && uses(live.item) && setLive(null);
+  const liveNote = (uses: (x: ScheduleItem) => boolean) =>
+    live && uses(live.item)
+      ? " It is live: deleting it takes it off the output."
+      : Object.values(tabs.shown).some((x) => uses(x.item))
+        ? " It is in one of Live's tabs: deleting it closes that tab."
+        : "";
+  // out of every tab it is in, not only the one on the output (Back would bring it back)
+  const takeOff = (uses: (x: ScheduleItem) => boolean) => setTabs((t) => mapLive(t, (x) => (uses(x.item) ? null : x)));
 
   async function deleteSongs(list: Song[]) {
     const ids = new Set(list.map((s) => s.id));
@@ -1084,7 +1117,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   /** Deletes history entries (one, or all of them): on every computer, as they sync. */
   async function deleteHistory(ids: string[]) {
     // the entry of what is live now isn't written back when it leaves Live
-    if (showing.current && ids.includes(showing.current.entry.id)) showing.current.deleted = true;
+    for (const s of Object.values(showings.current)) if (ids.includes(s.entry.id)) s.deleted = true;
     await removeAll("history", ids);
     setHistory((all) => all.filter((e) => !ids.includes(e.id)));
     if (preview && ids.some((id) => preview.item.id === `history:${id}`)) setPreview(null);
@@ -1168,7 +1201,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     saveSchedule({ ...schedule, items });
     const item = items.find((x) => x.id === itemId)!;
     if (preview?.item.id === itemId) setPreview({ ...preview, item });
-    if (live?.item.id === itemId) setLive({ ...live, item });
+    setTabs((t) => mapLive(t, (x) => (x.item.id === itemId ? { ...x, item } : x)));
   };
 
   // ---- saved schedules
@@ -1277,6 +1310,15 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     for (const kind of ["output", "stage"] as const) if ((kind === "output" ? d.outputOnLive !== false : d.stageOnLive) && popups.current[kind]?.closed !== false) void openWindow(kind);
   };
 
+  /** What Back goes to: the tab on the output before, with what it shows. */
+  const backTo = previousLive(tabs) ? tabs.shown[previousLive(tabs)!] : undefined;
+  /** Back to the tab on the output before (Backspace, the phone remote's Back), as it was left. */
+  const back = () => (setResumed(true), setTabs(backLive));
+  /** A tab with something in it on the output, as it was left. */
+  const switchTab = (tab: LiveTab) => (setResumed(true), setTabs((t) => switchLive(t, tab)));
+  /** A tab emptied (its × in Live): the one before it goes on the output if it was there. */
+  const closeTab = (tab: LiveTab) => (setResumed(true), setTabs((t) => closeLive(t, tab)));
+
   /** Through the live item's slides, and past its end or start into the next or previous item. */
   const move = useCallback(
     (by: number) => {
@@ -1309,6 +1351,10 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   /** A click sent to the output's slideshow, not answered yet: done the app's way if it isn't soon. */
   const asked = useRef<{ by: number; timer: number } | null>(null);
   const liveShow = live && mode === "normal" ? slideshowOf(live.item) : undefined;
+  const liveShowFile = useRef<string | undefined>(undefined);
+  liveShowFile.current = liveShow?.file;
+  /** Where the output's slideshow said a click took it (its slide, the clicks played on it): for its tab's label. */
+  const [showAt, setShowAt] = useState<{ file: string; index: number; click: number } | null>(null);
 
   /**
    * Next and Previous: the live presentation's own clicks when the output plays
@@ -1319,12 +1365,14 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     if (!liveShow || playing !== liveShow.file) return move(by);
     if (asked.current) return;
     bus.postMessage({ type: "show-step", file: liveShow.file, action: by > 0 ? "next" : "prev" } satisfies BusMessage);
+    const file = liveShow.file;
     asked.current = {
       by,
       timer: window.setTimeout(() => {
         asked.current = null;
         setPlaying(null);
-        move(by);
+        // (another tab on the output meanwhile: the click was for this one, not that)
+        if (liveShowFile.current === file) move(by);
       }, 3000),
     };
   };
@@ -1336,6 +1384,9 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     const by = asked.current?.by ?? 1;
     if (asked.current) clearTimeout(asked.current.timer);
     asked.current = null;
+    if (m.ready && m.index !== undefined && m.click !== undefined) setShowAt({ file: m.file, index: m.index, click: m.click });
+    // an answer for a presentation no longer on the output (its tab left meanwhile): nothing to move
+    if (liveShow?.file !== m.file) return void (m.ready || setPlaying(null));
     if (!m.ready) {
       setPlaying(null);
       return move(by);
@@ -1373,29 +1424,35 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   // ---- history: what went live, with what it showed then (core/history.ts)
 
   /**
-   * One entry while the same thing stays live (core/history.ts contentKey), through all its slides: written
-   * when it goes live, when a slide is shown for the first time, and when it leaves Live. Taken live again
-   * after something else, it is a new entry.
+   * One entry while the same thing stays in its tab of Live (core/history.ts contentKey), through all its
+   * slides, and through other tabs going on the output meanwhile (a verse in the middle of the sermon): written
+   * when it goes live, when a slide is shown for the first time, and when it leaves its tab. Taken live again
+   * after something else in its tab, it is a new entry.
    */
   // (`deleted`: the operator deleted its entry while it was live; writes still on their way check it as they run)
-  const showing = useRef<{ key: string; entry: HistoryEntry; written: Promise<void>; deleted?: boolean } | null>(null);
+  type Showing = { key: string; entry: HistoryEntry; written: Promise<void>; deleted?: boolean };
+  const showings = useRef<Partial<Record<LiveTab, Showing>>>({});
   useEffect(() => {
-    // nothing on screen (a missing song, a type from a newer version): nothing to record
-    const key = live && liveSlides.length ? contentKey(live.item) : null;
-    const now = showing.current;
     // the entry as it is when the write runs (after the writes before it), with `patch`
-    const write = (s: NonNullable<typeof now>, patch: Partial<HistoryEntry> = {}) =>
+    const write = (s: Showing, patch: Partial<HistoryEntry> = {}) =>
       (s.written = s.written.then(async () => {
         if (s.deleted) return;
         await putAll("history", [{ ...s.entry, ...patch }]);
         loadHistory();
       }));
-    if (now && now.key !== key) {
-      write(now, { until: Date.now() });
-      showing.current = null;
+    // a tab that now shows something else, or nothing: its entry ends
+    for (const [tab, s] of Object.entries(showings.current) as [LiveTab, Showing][]) {
+      const x = tabs.shown[tab];
+      if (!x || contentKey(x.item) !== s.key) {
+        write(s, { until: Date.now() });
+        delete showings.current[tab];
+      }
     }
-    if (!live || !key) return;
-    if (!showing.current) {
+    // nothing on screen (a missing song, a type from a newer version): nothing to record
+    const key = live && liveSlides.length ? contentKey(live.item) : null;
+    const tab = tabs.active;
+    if (!live || !key || !tab) return;
+    if (!showings.current[tab]) {
       const item = live.item;
       const entry: HistoryEntry = {
         id: crypto.randomUUID(),
@@ -1411,21 +1468,21 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
       if (song) entry.song = { title: song.title, author: song.author, copyright: song.copyright };
       const bible = item.type === "scripture" ? bibles.get(item.bibleId) : undefined;
       if (bible) entry.bible = { name: bible.name, abbrev: bible.abbrev };
-      const s = { key, entry, written: Promise.resolve() };
+      const s: Showing = { key, entry, written: Promise.resolve() };
       s.written = (async () => {
         const m = item.type === "media" ? await get("media", item.path) : undefined;
         if (m) s.entry = { ...s.entry, file: { path: m.path, hash: m.hash } };
       })();
-      showing.current = s;
+      showings.current[tab] = s;
       write(s);
       return;
     }
     // the same thing, another of its slides: the same entry
-    const s = showing.current;
+    const s = showings.current[tab]!;
     const first = !s.entry.shown.includes(live.index);
     s.entry = { ...s.entry, shown: first ? [...s.entry.shown, live.index] : s.entry.shown, last: live.index };
     if (first) write(s);
-  }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tabs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a video from another site starts playing when it goes live; Play and Pause under Live change that
   const [embedPlaying, setEmbedPlaying] = useState(true);
@@ -1452,8 +1509,15 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     embedPlaying,
     ...(livePage ? { pageView } : {}),
     ...(live && slideshowOf(live.item) ? { show: { ...slideshowOf(live.item)!, index: liveIndex } } : {}),
-    ...(nextShow() ? { showNext: nextShow() } : {}),
+    ...(heldShow() ? { held: heldShow() } : nextShow() ? { showNext: nextShow() } : {}),
+    ...(resumed ? { resume: true } : {}),
   };
+  /** The presentation in the Presentations tab while another tab is on the output: its slideshow kept where it was, to go back to. */
+  function heldShow() {
+    const x = tabs.active !== "presentations" ? tabs.shown.presentations : undefined;
+    const s = x && slideshowOf(x.item);
+    return s ? { ...s, index: Math.min(x.index, s.count - 1) } : undefined;
+  }
   /** The presentation for the output to have ready: in Preview, or next in the schedule, if not the live one. */
   function nextShow() {
     const at = live ? schedule.items.findIndex((x) => x.id === live.item.id) : -1;
@@ -1493,6 +1557,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
       slides: liveSlides.map((x, i) => x.label || `Slide ${i + 1}`),
       mode,
       schedule: schedule.items.map(({ id, title }) => ({ id, title })),
+      back: backTo?.item.title,
     });
   });
 
@@ -1500,6 +1565,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   onRemote.current = (c) => {
     if (c.cmd === "next") step(1);
     else if (c.cmd === "prev") step(-1);
+    else if (c.cmd === "back") back();
     else if (c.cmd === "go") {
       const item = schedule.items.find((x) => x.id === c.item);
       if (item) goLive(item, Math.max(0, Math.min(c.slide, slidesOf(item).length - 1)));
@@ -1550,6 +1616,9 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
         toggle("logo");
         if (!settings.logo && mode !== "logo") setStatus("No logo chosen yet: the output shows black. Choose one in Settings, under Logo.", "error");
       } else if (key === "enter" && preview) goLive(preview.item, preview.index);
+      else if (key === "backspace") back();
+      // 1, 2, 3 (4): Live's tabs, in their order
+      else if (/^[1-9]$/.test(key) && liveTabs(grouping)[Number(key) - 1]) switchTab(liveTabs(grouping)[Number(key) - 1]!);
       else if (e.key === "?") setHelpOpen((o) => !o);
       else return;
       e.preventDefault();
@@ -1636,6 +1705,14 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     setPreview,
     live,
     setLive,
+    tabs,
+    grouping,
+    back,
+    backTo,
+    switchTab,
+    closeTab,
+    showAt,
+    slideshowOf,
     mode,
     toggle,
     editing,

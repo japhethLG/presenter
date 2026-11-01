@@ -39,6 +39,7 @@
       .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 20px; }
       .modes button.on { background: var(--live-fill); border-color: var(--live-fill); color: #fff; }
       h2 { margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+      .back { width: 100%; height: 48px; margin: 0 0 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       ol { list-style: none; margin: 0 0 20px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
       ol button { width: 100%; text-align: left; height: 44px; background: var(--surface-1); border-color: var(--border); }
       ol button.live { border-color: var(--live); box-shadow: inset 4px 0 0 var(--live); }
@@ -60,6 +61,7 @@
       <button id="prev" aria-label="Previous">‹ Prev</button>
       <button id="next" aria-label="Next">Next ›</button>
     </div>
+    <button id="back" class="back" hidden>‹ Back</button>
     <div class="modes">
       <button data-mode="black">Black</button>
       <button data-mode="clear">Clear</button>
@@ -78,6 +80,7 @@
         });
       $("prev").onclick = () => send({ cmd: "prev" });
       $("next").onclick = () => send({ cmd: "next" });
+      $("back").onclick = () => send({ cmd: "back" });
       for (const b of document.querySelectorAll("[data-mode]")) b.onclick = () => send({ cmd: b.dataset.mode });
 
       const list = (el, items, isLive, onTap) => {
@@ -100,6 +103,9 @@
         const s = JSON.parse(e.data);
         $("error").textContent = "";
         $("now").textContent = s.itemTitle || "Nothing live";
+        // Back: to the tab of Live on the output before (the sermon's slides, after a verse), where it was left
+        $("back").hidden = !s.back;
+        $("back").textContent = `‹ Back to ${s.back || ""}`;
         $("slide").textContent = s.slideLabel ? `${s.slideLabel} (${s.index + 1} of ${s.slides.length})` : "";
         const words = (s.text || []).join("\n");
         $("words").textContent = s.mode === "black" ? "Black on screen" : words || (s.itemTitle ? "(no words on this slide)" : "Nothing on screen yet");

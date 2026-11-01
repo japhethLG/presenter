@@ -158,6 +158,36 @@ try {
   const back = await label();
   console.log(t(), "chosen in Live:", chosen, "; back from it:", back);
   if (chosen !== "Slide 2" || back !== "Slide 1") throw new Error(`chosen ${chosen}, back ${back}`);
+  // Live's tabs: on to the second slide and its box's click; a picture live (Media) meanwhile; Back to the deck,
+  // its show as it was: the next click is its third slide, not the box again (as a show started again would play)
+  for (let i = 0; i < 2; i++) {
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(2200);
+  }
+  const before = await label();
+  const png = await page.evaluate(() => {
+    const c = Object.assign(document.createElement("canvas"), { width: 64, height: 36 });
+    const g = c.getContext("2d");
+    g.fillStyle = "#2050c0";
+    g.fillRect(0, 0, 64, 36);
+    return c.toDataURL("image/png").split(",")[1];
+  });
+  await page.setInputFiles('input[aria-label="Import files"]', { name: "Welcome.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await page.getByRole("tab", { name: "Media", exact: true }).click();
+  await page.getByTestId("media-item").filter({ hasText: "Welcome.png" }).click();
+  await page.getByRole("button", { name: "Go live", exact: true }).click();
+  await output.waitForFunction(() => !document.querySelector(".slideshow.covering"));
+  const tabs = await page.getByRole("region", { name: "Live" }).getByRole("tab").evaluateAll((ts) => ts.map((t) => t.getAttribute("aria-label")));
+  await shot("tabs");
+  await page.keyboard.press("Backspace");
+  await output.locator("canvas.slideshow.covering").waitFor({ timeout: 30_000 });
+  const returned = await label();
+  await page.keyboard.press("ArrowRight");
+  await page.waitForTimeout(2500);
+  const after = await label();
+  console.log(t(), "before the picture:", before, "; tabs:", tabs.join(" | "), "; back:", returned, "; then:", after);
+  if (before !== "Slide 2" || returned !== "Slide 2" || after !== "Slide 3" || !tabs.some((x) => /Presentations tab: Animated, 2\/3 · click 1/.test(x)))
+    throw new Error(`Live's tabs: before ${before}, tabs ${tabs}, back ${returned}, then ${after}`);
   await page.getByRole("region", { name: "Live" }).getByRole("button", { name: "Take off" }).click();
   await output.close();
 } catch (e) {

@@ -9,7 +9,7 @@
 // a reload" caught this).
 //
 // Every change also goes into an outbox, which the sync empties.
-import type { HistoryEntry, Presentation, Schedule, Song, Theme, Transition } from "@ewport/core";
+import type { HistoryEntry, LiveTabGrouping, Presentation, Schedule, Song, Theme, Transition } from "@ewport/core";
 
 export interface StoredBible {
   id: string;
@@ -45,6 +45,8 @@ export interface Settings {
   logo?: string;
   /** Between live slides; Black, Clear and Logo fade with its duration. */
   transition?: Transition;
+  /** Live's tabs (core/liveTabs.ts): songs and verses in one (Words, unless "apart"), presentations, media. */
+  liveTabs?: LiveTabGrouping;
 }
 
 export interface SavedSchedule extends Schedule {
@@ -317,6 +319,8 @@ export interface DeviceSettings {
   libreOfficeSlideshows?: boolean;
   /** The companion was found on this computer (Settings): the app looks for it unasked from then on (companion.ts companionKnown). */
   companion?: boolean;
+  /** The History panel's list: in one list (absent), or under Live's tabs. */
+  historyByTab?: boolean;
 }
 export const device = (): DeviceSettings => read("device", {});
 export const saveDevice = (d: DeviceSettings) => write("device", d);

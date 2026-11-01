@@ -58,10 +58,12 @@ export interface SlidePanelProps {
   monitorTools?: ReactNode;
   /** Beside the title: how Live is shown, when that is worth knowing. */
   tag?: ReactNode;
+  /** In the title's place: Live's tabs, when there is more than one to switch between. */
+  tabs?: ReactNode;
 }
 
 /** A monitor showing one slide, a bar of controls, and thumbnails of all the slides: the Preview and Live panels. */
-export function SlidePanel({ kind, title, slides, theme, index, mode, logo, onSelect, onActivate, bar, empty, transition, page, pageView, onPageView, monitorTools, tag }: SlidePanelProps) {
+export function SlidePanel({ kind, title, slides, theme, index, mode, logo, onSelect, onActivate, bar, empty, transition, page, pageView, onPageView, monitorTools, tag, tabs }: SlidePanelProps) {
   const [bodyRef, body] = useSize<HTMLDivElement>();
   const list = useRef<HTMLOListElement>(null);
   const current = slides[index] ?? null;
@@ -84,7 +86,7 @@ export function SlidePanel({ kind, title, slides, theme, index, mode, logo, onSe
     <section className={`panel slide-panel ${kind}`} aria-label={name}>
       <header className="panel-head">
         <span className="eyebrow">{name}</span>
-        <span className="panel-title">{title ?? ""}</span>
+        {tabs ?? <span className="panel-title">{title ?? ""}</span>}
         {kind === "live" && mode && mode !== "normal" && <span className="mode-tag">{mode}</span>}
         {tag}
       </header>
@@ -95,14 +97,22 @@ export function SlidePanel({ kind, title, slides, theme, index, mode, logo, onSe
             data-testid="monitor"
             style={{ width, height: (width * 9) / 16 }}
             title={movable ? "Scroll or drag to move the page; pinch or Ctrl-scroll to zoom" : undefined}
-            onWheel={movable ? (e) => movable.set(e.ctrlKey ? zoomPage(movable.page, movable.view, Math.exp(-e.deltaY / 200)) : scrollPage(movable.page, movable.view, e.deltaX * toStage, e.deltaY * toStage)) : undefined}
+            onWheel={
+              movable
+                ? (e) => movable.set(e.ctrlKey ? zoomPage(movable.page, movable.view, Math.exp(-e.deltaY / 200)) : scrollPage(movable.page, movable.view, e.deltaX * toStage, e.deltaY * toStage))
+                : undefined
+            }
             onPointerDown={movable ? (e) => (e.currentTarget.setPointerCapture(e.pointerId), (drag.current = { x: e.clientX, y: e.clientY })) : undefined}
-            onPointerMove={movable ? (e) => {
-              if (!drag.current) return;
-              // the page follows the pointer
-              movable.set(scrollPage(movable.page, movable.view, (drag.current.x - e.clientX) * toStage, (drag.current.y - e.clientY) * toStage));
-              drag.current = { x: e.clientX, y: e.clientY };
-            } : undefined}
+            onPointerMove={
+              movable
+                ? (e) => {
+                    if (!drag.current) return;
+                    // the page follows the pointer
+                    movable.set(scrollPage(movable.page, movable.view, (drag.current.x - e.clientX) * toStage, (drag.current.y - e.clientY) * toStage));
+                    drag.current = { x: e.clientX, y: e.clientY };
+                  }
+                : undefined
+            }
             onPointerUp={movable ? () => (drag.current = null) : undefined}
           >
             <PageViewContext.Provider value={pageView ?? PAGE_VIEW}>
@@ -127,19 +137,14 @@ export function SlidePanel({ kind, title, slides, theme, index, mode, logo, onSe
         ) : (
           <ol className={`thumbs ${strip ? "strip" : "grid"}`} ref={list}>
             {slides.map((s, i) => (
-              <li
-                key={i}
-                className="thumb"
-                data-testid="slide-thumb"
-                aria-current={i === index}
-                onClick={() => onSelect(i)}
-                onDoubleClick={() => onActivate?.(i)}
-              >
+              <li key={i} className="thumb" data-testid="slide-thumb" aria-current={i === index} onClick={() => onSelect(i)} onDoubleClick={() => onActivate?.(i)}>
                 <div className="thumb-frame">
                   <SlideView slide={s} theme={theme} width={THUMB_W} still />
                 </div>
                 <div className="thumb-meta">
-                  <span className="thumb-label" data-testid="slide-label">{s.label || i + 1}</span>
+                  <span className="thumb-label" data-testid="slide-label">
+                    {s.label || i + 1}
+                  </span>
                   {s.label && <span className="thumb-num">{i + 1}</span>}
                 </div>
               </li>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { outputBus, type BusMessage, type LiveState } from "../platform.ts";
-import { PageViewContext, STAGE_H, STAGE_W } from "../SlideView.tsx";
+import { PageViewContext, ResumeVideoContext, STAGE_H, STAGE_W } from "../SlideView.tsx";
 import { TransitionStage } from "../TransitionStage.tsx";
 import { AlertsOverlay } from "../Alerts.tsx";
 import { EmbedPlayback } from "../Embed.tsx";
@@ -37,16 +37,14 @@ function Output() {
   // Letterbox the 16:9 stage into the window.
   const width = Math.min(size.w, (size.h * STAGE_W) / STAGE_H);
   return (
-    <div
-      className="output-root"
-      title="Click to toggle full screen"
-      onClick={fill.toggle}
-    >
+    <div className="output-root" title="Click to toggle full screen" onClick={fill.toggle}>
       <div className="output-frame" style={{ width, height: (width * STAGE_H) / STAGE_W }}>
         <EmbedPlayback.Provider value={{ play: true, playing: state.embedPlaying !== false }}>
           <PageViewContext.Provider value={state.pageView ?? PAGE_VIEW}>
-            {/* under LibreOffice's slideshow, the stage goes black: it fades out as the slideshow fades in, and back */}
-            <TransitionStage state={slideshow.covering ? { ...state, mode: "black" } : state} width={width} transition={state.transition} />
+            <ResumeVideoContext.Provider value={Boolean(state.resume)}>
+              {/* under LibreOffice's slideshow, the stage goes black: it fades out as the slideshow fades in, and back */}
+              <TransitionStage state={slideshow.covering ? { ...state, mode: "black" } : state} width={width} transition={state.transition} />
+            </ResumeVideoContext.Provider>
           </PageViewContext.Provider>
         </EmbedPlayback.Provider>
         {slideshow.frame}

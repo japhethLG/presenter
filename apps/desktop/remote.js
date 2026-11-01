@@ -57,7 +57,7 @@ export function createRemote({ onCommand }) {
       req.on("end", () => {
         try {
           const cmd = JSON.parse(body);
-          if (!["next", "prev", "black", "clear", "logo", "go"].includes(cmd.cmd)) throw new Error("unknown command");
+          if (!["next", "prev", "black", "clear", "logo", "back", "go"].includes(cmd.cmd)) throw new Error("unknown command");
           onCommand(cmd);
           res.writeHead(204).end();
         } catch (e) {

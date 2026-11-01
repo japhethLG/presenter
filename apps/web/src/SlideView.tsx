@@ -18,6 +18,13 @@ export interface StageSize {
 const StageSizeContext = createContext<StageSize>({ w: STAGE_W, h: STAGE_H });
 /** How a live document page is zoomed and scrolled (core/pages.ts); everywhere else it shows full width, at its top. */
 export const PageViewContext = createContext<PageView>(PAGE_VIEW);
+/**
+ * A video goes on where it was when it went off the output, rather than from its start: true on the output
+ * when Live came back to a tab (Back, a tab picked), as a window brought back is as it was left.
+ */
+export const ResumeVideoContext = createContext(false);
+/** Where each video was when it went off the output, by its file. */
+const videoTimes = new Map<string, number>();
 
 function useMediaUrl(path: string | undefined) {
   const [url, setUrl] = useState(() => (path ? knownMediaUrl(path) : undefined));
@@ -39,6 +46,7 @@ function useMediaUrl(path: string | undefined) {
 
 function Background({ fill, still }: { fill: Fill | null | undefined; still?: boolean }) {
   const url = useMediaUrl(fill && (fill.kind === "image" || fill.kind === "video") ? fill.file : undefined);
+  const resume = useContext(ResumeVideoContext);
   if (!fill) return null;
   switch (fill.kind) {
     case "color":
@@ -62,7 +70,15 @@ function Background({ fill, still }: { fill: Fill | null | undefined; still?: bo
           muted
           loop={fill.loop}
           playsInline
-          onLoadedMetadata={still ? (e) => (e.currentTarget.currentTime = Math.min(1, e.currentTarget.duration / 10)) : undefined}
+          onLoadedMetadata={
+            still
+              ? (e) => (e.currentTarget.currentTime = Math.min(1, e.currentTarget.duration / 10))
+              : (e) => {
+                  const at = resume && videoTimes.get(fill.file);
+                  if (at) e.currentTarget.currentTime = at;
+                }
+          }
+          onTimeUpdate={still ? undefined : (e) => videoTimes.set(fill.file, e.currentTarget.currentTime)}
         />
       ) : null;
   }

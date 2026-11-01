@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Laptop, Monitor, Star, SunMoon, UserRound, X, type LucideIcon } from "lucide-react";
-import { placeWindow, screenKey, screenName, type ScreenInfo, type WindowKind } from "@ewport/core";
+import { Laptop, Layers, Monitor, Star, SunMoon, UserRound, X, type LucideIcon } from "lucide-react";
+import { placeWindow, screenKey, screenName, type LiveTabGrouping, type ScreenInfo, type WindowKind } from "@ewport/core";
 import { desktop } from "../platform.ts";
 import { canPlace, getScreens, type Screens } from "../screens.ts";
 import { device, saveDevice, type DeviceSettings } from "../store.ts";
@@ -10,10 +10,11 @@ import { CompanionSettings } from "./Companion.tsx";
 import { MediaPicker } from "./MediaPicker.tsx";
 import { ICON, IconButton } from "./ui.tsx";
 
-export type SettingsSection = "account" | "logo" | "appearance" | "screens" | "companion";
+export type SettingsSection = "account" | "logo" | "live" | "appearance" | "screens" | "companion";
 const SECTIONS: { id: SettingsSection; label: string; icon: LucideIcon }[] = [
   { id: "account", label: "Account", icon: UserRound },
   { id: "logo", label: "Logo", icon: Star },
+  { id: "live", label: "Live's tabs", icon: Layers },
   { id: "appearance", label: "Appearance", icon: SunMoon },
   { id: "screens", label: "Screens", icon: Monitor },
   { id: "companion", label: "Companion app", icon: Laptop },
@@ -28,6 +29,8 @@ export function Settings({
   media,
   onLogo,
   onUpload,
+  liveTabs,
+  onLiveTabs,
   onClose,
 }: {
   section?: SettingsSection;
@@ -36,6 +39,9 @@ export function Settings({
   media: string[];
   onLogo(path: string | undefined): void;
   onUpload(files: File[]): Promise<string[]>;
+  /** How Live's tabs put songs and verses: together (Words) or apart. */
+  liveTabs: LiveTabGrouping;
+  onLiveTabs(grouping: LiveTabGrouping): void;
   onClose(): void;
 }) {
   const [section, setSection] = useState(asked ?? lastSection);
@@ -92,6 +98,30 @@ export function Settings({
                     )
                   }
                 />
+              </section>
+            )}
+            {section === "live" && (
+              <section className="settings-section" aria-label="Live's tabs">
+                <h3>
+                  Live&apos;s tabs <span className="scope">Every computer on the account</span>
+                </h3>
+                <p className="muted">
+                  Each kind of thing that goes live has a tab in Live, which keeps what it showed last and where: a verse shown in the middle of the sermon leaves the sermon&apos;s slides where they
+                  were. Back (Backspace) returns to the tab on the output before; 1, 2, 3 pick a tab.
+                </p>
+                <div className="segmented" role="radiogroup" aria-label="Songs and verses">
+                  {(
+                    [
+                      ["words", "Songs and verses together (Words)"],
+                      ["apart", "Songs and verses apart (Songs, Bible)"],
+                    ] as const
+                  ).map(([g, label]) => (
+                    <button key={g} type="button" role="radio" aria-checked={liveTabs === g} onClick={() => onLiveTabs(g)}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <p className="muted">Presentations (PowerPoint, PDFs and documents) and Media (pictures and videos) each have their own tab.</p>
               </section>
             )}
             {section === "appearance" && (

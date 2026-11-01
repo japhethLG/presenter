@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOOK_NAMES, findSpoken, formatRef, type BibleBook, type HeardContext } from "../src/index.ts";
+import { BOOK_NAMES, findSpoken, formatRef, parsePassage, passageRef, type BibleBook, type HeardContext } from "../src/index.ts";
 import { KJV_VERSES } from "./fixtures/kjvVerses.ts";
 
 const books: BibleBook[] = KJV_VERSES.map((chapters, i) => ({ number: i + 1, name: BOOK_NAMES.en![i]![0], abbrev: BOOK_NAMES.en![i]![1], chapters }));
@@ -30,6 +30,13 @@ describe("references in speech", () => {
     expect(heard("john 3 16")).toEqual(["John 3:16"]);
     expect(heard("john 316")).toEqual(["John 3:16"]);
     expect(heard("psalm 119 105")).toEqual(["Psalms 119:105"]);
+    // a whole number is a chapter, where the book has it; split where it hasn't
+    expect(heard("proverbs chapter 14")).toEqual(["Proverbs 14"]);
+    expect(heard("turn to proverbs 28")).toEqual(["Proverbs 28"]);
+    expect(heard("proverbs 1620")).toEqual(["Proverbs 16:20"]);
+    expect(heard("mark 11 people came")).toEqual([]);
+    // a number recognition wrote twice, digits and word
+    expect(heard("first peter 1 verse 1eight")).toEqual(["1 Peter 1:8"]);
   });
 
   it("hears Cebuano: Spanish numbers, its own, and the books' Cebuano names", () => {
@@ -48,7 +55,9 @@ describe("references in speech", () => {
     expect(heard("juan kapitulo tres berso dicisais")).toEqual(["John 3:16"]);
     expect(heard("first corintheans thirteen four")).toEqual(["1 Corinthians 13:4"]);
     // as recognition hears Cebuano: l for r, u for w
-    expect(heard("una nga korinto kapitulo krese belsikulo kuato")).toEqual(["1 Corinthians 13:4"]);
+    expect(heard("una nga korinto kapitulo trese belsikulo kuato")).toEqual(["1 Corinthians 13:4"]);
+    // but a word must begin as the one it's taken for
+    expect(heard("psalms one fifteen and else even")).toEqual(["Psalms 115"]);
     expect(heard("katong basahon ang sarmo kapitulo baynty tres")).toEqual(["Psalms 23"]);
   });
 
@@ -87,5 +96,18 @@ describe("references in speech", () => {
     const text = "Today, John 3:16. Then Romans eight twenty eight!";
     const found = findSpoken(text, books).heard;
     expect(found.map((h) => text.slice(h.start, h.end))).toEqual(["John 3:16", "Romans eight twenty eight"]);
+  });
+
+  it("writes what it heard as a reference the app reads back, in English and Cebuano Bibles", () => {
+    const cebuano: BibleBook[] = KJV_VERSES.map((chapters, i) => ({ number: i + 1, name: BOOK_NAMES.ceb![i]![0], abbrev: BOOK_NAMES.ceb![i]![1], chapters }));
+    for (const bible of [books, cebuano])
+      for (const text of ["john three sixteen", "psalm twenty three", "una nga hari tres kwatro", "song of solomon two one", "proverbs three thirteen to eighteen", "jude three"]) {
+        const [h] = findSpoken(text, bible).heard;
+        const ref = passageRef(h!.passage, bible);
+        expect(parsePassage(ref, bible), ref).toEqual(h!.passage);
+      }
+    expect(passageRef(findSpoken("una nga hari tres kwatro", cebuano).heard[0]!.passage, cebuano)).toBe("1 Mga Hari 3:4");
+    expect(passageRef(findSpoken("psalm twenty three", cebuano).heard[0]!.passage, cebuano)).toBe("Mga Salmo 23");
+    expect(passageRef(findSpoken("song of solomon two one", cebuano).heard[0]!.passage, cebuano)).toBe("Ang Awit ni Salomon 2:1");
   });
 });

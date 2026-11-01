@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Mic,
   ArrowDown,
   ArrowUp,
   BookOpen,
@@ -69,6 +70,7 @@ import {
   type PageView,
   type ScheduleItem,
   type TransitionKind,
+  passageRef,
 } from "@ewport/core";
 import { desktop, openLink, type DesktopUpdate, type OutputMode } from "../platform.ts";
 import { SyncButton } from "./Account.tsx";
@@ -89,6 +91,7 @@ import { SlidePanel } from "./SlidePanel.tsx";
 import { accepts, startDrag } from "./drag.ts";
 import { Empty, ICON, IconButton, Kbd, Menu, Popover, Toast, type MenuEntry } from "./ui.tsx";
 import { useOperator, type Operator } from "./useOperator.ts";
+import { useListening, type Listening, type Heard } from "./useListening.ts";
 
 // ---- panel sizes the operator can drag, remembered between sessions
 
@@ -162,6 +165,11 @@ export function App({ planner = false }: { planner?: boolean }) {
   const lyricsInput = useRef<HTMLInputElement>(null);
   const scheduleInput = useRef<HTMLInputElement>(null);
   const { preview, live } = op;
+  const listening = useListening({
+    bibles: op.bibles,
+    liveBible: live?.item.type === "scripture" ? live.item.bibleId : undefined,
+    livePassage: live?.item.type === "scripture" ? live.item.passage : undefined,
+  });
   /** Live's tabs show when there is more than one to switch between (or some, and none on the output). */
   const liveStrip = Object.keys(op.tabs.shown).length > 1 || (!live && Object.keys(op.tabs.shown).length > 0);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -173,6 +181,7 @@ export function App({ planner = false }: { planner?: boolean }) {
     <div className="app">
       <TopBar
         op={op}
+        listening={listening}
         onImport={() => fileInput.current?.click()}
         onImportFolder={() => folderInput.current?.click()}
         onOpenSchedule={() => scheduleInput.current?.click()}
@@ -231,6 +240,8 @@ export function App({ planner = false }: { planner?: boolean }) {
         <SchedulePanel op={op} onImportFile={() => scheduleInput.current?.click()} pickerOpen={pickerOpen} setPickerOpen={setPickerOpen} layout={layout} saveLayout={saveLayout} />
         <Splitter axis="x" label="Resize the schedule" onMove={(e) => saveLayout({ ...layout, schedule: Math.round(Math.min(440, Math.max(180, e.clientX))) })} />
         <div className="stage-area" ref={stageArea} style={{ gridTemplateRows: `minmax(0, ${top}fr) 1px minmax(0, ${1 - top}fr)` }}>
+          <div className="monitor-stack">
+          {!planner && listening.state !== "off" && <HeardStrip op={op} listening={listening} />}
           <div className={`monitors ${planner ? "single" : ""}`}>
             <SlidePanel
               kind="preview"
@@ -316,6 +327,7 @@ export function App({ planner = false }: { planner?: boolean }) {
                 monitorTools={op.livePage && <PageControls page={op.livePage} view={op.pageView} onChange={op.setPageView} />}
               />
             )}
+          </div>
           </div>
           <Splitter
             axis="y"
@@ -465,6 +477,8 @@ export function App({ planner = false }: { planner?: boolean }) {
           onUpload={op.uploadMedia}
           liveTabs={op.grouping}
           onLiveTabs={(liveTabs) => op.saveSettings({ ...op.settings, liveTabs })}
+          listening={listening}
+          bibles={[...op.bibles.values()].map((b) => ({ id: b.abbrev, name: b.name }))}
           onClose={() => op.setSettingsOpen(false)}
         />
       )}
@@ -554,7 +568,14 @@ const stripId = ({ id: _, ...item }: ScheduleItem) => item;
 
 // ---- top bar: the main menu, the output windows, alerts, the phone remote
 
-function TopBar({ op, onImport, onImportFolder, onOpenSchedule, onSchedules }: { op: Operator; onImport(): void; onImportFolder(): void; onOpenSchedule(): void; onSchedules(): void }) {
+function TopBar({
+  op,
+  listening,
+  onImport,
+  onImportFolder,
+  onOpenSchedule,
+  onSchedules,
+}: { op: Operator; listening: Listening; onImport(): void; onImportFolder(): void; onOpenSchedule(): void; onSchedules(): void }) {
   const alertsButton = useRef<HTMLButtonElement>(null);
   const remoteButton = useRef<HTMLButtonElement>(null);
   const alertsOn = Boolean(op.alerts.message || op.alerts.nursery || op.stageMessage || op.timerEndsAt);
@@ -625,6 +646,17 @@ function TopBar({ op, onImport, onImportFolder, onOpenSchedule, onSchedules }: {
           >
             <MonitorUp {...ICON} aria-hidden /> Stage <StatusDot on={op.openWindows.stage} />
           </button>
+          <button
+            type="button"
+            className="bar-btn"
+            aria-label={listening.state === "off" ? "Listen for verses" : "Stop listening"}
+            aria-pressed={listening.state !== "off"}
+            data-open={listening.state === "listening" || undefined}
+            title={listening.state === "off" ? "Listen to the preacher and suggest the verses heard" : "Stop listening"}
+            onClick={() => (listening.state === "off" ? listening.start() : listening.stop())}
+          >
+            <Mic {...ICON} aria-hidden /> Listen <StatusDot on={listening.state === "listening"} />
+          </button>
           {desktop && (
             <button type="button" ref={remoteButton} className="bar-btn" aria-label="Remote" aria-expanded={op.remoteOpen} onClick={() => op.setRemoteOpen((o) => !o)}>
               <Smartphone {...ICON} aria-hidden /> Remote <StatusDot on={op.remote.on} />
@@ -656,6 +688,68 @@ function TopBar({ op, onImport, onImportFolder, onOpenSchedule, onSchedules }: {
 }
 
 const StatusDot = ({ on }: { on: boolean }) => <span className={`status-dot ${on ? "on" : ""}`} />;
+
+// ---- listening for verses: what was heard, as verses to preview
+
+const KIND_LABEL: Record<Heard["kind"], string> = { reference: "said", chapter: "chapter", verse: "verse", quote: "quoted" };
+
+function HeardStrip({ op, listening }: { op: Operator; listening: Listening & { bible?: import("@ewport/core").EwBible } }) {
+  const { bible } = listening;
+  const item = (s: Heard): ScheduleItem | undefined => {
+    if (!bible) return undefined;
+    const ref = passageRef(s.passage, bible.books);
+    return { id: "library", type: "scripture", bibleId: bible.abbrev, passage: ref, title: `${ref} (${bible.abbrev})` } as ScheduleItem;
+  };
+  const { state, progress } = listening;
+  return (
+    <div className="heard-strip" role="region" aria-label="Heard">
+      <span className="heard-status">
+        {state === "listening" ? (
+          <span className="heard-level" title={listening.microphone || "Microphone"} aria-label="Microphone level">
+            <span style={{ width: `${Math.round(listening.level * 100)}%` }} />
+          </span>
+        ) : state === "loading" ? (
+          <span className="hint">{progress?.total ? `Downloading the speech model… ${Math.round((progress.loaded / progress.total) * 100)}%` : "Getting ready to listen…"}</span>
+        ) : (
+          <span className="hint warn">{listening.message ?? "Listening stopped."}</span>
+        )}
+      </span>
+      <div className="heard-list" role="list" aria-label="Verses heard">
+        {listening.suggestions.length === 0 && state === "listening" && <span className="hint heard-words" title={listening.words}>{listening.words ? `“…${listening.words.slice(-90)}”` : "Listening…"}</span>}
+        {listening.suggestions.map((s) => {
+          const it = item(s);
+          return (
+            <button
+              key={s.id}
+              type="button"
+              role="listitem"
+              className="heard-chip"
+              title={`Heard: “${s.words}”. Click to preview; double-click to go live.`}
+              disabled={!it}
+              onClick={() => it && op.setPreview({ item: it, index: 0 })}
+              onDoubleClick={() => it && op.goLive(it, 0)}
+            >
+              <span className="heard-ref">{bible ? passageRef(s.passage, bible.books) : ""}</span>
+              <span className="heard-kind">{KIND_LABEL[s.kind]}</span>
+            </button>
+          );
+        })}
+      </div>
+      {listening.behind && <span className="hint warn" title="Some speech was skipped: this computer couldn't keep up">Falling behind</span>}
+      {listening.suggestions.length > 0 && (
+        <button type="button" className="bar-btn" onClick={listening.clear}>
+          Clear
+        </button>
+      )}
+      {state === "failed" && (
+        <button type="button" className="bar-btn" onClick={listening.start}>
+          Try again
+        </button>
+      )}
+      <IconButton icon={X} label="Stop listening" onClick={listening.stop} />
+    </div>
+  );
+}
 
 function AlertsForm({ op }: { op: Operator }) {
   const { alerts, setAlerts, drafts, setDrafts, stageMessage, setStageMessage, timerEndsAt, setTimerEndsAt } = op;

@@ -56,6 +56,15 @@ describe("hearing a sermon, piece by piece", () => {
     expect(h.add("again proverbs fourteen twenty one", 2340).map(ref)).toEqual([]);
   });
 
+  it("suggests from a piece read early, and not again when it ends", () => {
+    const h = new Hearing(books, index);
+    expect(h.add("turn with me to romans", 0, false).map(ref)).toEqual([]);
+    expect(h.add("turn with me to romans eight twenty eight", 0, false).map(ref)).toEqual(["reference Romans 8:28"]);
+    expect(h.add("turn with me to romans eight twenty eight and we know", 0).map(ref)).toEqual([]);
+    // the finished piece is the one read with the next
+    expect(h.add("verse twenty nine", 9).map(ref)).toEqual(["verse Romans 8:29"]);
+  });
+
   it("takes the passage the operator shows", () => {
     const h = new Hearing(books);
     h.reading({ book: 19, chapter: 23 }, 0);

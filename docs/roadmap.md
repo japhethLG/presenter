@@ -18,7 +18,7 @@ rough: **S** is about a day, **M** a few days, **L** a week or more.
 | 6 | Planner | Done, at `/plan`, behind the church's account; a planner-only link is still to do |
 | 7 | Picture and video links | Done |
 | 8 | AI planning from a sermon | Done, on the Claude Code CLI on clawd for testing; it moves to an API key before others use it |
-| 9 | Listening for verses | Not started: it waits on recordings of sermons to test with |
+| 9 | Listening for verses | Built (`feature/listening`): Listen in the top bar hears the preacher on this computer (Meta's Omnilingual ASR, Cebuano and English) and suggests the verses said or quoted above Preview. Tried on one English sermon; Bisaya sermons still to try |
 | 10 | Documents as they are; AI slides in the document's own words; editors; templates | Done: pages, LibreOffice in the browser, AI slides and verses, templates, keeping the original. Later, the app's own presentation editor was removed: every presentation is a PowerPoint file, edited in LibreOffice |
 | 11 | PowerPoint animations on the output | Done on a Mac and Windows through Presenter Companion: PowerPoint itself plays the slideshow, unseen, its pictures streamed to the output, and draws the slides; PowerPoint and Word edit the files, each save coming back. LibreOffice 26.8 (built for the browser here) is the stand-in where there is no companion: slideshows off by default, drawing and editing as before |
 | 12 | Live's tabs: back to the sermon after a verse | Done: Words, Presentations and Media tabs, each where it was left (a PowerPoint at its slide and click, its show kept), Back (Backspace, the phone remote), History by tab |
@@ -40,7 +40,7 @@ The desktop app is 0.8.0: it has everything above. Presenter Companion, the smal
 | 6  | [Planner page for pastors](#6-planner-page-for-pastors) | M | Lets others prepare schedules without touching the live controls | nothing |
 | 7  | [Picture and video links, played in a service](#7-picture-and-video-links-played-in-a-service) | M–L | Useful; needs internet at church; each site's player behaves differently | 0, 3 |
 | 8  | [AI: a schedule and slides from a sermon](#8-ai-a-schedule-and-slides-from-a-sermon) | M | Smaller than it looks once document import finds the verses | 4 (and 6 to use it from the planner) |
-| 9  | [Listening for verses](#9-listening-for-verses-an-experiment) | L | Nice to have; speech recognition for Bisaya is the open question | an experiment first |
+| 9  | [Listening for verses](#9-listening-for-verses) | L | Nice to have; speech recognition for Bisaya was the open question (Omnilingual ASR has Cebuano) | nothing |
 | 10 | [Documents as they are, and slides built around their words](#10-documents-as-they-are-and-slides-built-around-their-words) | L (A–E together) | Pages for every document, and AI slides that keep the exact wording; replaces parts of 4 and 8 | 4, 8 |
 | —  | [A new name](#a-new-name-choices) | S | Independent of the rest; cheap only if decided before more people install the app | your choice |
 
@@ -393,54 +393,61 @@ or Gemini, which are free or part of a plan. What their terms and docs say:
 - How well each model handles Cebuano sermons needs testing on real ones.
 - Song suggestions are only as good as the library's tags.
 
-## 9. Listening for verses: an experiment
+## 9. Listening for verses
 
-**What it means.** While the preacher speaks, the app hears "turn with me to
-John 3:16" (or "Juan 3:16", or a quoted verse) and shows a suggestion beside
-Preview. One click previews it; it never goes live by itself.
+**Built** (1 November, `feature/listening`). While the preacher speaks, the
+app hears "turn with me to John 3:16" (or "Juan tres disisais", or a verse
+quoted without its reference) and suggests it above Preview. One click
+previews it, a double-click puts it live; it never goes live by itself.
 
-**The pipeline.**
-1. Microphone.
-2. Speech recognition.
-3. A reference finder:
-   - the book names `findBook` knows, in English and Cebuano;
-   - spoken numbers in English, Spanish and Cebuano ("three sixteen", "tres
-     dies y seis", "kapitulo tres bersikulo disisais");
-   - and, for verses quoted without a reference, matching the words against the
-     Bible's text.
-4. The suggestion.
+**How it hears.**
+1. The microphone (Settings, Listening: the sound board's feed is best), in a
+   hidden frame of its own (`listen.html`, isolated like LibreOffice's for its
+   threads).
+2. The sound is cut into pieces at the speaker's pauses (4 to 12 seconds), and
+   the piece going on is read again about every second and a half, so a
+   reference shows a second or two after it's said
+   (`apps/web/src/listen/speech.ts`, `worker.ts`).
+3. Speech to text on this computer: Meta's
+   [Omnilingual ASR](https://github.com/facebookresearch/omnilingual-asr), CTC
+   300M v2, int8 (about 330 MB, downloaded once; `apps/web/listen.json`), run
+   with ONNX Runtime's WebAssembly. 1,600 languages, with no language to
+   choose: Cebuano (197 hours of training, 2% character error for Meta's
+   largest model) and English, mixed. Whisper has no Cebuano.
+4. What was heard, as suggestions (`packages/core`):
+   - `findSpoken`: a book name (English, Cebuano, Spanish forms) with numbers
+     after it, in English, Spanish-in-Cebuano ("tres", "disisais", "baynte") or
+     Cebuano's own ("napulog unom"), "chapter"/"kapitulo", "verse"/"bersikulo",
+     digits ("John 3:16", "316"); words a letter or two off, and the letters
+     recognition mixes up (l/r, w/u). A book name alone is nothing ("Mark my
+     words"), and the chapter and verse must exist.
+   - `VerseIndex`: a verse quoted without its reference, by its words, five in a
+     row at least, in any of the library's Bibles.
+   - `Hearing`: "verse eighteen" alone is of the passage last named, quoted or
+     shown live, for five minutes; the same suggestion doesn't come twice in two.
 
-**The hard part is Bisaya.**
-- Whisper lists Tagalog but not Cebuano
-  ([Whisper's languages](https://www.mintlify.com/openai/whisper/concepts/languages)).
-- A vendor reports Whisper large v3 at about 40% word error on Cebuano
-  ([ElevenLabs](https://elevenlabs.io/speech-to-text/cebuano); unverified,
-  and it sells a competitor).
-- Sermons that mix English and Bisaya may still give usable references, since
-  references are often said in English or Spanish numbers. Only a test will
-  tell.
+**Tried on.** One English sermon, 51 minutes (my3bc.com, "Solomon on how to be
+happy", Proverbs 3:13): 30 suggestions, none seen to be wrong, most of them
+verses quoted from the King James without their reference. The model took 4%
+of the time natively (4 threads); in Chrome's WebAssembly on 4 threads, about
+20% on an M4. Cebuano was tried only on synthesized speech (Meta's MMS TTS):
+book names and Spanish numbers come through, misheard more than English.
 
-**Ways to recognise speech on the device.**
+`node tools/listen.mjs <recording> [--bible <zefania.xml>]` runs a recording
+through the same steps and prints the transcript and the suggestions: the way
+to try a church's own sermons.
 
-| Option | What is known |
-| ------ | ------------- |
-| Chrome's Web Speech API, run on the device (`processLocally`) | Experimental; the list of languages isn't documented ([MDN](https://developer.mozilla.org/docs/Web/API/SpeechRecognition/processLocally)). Without it, Chrome sends the audio to Google. |
-| Whisper tiny or base, or Moonshine, in the browser through [Transformers.js](https://www.huggingface.co/blog/transformersjs-v3) | Uses WebGPU, or the slower WASM. Moonshine is English-only, about 6–61 MB. Whisper needs the audio cut into chunks. Speed on a low-end church laptop is unknown. |
-| [whisper.cpp](https://github.com/ggerganov/whisper.cpp) in the desktop app | Native, so likely the fastest on modest hardware. |
-| Speech recognition in the cloud | Some services claim Cebuano. It costs money, needs internet, and the audio leaves the building. |
+**Still to do.**
+- Bisaya sermons, recorded at the church, through `tools/listen.mjs`.
+- Speed on a modest Windows laptop (the Windows VM): WebAssembly is about a
+  quarter of native speed. If it can't keep up, the desktop app could run the
+  model natively.
 
-**Others already do this**, and could be tried for comparison: SmartVerses
+**Others do this too**, for comparison: SmartVerses
 ([Capterra](https://www.capterra.com/p/10050638/SmartVerses/)), Pewbeam
 ([Product Hunt](https://www.producthunt.com/p/pewbeam)) and CiteVerse
-([PeerPush](https://peerpush.com/p/citeverse)). Their accuracy claims are
-unverified.
-
-**The experiment, before any UI.**
-1. Record three or four sermons at the church.
-2. Run them through two or three of the options above, offline.
-3. Count references caught, missed and falsely raised.
-
-Build only if the numbers are good on Bisaya sermons.
+([PeerPush](https://peerpush.com/p/citeverse)). EasyWorship itself doesn't
+listen: its operator types the reference.
 
 ## 10. Documents as they are, and slides built around their words
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Laptop, Layers, Monitor, Star, SunMoon, UserRound, X, type LucideIcon } from "lucide-react";
+import { Laptop, Layers, Mic, Monitor, Star, SunMoon, UserRound, X, type LucideIcon } from "lucide-react";
 import { placeWindow, screenKey, screenName, type LiveTabGrouping, type ScreenInfo, type WindowKind } from "@ewport/core";
 import { desktop } from "../platform.ts";
 import { canPlace, getScreens, type Screens } from "../screens.ts";
@@ -9,12 +9,14 @@ import { AccountSettings } from "./Account.tsx";
 import { CompanionSettings } from "./Companion.tsx";
 import { MediaPicker } from "./MediaPicker.tsx";
 import { ICON, IconButton } from "./ui.tsx";
+import type { Listening } from "./useListening.ts";
 
-export type SettingsSection = "account" | "logo" | "live" | "appearance" | "screens" | "companion";
+export type SettingsSection = "account" | "logo" | "live" | "listening" | "appearance" | "screens" | "companion";
 const SECTIONS: { id: SettingsSection; label: string; icon: LucideIcon }[] = [
   { id: "account", label: "Account", icon: UserRound },
   { id: "logo", label: "Logo", icon: Star },
   { id: "live", label: "Live's tabs", icon: Layers },
+  { id: "listening", label: "Listening", icon: Mic },
   { id: "appearance", label: "Appearance", icon: SunMoon },
   { id: "screens", label: "Screens", icon: Monitor },
   { id: "companion", label: "Companion app", icon: Laptop },
@@ -31,6 +33,8 @@ export function Settings({
   onUpload,
   liveTabs,
   onLiveTabs,
+  listening,
+  bibles,
   onClose,
 }: {
   section?: SettingsSection;
@@ -42,6 +46,9 @@ export function Settings({
   /** How Live's tabs put songs and verses: together (Words) or apart. */
   liveTabs: LiveTabGrouping;
   onLiveTabs(grouping: LiveTabGrouping): void;
+  /** Listening for verses, and the Bibles its suggestions can be in. */
+  listening: Listening;
+  bibles: { id: string; name: string }[];
   onClose(): void;
 }) {
   const [section, setSection] = useState(asked ?? lastSection);
@@ -139,12 +146,74 @@ export function Settings({
                 <p className="muted">For the operator window. The output and stage display always show the slides as they are.</p>
               </section>
             )}
+            {section === "listening" && <ListeningSettings d={d} change={change} listening={listening} bibles={bibles} />}
             {section === "screens" && <ScreenSettings d={d} change={change} />}
             {section === "companion" && <CompanionSettings />}
           </div>
         </div>
       </div>
     </div>
+  );
+}
+
+function ListeningSettings({ d, change, listening, bibles }: { d: DeviceSettings; change(d: DeviceSettings): void; listening: Listening; bibles: { id: string; name: string }[] }) {
+  const [ready, setReady] = useState<"no" | "getting" | "yes">("no");
+  const { listDevices } = listening;
+  useEffect(() => listDevices(), [listDevices]);
+  const { progress } = listening;
+  return (
+    <section className="settings-section" aria-label="Listening">
+      <h3>
+        Listening for verses <span className="scope">This computer</span>
+      </h3>
+      <p className="muted">
+        Listen (in the top bar) hears the preacher and suggests the verses said (&ldquo;John three sixteen&rdquo;, &ldquo;Juan tres disisais&rdquo;) or quoted, above Preview. A click previews one;
+        nothing goes live by itself. It works in English, Cebuano and other languages, mixed, on this computer: the sound never leaves it.
+      </p>
+      <label className="field">
+        <span>Microphone</span>
+        <select aria-label="Microphone" value={d.listenDevice ?? ""} onChange={(e) => change({ ...d, listenDevice: e.target.value || undefined })}>
+          <option value="">The computer&apos;s default</option>
+          {listening.devices.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="muted">The sound board&apos;s feed (a line in or USB interface) hears the preacher best.</p>
+      <label className="field">
+        <span>Verses from</span>
+        <select aria-label="Bible for suggestions" value={d.listenBible ?? ""} onChange={(e) => change({ ...d, listenBible: e.target.value || undefined })}>
+          <option value="">{bibles.length ? `The first Bible (${[...bibles].sort((a, b) => a.id.localeCompare(b.id))[0]!.name})` : "No Bible yet: import one"}</option>
+          {bibles.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="muted">
+        The speech model, about 330 MB, is downloaded once and kept on this computer. Download it before a service, so listening works without the internet.
+      </p>
+      <div className="row">
+        <button
+          type="button"
+          disabled={ready === "getting"}
+          onClick={() => {
+            setReady("getting");
+            listening.prepare().then(
+              () => setReady("yes"),
+              () => setReady("no"),
+            );
+          }}
+        >
+          {ready === "yes" ? "Ready" : ready === "getting" ? (progress?.total ? `Downloading… ${Math.round((progress.loaded / progress.total) * 100)}%` : "Getting ready…") : "Download and check"}
+        </button>
+        {ready === "yes" && <span className="muted">On this computer, ready to listen.</span>}
+        {ready === "no" && listening.message && <span className="warn-text">{listening.message}</span>}
+      </div>
+    </section>
   );
 }
 

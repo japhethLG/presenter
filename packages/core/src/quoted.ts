@@ -69,7 +69,7 @@ export class VerseIndex {
   find(text: string): Quoted[] {
     const w = wordsOf(text);
     // per verse: its score, and where in the text its runs were
-    const hits = new Map<number, { score: number; start: number; end: number }>();
+    const hits = new Map<number, { score: number; start: number; end: number; last: number; row: number; most: number }>();
     for (let k = 0; k + 2 < w.length; k++) {
       const list = this.verses.get(run(w[k]!.word, w[k + 1]!.word, w[k + 2]!.word));
       if (!list) continue;
@@ -77,17 +77,21 @@ export class VerseIndex {
       const weight = 1 / Math.sqrt(list.length);
       for (const i of list) {
         const h = hits.get(i);
-        if (!h) hits.set(i, { score: weight, start: w[k]!.start, end: w[k + 2]!.end });
+        if (!h) hits.set(i, { score: weight, start: w[k]!.start, end: w[k + 2]!.end, last: k, row: 1, most: 1 });
         else {
           h.score += weight;
           h.end = w[k + 2]!.end;
+          h.row = h.last === k - 1 ? h.row + 1 : 1;
+          h.most = Math.max(h.most, h.row);
+          h.last = k;
         }
       }
     }
     const found = [...hits]
-      .filter(([, h]) => h.score >= 3)
+      // its words said in a row, five at least (three runs), not a few of them here and there
+      .filter(([, h]) => h.score >= 3 && h.most >= 3)
       .sort((a, b) => b[1].score - a[1].score)
-      .map(([i, h]): Quoted => ({ ref: this.refs[i]!, ...h }));
+      .map(([i, h]): Quoted => ({ ref: this.refs[i]!, start: h.start, end: h.end, score: h.score }));
     // the same words matching several verses (parallel passages): only the best; next verses quoted on: one range
     const out: Quoted[] = [];
     for (const q of found) {

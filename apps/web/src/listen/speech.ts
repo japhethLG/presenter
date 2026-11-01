@@ -105,6 +105,11 @@ export class Pieces {
     if (this.piece.length) this.cut(this.piece.length);
   }
 
+  /** The piece being heard, so far, once a second of it is: to read early, before the speaker pauses. */
+  current(): Piece | undefined {
+    return this.piece.length >= RATE ? { start: this.pieceStart, sound: Float32Array.from(this.piece) } : undefined;
+  }
+
   private frame(samples: number[]): void {
     let sum = 0;
     for (const v of samples) sum += v * v;

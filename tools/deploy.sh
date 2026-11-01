@@ -21,6 +21,8 @@ fi
 (cd "$ROOT" && npm run build --silent)
 # LibreOffice for the browser (apps/web/office.json): fetched and checked once, kept in .cache
 OFFICE="$(node "$ROOT/tools/office-files.mjs")"
+# the speech model for listening for verses (apps/web/listen.json), likewise
+LISTEN="$(node "$ROOT/tools/listen-files.mjs")"
 
 cp "$ROOT/deploy/docker-compose.yml" "$ROOT/deploy/Caddyfile" "$STAGE/"
 cp -R "$ROOT/apps/web/dist" "$STAGE/site"
@@ -32,6 +34,8 @@ rm -f "$STAGE/site/render.html"
 # with their times, so rsync sees they haven't changed and sends them only once
 mkdir -p "$STAGE/site/office"
 cp -Rp "$OFFICE" "$STAGE/site/office/"
+mkdir -p "$STAGE/site/listen"
+cp -Rp "$LISTEN" "$STAGE/site/listen/"
 # Presenter Companion and the desktop app, as npm run release:all built them for this version: under download/,
 # named in download/latest.json (apps/web/src/companion.ts: the companion's at its top, the desktop app's under
 # "desktop"). Not built: the server's downloads stay as they are.

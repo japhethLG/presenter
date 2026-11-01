@@ -108,6 +108,8 @@ function like(heard: string, word: string): boolean {
   const a = fold(heard);
   const b = fold(word);
   if (a === b) return a.length >= 3;
+  // misheard, but beginning as said: "else" isn't "verse", nor "even" "seven"
+  if (a[0] !== b[0]) return false;
   const max = b.length >= 8 ? 2 : b.length >= 5 ? 1 : 0;
   return max > 0 && a.length >= 4 && distance(a, b, max) <= max;
 }
@@ -221,7 +223,11 @@ function numberAt(t: Token[], i: number): { values: number[][]; next: number } |
 function tokens(text: string): Token[] {
   const out: Token[] = [];
   for (const m of text.matchAll(/[\p{L}\p{N}]+(?:['’-][\p{L}]+)*(?::\d+)?/gu)) out.push({ word: plain(m[0]).replace(/’/g, "'"), start: m.index, end: m.index + m[0].length });
-  // "nag-ingon", "kap-atan" stay whole; "taga-roma" splits
+  // "nag-ingon", "kap-atan" stay whole; "taga-roma" splits; "1eighteen" (a number written twice by recognition) is "eighteen"
+  for (const t of out) {
+    const glued = /^\d+([a-z]+)$/.exec(t.word);
+    if (glued && (glued[1]! in UNITS || glued[1]! in TEENS || glued[1]! in TENS)) t.word = glued[1]!;
+  }
   return out.flatMap((t) =>
     /^taga-/.test(t.word)
       ? [
@@ -346,25 +352,26 @@ function referenceAfter(t: Token[], i: number, book: BibleBook, verses: (b: Bibl
   const end = (n: number) => t[n - 1]!.end;
   const passage = (chapter: number, verse: number, to?: number) => ({ book: book.number, from: { chapter, verse }, to: { chapter, verse: to ?? verse } });
 
-  // every reading, most likely first; the first the Bible has wins
+  // every reading, most likely first ("28" is 28 before 2 and 8, "316" 3 and 16 where there's no chapter 316); the first the Bible has wins
+  const said = second && second.values[0]!.length === 1 ? second.values[0]![0]! : undefined;
   const readings: { chapter: number; verse?: number; next: number }[] = [];
   for (const v of first.values) {
     if (v.length === 2) readings.push({ chapter: v[0]!, verse: v[1]!, next: j });
-    else if (second && second.values[0]!.length === 1) readings.push({ chapter: v[0]!, verse: second.values[0]![0]!, next: second.next });
-  }
-  const said = second && second.values[0]!.length === 1 ? second.values[0]![0]! : undefined;
-  for (const v of first.values) {
-    if (v.length !== 1) continue;
-    // "Psalm one nineteen" is 119, if 1:19 isn't in the Bible
-    if (said !== undefined && v[0]! < 10 && said >= 10 && said < 100) readings.push({ chapter: v[0]! * 100 + said, next: second!.next });
+    else if (said !== undefined) {
+      readings.push({ chapter: v[0]!, verse: said, next: second!.next });
+      // "Psalm one nineteen" is 119, if 1:19 isn't in the Bible
+      if (v[0]! < 10 && said >= 10 && said < 100) readings.push({ chapter: v[0]! * 100 + said, next: second!.next });
+    }
     // a number after that isn't its verse: not a chapter alone either ("John twenty five one")
-    else if (said === undefined) readings.push({ chapter: v[0]!, next: j });
+    else readings.push({ chapter: v[0]!, next: j });
   }
   for (const r of readings) {
     if (r.verse === undefined) {
       // a book and chapter ("Psalm twenty three"); in a one-chapter book, the verse ("Jude three")
       if (oneChapter && !saidChapter && r.chapter >= 1 && r.chapter <= verses(book, 1)) return { heard: { passage: passage(1, r.chapter), end: end(r.next), kind: "reference" }, next: r.next };
-      if (!verses(book, r.chapter) || oneChapter || !(saidChapter || chapterAlone)) continue;
+      if (!verses(book, r.chapter) || oneChapter) continue;
+      // a chapter there is, but said where it may be just words ("Mark 11 people"): nothing, not 1:1
+      if (!(saidChapter || chapterAlone)) return undefined;
       return {
         heard: { passage: { book: book.number, from: { chapter: r.chapter, verse: 1 }, to: { chapter: r.chapter, verse: verses(book, r.chapter) } }, end: end(r.next), kind: "chapter" },
         next: r.next,

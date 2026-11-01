@@ -4,11 +4,12 @@
 // experiment"). It cuts and reads the sound as the app does
 // (apps/web/src/listen/speech.ts), with the same model, run natively.
 //
-// usage: node tools/listen.mjs <recording> [--bible <zefania.xml>] [--threads 4]
+// usage: node tools/listen.mjs <recording> [--bible <zefania.xml>] [--model <folder>] [--threads 4]
 //   any sound file macOS's afconvert reads (mp3, m4a, wav…); prints
 //   "[12:34] text" a piece, "  → John 3:16" for each suggestion, and a count
 //   at the end. With a Bible (Zefania XML, as the app imports), verses quoted
-//   without their reference are found too, in its words.
+//   without their reference are found too, in its words. --model tries
+//   another model (a folder with model.int8.onnx and tokens.txt).
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -54,7 +55,7 @@ function sound(file) {
   }
 }
 
-const dir = await listenFiles();
+const dir = option("--model") ?? (await listenFiles());
 const tokens = readTokens(readFileSync(join(dir, "tokens.txt"), "utf8"));
 const session = await ort.InferenceSession.create(join(dir, "model.int8.onnx"), { intraOpNumThreads: threads });
 const bible = option("--bible") && openBible(readZefania(readFileSync(option("--bible"), "utf8")));

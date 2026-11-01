@@ -41,10 +41,14 @@ export class Hearing {
     this.contextAt = at;
   }
 
-  /** A piece's text, heard `at` seconds in: what it suggests, in the order said. */
-  add(text: string, at: number): Suggestion[] {
+  /**
+   * A piece's text, heard `at` seconds in: what it suggests, in the order said.
+   * Not `final`, it is what was heard of the piece so far (read early, as it
+   * goes on): what it suggests isn't suggested again once the piece ends.
+   */
+  add(text: string, at: number, final = true): Suggestion[] {
     if (!text.trim()) {
-      this.previous = "";
+      if (final) this.previous = "";
       return [];
     }
     if (this.context && at - this.contextAt > this.options.forget) this.context = undefined;
@@ -52,8 +56,10 @@ export class Hearing {
     const previous = at - this.previousAt <= 30 ? this.previous : "";
     const both = previous ? `${previous} ${text}` : text;
     const fresh = previous ? previous.length + 1 : 0;
-    this.previous = text;
-    this.previousAt = at;
+    if (final) {
+      this.previous = text;
+      this.previousAt = at;
+    }
 
     const out: { start: number; s: Suggestion }[] = [];
     const quoted = this.index?.find(both) ?? [];

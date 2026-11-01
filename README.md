@@ -144,12 +144,25 @@ was left; 1, 2, 3 pick a tab, and a tab's × closes it. Settings → Live's tabs
 can give songs and verses a tab each. The History panel lists everything in
 one list, or **By tab**.
 
+**Listen** (in the top bar) hears the preacher and suggests the verses said
+("John three sixteen", "Juan tres bersikulo disisais") or quoted without their
+reference, in a strip above Preview and Live. Click a suggestion to preview
+it, double-click to put it live: nothing goes live by itself. "Verse
+eighteen" on its own is of the passage last named, quoted or shown. It hears
+English, Cebuano and other languages, mixed, on this computer: the sound never
+leaves it. The speech model (about 330 MB) downloads the first time; Settings
+→ Listening downloads it ahead of a service and chooses the microphone (the
+sound board's feed is best) and the Bible. To try it on a recorded sermon:
+`node tools/listen.mjs sermon.mp3 [--bible bible.xml]`.
+
 **Settings** (the gear in the top bar, or Settings… in the main menu) has
-six pages. Account, Logo and Live's tabs belong to the account, so every computer
-signed in to it shares them; Appearance, Screens and Companion app belong to the computer.
+seven pages. Account, Logo and Live's tabs belong to the account, so every computer
+signed in to it shares them; Listening, Appearance, Screens and Companion app belong to the computer.
 - **Account:** see below.
 - **Logo:** see below.
 - **Live's tabs:** songs and verses together in Words, or apart (Songs, Bible).
+- **Listening:** the microphone, the Bible suggestions are in, and the speech
+  model's download.
 - **Appearance:** dark, light, or matching the computer, for the operator
   window. The output and stage display don't change.
 - **Screens:** where the output and the stage display open (below).

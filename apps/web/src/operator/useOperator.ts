@@ -536,7 +536,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     const d = await import("../documents.ts");
     // quietly: the operator has gone on to other things
     const quiet = () => {};
-    const office = !pdf && by === "PowerPoint" ? await officePdf(name, bytes).catch(() => null) : null;
+    const office = !pdf && by === "PowerPoint" ? await officePdf(name, bytes).catch((e: Error) => (console.warn(`PowerPoint couldn't draw ${name}:`, e.message), null)) : null;
     // PowerPoint unable after all: LibreOffice
     const drew: Drawer = pdf || office ? by : "LibreOffice";
     const made = pdf ?? office ?? (await d.officeToPdf(name, bytes.slice().buffer, quiet));
@@ -1341,6 +1341,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
       return move(by);
     }
     if (m.past) return move(m.past === "end" ? 1 : -1);
+    // an answer that came after the wait for it ran out: the output plays it after all, and is followed again
+    setPlaying(m.file);
     if (live && liveShow?.file === m.file && m.index! >= 0 && m.index! < liveSlides.length) setLive({ ...live, index: m.index! });
   };
 

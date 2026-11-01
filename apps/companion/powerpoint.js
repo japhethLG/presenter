@@ -9,13 +9,14 @@
 // there. A slideshow in a window ("Browsed by an individual") takes no focus
 // from the operator's browser, and goes on drawing while other windows cover
 // it. AppleScript can't go to a slide during a show: the show starts again
-// from it. Windows (PowerPoint's COM, through PowerShell) is still to come.
+// from it. Windows: windows.js.
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { createPowerPointWindows } from "./windows.js";
 
 export const CONTAINER = join(homedir(), "Library", "Group Containers", "UBF8T346G9.Office", "Presenter");
 
@@ -81,6 +82,7 @@ const unhide = () =>
  * windows go on (capture.js slideshowScreen), where there is one.
  */
 export function createPowerPoint({ screenWidth = () => 1920, stage = null } = {}) {
+  if (process.platform === "win32") return createPowerPointWindows();
   if (process.platform !== "darwin") return null;
   /** PowerPoint was running before the companion used it: then it is left running. */
   let wasRunning;

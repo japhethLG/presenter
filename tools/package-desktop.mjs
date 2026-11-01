@@ -50,7 +50,10 @@ function stage(name, files, extra = () => {}) {
 }
 const companionStage = stage(
   "companion",
-  ["main.js", "companion.js", "powerpoint.js", "editing.js", "capture.js", "capture.html", "capture-preload.cjs", "housekeeping.js", "icon.png"].map((f) => [`${root}apps/companion/${f}`, f]),
+  ["main.js", "companion.js", "powerpoint.js", "editing.js", "windows.js", "capture.js", "capture.html", "capture-preload.cjs", "housekeeping.js", "icon.png"].map((f) => [
+    `${root}apps/companion/${f}`,
+    f,
+  ]),
   (dir) => writeFileSync(`${dir}/package.json`, JSON.stringify({ name: "presenter-companion", productName: "Presenter Companion", version, main: "main.js", type: "module" }, null, 2)),
 );
 const desktopStage = stage(
@@ -93,8 +96,8 @@ for (const target of targets) {
     win32metadata: { CompanyName: "Presenter", ProductName: "Presenter Companion", FileDescription: "Presenter Companion" },
     protocols: [{ name: "Presenter Companion", schemes: ["presenter-companion"] }],
     extendInfo: { LSUIElement: true },
-    // in Contents/Resources, outside the asar: it runs as a program of its own (capture.js)
-    extraResource: platform === "darwin" ? [`${root}apps/companion/bin/capture-window`] : [],
+    // in its Resources, outside the asar, to be run: a Mac's capture helper (capture.js), Windows's PowerShell (windows.js)
+    extraResource: platform === "darwin" ? [`${root}apps/companion/bin/capture-window`] : platform === "win32" ? [`${root}apps/companion/windows`] : [],
   });
   // what the desktop app carries: an archive of it, and its version
   const carry = `${out}/carry-${target}`;

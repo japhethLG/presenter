@@ -20,10 +20,10 @@ rough: **S** is about a day, **M** a few days, **L** a week or more.
 | 8 | AI planning from a sermon | Done, on the Claude Code CLI on clawd for testing; it moves to an API key before others use it |
 | 9 | Listening for verses | Not started: it waits on recordings of sermons to test with |
 | 10 | Documents as they are; AI slides in the document's own words; editors; templates | Done: pages, LibreOffice in the browser, AI slides and verses, templates, keeping the original. Later, the app's own presentation editor was removed: every presentation is a PowerPoint file, edited in LibreOffice |
-| 11 | PowerPoint animations on the output | Done on a Mac through the companion app: PowerPoint itself plays the slideshow, its window streamed to the output, and draws the slides; PowerPoint and Word edit the files, each save coming back. LibreOffice 26.8 (built for the browser here) is the stand-in where there is no companion: slideshows off by default, drawing and editing as before. Windows still to come |
+| 11 | PowerPoint animations on the output | Done on a Mac and Windows through Presenter Companion: PowerPoint itself plays the slideshow, unseen, its pictures streamed to the output, and draws the slides; PowerPoint and Word edit the files, each save coming back. LibreOffice 26.8 (built for the browser here) is the stand-in where there is no companion: slideshows off by default, drawing and editing as before |
 | — | A new name | Waiting on a choice |
 
-The desktop app is 0.5.0: it has everything above. Presenter Companion, the small app the website (and the desktop app, which installs it) uses for PowerPoint and Word, is its own app since 0.5.0 (a Mac; Windows still to come).
+The desktop app is 0.5.0: it has everything above. Presenter Companion, the small app the website (and the desktop app, which installs it) uses for PowerPoint and Word, is its own app since 0.5.0, on a Mac and Windows.
 
 ## The ranking
 

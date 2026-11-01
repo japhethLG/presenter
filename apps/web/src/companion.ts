@@ -36,6 +36,8 @@ export interface CompanionResult {
   doc?: string;
   slide?: number;
   done?: boolean;
+  /** A slide can be gone to in the show running (Windows), not only by starting it again there (a Mac). */
+  seek?: boolean;
   file?: Uint8Array;
 }
 /** What it tells unasked: a file edited in Office saved there (its bytes, and its PDF when asked for), or closed. */

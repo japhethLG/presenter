@@ -238,7 +238,7 @@ export function useSlideshow(state: LiveState, bus: BroadcastChannel): { frame: 
     lastLive.current = key;
     void s.goTo(liveIndex).then(
       () => !first && setInStep(true),
-      () => setInStep(false),
+      (e: Error) => (console.warn(`The slideshow can't go to slide ${liveIndex + 1}:`, e.message), setInStep(false)),
     );
   }, [ready, liveFile, liveIndex]);
 
@@ -267,7 +267,7 @@ export function useSlideshow(state: LiveState, bus: BroadcastChannel): { frame: 
 
   const click = (file: string, action: "next" | "prev") => {
     const s = show.current;
-    if (!s || ready !== file) return report(file, false);
+    if (!s || ready !== file) return (console.warn(`The slideshow isn't playing ${file} (${ready ?? "nothing"})`), report(file, false));
     void s.click(action).then(
       ({ index, past }) => {
         // a slide LibreOffice moved on to (or back to) itself: in step from here
@@ -275,7 +275,7 @@ export function useSlideshow(state: LiveState, bus: BroadcastChannel): { frame: 
         if (index !== undefined) lastLive.current = `${file}\n${index}`;
         bus.postMessage({ type: "show", file, ready: true, index, past } satisfies BusMessage);
       },
-      () => report(file, false),
+      (e: Error) => (console.warn(`The slideshow can't take the click (${action}):`, e.message), report(file, false)),
     );
   };
 

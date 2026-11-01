@@ -139,7 +139,9 @@ async function companionReady() {
   const path = await ensureCompanion({ resources: process.resourcesPath, appPath, port: COMPANION_PORT, home });
   if (!path) return;
   const env = Object.fromEntries(
-    ["PRESENTER_TEST", "PRESENTER_COMPANION_PORT", "PRESENTER_COMPANION_USER_DATA", "PRESENTER_COMPANION_ORIGINS"].filter((k) => process.env[k]).map((k) => [k, process.env[k]]),
+    ["PRESENTER_TEST", "PRESENTER_COMPANION_PORT", "PRESENTER_COMPANION_USER_DATA", "PRESENTER_COMPANION_ORIGINS", "PRESENTER_COMPANION_TRACE"]
+      .filter((k) => process.env[k])
+      .map((k) => [k, process.env[k]]),
   );
   await startCompanion(path, COMPANION_PORT, env);
 }
@@ -200,6 +202,9 @@ app.whenReady().then(() => {
   openWindow();
 });
 
+/** The app's extras for its pages (the companion's port among them): in every window, the output and stage too. */
+const PRELOAD = fileURLToPath(new URL("./preload.cjs", import.meta.url));
+
 /** The operator window, and the output and stage windows it opens. */
 function createMainWindow() {
   const main = new BrowserWindow({
@@ -208,7 +213,9 @@ function createMainWindow() {
     title: "Presenter",
     backgroundColor: "#1d1f23",
     show: !testing,
-    webPreferences: { preload: fileURLToPath(new URL("./preload.cjs", import.meta.url)) },
+    // Windows's default menu bar (File, Edit, View, Window) hidden: Alt shows it, and its shortcuts work
+    autoHideMenuBar: true,
+    webPreferences: { preload: PRELOAD },
   });
   main.webContents.setWindowOpenHandler(({ url }) => {
     // the app's own windows only: a link that merely names output.html is a web page
@@ -231,7 +238,7 @@ function createMainWindow() {
         autoHideMenuBar: true,
         title: which === "output" ? "Output" : "Stage display",
         // nobody clicks the output: a video from another site must still play with its sound
-        webPreferences: { autoplayPolicy: "no-user-gesture-required" },
+        webPreferences: { preload: PRELOAD, autoplayPolicy: "no-user-gesture-required" },
       },
     };
   });

@@ -81,7 +81,8 @@ async function unpack(zip, path) {
       rmSync(path, { recursive: true, force: true });
       renameSync(join(temp, `${COMPANION_NAME}.app`), path);
     } else {
-      await run("powershell", ["-NoProfile", "-Command", `Expand-Archive -LiteralPath '${zip.replace(/'/g, "''")}' -DestinationPath '${temp.replace(/'/g, "''")}' -Force`]);
+      // Windows's own tar reads zips (10 and later), much faster than PowerShell's Expand-Archive
+      await run("tar", ["-xf", zip, "-C", temp]);
       rmSync(path, { recursive: true, force: true });
       renameSync(temp, path);
     }

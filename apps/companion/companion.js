@@ -82,7 +82,21 @@ function webSocket(socket, onMessage, onClose) {
   });
   socket.on("close", onClose);
   socket.on("error", () => socket.destroy());
-  return { text: (s) => frame(1, Buffer.from(s, "utf8")), binary: (b) => frame(2, b), close: () => socket.end() };
+  // A slideshow's pictures come as fast as it draws (30 a second, a few MB each second): a page that falls behind
+  // (a hidden tab, a computer asleep) would have them all queued here, without end, till memory ran out. Only the
+  // latest matters: while the connection is behind, it waits, and is sent once it has caught up.
+  let latest = null;
+  const BEHIND = 4 << 20;
+  socket.on("drain", () => {
+    if (latest && socket.writableLength < BEHIND) frame(2, latest), (latest = null);
+  });
+  return {
+    text: (s) => frame(1, Buffer.from(s, "utf8")),
+    binary: (b) => frame(2, b),
+    /** A picture: sent, or kept as the one to send once the connection has caught up (any before it dropped). */
+    picture: (b) => (socket.writableLength < BEHIND ? frame(2, b) : (latest = b)),
+    close: () => socket.end(),
+  };
 }
 
 export function createCompanion({ version, port = COMPANION_PORT, origins = [], powerpoint: powerpointDriver = null, capture = null, editing = null }) {
@@ -198,7 +212,7 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
           // its window's pictures, to this page (the same window, on Windows, where a slide is gone to in the same show: watched still)
           if (watching?.title !== title) {
             await watching?.stop();
-            watching = capture ? { title, ...(await capture.watch(title, (jpeg) => conn.binary(Buffer.concat([Buffer.from([1]), jpeg])))) } : null;
+            watching = capture ? { title, ...(await capture.watch(title, (jpeg) => conn.picture(Buffer.concat([Buffer.from([1]), jpeg])))) } : null;
           }
           // `seek`: a slide can be gone to in this show (Windows), not only by starting it again there (a Mac)
           return reply(m.id, { ...(await powerpoint.state(m.doc)), seek: Boolean(powerpoint.seeks) });

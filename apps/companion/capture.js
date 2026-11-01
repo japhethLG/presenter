@@ -22,10 +22,15 @@ const preload = fileURLToPath(new URL("./capture-preload.cjs", import.meta.url))
 /** The Mac's capture helper: in the app's Resources, or built here (tools/build-capture.sh). */
 const helper = app.isPackaged ? join(process.resourcesPath, "capture-window") : fileURLToPath(new URL("./bin/capture-window", import.meta.url));
 
+/** A picture from a helper is never this big (a 1920×1080 JPEG is well under 1 MB): a length past it is no length. */
+const MAX_PICTURE = 32 << 20;
+
 /** The window's pictures by a helper (capture-window, capture.ps1): its JPEGs, each after its length, on its stdout. */
 function watchNative(child, onFrame) {
   return new Promise((resolve, reject) => {
-    let buffer = Buffer.alloc(0);
+    // what has come and isn't a whole picture yet, in pieces (joined once a picture is whole, not at each piece)
+    let pieces = [];
+    let have = 0;
     let errors = "";
     let started = false;
     const stop = async () => {
@@ -33,14 +38,29 @@ function watchNative(child, onFrame) {
       child.kill();
     };
     child.stdout.on("data", (chunk) => {
-      buffer = Buffer.concat([buffer, chunk]);
-      while (buffer.length >= 4 && buffer.length >= 4 + buffer.readUInt32BE(0)) {
-        const n = buffer.readUInt32BE(0);
-        const jpeg = buffer.subarray(4, 4 + n);
-        buffer = buffer.subarray(4 + n);
+      pieces.push(chunk);
+      have += chunk.length;
+      for (;;) {
+        if (have < 4) return;
+        if (pieces[0].length < 4) pieces = [Buffer.concat(pieces)];
+        const n = pieces[0].readUInt32BE(0);
+        if (n > MAX_PICTURE) {
+          // out of step with it: stopped, rather than gathering gigabytes for a picture that isn't one
+          console.warn(`capture: a picture of ${n} bytes said; out of step, stopped`);
+          pieces = [];
+          have = 0;
+          child.kill();
+          return;
+        }
+        if (have < 4 + n) return;
+        const all = pieces.length === 1 ? pieces[0] : Buffer.concat(pieces);
+        const jpeg = Buffer.from(all.subarray(4, 4 + n));
+        const rest = all.subarray(4 + n);
+        pieces = rest.length ? [rest] : [];
+        have = rest.length;
         // its first picture: watching
         if (!started) (started = true), resolve({ stop });
-        onFrame(Buffer.from(jpeg));
+        onFrame(jpeg);
       }
     });
     // no picture of it soon: not watching

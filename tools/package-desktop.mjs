@@ -73,9 +73,28 @@ const desktopStage = stage(
 /** A zip for Windows: the files alone, without a Mac's resource forks and attributes (they come out as "._" files). */
 const PLAIN = ["--norsrc", "--noextattr", "--noqtn"];
 
-/** A Mac app signed ad hoc, and a disk image of it with a shortcut to Applications, to drag it onto. */
+/**
+ * What the Mac apps are signed with: the certificate "Presenter Developer" in this Mac's keychain when it has one
+ * (self-signed, made once; its key kept in ~/.config/presenter-signing), else ad hoc. One certificate for every
+ * build keeps what macOS lets an app do (record the screen, control PowerPoint and Word) from one version to the
+ * next: macOS knows the app by its identifier and this certificate. Ad hoc, each build is a stranger to it.
+ * PRESENTER_SIGN_IDENTITY names another (its SHA-1), or "-" for ad hoc.
+ */
+function signingIdentity() {
+  if (process.env.PRESENTER_SIGN_IDENTITY) return process.env.PRESENTER_SIGN_IDENTITY;
+  try {
+    const found = execFileSync("security", ["find-identity", "-p", "codesigning"], { encoding: "utf8" });
+    return /\b([0-9A-F]{40}) "Presenter Developer"/.exec(found)?.[1] ?? "-";
+  } catch {
+    return "-";
+  }
+}
+const identity = process.platform === "darwin" ? signingIdentity() : "-";
+if (process.platform === "darwin") console.log(identity === "-" ? "signing ad hoc (no Presenter Developer certificate here)" : `signing with Presenter Developer (${identity.slice(0, 8)}…)`);
+
+/** A Mac app signed (signingIdentity), and a disk image of it with a shortcut to Applications, to drag it onto. */
 function signAndImage(app, name, dmg) {
-  execFileSync("codesign", ["--force", "--deep", "--sign", "-", app], { stdio: "inherit" });
+  execFileSync("codesign", ["--force", "--deep", "--sign", identity, app], { stdio: "inherit" });
   const folder = `${build}/dmg`;
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(folder);

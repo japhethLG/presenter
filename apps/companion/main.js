@@ -12,12 +12,13 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { app, dialog, Menu, nativeImage, screen, Tray } from "electron";
+import { app, dialog, Menu, nativeImage, screen, shell, Tray } from "electron";
 import { createCapture } from "./capture.js";
 import { COMPANION_PORT, createCompanion } from "./companion.js";
 import { createEditing } from "./editing.js";
 import { COMPANION_ID, COMPANION_NAME, COMPANION_SCHEME, forgetStaleCopies, oldCompanion, passing, stopProcess } from "./housekeeping.js";
 import { createPowerPoint } from "./powerpoint.js";
+import { createUpdater, UPDATE_URL } from "./updates.js";
 
 // PRESENTER_TEST=1 (the e2e tests): no menu bar icon, no login item, nothing of the system's touched.
 const testing = process.env.PRESENTER_TEST === "1";
@@ -98,10 +99,38 @@ async function listen() {
   }
 }
 
+// ---- updates (updates.js): a newer version from the website, downloaded, and put in while no page uses it
+
+/** The packaged app updates itself (the tests: only when they say from where). */
+const updater =
+  app.isPackaged && !passing(process.execPath) && (!testing || process.env.PRESENTER_UPDATE_URL)
+    ? createUpdater({ which: "companion", version: app.getVersion(), log: (m) => console.log(`updates: ${m}`), onReady: () => (available = updater.ready ?? available) })
+    : null;
+/** A newer version: staged (to restart into), or only to be downloaded by hand. */
+let available = null;
+const watchForUpdates = () => {
+  if (!updater) return;
+  const look = () => void updater.check();
+  setTimeout(look, testing ? 500 : 60_000);
+  setInterval(look, 4 * 3_600_000).unref();
+  // staged, and nothing connected: it restarts into it by itself (a background app; the operator sees nothing)
+  setInterval(
+    () => {
+      if (!updater.ready || companion.busy()) return;
+      updater.installOnQuit(true);
+      app.quit();
+    },
+    testing ? 1000 : 60_000,
+  ).unref();
+};
+// as it quits: the staged update put in its place (started again if it restarts for it)
+app.on("will-quit", () => void updater?.swapOnExit({ background: true }));
+
 app.whenReady().then(async () => {
   if (process.platform === "darwin") app.dock?.hide();
   void listen();
   app.on("before-quit", () => void companion.stop());
+  watchForUpdates();
   if (testing) return;
 
   // opened from its disk image (or moved aside by Gatekeeper): into Applications, where it can stay
@@ -155,6 +184,11 @@ app.whenReady().then(async () => {
             },
           ]
         : []),
+      ...(updater?.ready
+        ? [{ type: "separator" }, { label: `Restart to update to ${updater.ready.version}`, click: () => (updater.installOnQuit(true), app.quit()) }]
+        : available?.manual
+          ? [{ type: "separator" }, { label: `${available.version} is out: download it`, click: () => void shell.openExternal(new URL("..", UPDATE_URL).href) }]
+          : []),
       { type: "separator" },
       { label: `Quit ${COMPANION_NAME}`, click: () => app.quit() },
     ]);

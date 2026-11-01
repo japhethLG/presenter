@@ -279,6 +279,8 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
   }
 
   return {
+    /** A page is connected (a slideshow open, a file being edited): not the time to restart it. */
+    busy: () => sockets.size > 0,
     /** Listens, once; resolves with the port (another program on it: rejects). */
     start: () =>
       new Promise((resolve, reject) => {

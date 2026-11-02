@@ -2221,6 +2221,54 @@ const ok = await run("web e2e", [
         expectEqual(await strip.getByRole("listitem").allInnerTexts(), [await strip.getByRole("listitem").first().innerText()], "one chip in all");
         await page.screenshot({ path: `${out}/listening-both.png` });
 
+        // a passage read through (2 Peter 1:1-4, as a preacher opened a sermon): autopilot puts the range up when it's said,
+        // then follows the reading, the slide on each verse as it begins (core's Following)
+        await strip.getByRole("button", { name: "Stop listening" }).click();
+        await strip.waitFor({ state: "detached" });
+        await page.getByRole("button", { name: "Settings", exact: true }).click();
+        await settings.getByRole("button", { name: "Listening" }).click();
+        await settings.getByRole("checkbox", { name: "Autopilot" }).check();
+        await settings.getByRole("button", { name: "Close" }).click();
+        const reading = join(mkdtempSync(join(tmpdir(), "presenter-reading-")), "reading");
+        execFileSync("say", [
+          "-o",
+          `${reading}.aiff`,
+          "Second Peter chapter one, verses one through four. Simon Peter, a servant and an apostle of Jesus Christ, to them that have obtained like precious faith with us through the righteousness of God and our Saviour Jesus Christ. " +
+            "Grace and peace be multiplied unto you through the knowledge of God, and of Jesus our Lord, " +
+            "according as his divine power hath given unto us all things that pertain unto life and godliness, through the knowledge of him that hath called us to glory and virtue: " +
+            "whereby are given unto us exceeding great and precious promises: that by these ye might be partakers of the divine nature, having escaped the corruption that is in the world through lust.",
+        ]);
+        execFileSync("afconvert", ["-f", "WAVE", "-d", "LEI16@16000", "-c", "1", `${reading}.aiff`, `${reading}.wav`]);
+        const wav = readFileSync(`${reading}.wav`);
+        const at = wav.indexOf("data") + 8;
+        const said = [...Array.from({ length: (wav.length - at) / 2 }, (_, i) => wav.readInt16LE(at + i * 2) / 32768), ...Array(48000).fill(0)];
+        await listen.click();
+        await strip.getByLabel("Microphone level").waitFor({ timeout: 120_000 });
+        // the stand-in microphone (John 3:16, again and again) stopped in the listening frame, listening going on: the reading heard instead, as it's said
+        const slides = await page.evaluate(async (said) => {
+          const frame = document.querySelector("iframe[title=Listening]").contentWindow;
+          frame.postMessage({ type: "stop" }, location.origin);
+          const seen = [];
+          const look = setInterval(() => {
+            const label = document.querySelector("[aria-label=Live] [aria-current=true] [data-testid=slide-label]")?.textContent;
+            if (label && label !== seen.at(-1)) seen.push(label);
+          }, 100);
+          for (let i = 0; i < said.length; i += 1600) {
+            const sound = Float32Array.from(said.slice(i, i + 1600));
+            frame.postMessage({ type: "hear", sound }, location.origin, [sound.buffer]);
+            await new Promise((r) => setTimeout(r, 100));
+          }
+          await new Promise((r) => setTimeout(r, 3000));
+          clearInterval(look);
+          return seen;
+        }, said);
+        // (the Bible's own name for the book: "2 Peter", "II Peter")
+        const peter = slides.filter((l) => /Peter 1:\d+$/.test(l)).map((l) => l.replace(/.*Peter /, ""));
+        expectEqual(peter, ["1:1", "1:2", "1:3", "1:4"], `the range up, then each verse as it's read (the live slides: ${slides.join(", ")})`);
+        await page.screenshot({ path: `${out}/listening-following.png` });
+        await listen.click();
+        await strip.getByLabel("Microphone level").waitFor({ timeout: 120_000 });
+
         // the companion goes away mid-service: listening stops, and says why
         await companion.stop();
         await strip.getByText("Presenter Companion stopped", { exact: false }).waitFor({ timeout: 30_000 });

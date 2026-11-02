@@ -595,6 +595,19 @@ desktop app's own native runtime are gone. Measured on an M4 before choosing:
   in 1.2 s; the page's round trip, under a millisecond. (Measured first while
   a game ran: four times slower.)
 
+**Following the reading** (0.17, `feature/follow-reading`): a preacher
+announcing "Second Peter chapter one, verses one through four" and reading
+them through ("Partakers of the Divine Nature of God", my3bc.com, 27
+September 2026) got the range up in about ten seconds, then nothing more by
+default (quotes don't go up unless asked), and with quotes each verse 6–10 s
+late, as ranges of two ("1:2-3") replacing the passage, one model missing
+verse 2. Now the passage on the screen is followed as it's read (core's
+`Following`): verses 2, 3 and 4 up 2.2, 0.7 and 0.8 s after each began (the
+first of the 1B and Nemotron); the 300M alone 2.3, 2.0, 0.7. No move in the
+nine minutes of preaching after the reading, nor on the Proverbs sermon. Also:
+"seond peter", "verses 14" (one through four, run together) and a bare
+"Peter" while 2 Peter is read are heard as meant.
+
 **Still to do.**
 - Bisaya sermons, recorded at the church, through `tools/listen.mjs` and an
   answer key: the 1B's lead on Cebuano is from synthesized speech so far.

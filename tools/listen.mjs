@@ -27,10 +27,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as ort from "onnxruntime-node";
+import { Following } from "../packages/core/src/following.ts";
 import { Hearing } from "../packages/core/src/hearing.ts";
 import { BOOK_NAMES, openBible, readZefania } from "../packages/core/src/openBible.ts";
 import { VerseIndex } from "../packages/core/src/quoted.ts";
-import { formatRef, parsePassage } from "../packages/core/src/scripture.ts";
+import { formatRef, parsePassage, passageVerses } from "../packages/core/src/scripture.ts";
 import { KJV_VERSES } from "../packages/core/test/fixtures/kjvVerses.ts";
 import { decodeWords, EarlyReading, heldBack, normalize, Pieces, RATE, readTokens } from "../apps/web/src/listen/speech.ts";
 import { Transducer } from "../apps/web/src/listen/transducer.ts";
@@ -144,7 +145,7 @@ async function* streamed(read, samples) {
     const { text, words } = await read(window);
     free = now + cost(window.length / RATE);
     const taken = words && early.take(current, from, words);
-    yield { start: current.start, text: taken ? (args.includes("--sure") ? taken.sure : taken.settled) : text, final: false, when: free };
+    yield { start: current.start, text: taken ? (args.includes("--sure") ? taken.sure : taken.settled) : text, shown: taken?.shown ?? text, final: false, when: free };
   }
   cutter.flush();
   for (const piece of done) yield { start: piece.start, text: (await read(piece.sound)).text, final: true, when: samples.length / RATE };
@@ -163,14 +164,25 @@ async function* transduced(model, samples) {
     const out = await t.push(samples.subarray(i, i + RATE / 10));
     busy += performance.now() - start;
     const when = (i + RATE / 10) / RATE;
-    for (const h of out) yield { start: h.start, text: h.final ? h.text : heldBack(h.text), final: h.final, when };
+    for (const h of out) yield { start: h.start, text: h.final ? h.text : heldBack(h.text), shown: h.text, final: h.final, when };
   }
   const seconds = samples.length / RATE;
   console.log(`\n${clock(seconds)} of sound, streamed; the model took ${(busy / 1000).toFixed(0)} s (${((busy / 1000 / seconds) * 100).toFixed(1)}% of the time, ${threads} threads)`);
 }
 
+// --follow "<passage>": the passage on the screen, followed as it's read (core's Following): when the slide moves to each verse;
+// --follow-key <json>: { "starts": [seconds each verse begins] }, how late each move is
+const followed = option("--follow") && bible && parsePassage(option("--follow"), books);
+const following = followed && new Following(passageVerses(followed, bible.bookVerses).map((v) => [v.text]));
+const moves = [];
+
 const suggestions = [];
-for await (const { start, text, final = true, when } of heard()) {
+for await (const { start, text, shown = text, final = true, when } of heard()) {
+  const moved = following?.hear(shown, when ?? start);
+  if (moved !== undefined) {
+    moves.push({ verse: moved, at: when ?? start });
+    console.log(`  ⇒ verse ${followed.from.verse + moved} on the screen at ${clock(when ?? start)}.${Math.floor(((when ?? start) % 1) * 10)}`);
+  }
   if (final) console.log(`[${clock(start)}] ${text}`);
   // --early: what each early reading settled on, and when
   else if (args.includes("--early")) console.log(`  ~ ${clock(when)}.${Math.floor((when % 1) * 10)} ${text}`);
@@ -180,6 +192,17 @@ for await (const { start, text, final = true, when } of heard()) {
   }
 }
 console.log(`${suggestions.length} suggestions`);
+if (option("--follow-key")) {
+  const { starts } = JSON.parse(readFileSync(option("--follow-key"), "utf8"));
+  console.log(`\nfollowing ${option("--follow")}:`);
+  starts.forEach((at, i) => {
+    if (i === 0) return;
+    const m = moves.find((x) => x.verse === i);
+    console.log(`  verse ${followed.from.verse + i}, begun ${clock(at)}: ${m ? `on the screen ${(m.at - at).toFixed(1)} s after` : "never"}`);
+  });
+  const wrong = moves.filter((m, k) => m.verse !== (moves[k - 1]?.verse ?? 0) + 1);
+  console.log(`  moves out of order: ${wrong.length}`);
+}
 
 // against the answer key: a reference counts as found if a suggestion of it (or overlapping it) came from 45 s before to 90 s after
 if (option("--key")) {

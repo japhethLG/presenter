@@ -160,7 +160,7 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 /* in the second row with the strip or without it: alone, the first row (auto) would hold them at their least */
 .monitor-stack > .monitors { grid-row: 2; }
 .heard-strip { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); min-width: 0; }
-.heard-status { display: flex; align-items: center; flex: none; }
+.heard-status { display: flex; align-items: center; gap: 8px; flex: none; }
 .heard-level { display: block; width: 44px; height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
 .heard-level > span { display: block; height: 100%; background: var(--accent); transition: width 0.1s linear; }
 .heard-list { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }

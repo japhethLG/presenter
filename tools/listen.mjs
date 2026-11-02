@@ -115,7 +115,7 @@ async function* heard() {
 async function* streamed(read, samples) {
   const model = catalog.models.find((m) => m.id === (option("--model") ?? "omni-300m"));
   const every = Number(option("--every")) || EARLY;
-  const pace = Number(option("--pace")) || model?.m4.browser?.perSecond || 0.25;
+  const pace = Number(option("--pace")) || model?.m4.perSecond || 0.25;
   const cost = (seconds) => seconds * pace;
   const early = new EarlyReading();
   const done = [];

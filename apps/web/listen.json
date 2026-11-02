@@ -1,5 +1,5 @@
 {
-  "about": "The speech models listening for verses can use (docs/roadmap.md, 9; apps/web/src/listen/). Not in git: tools/listen-files.mjs downloads a model's files from its source into .cache/listen/<folder>/ and checks each against its SHA-256; the site serves them at listen/<folder>/ (tools/deploy.sh), and the desktop app keeps a copy of the ones it uses. runs: where it can run (browser: WebAssembly in the listening frame; native: the desktop app, ONNX Runtime for Node; gpu: WebGPU, measured in Chrome for the models that have it). m4: measured on an Apple M4 (seconds of work per second of speech), for the system check's estimates.",
+  "about": "The speech models listening for verses can use (docs/roadmap.md, 9; apps/web/src/listen/), each run natively by Presenter Companion (ONNX Runtime for Node; apps/companion/listen.js), for the website and the desktop app: a page doesn't run them. Not in git: tools/listen-files.mjs downloads a model's files from its source into .cache/listen/<folder>/ and checks each against its SHA-256; the site serves them at listen/<folder>/ (tools/deploy.sh), and the companion downloads them from there once and keeps them. m4: measured on an Apple M4, natively (seconds of work per second of speech; memory), for the system check's estimates.",
   "models": [
     {
       "id": "omni-300m",
@@ -19,16 +19,9 @@
           "bytes": 90630
         }
       },
-      "runs": ["browser", "native"],
       "m4": {
-        "browser": {
-          "perSecond": 0.22,
-          "memoryGB": 1.5
-        },
-        "native": {
-          "perSecond": 0.04,
-          "memoryGB": 0.9
-        }
+        "perSecond": 0.04,
+        "memoryGB": 0.9
       }
     },
     {
@@ -49,16 +42,9 @@
           "bytes": 90630
         }
       },
-      "runs": ["browser", "native"],
       "m4": {
-        "browser": {
-          "perSecond": 0.65,
-          "memoryGB": 3.9
-        },
-        "native": {
-          "perSecond": 0.11,
-          "memoryGB": 1.9
-        }
+        "perSecond": 0.11,
+        "memoryGB": 1.9
       }
     },
     {
@@ -96,16 +82,9 @@
         "layers": 2,
         "hidden": 640
       },
-      "runs": ["browser"],
       "m4": {
-        "browser": {
-          "perSecond": 0.35,
-          "memoryGB": 2
-        },
-        "native": {
-          "perSecond": 0.11,
-          "memoryGB": 1.2
-        }
+        "perSecond": 0.08,
+        "memoryGB": 1.2
       }
     }
   ]

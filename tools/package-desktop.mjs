@@ -53,18 +53,32 @@ function stage(name, files, extra = () => {}) {
 }
 const companionStage = stage(
   "companion",
-  ["main.js", "companion.js", "powerpoint.js", "editing.js", "windows.js", "capture.js", "capture.html", "capture-preload.cjs", "housekeeping.js", "updates.js", "icon.png"].map((f) => [
-    `${root}apps/companion/${f}`,
-    f,
-  ]),
+  [
+    ...[
+      "main.js",
+      "companion.js",
+      "powerpoint.js",
+      "editing.js",
+      "windows.js",
+      "capture.js",
+      "capture.html",
+      "capture-preload.cjs",
+      "housekeeping.js",
+      "updates.js",
+      "listen.js",
+      "listen-worker.js",
+      "icon.png",
+    ].map((f) => [`${root}apps/companion/${f}`, f]),
+    // listening for verses natively: the speech models it runs, and the page's code that reads them (Electron's Node runs TypeScript as it is)
+    [`${root}apps/web/listen.json`, "listen.json"],
+    ...["speech.ts", "transducer.ts"].map((f) => [`${root}apps/web/src/listen/${f}`, `listen-src/${f}`]),
+  ],
   (dir) => writeFileSync(`${dir}/package.json`, JSON.stringify({ name: "presenter-companion", productName: "Presenter Companion", version, main: "main.js", type: "module" }, null, 2)),
 );
 const desktopStage = stage(
   "desktop",
   [
-    ...["main.js", "preload.cjs", "remote.js", "remote.html", "companion-install.js", "housekeeping.js", "updates.js", "listen.js", "listen-worker.js"].map((f) => [`${root}apps/desktop/${f}`, f]),
-    // the speech models listen.js may run natively
-    [`${root}apps/web/listen.json`, "listen.json"],
+    ...["main.js", "preload.cjs", "remote.js", "remote.html", "companion-install.js", "housekeeping.js", "updates.js"].map((f) => [`${root}apps/desktop/${f}`, f]),
     // shared with the web version (apps/desktop/screens.ts is a link to it)
     [`${root}packages/core/src/screens.ts`, "screens.ts"],
     [`${root}apps/web/dist`, "web"],
@@ -112,8 +126,17 @@ for (const target of targets) {
   const common = { out: build, appVersion: version, electronVersion: electron, platform, arch, asar: true, overwrite: true, prune: false };
 
   // ---- Presenter Companion: no window, no dock icon; started by its own link, presenter-companion://
+  // with ONNX Runtime for Node for this platform alone (listen-worker.js; none for Intel Macs)
+  rmSync(`${companionStage}/node_modules`, { recursive: true, force: true });
+  const ort = `${root}node_modules/onnxruntime-node`;
+  const binary = `bin/napi-v6/${platform}/${arch}`;
+  cpSync(`${root}node_modules/onnxruntime-common`, `${companionStage}/node_modules/onnxruntime-common`, { recursive: true });
+  for (const part of ["package.json", "dist", ...(existsSync(`${ort}/${binary}`) ? [binary] : [])])
+    cpSync(`${ort}/${part}`, `${companionStage}/node_modules/onnxruntime-node/${part}`, { recursive: true });
   const [companionDir] = await packager({
     ...common,
+    // its native libraries outside the archive, where the system can load them
+    asar: { unpack: "**/node_modules/onnxruntime-node/bin/**" },
     dir: companionStage,
     name: "Presenter Companion",
     appBundleId: "io.github.japhethlg.presenter.companion",
@@ -141,17 +164,9 @@ for (const target of targets) {
   }
   console.log(`built ${companionDir}`);
 
-  // ---- the desktop app, carrying the companion, and ONNX Runtime for Node for this platform alone (listen-worker.js; none for Intel Macs)
-  rmSync(`${desktopStage}/node_modules`, { recursive: true, force: true });
-  const ort = `${root}node_modules/onnxruntime-node`;
-  const binary = `bin/napi-v6/${platform}/${arch}`;
-  cpSync(`${root}node_modules/onnxruntime-common`, `${desktopStage}/node_modules/onnxruntime-common`, { recursive: true });
-  for (const part of ["package.json", "dist", ...(existsSync(`${ort}/${binary}`) ? [binary] : [])])
-    cpSync(`${ort}/${part}`, `${desktopStage}/node_modules/onnxruntime-node/${part}`, { recursive: true });
+  // ---- the desktop app, carrying the companion
   const [appDir] = await packager({
     ...common,
-    // its native libraries outside the archive, where the system can load them
-    asar: { unpack: "**/node_modules/onnxruntime-node/bin/**" },
     dir: desktopStage,
     name: "Presenter",
     appBundleId: "io.github.japhethlg.presenter",

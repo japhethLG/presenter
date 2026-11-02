@@ -626,29 +626,31 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   the preacher and suggests the verses said or quoted, in a strip above
   Preview and Live (`HeardStrip` in `App.tsx`, `operator/useListening.ts`); a
   click previews one, a double-click puts it live.
-  - The microphone and the speech model are in a hidden frame,
-    `listen.html` (`src/listen/main.ts`), served with
-    `Document-Isolation-Policy: isolate-and-credentialless` like LibreOffice's,
-    so its worker (`worker.ts`) has threads: ONNX Runtime (one build, its
-    WebGPU one, which does WebAssembly too) runs the model on up to four
-    (half the cores), or on the graphics chip. Without the isolation (Firefox,
-    Safari) it runs on one. An AudioWorklet hands the microphone's sound,
-    at 16 kHz, straight to the worker.
+  - The speech models run natively in Presenter Companion (below), never in
+    the page (0.16; from 0.10 to 0.15 they ran in the page with ONNX
+    Runtime's WebAssembly or WebGPU, and natively in the desktop app). Without
+    the companion running (or too old, or on an Intel Mac, where ONNX Runtime
+    has no build) there's no listening: Listen is disabled and says why
+    (`useListening.ts unavailable`, looked for when the window comes back and
+    every 20 s), as Settings, Listening does; the companion going away
+    mid-service stops listening, with the reason in the Heard strip.
+  - The microphone is in a hidden frame, `listen.html` (`src/listen/main.ts`),
+    with a worker a model (`worker.ts`; two for "Both"): an AudioWorklet hands
+    each the microphone's sound, at 16 kHz, in tenths of a second. The worker
+    cuts it and asks the companion to read it (below).
   - The models (`listen.json`): Meta's Omnilingual ASR, CTC, v2, int8, 300M
-    and 1B (each in the page or native; the 1B's page needs about 3.9 GB and
-    reads at the speaker's pauses on an M4, 0.65 s a second of speech; a model
-    file past 2 GB, ONNX's limit, is native only); and NVIDIA's Nemotron
-    Streaming English (below). Omnilingual hears 1,600 languages, Cebuano and
-    English mixed. (Whisper was a choice from 0.10 to 0.14, through
+    and 1B; and NVIDIA's Nemotron Streaming English (below). Omnilingual hears
+    1,600 languages, Cebuano and English mixed. "Both" (`protocol.ts BOTH`,
+    a choice made of two catalog models, `parts`) is the 1B and Nemotron
+    listening together: a worker each, the first to suggest a verse showing it. (Whisper was a choice from 0.10 to 0.14, through
     Transformers.js; retired in 0.15: Nemotron does English better, streaming,
     and Whisper has no Cebuano.) Each model's files are pinned by SHA-256; `tools/listen-files.mjs
     [id|all]` puts them in `.cache/listen/<folder>/`, the dev and test servers
     serve them from there by name, `tools/deploy.sh` puts them on the site at
-    `listen/<folder>/`. The browser keeps them in the worker's cache
-    (`listen-model`, left alone by `sw.js`; Transformers.js's cache, from
-    Whisper, is deleted when a model loads); the desktop app keeps them in its
-    user data (`main.js keptFile`, folder `listen`; `PRESENTER_LISTEN_DIR` for
-    a local copy).
+    `listen/<folder>/`, and the companion downloads them from there once and
+    keeps them in its user data (`listen/`). What a browser or the desktop app
+    kept before 0.16 (the worker's cache `listen-model`, Transformers.js's,
+    the desktop app's `listen/` folder) is deleted.
   - A streaming model (`transducer.ts`; NVIDIA's Nemotron Speech Streaming
     English 0.6B, sherpa-onnx's int8 export, 560 ms chunks): the worker gives
     it the sound a tenth of a second at a time, with no pieces and no early
@@ -660,18 +662,31 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     rest at sentence breaks). A sentence ends at a pause (0.6 s after words)
     or at 15 s. Of a sentence still going on, suggestions come only from
     `speech.ts heldBack`: all but its last word, and no number that may still
-    grow ("Matthew six thirty"… three). The same class runs in the page
-    (onnxruntime-web, four threads: about 0.35 s a second of speech on an M4)
-    and in `tools/listen.mjs` (onnxruntime-node: about 0.1).
-  - The desktop app runs Omnilingual natively (`apps/desktop/listen.js`, a
-    utility process, `listen-worker.js`, with ONNX Runtime for Node; DirectML
-    on Windows, else the processor): about four times the page's speed (1B:
-    0.11 s a second of speech, keeping up word by word). The worker cuts the pieces as ever and asks for each to be read
-    (`read`): the frame passes it to the operator window, whose preload
-    (`presenterDesktop.listen.read`) passes it to the main process. The
-    packaged app carries that platform's ONNX Runtime binaries only, unpacked
-    from the asar (`tools/package-desktop.mjs`); there is none for Intel Macs,
-    which use the page.
+    grow ("Matthew six thirty"… three). The class runs in the companion and in
+    `tools/listen.mjs` (onnxruntime-node: about 0.08 s a second of speech on
+    an M4; in a page it was 0.35).
+  - Presenter Companion runs the models, for the website and the desktop app
+    alike: `apps/companion/listen.js`, a utility process a model
+    (`listen-worker.js`, ONNX Runtime for Node, 8-bit on the processor;
+    DirectML on Windows for Omnilingual), importing the page's own
+    `speech.ts` and `transducer.ts` (Electron's Node strips their types;
+    packaged, a copy in `listen-src/`). Its WebSocket takes `listen-load`
+    (the files from `base`, the page's site, else this site's; each checked
+    against the companion's own catalog's SHA-256; `listen-progress` events),
+    `listen-read` (a piece; its words with their times), `listen-stream` (a
+    tenth of a second; what was heard of the sentence going on),
+    `listen-restart` and `listen-time`, the sound as the binary message
+    after. Its status says which models it runs (`listening`), and the
+    computer's memory and cores. While models are loaded, macOS isn't let to
+    nap it. A model stays loaded while a page that loaded it is connected
+    (however quiet the room); the page lets go of its connections a few
+    seconds after Stop, and the model goes 15 minutes later, unused. Timing
+    a streaming model (`listen-time`) uses a transducer of its own, leaving
+    a stream going on as it is. On an M4: the 1B 0.12 s
+    a second of speech, Nemotron 0.08, with the page's round trips (a
+    millisecond). The workers' requests (`companion` messages) go through the
+    frame to the operator window (`useListening.ts`), which holds a
+    connection a model, so a 1B piece never holds up Nemotron's chunks.
   - The worker cuts the sound into pieces at the speaker's pauses
     (`speech.ts Pieces`) and reads each piece when it ends (`final`). While a
     piece goes on, it reads it early, about every 1.5 s when there's time,
@@ -683,13 +698,14 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     suggestions; the strip shows the rest too. A piece read
     too late (30 s) is skipped and the strip says "Falling behind".
   - The system check (`listen/check.ts`, Settings, Listening, "Check this
-    computer"): this computer's memory, cores, WebGPU and native runtime
-    (`presenterDesktop.listen.system` in the desktop app), and its speed, the
-    300M timing 8 s of sound in the page and natively against an M4's. Each
-    model's cost on the M4 (`listen.json m4`) scaled by that, or the speed seen
-    while listening (`listenMeasured`), gives each model, run the best way
-    here, a verdict: recommended (the largest Omnilingual that keeps up within
-    a second or two), works, too slow, not enough memory, not here.
+    computer"): this computer's memory and cores (the companion's status),
+    the models the companion runs, and its speed, the 300M timing 8 s of
+    sound in the companion against an M4's ("Download and check" times the
+    model chosen too). Each model's cost on the M4 (`listen.json m4`) scaled
+    by that, or the speed seen while listening (`listenMeasured`; "Both", its
+    two added up), gives each choice a verdict: recommended (the largest that
+    hears Cebuano and keeps up within a second or two: "Both" on a fast
+    computer), works, too slow, not enough memory, not here (and why).
   - Text to suggestions is core's: `findSpoken` (`spoken.ts`) for references
     said, `VerseIndex` (`quoted.ts`) for verses quoted, by runs of three words
     (indexed for every Bible in the library when listening starts: about 0.4 s
@@ -699,9 +715,8 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     minutes. `passageRef` writes a suggestion as the reference a scripture
     item takes.
   - Settings, Listening (this computer): the microphone, the Bible
-    suggestions are in, the model and how it runs (`listenDevice`,
-    `listenBible`, `listenModel`, `listenRun`), and the check's findings
-    (`listenCheck`).
+    suggestions are in, the model (`listenDevice`, `listenBible`,
+    `listenModel`), and the check's findings (`listenCheck`).
   - Autopilot (`operator/autopilot.ts` decides, `useAutopilot.ts` runs it in
     the operator window; `listenAutopilot`): each new suggestion of a verse
     said (or quoted, when asked; never a chapter) waits `wait` seconds,
@@ -715,7 +730,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     approves.
   - `node tools/listen.mjs <recording> --stream [--key <key.json>]` hears it
     as the app does while the speaker speaks (the early readings, at the
-    model's speed in a page, `--pace` otherwise) and says how soon each
+    model's speed in the companion, `--pace` otherwise) and says how soon each
     reference was suggested and whether autopilot had it up in time;
     `--early` prints each early reading.
   - `node tools/listen.mjs <recording> [--model <id>]` runs a recording

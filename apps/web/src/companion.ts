@@ -23,6 +23,8 @@ export interface CompanionStatus {
   screenRecording?: boolean;
   /** The kinds of file it can open in Office to edit (0.4 and later, on a Mac for now). */
   editing?: { pptx?: boolean; docx?: boolean };
+  /** Listening for verses natively (0.16 and later): whether it can here (not on an Intel Mac), the models it runs, and the computer. */
+  listening?: { native: boolean; models: string[]; memoryGB: number; cpus: number };
 }
 
 async function base() {
@@ -73,12 +75,20 @@ export class CompanionConnection {
   private awaitingEvent?: { event: CompanionEvent; files: number };
   onPicture: (jpeg: Uint8Array) => void = () => {};
   onEvent: (e: CompanionEvent) => void = () => {};
+  /** A speech model's files downloading (listen-load): bytes so far, of all. */
+  onListenProgress: (model: string, loaded: number, total: number) => void = () => {};
+  /** It went away (quit, or the connection closed). */
+  onClose: () => void = () => {};
 
   private constructor(private ws: WebSocket) {
     ws.binaryType = "arraybuffer";
     ws.onmessage = (e: MessageEvent<string | ArrayBuffer>) => {
       if (typeof e.data === "string") {
-        const m = JSON.parse(e.data) as Reply | { event: CompanionEvent["event"]; doc: string; file?: number; pdf?: number };
+        const m = JSON.parse(e.data) as
+          | Reply
+          | { event: CompanionEvent["event"]; doc: string; file?: number; pdf?: number }
+          | { event: "listen-progress"; model: string; loaded: number; total: number };
+        if ("event" in m && m.event === "listen-progress") return this.onListenProgress(m.model, m.loaded, m.total);
         if ("event" in m) {
           const files = (m.file !== undefined ? 1 : 0) + (m.pdf !== undefined ? 1 : 0);
           const event: CompanionEvent = { event: m.event, doc: m.doc };
@@ -102,7 +112,10 @@ export class CompanionConnection {
         this.replies.get(r.id)?.({ ...r, result: { ...r.result, file: bytes.subarray(1) } });
       }
     };
-    ws.onclose = () => this.replies.forEach((r, id) => r({ id, ok: false, error: "the companion went away" }));
+    ws.onclose = () => {
+      this.replies.forEach((r, id) => r({ id, ok: false, error: "the companion went away" }));
+      this.onClose();
+    };
   }
 
   static async open(): Promise<CompanionConnection> {

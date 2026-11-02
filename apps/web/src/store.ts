@@ -326,10 +326,9 @@ export interface DeviceSettings {
   /** Listening for verses (operator/useListening.ts): the microphone (the default one when absent), and the Bible suggestions are in (the first when absent). */
   listenDevice?: string;
   listenBible?: string;
-  /** The speech model (apps/web/listen.json; omni-300m when absent), and how it runs. */
+  /** The speech model (apps/web/listen.json, or "both"; omni-300m when absent), run in Presenter Companion. */
   listenModel?: string;
-  listenRun?: "wasm" | "webgpu" | "native";
-  /** Speed seen while listening, by "<model>:<how it ran>": seconds of work per second of speech. */
+  /** Speed seen while listening, by model, in the companion: seconds of work per second of speech. */
   listenMeasured?: Record<string, number>;
   /** The last system check's findings (listen/check.ts Machine). */
   listenCheck?: import("./listen/check.ts").Machine;

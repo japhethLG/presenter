@@ -28,7 +28,6 @@ const env = {
   PRESENTER_REMOTE_PORT: "0",
   PRESENTER_REMOTE_HOST: "127.0.0.1",
   PRESENTER_OFFICE_DIR: `${root}.cache/office`,
-  PRESENTER_LISTEN_DIR: `${root}.cache/listen`,
   PRESENTER_COMPANION_PORT: String(COMPANION_PORT),
 };
 // a test's companion left running on that port (a run stopped before its end): stopped, as the tests expect none there
@@ -276,48 +275,20 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
   ],
 
   [
-    "listening for verses: its frame isolated in app:// (threads), the speech model through the app, loaded in its worker",
+    "listening for verses: its frame starts in app://; the speech models are Presenter Companion's (0.16), none the app's",
     async () => {
-      const loaded = await main.evaluate(
+      const state = await main.evaluate(
         () =>
-          new Promise((resolve, reject) => {
+          new Promise((resolve) => {
             const f = document.createElement("iframe");
             f.hidden = true;
             f.src = "listen.html";
-            addEventListener("message", (e) => {
-              if (e.source !== f.contentWindow) return;
-              if (e.data.type === "listen") f.contentWindow.postMessage({ type: "load", model: "omni-300m", device: "wasm" }, location.origin);
-              else if (e.data.type === "loaded") resolve(e.data);
-              else if (e.data.type === "failed") reject(new Error(e.data.message));
-            });
+            addEventListener("message", (e) => e.source === f.contentWindow && e.data.type === "listen" && resolve(e.data.state));
             document.body.append(f);
           }),
       );
-      expect(loaded.threads >= 1, `the model loaded, on ${loaded.threads} threads`);
-      const frame = main.frames().find((f) => f.url().endsWith("listen.html"));
-      expectEqual(await frame.evaluate(() => crossOriginIsolated), true, "the listening frame is isolated");
-    },
-  ],
-
-  [
-    "listening for verses, natively: the desktop app reads speech with ONNX Runtime for Node, and says what this computer is",
-    async () => {
-      const system = await main.evaluate(() => window.presenterDesktop.listen.system());
-      expect(system.memoryGB > 1 && system.cpus >= 1 && system.platform === process.platform, `this computer: ${JSON.stringify(system)}`);
-      if (!system.native) return console.log("      (no native build of ONNX Runtime here: skipped)");
-      // a reference said (macOS's say), as the listening frame would pass a piece on
-      const dir = mkdtempSync(join(tmpdir(), "presenter-said-"));
-      execFileSync("say", ["-o", join(dir, "said.aiff"), "Turn with me to John chapter three verse sixteen."]);
-      execFileSync("afconvert", ["-f", "WAVE", "-d", "LEI16@16000", "-c", "1", join(dir, "said.aiff"), join(dir, "said.wav")]);
-      const wav = readFileSync(join(dir, "said.wav"));
-      const at = wav.indexOf("data") + 8;
-      // with the pause around it that the listening frame cuts pieces at
-      const pause = Array(8000).fill(0);
-      const sound = [...pause, ...Array.from({ length: (wav.length - at) / 2 }, (_, i) => wav.readInt16LE(at + i * 2) / 32768), ...pause];
-      const { text, words } = await main.evaluate((s) => window.presenterDesktop.listen.read("omni-300m", Float32Array.from(s)), sound);
-      expect(words.length > 3 && words.every((w, i) => w.end > w.start && (i === 0 || w.start >= words[i - 1].end)), `word by word, in order: ${JSON.stringify(words)}`);
-      expect(/john/i.test(text) && /sixteen|16/i.test(text), `heard: ${text}`);
-      await main.evaluate(() => window.presenterDesktop.listen.unload());
+      expectEqual(state, "ready", "the listening frame");
+      expectEqual(await main.evaluate(() => typeof window.presenterDesktop.listen), "undefined", "no listen bridge");
     },
   ],
 

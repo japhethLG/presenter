@@ -78,6 +78,9 @@ export interface LibraryProps {
   /** Adds several, in order. */
   onAddAll(items: NewItem[]): void;
   onSetDefaultTheme(theme: Theme): void;
+  /** The default Bible (its abbreviation), and making another one so. */
+  defaultBible: string | undefined;
+  onSetDefaultBible(id: string): void;
   onApplyTheme(theme: Theme): void;
   onSetLogo(path: string): void;
   /** Opens the song editor; null for a new song. */
@@ -557,11 +560,12 @@ function SongFilters({ songs, collections, onSaveCollection, onDeleteCollection,
 
 // ---- scripture: type a reference, or pick the book, chapter and verses
 
-function Scripture({ bibles, onPreview, onAdd, onImport, onDeleteBible }: LibraryProps) {
-  const ids = [...bibles.keys()];
-  const [bibleId, setBibleId] = useState(ids[0] ?? "");
+function Scripture({ bibles, defaultBible, onPreview, onAdd, onImport, onDeleteBible, onSetDefaultBible }: LibraryProps) {
+  const ids = [...bibles.keys()].sort();
+  // the default Bible, until another is picked here
+  const [bibleId, setBibleId] = useState<string>();
   const [ref, setRef] = useState("");
-  const bible = bibles.get(bibleId) ?? bibles.get(ids[0] ?? "");
+  const bible = (bibleId && bibles.get(bibleId)) || bibles.get(defaultBible ?? "") || bibles.get(ids[0] ?? "");
   if (!bible)
     return (
       <Empty icon={BookOpen} title="No Bibles yet">
@@ -601,10 +605,12 @@ function Scripture({ bibles, onPreview, onAdd, onImport, onDeleteBible }: Librar
             </option>
           ))}
         </select>
+        {bible.abbrev === defaultBible && <span className="muted">Default</span>}
         <Menu
           label="Bible actions"
           trigger={<Ellipsis {...ICON} aria-hidden />}
           entries={[
+            { label: "Set as default", disabled: bible.abbrev === defaultBible, onSelect: () => onSetDefaultBible(bible.abbrev) },
             { label: "Import Bibles…", icon: Download, onSelect: onImport },
             "separator",
             { label: `Delete ${bible.name}`, icon: Trash2, danger: true, onSelect: () => onDeleteBible(bible.abbrev) },

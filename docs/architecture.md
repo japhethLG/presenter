@@ -717,6 +717,11 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     the sound for both.
   - The desktop app asks macOS for the microphone
     (`NSMicrophoneUsageDescription`, `systemPreferences.askForMediaAccess`).
+- **The default Bible** (`Settings.bibleId`, synced; `op.defaultBible`): the
+  one chosen while it's there, else the first by abbreviation. The Scripture
+  tab opens on it (until another is picked there), the document dialog
+  (`DocumentSlides.tsx`) starts on it, and listening suggests in it unless
+  the computer chose its own (`listenBible`). Deleting it clears the setting.
 - **Live's tabs** (`core/liveTabs.ts`, `LiveTabStrip` in `App.tsx`): each
   kind of thing that goes live has a tab, Words (songs and verses; apart as
   Songs and Bible in Settings, `liveTabs`, synced), Presentations and Media,

@@ -47,6 +47,8 @@ export interface Settings {
   transition?: Transition;
   /** Live's tabs (core/liveTabs.ts): songs and verses in one (Words, unless "apart"), presentations, media. */
   liveTabs?: LiveTabGrouping;
+  /** The default Bible (its abbreviation): the Scripture tab opens on it, and verses from documents and listening are in it. The first, by abbreviation, when absent or deleted. */
+  bibleId?: string;
 }
 
 export interface SavedSchedule extends Schedule {

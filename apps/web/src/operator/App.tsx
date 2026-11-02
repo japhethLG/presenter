@@ -168,6 +168,7 @@ export function App({ planner = false }: { planner?: boolean }) {
   const { preview, live } = op;
   const listening = useListening({
     bibles: op.bibles,
+    defaultBible: op.defaultBible,
     liveBible: live?.item.type === "scripture" ? live.item.bibleId : undefined,
     livePassage: live?.item.type === "scripture" ? live.item.passage : undefined,
   });
@@ -420,6 +421,8 @@ export function App({ planner = false }: { planner?: boolean }) {
             onPreview={(item) => op.setPreview({ item: { ...item, id: "library" } as ScheduleItem, index: 0 })}
             onAdd={op.addToSchedule}
             onAddAll={op.addAllToSchedule}
+            defaultBible={op.defaultBible}
+            onSetDefaultBible={(bibleId) => op.saveSettings({ ...op.settings, bibleId })}
             onSetDefaultTheme={(t) =>
               op.saveSettings(
                 t.kind === "presentation"
@@ -481,6 +484,8 @@ export function App({ planner = false }: { planner?: boolean }) {
           onLiveTabs={(liveTabs) => op.saveSettings({ ...op.settings, liveTabs })}
           listening={listening}
           bibles={[...op.bibles.values()].map((b) => ({ id: b.abbrev, name: b.name }))}
+          defaultBible={op.defaultBible}
+          onDefaultBible={(bibleId) => op.saveSettings({ ...op.settings, bibleId })}
           onClose={() => op.setSettingsOpen(false)}
         />
       )}

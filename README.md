@@ -174,11 +174,14 @@ of a service. To try one on a recorded sermon: `node tools/listen.mjs
 sermon.mp3 [--bible bible.xml] [--model omni-1b]`.
 
 **Settings** (the gear in the top bar, or Settings… in the main menu) has
-seven pages. Account, Logo and Live's tabs belong to the account, so every computer
+eight pages. Account, Logo, Live's tabs and Bible belong to the account, so every computer
 signed in to it shares them; Listening, Appearance, Screens and Companion app belong to the computer.
 - **Account:** see below.
 - **Logo:** see below.
 - **Live's tabs:** songs and verses together in Words, or apart (Songs, Bible).
+- **Bible:** the default Bible. The Scripture tab opens on it, verses found in
+  a document go in it, and listening suggests in it unless a computer chose
+  another. The menu beside the Bible list (Set as default) changes it too.
 - **Listening:** the microphone, the Bible suggestions are in, the speech
   model (with a check of what this computer can run), and its download.
 - **Appearance:** dark, light, or matching the computer, for the operator

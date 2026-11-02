@@ -167,6 +167,8 @@ export interface TransducerConfig {
   layers: number;
   hidden: number;
   tokens: string[];
+  /** A multilingual model's language (its prompt_dictionary's number; "auto" has one too). */
+  prompt?: number;
 }
 
 /** What the speaker has said of the sentence going on, and whether it ended (a pause, or 15 s). */
@@ -255,8 +257,10 @@ export class Transducer {
   }
 
   private text(): string {
+    // a multilingual model's language tags ("<en-US>") and <unk> aren't words
     return this.tokens
       .map((t) => this.c.tokens[t] ?? "")
+      .filter((t) => !/^<[^>]*>$/.test(t))
       .join("")
       .replace(/▁/g, " ")
       .trim();
@@ -277,6 +281,7 @@ export class Transducer {
       cache_last_channel: this.caches.channel,
       cache_last_time: this.caches.time,
       cache_last_channel_len: this.caches.length,
+      ...(this.c.prompt === undefined ? {} : { prompt_index: new Tensor("int64", BigInt64Array.of(BigInt(this.c.prompt)), [1]) }),
     });
     this.caches = { channel: e.cache_last_channel_next!, time: e.cache_last_time_next!, length: e.cache_last_channel_next_len! };
     // [1, 1024, T]: each encoder frame, decoded greedily

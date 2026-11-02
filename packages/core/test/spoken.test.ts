@@ -73,6 +73,7 @@ describe("references in speech", () => {
     expect(found).toHaveLength(1);
     expect(heard("now look at verse fourteen", context)).toEqual(["Proverbs 3:14"]);
     expect(heard("verses fifteen to seventeen", context)).toEqual(["Proverbs 3:15-17"]);
+    expect(heard("okay second corinthians chapter eight verse two to verse four")).toEqual(["2 Corinthians 8:2-4"]);
     expect(heard("sa bersikulo disiotso", context)).toEqual(["Proverbs 3:18"]);
     expect(heard("then chapter four", context)).toEqual(["Proverbs 4"]);
     // recognition's slips (a sermon, docs/roadmap.md 9): "16:20" with its first figure lost, "eight" run into "and", "says" isn't "sais"
@@ -80,6 +81,9 @@ describe("references in speech", () => {
     expect(heard("extend mercy to the poor and then this proverbs 620", sixteen)).toEqual(["Proverbs 16:20"]);
     expect(heard("proverbs 620")).toEqual(["Proverbs 6:20"]);
     expect(heard("proverbs twenty eightand look at verse 1fourteen")).toEqual(["Proverbs 28", "Proverbs 28:14"]);
+    // a figure and a misspelt word for one number: "1tirteen", "1eigten"
+    expect(heard("proverb chapter three verse 1tirteen says")).toEqual(["Proverbs 3:13"]);
+    expect(heard("but in ecclesiasities one verse 1eigten he said")).toEqual(["Ecclesiastes 1:18"]);
     expect(heard("turn to Proverbs twenty-eight and look at verse fourteen", sixteen)).toEqual(["Proverbs 28", "Proverbs 28:14"]);
     // a book named, its number not heard: its verse isn't the last passage's
     const hebrews = findSpoken("hebrews eleven six", books).context;

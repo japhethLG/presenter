@@ -22,7 +22,8 @@ export interface Autopilot {
   interrupt: boolean;
 }
 
-export const AUTOPILOT: Autopilot = { on: false, to: "live", quotes: false, wait: 2, hold: 10, interrupt: false };
+// the wait: half a second (two sermons, docs/roadmap.md 9: 2 s put one or two verses in ten up after the speaker was done with them, and a reference corrected as it's said now replaces the one before at once)
+export const AUTOPILOT: Autopilot = { on: false, to: "live", quotes: false, wait: 0.5, hold: 10, interrupt: false };
 export const autopilotOf = (saved?: Partial<Autopilot>): Autopilot => ({ ...AUTOPILOT, ...saved });
 
 /** Whether autopilot shows a suggestion of this kind. */
@@ -33,7 +34,12 @@ export interface Screen {
   kind: "nothing" | "verse" | "other";
   passage?: string;
   since: number;
+  /** Autopilot put it there. */
+  ours?: boolean;
 }
+
+/** Seconds after autopilot showed a verse in which another one heard takes its place at once: the reference was corrected as it was said. */
+export const CORRECTION = 8;
 
 export type Decision = { do: "show" } | { do: "wait"; until: number } | { do: "drop"; why: string };
 
@@ -43,6 +49,7 @@ export function decide(passage: string, due: number, now: number, screen: Screen
   // Preview isn't seen by the church: no hold, nothing to interrupt
   const output = o.to === "live";
   if (output && screen.kind === "other" && !o.interrupt) return { do: "drop", why: "something else is on the output" };
-  const until = Math.max(due, output && screen.kind !== "nothing" ? screen.since + o.hold * 1000 : 0);
+  const corrected = screen.ours && screen.kind === "verse" && now - screen.since < CORRECTION * 1000;
+  const until = Math.max(due, output && screen.kind !== "nothing" && !corrected ? screen.since + o.hold * 1000 : 0);
   return now >= until ? { do: "show" } : { do: "wait", until };
 }

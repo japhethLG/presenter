@@ -357,7 +357,7 @@ function ListeningSettings({
 function AutopilotSettings({ d, change }: { d: DeviceSettings; change(d: DeviceSettings): void }) {
   const o = autopilotOf(d.listenAutopilot);
   const set = (next: Partial<Autopilot>) => change({ ...d, listenAutopilot: { ...o, ...next } });
-  const seconds = (n: string, max: number) => Math.max(0, Math.min(max, Math.round(Number(n) || 0)));
+  const seconds = (n: string, max: number) => Math.max(0, Math.min(max, Math.round((Number(n) || 0) * 2) / 2));
   return (
     <>
       <h4 className="eyebrow">Autopilot</h4>
@@ -377,7 +377,7 @@ function AutopilotSettings({ d, change }: { d: DeviceSettings; change(d: DeviceS
       <label className="field">
         <span>Wait before showing one</span>
         <span className="row">
-          <input aria-label="Seconds to wait" type="number" min={0} max={10} step={1} disabled={!o.on} value={o.wait} onChange={(e) => set({ wait: seconds(e.target.value, 10) })} /> seconds
+          <input aria-label="Seconds to wait" type="number" min={0} max={10} step={0.5} disabled={!o.on} value={o.wait} onChange={(e) => set({ wait: seconds(e.target.value, 10) })} /> seconds
         </span>
       </label>
       <label className="field">
@@ -401,7 +401,8 @@ function AutopilotSettings({ d, change }: { d: DeviceSettings; change(d: DeviceS
       </label>
       <p className="muted">
         A verse said in full (&ldquo;John three sixteen&rdquo;), or a verse of the passage being read (&ldquo;verse seventeen&rdquo;), is shown after the wait; one said in the meantime takes its
-        place, so a reference corrected as it&apos;s said shows as corrected. A whole chapter is never shown by itself. The Heard strip shows what comes next, with Cancel, and its Autopilot switch
+        place, and one said within a few seconds after replaces it at once, so a reference corrected as it&apos;s said shows as corrected. A verse read without its reference is recognised only after
+        several of its words: turn on &ldquo;Verses quoted&rdquo; for those. A whole chapter is never shown by itself. The Heard strip shows what comes next, with Cancel, and its Autopilot switch
         pauses it.
       </p>
     </>

@@ -18,7 +18,7 @@ import * as ort from "onnxruntime-web/webgpu";
 import mjsUrl from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url";
 import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
 import { type ListenModel, type ListenReply, MODELS, type WorkerRequest } from "./protocol.ts";
-import { agreed, decodeWords, normalize, type Piece, Pieces, RATE, readTokens, type Word } from "./speech.ts";
+import { decodeWords, EarlyReading, normalize, type Piece, Pieces, RATE, readTokens, type Word } from "./speech.ts";
 
 const reply = (message: ListenReply, transfer: Transferable[] = []) => postMessage(message, { transfer });
 
@@ -63,53 +63,19 @@ async function timed(sound: Float32Array): Promise<{ text: string; words?: Word[
   return { ...out, took };
 }
 
-/**
- * The piece going on, read early word by word (LocalAgreement): the words two
- * readings in a row agree on are settled, and later readings start at the last
- * settled word, a second before it for context, so each costs about the same
- * however long the piece runs. Omnilingual alone: it says when each word was.
- */
-let streaming: { piece: number; settled: string[]; until: number; tentative: Word[] } | null = null;
+/** The piece going on, read early (speech.ts EarlyReading); Omnilingual alone, which says when each word was. */
+const early = new EarlyReading();
 
-/**
- * Where an early reading of the piece going on starts, in seconds into it: the
- * whole piece (Whisper), or a second before the last word settled, but never
- * more sound than this computer reads in the time between readings (a gap the
- * piece's full reading, at the pause, makes up).
- */
-function earlyFrom(now: Piece): number {
-  if (family === "whisper") return 0;
-  const length = now.sound.length / RATE;
-  const until = streaming?.piece === now.start ? streaming.until : 0;
-  // within the time between readings, with room to spare; never so little sound that words are cut
-  const most = Math.min(8, Math.max(3, (EARLY * 0.6 * 0.9) / Math.max(piecePace, 0.01)));
-  return Math.max(0, until - 1, length - most);
-}
+/** Where an early reading of the piece going on starts: the whole piece (Whisper), else from the last word settled. */
+const earlyFrom = (now: Piece) => (family === "whisper" ? 0 : early.from(now, piecePace, EARLY * 0.6 * 0.9));
 
 async function readEarly(now: Piece): Promise<void> {
-  if (streaming?.piece !== now.start) streaming = { piece: now.start, settled: [], until: 0, tentative: [] };
-  const s = streaming;
   const from = earlyFrom(now);
   const window = now.sound.subarray(Math.floor(from * RATE));
   const { text, words, took } = await timed(window);
   if (!words) return reply({ type: "heard", text, at: now.start, final: false, took, seconds: window.length / RATE });
-  // the words after those settled (the second of context before them is read again, and left out)
-  const fresh = words.map((w) => ({ ...w, start: w.start + from, end: w.end + from })).filter((w) => (w.start + w.end) / 2 > s.until);
-  // compared over the sound both readings read (a word cut at this window's start may read differently)
-  const edge = from === 0 ? -Infinity : from + 0.2;
-  const before = s.tentative.filter((w) => w.start >= edge).map((w) => w.word);
-  const now2 = fresh.filter((w) => w.start >= edge);
-  const n = agreed(
-    before,
-    now2.map((w) => w.word),
-  );
-  if (n) {
-    s.settled.push(...now2.slice(0, n).map((w) => w.word));
-    s.until = now2[n - 1]!.end;
-  }
-  s.tentative = fresh.filter((w) => (w.start + w.end) / 2 > s.until);
-  const shown = [...s.settled, ...s.tentative.map((w) => w.word)].join(" ");
-  reply({ type: "heard", text: shown, settled: s.settled.join(" "), at: now.start, final: false, took, seconds: window.length / RATE });
+  const { settled, shown, sure } = early.take(now, from, words);
+  reply({ type: "heard", text: shown, settled, sure, at: now.start, final: false, took, seconds: window.length / RATE });
 }
 
 async function pump(): Promise<void> {
@@ -126,7 +92,7 @@ async function pump(): Promise<void> {
         }
         const { text, took } = await timed(piece.sound);
         piecePace = pace;
-        if (streaming?.piece === piece.start) streaming = null;
+        early.ended(piece.start);
         reply({ type: "heard", text, at: piece.start, final: true, took, seconds });
         continue;
       }

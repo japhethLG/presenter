@@ -133,6 +133,8 @@ words(
   20,
   10,
 );
+/** Every number word, for a misspelt one to be matched against. */
+const NUMBER_WORDS = [...Object.keys(UNITS), ...Object.keys(TEENS), ...Object.keys(TENS)];
 const HUNDRED = ["hundred", "siyento", "ciento", "cien", "gatos"];
 const AND = ["and", "y", "ug"];
 
@@ -230,8 +232,10 @@ function tokens(text: string): Token[] {
   // "nag-ingon", "kap-atan" stay whole; "taga-roma" splits; "1eighteen" (a number written twice by recognition) is "eighteen"
   const isNumber = (w: string) => w in UNITS || w in TEENS || w in TENS;
   for (const t of out) {
+    // the word misspelt too ("1tirteen", "1eigten"): as a number word alone would be heard
     const glued = /^\d+([a-z]+)$/.exec(t.word);
-    if (glued && isNumber(glued[1]!)) t.word = glued[1]!;
+    const word = glued && (isNumber(glued[1]!) ? glued[1]! : NUMBER_WORDS.find((w) => glued[1]!.length >= 5 && like(glued[1]!, w)));
+    if (word) t.word = word;
   }
   return out.flatMap((t) => {
     if (/^taga-/.test(t.word))
@@ -349,7 +353,8 @@ export function findSpoken(text: string, books: BibleBook[], context?: HeardCont
 function rangeEnd(t: Token[], i: number, max: number, from: number): { verse: number; next: number } | undefined {
   const and = isWord(AND, t[i]?.word);
   if (!and && !isWord(TO, t[i]?.word)) return undefined;
-  const n = numberAt(t, i + 1);
+  // "verse two to verse four": the word again after "to"
+  const n = numberAt(t, isWord(VERSE, t[i + 1]?.word) ? i + 2 : i + 1);
   const v = n?.values.find((x) => x.length === 1)?.[0];
   return n && v !== undefined && v > from && v <= max && (!and || v === from + 1) ? { verse: v, next: n.next } : undefined;
 }

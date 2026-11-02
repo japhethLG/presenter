@@ -701,6 +701,11 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     Autopilot switch. Pewbeam's auto mode works the same way (a cooldown, a
     minimum time on screen); SmartVerses only shows what the operator
     approves.
+  - `node tools/listen.mjs <recording> --stream [--key <key.json>]` hears it
+    as the app does while the speaker speaks (the early readings, at the
+    model's speed in a page, `--pace` otherwise) and says how soon each
+    reference was suggested and whether autopilot had it up in time;
+    `--early` prints each early reading.
   - `node tools/listen.mjs <recording> [--model <id>]` runs a recording
     through the same steps, natively (onnxruntime-node; Transformers.js on it
     for Whisper), for trying a church's sermons and comparing models.

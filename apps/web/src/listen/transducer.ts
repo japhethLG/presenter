@@ -247,7 +247,12 @@ export class Transducer {
         if (words) out.push({ text: this.text(), start, final: true });
         this.sentenceFrom += this.processed;
         this.processed = 0;
-        this.reset();
+        // only the sentence's words start over: the model goes on hearing as it was (its caches and decoder state
+        // kept, as within a sentence). Starting it over cold, as sherpa-onnx does at an endpoint, loses the next
+        // sentence's first words when the speaker goes straight on ("verse thirteen" heard as "Thirteen"): over a
+        // sermon's first 15 minutes, 13.5% of words wrong where going on gets 3.5% (.cache/eval/gaps/nemo.mjs).
+        this.tokens = [];
+        this.trailingBlanks = 0;
       }
       this.features.forget(this.sentenceFrom + this.processed);
     }
@@ -255,11 +260,15 @@ export class Transducer {
   }
 
   private text(): string {
-    return this.tokens
-      .map((t) => this.c.tokens[t] ?? "")
-      .join("")
-      .replace(/▁/g, " ")
-      .trim();
+    return (
+      this.tokens
+        .map((t) => this.c.tokens[t] ?? "")
+        .join("")
+        .replace(/▁/g, " ")
+        .trim()
+        // the last sentence's punctuation, which the model (going on) may put at this one's start
+        .replace(/^[.,;:!?]+\s*/, "")
+    );
   }
 
   private async chunk(from: number): Promise<void> {

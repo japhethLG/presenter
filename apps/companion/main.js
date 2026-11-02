@@ -16,6 +16,7 @@ import { app, dialog, Menu, nativeImage, screen, shell, Tray } from "electron";
 import { createCapture } from "./capture.js";
 import { COMPANION_PORT, createCompanion } from "./companion.js";
 import { createEditing } from "./editing.js";
+import { createListening } from "./listen.js";
 import { COMPANION_ID, COMPANION_NAME, COMPANION_SCHEME, forgetStaleCopies, oldCompanion, passing, stopProcess } from "./housekeeping.js";
 import { createPowerPoint } from "./powerpoint.js";
 import { createUpdater, UPDATE_URL } from "./updates.js";
@@ -47,6 +48,8 @@ const companion = createCompanion({
   powerpoint: noOffice ? undefined : createPowerPoint({ screenWidth: () => screen.getPrimaryDisplay().workAreaSize.width, stage: capture.stage }),
   capture,
   editing: noOffice ? undefined : createEditing(),
+  // the speech models of listening for verses, kept in this app's user data
+  listening: createListening({ dataDir: join(app.getPath("userData"), "listen") }),
 });
 
 // ---- starting with the computer
@@ -130,6 +133,7 @@ app.whenReady().then(async () => {
   if (process.platform === "darwin") app.dock?.hide();
   void listen();
   app.on("before-quit", () => void companion.stop());
+  app.on("will-quit", () => void companion.listening?.unload());
   watchForUpdates();
   if (testing) return;
 

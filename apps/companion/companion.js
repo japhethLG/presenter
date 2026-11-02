@@ -99,7 +99,7 @@ function webSocket(socket, onMessage, onClose) {
   };
 }
 
-export function createCompanion({ version, port = COMPANION_PORT, origins = [], powerpoint: powerpointDriver = null, capture = null, editing = null }) {
+export function createCompanion({ version, port = COMPANION_PORT, origins = [], powerpoint: powerpointDriver = null, capture = null, editing = null, listening = null }) {
   const powerpoint = powerpointDriver;
   const allowed = new Set([SITE, "app://presenter", ...origins]);
   let server = null;
@@ -122,6 +122,8 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
       slideshows: drives && screen,
       screenRecording: capture ? screen : undefined,
       editing: editing?.kinds() ?? {},
+      // listening for verses natively (0.16 and later): the models it runs here
+      listening: listening?.status(),
     };
   }
 
@@ -151,6 +153,32 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
    * message after the JSON. While it watches a slideshow, its window's pictures
    * come as binary messages of their own (a byte 1, then a JPEG).
    */
+  /**
+   * Listening for verses (listen.js): a model loaded (its files downloaded
+   * from `base` the first time, its progress told as "listen-progress" events),
+   * then a piece of sound read, or the sound as it comes streamed; the sound
+   * as the binary message after (16 kHz, 32-bit floats).
+   */
+  async function listen(m, bytes, conn) {
+    if (!listening) throw new Error("this companion doesn't listen");
+    const sound = () => new Float32Array(new Uint8Array(bytes).buffer);
+    switch (m.cmd) {
+      case "listen-load":
+        return await listening.load(m.model, m.base, (loaded, total) => conn?.text(JSON.stringify({ event: "listen-progress", model: m.model, loaded, total })));
+      case "listen-read":
+        return await listening.read(m.model, sound());
+      case "listen-stream":
+        return { heard: await listening.stream(m.model, sound()) };
+      case "listen-restart":
+        await listening.restart(m.model);
+        return {};
+      case "listen-time":
+        return { took: await listening.time(m.model, m.seconds) };
+      default:
+        throw new Error(`no such command: ${m.cmd}`);
+    }
+  }
+
   let pages = 0;
   function connect(conn) {
     let incoming = null;
@@ -167,6 +195,7 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
     const fail = (id, e) => (trace(`page ${page} failed: ${e?.message ?? e}`), conn.text(JSON.stringify({ id, ok: false, error: String(e?.message ?? e) })));
     const page = ++pages;
     const run = async (m, bytes) => {
+      if (m.cmd?.startsWith("listen-")) return reply(m.id, await listen(m, bytes, conn));
       trace(`page ${page} ${m.cmd} ${m.doc ?? m.name ?? ""} ${m.from ?? m.action ?? ""}`);
       if (m.cmd === "allow-screen") {
         await capture?.ask?.();
@@ -244,8 +273,8 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
           } catch {
             return;
           }
-          // a file follows its command
-          if (m.cmd === "open" || m.cmd === "edit" || m.cmd === "convert") return void (incoming = m);
+          // a file follows its command (sound, to listen)
+          if (m.cmd === "open" || m.cmd === "edit" || m.cmd === "convert" || m.cmd === "listen-read" || m.cmd === "listen-stream") return void (incoming = m);
           return void run(m).catch((e) => fail(m.id, e));
         }
         const m = incoming;
@@ -300,6 +329,7 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
         server = null;
       }),
     port: () => server?.address().port,
+    listening,
   };
 }
 

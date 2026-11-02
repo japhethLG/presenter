@@ -13,9 +13,12 @@
 // usage: node tools/listen-key.mjs <recording> [--transcript] [--out <file>] [--model gemini-3.8-flash-high] [--agy <path>]
 //   any sound file macOS's afconvert reads; writes <recording>.key.json unless
 //   --out says otherwise: { recording, model, events: [{ at, end, ref, kind, said, show, note }] },
-//   times in seconds. With --transcript, <recording>.transcript.txt: "[12:34] words" a sentence.
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+//   times in seconds. With --transcript, <recording>.transcript.txt: "[12:34] words" a sentence,
+//   three parts at a time, each saved as it comes (<out>.part<n>.json, kept if a run stops short, and
+//   used, not asked again, by the next; removed once the transcript is written).
+import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { RATE } from "../apps/web/src/listen/speech.ts";
@@ -98,17 +101,20 @@ const parts = Math.ceil(samples.length / RATE / PART);
 const dir = realpathSync(mkdtempSync(join(tmpdir(), "presenter-key-")));
 
 /** Gemini's answer about one part, in `work`: it may read the files there, nothing else (no commands, no edits). Asked twice if it fails. */
-function ask(work, prompt) {
+async function ask(work, prompt) {
   const settings = JSON.stringify({ permissions: { allow: [`read_file(${work}/**)`, `view_file(${work}/**)`] } });
   for (let tries = 1; ; tries++)
     try {
-      const reply = JSON.parse(
-        execFileSync(agy, ["-p", prompt, "--model", model, "--mode", "plan", "--settings", settings, "--json-schema", join(dir, "schema.json"), "--output-format", "json", "--print-timeout", "900s"], {
+      const { stdout } = await promisify(execFile)(
+        agy,
+        ["-p", prompt, "--model", model, "--mode", "plan", "--settings", settings, "--json-schema", join(dir, "schema.json"), "--output-format", "json", "--print-timeout", "900s"],
+        {
           cwd: work,
           encoding: "utf8",
           maxBuffer: 64 << 20,
-        }),
+        },
       );
+      const reply = JSON.parse(stdout);
       // the answer, after whatever the agent says first
       const text = reply.response ?? "";
       return JSON.parse(text.slice(text.indexOf('{"'), text.lastIndexOf("}") + 1));
@@ -125,40 +131,61 @@ const lines = [];
 let context = "This is the start of the sermon.";
 try {
   writeFileSync(join(dir, "schema.json"), JSON.stringify(transcript ? transcriptSchema : schema));
+  // each part as its own file, in its own folder (Gemini may read that folder alone)
+  const works = [];
   for (let i = 0; i < parts; i++) {
     const work = join(dir, `part${i}`);
     mkdirSync(work);
-    writeFileSync(join(dir, "part.wav"), wav(samples.subarray(i * PART * RATE, ((i + 1) * PART + OVERLAP) * RATE)));
-    execFileSync("afconvert", ["-f", "m4af", "-d", "aac", "-b", "48000", join(dir, "part.wav"), join(work, "part.m4a")]);
-    // the overlap is the next part's
-    const mine = (start) => i === parts - 1 || seconds(start) < PART;
-    if (transcript) {
-      const answer = ask(
-        work,
-        `${open} ${about(i)}
+    writeFileSync(join(dir, `part${i}.wav`), wav(samples.subarray(i * PART * RATE, ((i + 1) * PART + OVERLAP) * RATE)));
+    execFileSync("afconvert", ["-f", "m4af", "-d", "aac", "-b", "48000", join(dir, `part${i}.wav`), join(work, "part.m4a")]);
+    works.push(work);
+  }
+  // the overlap is the next part's
+  const mine = (i, start) => i === parts - 1 || seconds(start) < PART;
+  if (transcript) {
+    // a transcript needs no context from the parts before: three parts at once
+    const answers = [];
+    let next = 0;
+    const prompt = (i) => `${open} ${about(i)}
 
-Transcribe it verbatim: every word as said, in order, sentence by sentence, with the time each sentence starts. Don't correct, tidy, summarize or explain anything, and don't identify Bible references or quotations: write numbers as the words said ("chapter three verse sixteen", "three sixteen"), never as digits or references, and book names as said. Keep repetitions, false starts and filler words. Answer with JSON matching the schema.`,
-      );
-      for (const { start, text } of answer.sentences) if (mine(start)) lines.push({ at: i * PART + seconds(start), text: text.trim() });
-      console.error(`part ${i + 1} of ${parts}: ${answer.sentences.length} sentences`);
-      continue;
-    }
-    const answer = ask(
-      work,
-      `${open} ${about(i)} Context from the earlier parts: ${context}
+Transcribe it verbatim: every word as said, in order, sentence by sentence, with the time each sentence starts. Don't correct, tidy, summarize or explain anything, and don't identify Bible references or quotations: write numbers as the words said ("chapter three verse sixteen", "three sixteen"), never as digits or references, and book names as said. Keep repetitions, false starts and filler words. Answer with JSON matching the schema.`;
+    await Promise.all(
+      Array.from({ length: Math.min(3, parts) }, async () => {
+        while (next < parts) {
+          const i = next++;
+          // a part already answered (a run stopped or failed before the end) is kept, not asked again
+          const saved = `${out}.part${i}.json`;
+          if (existsSync(saved)) answers[i] = JSON.parse(readFileSync(saved, "utf8"));
+          else {
+            answers[i] = await ask(works[i], prompt(i));
+            writeFileSync(saved, JSON.stringify(answers[i]));
+          }
+          console.error(`part ${i + 1} of ${parts}: ${answers[i].sentences.length} sentences`);
+        }
+      }),
+    );
+    answers.forEach((answer, i) => {
+      for (const { start, text } of answer.sentences) if (mine(i, start)) lines.push({ at: i * PART + seconds(start), text: text.trim() });
+    });
+  } else
+    for (let i = 0; i < parts; i++) {
+      const answer = await ask(
+        works[i],
+        `${open} ${about(i)} Context from the earlier parts: ${context}
 
 List every reference to a Bible passage the speaker makes, in order: references said in full ("John 3:16"), partial ones ("look at verse 18", "in the same chapter", "the next verse") resolved from context, verses read aloud without a reference said, verses quoted or paraphrased in passing, allusions to a passage's story, and books or chapters named. Be exhaustive and exact about the timestamps; this is ground truth for testing software that suggests verses to a projection operator as a preacher speaks. Use KJV numbering. Answer with JSON matching the schema.`,
-    );
-    for (const { start, end, ...e } of answer.events) if (mine(start)) events.push({ at: i * PART + seconds(start), end: i * PART + seconds(end), ...e });
-    context = answer.context_at_end || context;
-    console.error(`part ${i + 1} of ${parts}: ${answer.events.length} references`);
-  }
+      );
+      for (const { start, end, ...e } of answer.events) if (mine(i, start)) events.push({ at: i * PART + seconds(start), end: i * PART + seconds(end), ...e });
+      context = answer.context_at_end || context;
+      console.error(`part ${i + 1} of ${parts}: ${answer.events.length} references`);
+    }
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
 if (transcript) {
   lines.sort((a, b) => a.at - b.at);
   writeFileSync(out, `${lines.map((l) => `[${clock(l.at)}] ${l.text}`).join("\n")}\n`);
+  for (let i = 0; i < parts; i++) rmSync(`${out}.part${i}.json`, { force: true });
   console.log(`${lines.length} sentences in ${out}`);
 } else {
   events.sort((a, b) => a.at - b.at);

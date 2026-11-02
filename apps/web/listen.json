@@ -1,5 +1,5 @@
 {
-  "about": "The speech models listening for verses can use (docs/roadmap.md, 9; apps/web/src/listen/). Not in git: tools/listen-files.mjs downloads a model's files from its source into .cache/listen/<folder>/ and checks each against its SHA-256; the site serves them at listen/<folder>/ (tools/deploy.sh), and the desktop app keeps a copy of the ones it uses. runs: where it can run (browser: WebAssembly in the listening frame; native: the desktop app, ONNX Runtime for Node; gpu: WebGPU, measured in Chrome for the models that have it). m4: measured on an Apple M4 (seconds of work per second of speech), for the system check's estimates.",
+  "about": "The speech models listening for verses can use (docs/roadmap.md, 9; apps/web/src/listen/). Not in git: tools/listen-files.mjs downloads a model's files from its source into .cache/listen/<folder>/ and checks each against its SHA-256; the site serves them at listen/<folder>/ (tools/deploy.sh), and the desktop app keeps a copy of the ones it uses. runs: where it can run (browser: WebAssembly in the listening frame; companion: natively in Presenter Companion, ONNX Runtime for Node, for the website and the desktop app). m4: measured on an Apple M4 (seconds of work per second of speech), for the system check's estimates.",
   "models": [
     {
       "id": "omni-300m",
@@ -19,7 +19,9 @@
           "bytes": 90630
         }
       },
-      "runs": ["browser", "native"],
+      "runs": [
+        "browser"
+      ],
       "m4": {
         "browser": {
           "perSecond": 0.22,
@@ -49,7 +51,9 @@
           "bytes": 90630
         }
       },
-      "runs": ["browser", "native"],
+      "runs": [
+        "companion"
+      ],
       "m4": {
         "browser": {
           "perSecond": 0.65,
@@ -91,12 +95,22 @@
         "window": 65,
         "shift": 56,
         "subsampling": 8,
-        "channel": [24, 70, 1024],
-        "time": [24, 1024, 8],
+        "channel": [
+          24,
+          70,
+          1024
+        ],
+        "time": [
+          24,
+          1024,
+          8
+        ],
         "layers": 2,
         "hidden": 640
       },
-      "runs": ["browser"],
+      "runs": [
+        "companion"
+      ],
       "m4": {
         "browser": {
           "perSecond": 0.35,

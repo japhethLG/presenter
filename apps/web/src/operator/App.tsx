@@ -72,6 +72,7 @@ import {
   type TransitionKind,
   passageRef,
 } from "@ewport/core";
+import { type AutopilotState, heardItem, useAutopilot } from "./useAutopilot.ts";
 import { desktop, openLink, type DesktopUpdate, type OutputMode } from "../platform.ts";
 import { SyncButton } from "./Account.tsx";
 import { applyUpdate, useUpdateReady } from "../offline.ts";
@@ -170,6 +171,7 @@ export function App({ planner = false }: { planner?: boolean }) {
     liveBible: live?.item.type === "scripture" ? live.item.bibleId : undefined,
     livePassage: live?.item.type === "scripture" ? live.item.passage : undefined,
   });
+  const autopilot = useAutopilot(op, listening);
   /** Live's tabs show when there is more than one to switch between (or some, and none on the output). */
   const liveStrip = Object.keys(op.tabs.shown).length > 1 || (!live && Object.keys(op.tabs.shown).length > 0);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -241,93 +243,93 @@ export function App({ planner = false }: { planner?: boolean }) {
         <Splitter axis="x" label="Resize the schedule" onMove={(e) => saveLayout({ ...layout, schedule: Math.round(Math.min(440, Math.max(180, e.clientX))) })} />
         <div className="stage-area" ref={stageArea} style={{ gridTemplateRows: `minmax(0, ${top}fr) 1px minmax(0, ${1 - top}fr)` }}>
           <div className="monitor-stack">
-          {!planner && listening.state !== "off" && <HeardStrip op={op} listening={listening} />}
-          <div className={`monitors ${planner ? "single" : ""}`}>
-            <SlidePanel
-              kind="preview"
-              title={preview?.item.title}
-              slides={op.previewSlides}
-              theme={op.themeOf(preview?.item)}
-              index={preview?.index ?? 0}
-              onSelect={(i) => preview && op.setPreview({ ...preview, index: i })}
-              onActivate={(i) => preview && op.goLive(preview.item, i)}
-              empty="Select an item in the schedule or the library to preview it."
-              bar={
-                <>
-                  {op.previewSong && (
-                    <button type="button" onClick={() => op.setEditing({ song: op.previewSong!, isNew: false })}>
-                      <Pencil {...ICON} aria-hidden /> Edit song
-                    </button>
-                  )}
-                  {op.previewPresentation && (
-                    <button type="button" onClick={() => void op.editPresentation(op.previewPresentation!)}>
-                      <Pencil {...ICON} aria-hidden /> Edit presentation
-                    </button>
-                  )}
-                  {op.previewSong?.links?.length ? (
-                    <Menu
-                      label="Links"
-                      className="labelled-menu"
-                      trigger={
-                        <>
-                          <Link2 {...ICON} aria-hidden /> Links
-                        </>
-                      }
-                      entries={[
-                        ...op.previewSong.links.map(
-                          (l): MenuEntry => ({ label: linkName(l), hint: l.label.trim() ? linkSite(l.url) : undefined, icon: ExternalLink, onSelect: () => openLink(l.url) }),
-                        ),
-                        // a video can be played on the output, from the schedule
-                        ...(op.previewSong.links.some((l) => !embedOf(l.url)?.page) ? ["separator" as const] : []),
-                        ...op.previewSong.links
-                          .filter((l) => !embedOf(l.url)?.page)
-                          .map(
-                            (l): MenuEntry => ({
-                              label: `Add “${linkName(l)}” to the schedule`,
-                              icon: MonitorPlay,
-                              onSelect: () => op.addToSchedule({ type: "embed", url: l.url, title: `${op.previewSong!.title}: ${linkName(l)}` }),
-                            }),
-                          ),
-                      ]}
-                    />
-                  ) : null}
-                  {(preview?.item.id === "library" || (preview?.item.id.startsWith("history:") && op.currentSlides(preview.item).length > 0)) && (
-                    <button type="button" onClick={() => op.addToSchedule(stripId(preview.item))}>
-                      <Plus {...ICON} aria-hidden /> Add to schedule
-                    </button>
-                  )}
-                  <span className="spacer" />
-                  {!planner && (
-                    <button type="button" className="primary" disabled={!preview} aria-label="Go live" aria-keyshortcuts="Enter" onClick={() => preview && op.goLive(preview.item, preview.index)}>
-                      Go live <Kbd>⏎</Kbd>
-                    </button>
-                  )}
-                </>
-              }
-            />
-            {!planner && (
+            {!planner && listening.state !== "off" && <HeardStrip op={op} listening={listening} autopilot={autopilot} />}
+            <div className={`monitors ${planner ? "single" : ""}`}>
               <SlidePanel
-                kind="live"
-                title={live?.item.title}
-                slides={op.liveSlides}
-                theme={op.liveState.theme}
-                index={live?.index ?? 0}
-                mode={op.mode}
-                logo={op.settings.logo}
-                transition={op.liveState.transition}
-                onSelect={(i) => live && op.setLive({ ...live, index: i })}
-                empty="Nothing is live. Press Go live, or double-click an item."
-                bar={<LiveControls op={op} />}
-                tabs={liveStrip ? <LiveTabStrip op={op} /> : undefined}
-                // the strip's tab says it, where there is a strip
-                tag={op.slideshowPlaying && !liveStrip && <SlideshowMark />}
-                page={op.livePage}
-                pageView={op.pageView}
-                onPageView={op.setPageView}
-                monitorTools={op.livePage && <PageControls page={op.livePage} view={op.pageView} onChange={op.setPageView} />}
+                kind="preview"
+                title={preview?.item.title}
+                slides={op.previewSlides}
+                theme={op.themeOf(preview?.item)}
+                index={preview?.index ?? 0}
+                onSelect={(i) => preview && op.setPreview({ ...preview, index: i })}
+                onActivate={(i) => preview && op.goLive(preview.item, i)}
+                empty="Select an item in the schedule or the library to preview it."
+                bar={
+                  <>
+                    {op.previewSong && (
+                      <button type="button" onClick={() => op.setEditing({ song: op.previewSong!, isNew: false })}>
+                        <Pencil {...ICON} aria-hidden /> Edit song
+                      </button>
+                    )}
+                    {op.previewPresentation && (
+                      <button type="button" onClick={() => void op.editPresentation(op.previewPresentation!)}>
+                        <Pencil {...ICON} aria-hidden /> Edit presentation
+                      </button>
+                    )}
+                    {op.previewSong?.links?.length ? (
+                      <Menu
+                        label="Links"
+                        className="labelled-menu"
+                        trigger={
+                          <>
+                            <Link2 {...ICON} aria-hidden /> Links
+                          </>
+                        }
+                        entries={[
+                          ...op.previewSong.links.map(
+                            (l): MenuEntry => ({ label: linkName(l), hint: l.label.trim() ? linkSite(l.url) : undefined, icon: ExternalLink, onSelect: () => openLink(l.url) }),
+                          ),
+                          // a video can be played on the output, from the schedule
+                          ...(op.previewSong.links.some((l) => !embedOf(l.url)?.page) ? ["separator" as const] : []),
+                          ...op.previewSong.links
+                            .filter((l) => !embedOf(l.url)?.page)
+                            .map(
+                              (l): MenuEntry => ({
+                                label: `Add “${linkName(l)}” to the schedule`,
+                                icon: MonitorPlay,
+                                onSelect: () => op.addToSchedule({ type: "embed", url: l.url, title: `${op.previewSong!.title}: ${linkName(l)}` }),
+                              }),
+                            ),
+                        ]}
+                      />
+                    ) : null}
+                    {(preview?.item.id === "library" || (preview?.item.id.startsWith("history:") && op.currentSlides(preview.item).length > 0)) && (
+                      <button type="button" onClick={() => op.addToSchedule(stripId(preview.item))}>
+                        <Plus {...ICON} aria-hidden /> Add to schedule
+                      </button>
+                    )}
+                    <span className="spacer" />
+                    {!planner && (
+                      <button type="button" className="primary" disabled={!preview} aria-label="Go live" aria-keyshortcuts="Enter" onClick={() => preview && op.goLive(preview.item, preview.index)}>
+                        Go live <Kbd>⏎</Kbd>
+                      </button>
+                    )}
+                  </>
+                }
               />
-            )}
-          </div>
+              {!planner && (
+                <SlidePanel
+                  kind="live"
+                  title={live?.item.title}
+                  slides={op.liveSlides}
+                  theme={op.liveState.theme}
+                  index={live?.index ?? 0}
+                  mode={op.mode}
+                  logo={op.settings.logo}
+                  transition={op.liveState.transition}
+                  onSelect={(i) => live && op.setLive({ ...live, index: i })}
+                  empty="Nothing is live. Press Go live, or double-click an item."
+                  bar={<LiveControls op={op} />}
+                  tabs={liveStrip ? <LiveTabStrip op={op} /> : undefined}
+                  // the strip's tab says it, where there is a strip
+                  tag={op.slideshowPlaying && !liveStrip && <SlideshowMark />}
+                  page={op.livePage}
+                  pageView={op.pageView}
+                  onPageView={op.setPageView}
+                  monitorTools={op.livePage && <PageControls page={op.livePage} view={op.pageView} onChange={op.setPageView} />}
+                />
+              )}
+            </div>
           </div>
           <Splitter
             axis="y"
@@ -575,7 +577,14 @@ function TopBar({
   onImportFolder,
   onOpenSchedule,
   onSchedules,
-}: { op: Operator; listening: Listening; onImport(): void; onImportFolder(): void; onOpenSchedule(): void; onSchedules(): void }) {
+}: {
+  op: Operator;
+  listening: Listening;
+  onImport(): void;
+  onImportFolder(): void;
+  onOpenSchedule(): void;
+  onSchedules(): void;
+}) {
   const alertsButton = useRef<HTMLButtonElement>(null);
   const remoteButton = useRef<HTMLButtonElement>(null);
   const alertsOn = Boolean(op.alerts.message || op.alerts.nursery || op.stageMessage || op.timerEndsAt);
@@ -693,14 +702,18 @@ const StatusDot = ({ on }: { on: boolean }) => <span className={`status-dot ${on
 
 const KIND_LABEL: Record<Heard["kind"], string> = { reference: "said", chapter: "chapter", verse: "verse", quote: "quoted" };
 
-function HeardStrip({ op, listening }: { op: Operator; listening: Listening & { bible?: import("@ewport/core").EwBible } }) {
+function HeardStrip({ op, listening, autopilot }: { op: Operator; listening: Listening & { bible?: import("@ewport/core").EwBible }; autopilot: AutopilotState }) {
   const { bible } = listening;
-  const item = (s: Heard): ScheduleItem | undefined => {
-    if (!bible) return undefined;
-    const ref = passageRef(s.passage, bible.books);
-    return { id: "library", type: "scripture", bibleId: bible.abbrev, passage: ref, title: `${ref} (${bible.abbrev})` } as ScheduleItem;
-  };
+  const item = (s: Heard) => heardItem(s, bible);
   const { state, progress } = listening;
+  const { options, pending } = autopilot;
+  // the countdown to the verse autopilot shows next
+  const [clock, setClock] = useState(Date.now);
+  useEffect(() => {
+    if (!pending) return;
+    const t = setInterval(() => setClock(Date.now()), 250);
+    return () => clearInterval(t);
+  }, [pending]);
   return (
     <div className="heard-strip" role="region" aria-label="Heard">
       <span className="heard-status">
@@ -715,7 +728,11 @@ function HeardStrip({ op, listening }: { op: Operator; listening: Listening & { 
         )}
       </span>
       <div className="heard-list" role="list" aria-label="Verses heard">
-        {listening.suggestions.length === 0 && state === "listening" && <span className="hint heard-words" title={listening.words}>{listening.words ? `“…${listening.words.slice(-90)}”` : "Listening…"}</span>}
+        {listening.suggestions.length === 0 && state === "listening" && (
+          <span className="hint heard-words" title={listening.words}>
+            {listening.words ? `“…${listening.words.slice(-90)}”` : "Listening…"}
+          </span>
+        )}
         {listening.suggestions.map((s) => {
           const it = item(s);
           return (
@@ -735,7 +752,32 @@ function HeardStrip({ op, listening }: { op: Operator; listening: Listening & { 
           );
         })}
       </div>
-      {listening.behind && <span className="hint warn" title="Some speech was skipped: this computer couldn't keep up">Falling behind</span>}
+      {pending && (
+        <span className="heard-next" role="status">
+          {pending.passage} {options.to === "live" ? "to the output" : "to Preview"} in {Math.max(0, Math.ceil((pending.until - clock) / 1000))} s
+          <button type="button" className="bar-btn" onClick={autopilot.cancel}>
+            Cancel
+          </button>
+        </span>
+      )}
+      <button
+        type="button"
+        className={`bar-btn heard-autopilot ${options.on ? "on" : ""}`}
+        aria-pressed={options.on}
+        title={
+          options.on
+            ? `Autopilot: verses said go ${options.to === "live" ? "to the output" : "to Preview"} by themselves. Click to pause.`
+            : "Autopilot is off: verses heard wait for a click. Click to turn it on."
+        }
+        onClick={() => autopilot.set({ ...options, on: !options.on })}
+      >
+        Autopilot
+      </button>
+      {listening.behind && (
+        <span className="hint warn" title="Some speech was skipped: this computer couldn't keep up">
+          Falling behind
+        </span>
+      )}
       {listening.suggestions.length > 0 && (
         <button type="button" className="bar-btn" onClick={listening.clear}>
           Clear

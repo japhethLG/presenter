@@ -167,6 +167,9 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .heard-chip:first-child { border-color: var(--accent); }
 .heard-ref { font-weight: 600; }
 .heard-kind { font-size: 11px; color: var(--text-3); }
+/* autopilot (useAutopilot.ts): its switch, and the verse it shows next */
+.heard-autopilot[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.heard-next { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: var(--fs-xs); color: var(--text-2); white-space: nowrap; }
 /* Settings, Listening: the speech models, as the system check judged them */
 .model-list { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 12px; }
 .model-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; text-align: left; height: auto; padding: 8px 10px; }

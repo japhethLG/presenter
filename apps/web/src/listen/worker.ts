@@ -14,8 +14,9 @@
 // - OpenAI's Whisper, through Transformers.js: it reads 30 s each time (shorter
 //   sound is padded), so each reading costs about the same.
 import * as ort from "onnxruntime-web/webgpu";
-import mjsUrl from "onnxruntime-web/ort-wasm-simd-threaded.jsep.mjs?url";
-import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm?url";
+// the build ort.webgpu runs on: WebAssembly, and WebGPU (its webgpuInit; the older "jsep" build has none)
+import mjsUrl from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url";
+import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
 import { type ListenModel, type ListenReply, MODELS, type WorkerRequest } from "./protocol.ts";
 import { agreed, decodeWords, normalize, type Piece, Pieces, RATE, readTokens, type Word } from "./speech.ts";
 

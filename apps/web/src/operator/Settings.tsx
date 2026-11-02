@@ -4,6 +4,7 @@ import { placeWindow, screenKey, screenName, type LiveTabGrouping, type ScreenIn
 import { desktop } from "../platform.ts";
 import { canPlace, getScreens, type Screens } from "../screens.ts";
 import { device, saveDevice, type DeviceSettings } from "../store.ts";
+import { type Autopilot, autopilotOf } from "./autopilot.ts";
 import { applyAppearance } from "./appearance.ts";
 import { AccountSettings } from "./Account.tsx";
 import { CompanionSettings } from "./Companion.tsx";
@@ -200,7 +201,7 @@ function ListeningSettings({ d, change, listening, bibles }: { d: DeviceSettings
       </h3>
       <p className="muted">
         Listen (in the top bar) hears the preacher and suggests the verses said (&ldquo;John three sixteen&rdquo;, &ldquo;Juan tres disisais&rdquo;) or quoted, above Preview. A click previews one;
-        nothing goes live by itself. The sound never leaves this computer.
+        nothing goes live by itself unless autopilot (below) is on. The sound never leaves this computer.
       </p>
       <label className="field">
         <span>Microphone</span>
@@ -302,7 +303,63 @@ function ListeningSettings({ d, change, listening, bibles }: { d: DeviceSettings
         {ready === "yes" && <span className="muted">On this computer, ready to listen.</span>}
         {ready === "no" && listening.message && <span className="warn-text">{listening.message}</span>}
       </div>
+
+      <AutopilotSettings d={d} change={change} />
     </section>
+  );
+}
+
+function AutopilotSettings({ d, change }: { d: DeviceSettings; change(d: DeviceSettings): void }) {
+  const o = autopilotOf(d.listenAutopilot);
+  const set = (next: Partial<Autopilot>) => change({ ...d, listenAutopilot: { ...o, ...next } });
+  const seconds = (n: string, max: number) => Math.max(0, Math.min(max, Math.round(Number(n) || 0)));
+  return (
+    <>
+      <h4 className="eyebrow">Autopilot</h4>
+      <label className="check">
+        <input type="checkbox" aria-label="Autopilot" checked={o.on} onChange={(e) => set({ on: e.target.checked })} /> Show the verses heard without a click
+      </label>
+      <label className="field">
+        <span>Verses heard go to</span>
+        <select aria-label="Autopilot shows verses in" disabled={!o.on} value={o.to} onChange={(e) => set({ to: e.target.value as Autopilot["to"] })}>
+          <option value="live">The output</option>
+          <option value="preview">Preview</option>
+        </select>
+      </label>
+      <label className="check">
+        <input type="checkbox" disabled={!o.on} checked={o.quotes} onChange={(e) => set({ quotes: e.target.checked })} /> Verses quoted too, not only references said
+      </label>
+      <label className="field">
+        <span>Wait before showing one</span>
+        <span className="row">
+          <input aria-label="Seconds to wait" type="number" min={0} max={10} step={1} disabled={!o.on} value={o.wait} onChange={(e) => set({ wait: seconds(e.target.value, 10) })} /> seconds
+        </span>
+      </label>
+      <label className="field">
+        <span>Keep each verse up at least</span>
+        <span className="row">
+          <input
+            aria-label="Seconds to keep a verse up"
+            type="number"
+            min={0}
+            max={300}
+            step={1}
+            disabled={!o.on || o.to !== "live"}
+            value={o.hold}
+            onChange={(e) => set({ hold: seconds(e.target.value, 300) })}
+          />{" "}
+          seconds
+        </span>
+      </label>
+      <label className="check">
+        <input type="checkbox" disabled={!o.on || o.to !== "live"} checked={o.interrupt} onChange={(e) => set({ interrupt: e.target.checked })} /> It may replace a song or presentation on the output
+      </label>
+      <p className="muted">
+        A verse said in full (&ldquo;John three sixteen&rdquo;), or a verse of the passage being read (&ldquo;verse seventeen&rdquo;), is shown after the wait; one said in the meantime takes its
+        place, so a reference corrected as it&apos;s said shows as corrected. A whole chapter is never shown by itself. The Heard strip shows what comes next, with Cancel, and its Autopilot switch
+        pauses it.
+      </p>
+    </>
   );
 }
 

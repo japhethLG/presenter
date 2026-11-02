@@ -2132,6 +2132,24 @@ const ok = await run("web e2e", [
       await strip.getByRole("button", { name: "Stop listening" }).click();
       await strip.waitFor({ state: "detached" });
       expect(await page.getByRole("button", { name: "Listen for verses" }).isVisible(), "Listen is off again");
+
+      // autopilot: the verse heard goes to the output by itself, after its wait; nothing else was on it
+      if (await panel(page, "Live").getByRole("button", { name: "Take off" }).isEnabled()) await panel(page, "Live").getByRole("button", { name: "Take off" }).click();
+      await page.getByRole("button", { name: "Settings", exact: true }).click();
+      await settings.getByRole("button", { name: "Listening" }).click();
+      await settings.getByRole("checkbox", { name: "Autopilot" }).check();
+      expectEqual(await settings.getByLabel("Autopilot shows verses in").inputValue(), "live", "to the output, unless told Preview");
+      await settings.getByRole("button", { name: "Close" }).click();
+      await page.getByRole("button", { name: "Listen for verses" }).click();
+      expectEqual(await strip.getByRole("button", { name: "Autopilot" }).getAttribute("aria-pressed"), "true", "the strip says autopilot is on");
+      await thumbs(page, "Live").filter({ hasText: "John 3:16" }).first().waitFor({ timeout: 60_000 });
+      // the chips of the last time stay; the newest is this one
+      expect((await strip.getByRole("listitem").first().innerText()).includes("John 3:16"), "suggested as well");
+      // its switch pauses it, and stays so
+      await strip.getByRole("button", { name: "Autopilot" }).click();
+      expectEqual(await strip.getByRole("button", { name: "Autopilot" }).getAttribute("aria-pressed"), "false", "paused");
+      await strip.getByRole("button", { name: "Stop listening" }).click();
+      await strip.waitFor({ state: "detached" });
     },
   ],
 

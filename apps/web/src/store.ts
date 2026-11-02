@@ -332,6 +332,8 @@ export interface DeviceSettings {
   listenMeasured?: Record<string, number>;
   /** The last system check's findings (listen/check.ts Machine). */
   listenCheck?: import("./listen/check.ts").Machine;
+  /** Autopilot: verses heard shown without a click (operator/autopilot.ts; off when absent). */
+  listenAutopilot?: Partial<import("./operator/autopilot.ts").Autopilot>;
 }
 export const device = (): DeviceSettings => read("device", {});
 export const saveDevice = (d: DeviceSettings) => write("device", d);

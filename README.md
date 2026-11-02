@@ -161,6 +161,14 @@ which models keep up here:
 - OpenAI's Whisper (tiny, base, small, large-v3-turbo) hears one language at a
   time, English or Tagalog, and no Cebuano.
 
+**Autopilot** (Settings → Listening) shows the verses heard without a click:
+on the output, or in Preview. It waits a moment first (2 s), so a reference
+corrected as it's said shows as corrected; keeps each verse up a while (10 s)
+before the next; and leaves a song or presentation on the output alone unless
+told otherwise. Verses quoted count only if asked; a whole chapter never does.
+The Heard strip shows the verse coming next, with Cancel, and its Autopilot
+switch pauses it.
+
 A model downloads the first time it's used; Download and check gets it ahead
 of a service. To try one on a recorded sermon: `node tools/listen.mjs
 sermon.mp3 [--bible bible.xml] [--model omni-1b]`.

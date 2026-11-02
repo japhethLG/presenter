@@ -484,6 +484,24 @@ words are split), and "every one that", in hundreds of verses, broke the
 quote's row (a run too common to count now bridges it). After: 21 of 21, none
 wrong; Whisper small the same, the 300M 19 and one wrong, Whisper base 20 and
 one wrong, all from garbled words.
+- A verbatim transcript (`tools/listen-key.mjs --transcript`: Gemini writes
+  down the words, numbers as said, no references picked out), replayed,
+  shows what the app makes of words heard right; and read through by Claude
+  it gave a second key, 46 references, 23 to show. Heard right, two more
+  slips showed: "twenty-eight" with a hyphen wasn't a number (so "verse
+  fourteen" went to the passage before; now a verse just after a book named
+  isn't another book's), and "The Bible says the expectation of the wicked
+  shall perish" (Proverbs 10:28) was too short a quote to be sure of (after
+  "the Bible says", "it is written", "ang Bibliya nag-ingon", a quote needs
+  half the score). Against that key: the transcript, the 1B and Whisper
+  small 23 of 23, none wrong; Whisper base 22, the 300M 21.
+- Transcription against Gemini's (8,136 words; digits as words): Whisper
+  small 5.6% of words wrong, the 1B 6.0%, Whisper base 7.8%, the 300M 11.6%.
+  Of the book names and numbers (163 words): 90%, 88%, 85%, 73% right.
+  Whisper leaves out repetitions and false starts; the 1B keeps them, and
+  misses casual words ("them" as "him"); the 300M confuses short ones ("and"
+  as "in", "unto" as "under"). The 1B is as good as Whisper small in English,
+  twice as fast natively, and hears Cebuano.
 - "Turn to John 3:16", "verse 17", "the next verse", a verse read without its
   reference: all came through in this sermon. Allusions and phrases in passing
   aren't suggested, and an operator wouldn't show them.

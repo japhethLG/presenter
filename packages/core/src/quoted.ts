@@ -52,6 +52,9 @@ function run(a: string, b: string, c: string): number {
   return h >>> 0;
 }
 
+/** Words that say a verse comes next: "the Bible says", "it is written", "ang Bibliya nag-ingon". */
+const SAYS = /\b(?:(?:bible|scriptures?|word|bibliya|biblia)\s+(?:says|said|saith|tells us|declares|nag-?ingon|miingon|nagaingon)|it is written)\s*(?:this|that)?[\s,:;"“]*$/i;
+
 /** Past this many verses, a run says nothing about which verse it is. */
 const COMMON = 40;
 
@@ -86,7 +89,8 @@ export class VerseIndex {
   find(text: string): Quoted[] {
     const w = wordsOf(text);
     // per verse: its score, and where in the text its runs were
-    const hits = new Map<number, { score: number; start: number; end: number; last: number; row: number; most: number }>();
+    // per verse, also where its longest row of runs began
+    const hits = new Map<number, { score: number; start: number; end: number; last: number; row: number; most: number; rowFrom: number; from: number }>();
     const runs = w.slice(2).map((_, k) => run(w[k]!.word, w[k + 1]!.word, w[k + 2]!.word));
     // runs k after `last`, the ones between too common to tell (two at most)
     const onFrom = (last: number, k: number) => k - last <= 3 && runs.slice(last + 1, k).every((r) => this.common.has(r));
@@ -97,19 +101,23 @@ export class VerseIndex {
       const weight = 1 / Math.sqrt(list.length);
       for (const i of list) {
         const h = hits.get(i);
-        if (!h) hits.set(i, { score: weight, start: w[k]!.start, end: w[k + 2]!.end, last: k, row: 1, most: 1 });
+        if (!h) hits.set(i, { score: weight, start: w[k]!.start, end: w[k + 2]!.end, last: k, row: 1, most: 1, rowFrom: w[k]!.start, from: w[k]!.start });
         else {
           h.score += weight;
           h.end = w[k + 2]!.end;
           h.row = onFrom(h.last, k) ? h.row + 1 : 1;
-          h.most = Math.max(h.most, h.row);
+          if (h.row === 1) h.rowFrom = w[k]!.start;
+          if (h.row > h.most) {
+            h.most = h.row;
+            h.from = h.rowFrom;
+          }
           h.last = k;
         }
       }
     }
     const found = [...hits]
-      // its words said in a row, five at least (three runs), not a few of them here and there
-      .filter(([, h]) => h.score >= 3 && h.most >= 3)
+      // its words said in a row, five at least (three runs), not a few of them here and there; less sure of which verse, after "the Bible says"
+      .filter(([, h]) => h.most >= 3 && (h.score >= 3 || (h.score >= 1.5 && SAYS.test(text.slice(Math.max(0, h.from - 40), h.from)))))
       .sort((a, b) => b[1].score - a[1].score)
       .map(([i, h]): Quoted => ({ ref: this.refs[i]!, start: h.start, end: h.end, score: h.score }));
     // the same words matching several verses (parallel passages): only the best; next verses quoted on: one range

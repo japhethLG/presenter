@@ -239,8 +239,8 @@ function tokens(text: string): Token[] {
         { ...t, word: "taga" },
         { ...t, word: t.word.slice(5) },
       ];
-    // a number run into the next word by recognition: "twenty eightand look at verse fourteen", "twentynine"
-    const run = /^([a-z]+?)(and|ug)$/.exec(t.word) ?? /^([a-z]+?ty)([a-z]+)$/.exec(t.word);
+    // a number run into the next word by recognition: "twenty eightand look at verse fourteen", "twentynine", "twenty-nine"
+    const run = /^([a-z]+?)(and|ug)$/.exec(t.word) ?? /^([a-z]+?ty)-?([a-z]+)$/.exec(t.word);
     if (run && isNumber(run[1]!) && (run[2] === "and" || run[2] === "ug" || run[2]! in UNITS))
       return [
         { ...t, word: run[1]!, end: t.start + run[1]!.length },
@@ -289,6 +289,8 @@ export function findSpoken(text: string, books: BibleBook[], context?: HeardCont
   const bookOf = (n: number) => books.find((b) => b.number === n);
   const verses = (book: BibleBook, chapter: number) => book.chapters[chapter - 1] ?? 0;
   const pending = [...anchors].sort((a, b) => a.at - b.at);
+  // a book just named without a passage heard: "verse fourteen" after it isn't another book's
+  let named: { book: number; at: number } | undefined;
   let i = 0;
   while (i < t.length) {
     while (pending.length && pending[0]!.at <= t[i]!.start) context = pending.shift()!.context;
@@ -302,10 +304,12 @@ export function findSpoken(text: string, books: BibleBook[], context?: HeardCont
         i = r.next;
         continue;
       }
+      if (found.exact) named = { book: book.number, at: i };
     }
     // "verse fourteen", "verses three to five", "chapter four": of the passage being read
     const w = t[i]!.word;
-    if (context && (isWord(VERSE, w) || isWord(CHAPTER, w))) {
+    const elsewhere = named && named.book !== context?.book && i - named.at <= 8;
+    if (context && !elsewhere && (isWord(VERSE, w) || isWord(CHAPTER, w))) {
       const book = bookOf(context.book);
       const n = numberAt(t, i + 1);
       if (book && n && n.values[0]!.length === 1) {

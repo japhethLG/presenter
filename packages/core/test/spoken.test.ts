@@ -80,6 +80,10 @@ describe("references in speech", () => {
     expect(heard("extend mercy to the poor and then this proverbs 620", sixteen)).toEqual(["Proverbs 16:20"]);
     expect(heard("proverbs 620")).toEqual(["Proverbs 6:20"]);
     expect(heard("proverbs twenty eightand look at verse 1fourteen")).toEqual(["Proverbs 28", "Proverbs 28:14"]);
+    expect(heard("turn to Proverbs twenty-eight and look at verse fourteen", sixteen)).toEqual(["Proverbs 28", "Proverbs 28:14"]);
+    // a book named, its number not heard: its verse isn't the last passage's
+    const hebrews = findSpoken("hebrews eleven six", books).context;
+    expect(heard("turn to proverbs twenty-ate and look at verse fourteen", hebrews)).toEqual([]);
     expect(heard("one more thing proverbs twentynine eihteen proverbs chapter twentynine verse eigteen")).toEqual(["Proverbs 29:18", "Proverbs 29:18"]);
     expect(heard("listen to what psalm 115 says i'm going to read it to you verses 12 and 13")).toEqual(["Psalms 115", "Psalms 115:12-13"]);
     // without a passage, "verse fourteen" is nothing

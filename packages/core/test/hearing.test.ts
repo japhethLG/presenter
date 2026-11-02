@@ -32,6 +32,21 @@ describe("verses quoted", () => {
     expect(quoted("and it came to pass that he said unto them")).toEqual([]);
     expect(quoted("the man that")).toEqual([]);
   });
+
+  it('takes a quote less sure of its verse after "the Bible says"', () => {
+    // every run of the quote is in four verses: 2.5 where 3 is wanted
+    const texts = [
+      "and the light of the morning shall rise upon them",
+      ...["sun", "moon", "stars"].map((x) => `the light of the ${x}`),
+      ...["come", "be", "pass"].map((x) => `of the morning shall ${x}`),
+      ...["again", "early", "late"].map((x) => `morning shall rise ${x}`),
+    ];
+    const few = new VerseIndex(texts.map((text, i) => ({ book: 1, chapter: 1, verse: i + 1, text })));
+    const found = (text: string) => few.find(text).map((q) => q.ref.verse);
+    expect(found("he lifted up the light of the morning shall rise")).toEqual([]);
+    expect(found("the bible says the light of the morning shall rise")).toEqual([1]);
+    expect(found("and ang bibliya nag-ingon, the light of the morning shall rise")).toEqual([1]);
+  });
 });
 
 describe("hearing a sermon, piece by piece", () => {

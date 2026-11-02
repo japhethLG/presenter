@@ -2097,7 +2097,9 @@ const ok = await run("web e2e", [
       // a browser doesn't run models natively: the 1B runs in the page too, more slowly
       const big = await row("Omnilingual 1B").innerText();
       expect(/Works|Too slow/.test(big) && /in the page/.test(big), `the 1B in a page: ${big}`);
-      expect(/Works|Recommended/.test(await row("Omnilingual 300M").innerText()), "the 300M works here");
+      const small = await row("Omnilingual 300M").innerText();
+      // its verdict is this computer's speed as timed (a busy computer: Too slow); in the page, in any case
+      expect(/Works|Recommended|Too slow/.test(small) && /in the page/.test(small), `the 300M in the page: ${small.replace(/\s+/g, " ")}`);
       expect(/no Cebuano/.test(await row("Whisper base").innerText()), "Whisper says it has no Cebuano");
       // choosing Whisper asks its language; back to the 300M for the rest
       await row("Whisper base").click();

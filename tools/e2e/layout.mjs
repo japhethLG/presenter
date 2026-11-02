@@ -160,6 +160,12 @@ const ok = await run("layout", [
     expectEqual(await chromeProblems(page), [], "chrome problems");
     expectEqual(await thumbVisible(page, "Preview"), true, "Preview's selected slide");
     expectEqual(await thumbVisible(page, "Live"), true, "Live's selected slide");
+    // Preview and Live fill the space above the library (not listening: no Heard strip above them)
+    const { stack, monitors } = await page.evaluate(() => ({
+      stack: document.querySelector(".monitor-stack").getBoundingClientRect().height,
+      monitors: document.querySelector(".monitors").getBoundingClientRect().height,
+    }));
+    expect(monitors >= stack - 1, `the monitors fill their space: ${monitors} of ${stack} px`);
     for (const tab of ["Songs", "Scripture", "Presentations", "Media", "Themes"]) {
       await page.getByRole("tab", { name: tab, exact: true }).click();
       expectEqual(await chromeProblems(page), [], `chrome problems on the ${tab} tab`);

@@ -58,7 +58,8 @@ export function judge(model: ListenModel, device: ListenDevice, machine: Machine
   const cost = measured ?? (base != null && factor ? base / factor : undefined);
   if (cost === undefined) return v("works", device === "webgpu" ? "On the graphics chip: its speed shows once it has listened." : "Run the check to see how fast.");
   // Omnilingual: per second of speech; with early readings it reads about twice as much. Whisper: per reading, and a piece comes every few seconds.
-  const [fast, ok] = whisper ? [0.9, 3] : [0.35, 0.7];
+  // A streaming model reads each second once: it keeps up while it reads faster than it hears, with room to spare.
+  const [fast, ok] = whisper ? [0.9, 3] : model.family === "transducer" ? [0.6, 0.85] : [0.35, 0.7];
   const said = whisper ? `${cost.toFixed(1)} s a reading` : `${cost.toFixed(2)} s per second of speech`;
   if (cost <= fast) return v("works", `Keeps up, a second or two after the words (${said}).`, cost);
   if (cost <= ok) return v("works", `Keeps up at the speaker's pauses (${said}).`, cost);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agreed, decodeWords, EarlyReading, RATE } from "./speech.ts";
+import { agreed, decodeWords, EarlyReading, heldBack, RATE } from "./speech.ts";
 
 /** Logits for a frame-by-frame list of token numbers (0 is CTC's blank). */
 function logits(frames: number[], size: number): Float32Array {
@@ -65,5 +65,13 @@ describe("speech, word by word", () => {
     );
     expect(taken.settled).toBe("ang mateo sixty three");
     expect(taken.shown).toBe("ang mateo sixty three seek first");
+  });
+
+  it("holds back, of a sentence still being said, its last word and the numbers before it", () => {
+    expect(heldBack("Matthew six thirty")).toBe("Matthew");
+    expect(heldBack("Matthew six thirty three seek")).toBe("Matthew six thirty three");
+    expect(heldBack("Second Corinthians chapter 8, verse 2 to verse")).toBe("Second Corinthians chapter 8, verse");
+    expect(heldBack("Second Corinthians chapter 8, verse 2 to verse 4 that")).toBe("Second Corinthians chapter 8, verse 2 to verse 4");
+    expect(heldBack("verses twelve and")).toBe("verses");
   });
 });

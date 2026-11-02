@@ -279,3 +279,28 @@ export class Pieces {
     if (sound.length >= RATE / 2) this.onPiece({ start, sound });
   }
 }
+
+/** A number, or a word a number may go on after ("thirty… three", "twelve and… thirteen", "two to… four"). */
+const GROWS =
+  /^(\d[\d:.,-]*|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|and|to|through)$/i;
+/** A range or list going on ("verse two to… verse four"). */
+const GOES_ON = /^(and|to|through)$/i;
+const bare = (word: string) => word.replace(/[^\p{L}\p{N}:.-]/gu, "");
+
+/**
+ * Of a sentence still being said (a streaming model's), what a suggestion may
+ * be made from: all but its last word, which may yet grow; when that is a
+ * number, the numbers before it too ("Matthew six thirty" is not yet 6:30);
+ * and a range under way ("verse two to").
+ */
+export function heldBack(text: string): string {
+  const words = text.split(" ");
+  const last = words.pop() ?? "";
+  const number = () => words.length > 0 && GROWS.test(bare(words[words.length - 1]!));
+  if (GROWS.test(bare(last))) while (number()) words.pop();
+  if (words.length && GOES_ON.test(bare(words[words.length - 1]!))) {
+    words.pop();
+    while (number()) words.pop();
+  }
+  return words.join(" ");
+}

@@ -547,6 +547,15 @@ Whisper small, told English, 8 and one wrong; Whisper base 7 and two wrong.
   times our 300M's work (see below); a candidate for English-preaching
   churches in the desktop app.
 
+**Nemotron, streaming** (2 November, `feature/nemotron`): NVIDIA's
+Nemotron Speech Streaming English is a model to choose (Settings, Listening),
+run in the page by our own streaming transducer (`transducer.ts`, on the same
+ONNX Runtime, matching sherpa-onnx's text) rather than a second engine:
+sherpa-onnx's own WebAssembly build is one thread, too slow for it. English
+22 of 23 found, 20 of 21 on the output in time; the Bisaya sermon 7 of 8, 6
+in time; about 0.35 s a second of speech in Chrome on an M4. The desktop app
+runs it in the page for now; natively (about 0.1) is next.
+
 **Still to do.**
 - Bisaya sermons, recorded at the church, through `tools/listen.mjs` and an
   answer key: the 1B's lead on Cebuano is from synthesized speech so far.

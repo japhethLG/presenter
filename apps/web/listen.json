@@ -67,7 +67,7 @@
       "name": "Whisper tiny",
       "folder": "whisper-tiny-ff4177021c",
       "about": "OpenAI's Whisper tiny (MIT), as onnx-community exports it for Transformers.js (quantized).",
-      "languages": "99 languages, one at a time (English, Tagalog…); no Cebuano",
+      "languages": "99 languages, one at a time (English, Tagalog\u2026); no Cebuano",
       "source": "https://huggingface.co/onnx-community/whisper-tiny/resolve/ff4177021cc41f7db950912b73ea4fdf7d01d8e7/",
       "dtype": "quantized",
       "files": {
@@ -114,7 +114,7 @@
       "name": "Whisper base",
       "folder": "whisper-base-1846881b6b",
       "about": "OpenAI's Whisper base (MIT), as onnx-community exports it for Transformers.js (quantized).",
-      "languages": "99 languages, one at a time (English, Tagalog…); no Cebuano",
+      "languages": "99 languages, one at a time (English, Tagalog\u2026); no Cebuano",
       "source": "https://huggingface.co/onnx-community/whisper-base/resolve/1846881b6b3a3024392c1eea3ad983695bc23925/",
       "dtype": "quantized",
       "files": {
@@ -161,7 +161,7 @@
       "name": "Whisper small",
       "folder": "whisper-small-36050c46d7",
       "about": "OpenAI's Whisper small (MIT), as onnx-community exports it for Transformers.js (quantized).",
-      "languages": "99 languages, one at a time (English, Tagalog…); no Cebuano",
+      "languages": "99 languages, one at a time (English, Tagalog\u2026); no Cebuano",
       "source": "https://huggingface.co/onnx-community/whisper-small/resolve/36050c46d777d46dc4b5f43f6d90574fc38f8732/",
       "dtype": "quantized",
       "files": {
@@ -208,7 +208,7 @@
       "name": "Whisper large v3 turbo",
       "folder": "whisper-large-v3-turbo-360ebcde25",
       "about": "OpenAI's Whisper large-v3-turbo (MIT), as onnx-community exports it for Transformers.js (q4f16).",
-      "languages": "99 languages, one at a time (English, Tagalog…); no Cebuano",
+      "languages": "99 languages, one at a time (English, Tagalog\u2026); no Cebuano",
       "source": "https://huggingface.co/onnx-community/whisper-large-v3-turbo/resolve/360ebcde2559d60bb474678be3c1de9ef347d01a/",
       "dtype": "q4f16",
       "files": {
@@ -246,6 +246,53 @@
         "gpu": {
           "perReading": null,
           "memoryGB": 1.5
+        }
+      }
+    },
+    {
+      "id": "nemotron-en",
+      "family": "transducer",
+      "name": "Nemotron Streaming (English)",
+      "folder": "nemotron-speech-streaming-en-0.6b-560ms-int8-2026-04-25",
+      "about": "NVIDIA's Nemotron Speech Streaming English 0.6B (cache-aware FastConformer RNN-T, 560 ms chunks; NVIDIA Open Model License), int8, as sherpa-onnx exports it (csukuangfj2/sherpa-onnx-nemotron-speech-streaming-en-0.6b-560ms-int8-2026-04-25). It streams: words as they're said, nothing read twice.",
+      "languages": "English only; streams word by word",
+      "source": "https://huggingface.co/csukuangfj2/sherpa-onnx-nemotron-speech-streaming-en-0.6b-560ms-int8-2026-04-25/resolve/52056fdc070914a48dcd68b31b44d6a6f5b85902/",
+      "files": {
+        "encoder.int8.onnx": {
+          "sha256": "7d932213491ad355c6e5576705dc3494731a52af87d7a1b954559340147909d8",
+          "bytes": 652916849
+        },
+        "decoder.int8.onnx": {
+          "sha256": "0be9702c2f427a2b6bb241d298e0d3836a558de1f5b9fd3018f1cce6e2b3fa98",
+          "bytes": 7257753
+        },
+        "joiner.int8.onnx": {
+          "sha256": "a35eac38a22ebceb04d230ed7afe0d68f446ba6914a036b97f14fece95967e23",
+          "bytes": 1735862
+        },
+        "tokens.txt": {
+          "sha256": "dc0b4584ab2e4ddbf888425c076c61b736e7356a015250db7d307e6f1a8188ff",
+          "bytes": 8952
+        }
+      },
+      "stream": {
+        "window": 65,
+        "shift": 56,
+        "subsampling": 8,
+        "channel": [24, 70, 1024],
+        "time": [24, 1024, 8],
+        "layers": 2,
+        "hidden": 640
+      },
+      "runs": ["browser"],
+      "m4": {
+        "browser": {
+          "perSecond": 0.35,
+          "memoryGB": 2
+        },
+        "native": {
+          "perSecond": 0.11,
+          "memoryGB": 1.2
         }
       }
     }

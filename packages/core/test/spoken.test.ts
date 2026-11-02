@@ -35,6 +35,13 @@ describe("references in speech", () => {
     expect(heard("turn to proverbs 28")).toEqual(["Proverbs 28"]);
     expect(heard("proverbs 1620")).toEqual(["Proverbs 16:20"]);
     expect(heard("mark 11 people came")).toEqual([]);
+    // as Whisper writes them: capitals, punctuation, digits, ranges with a dash
+    expect(heard("Turn with me to Romans 8:28-30.")).toEqual(["Romans 8:28-30"]);
+    expect(heard("John 3:16–18, the Gospel.")).toEqual(["John 3:16-18"]);
+    expect(heard("And in First Corinthians 13:4, love is patient.")).toEqual(["1 Corinthians 13:4"]);
+    expect(heard("Psalm 119, verse 105.")).toEqual(["Psalms 119:105"]);
+    expect(heard("in 1 John 1:9 we read")).toEqual(["1 John 1:9"]);
+    expect(heard("we have 3 - 4 people")).toEqual([]);
     // a number recognition wrote twice, digits and word
     expect(heard("first peter 1 verse 1eight")).toEqual(["1 Peter 1:8"]);
   });
@@ -68,6 +75,17 @@ describe("references in speech", () => {
     expect(heard("verses fifteen to seventeen", context)).toEqual(["Proverbs 3:15-17"]);
     expect(heard("sa bersikulo disiotso", context)).toEqual(["Proverbs 3:18"]);
     expect(heard("then chapter four", context)).toEqual(["Proverbs 4"]);
+    // recognition's slips (a sermon, docs/roadmap.md 9): "16:20" with its first figure lost, "eight" run into "and", "says" isn't "sais"
+    const sixteen = findSpoken("turn with me to proverbs chapter 16 and look at verse 20", books).context;
+    expect(heard("extend mercy to the poor and then this proverbs 620", sixteen)).toEqual(["Proverbs 16:20"]);
+    expect(heard("proverbs 620")).toEqual(["Proverbs 6:20"]);
+    expect(heard("proverbs twenty eightand look at verse 1fourteen")).toEqual(["Proverbs 28", "Proverbs 28:14"]);
+    expect(heard("turn to Proverbs twenty-eight and look at verse fourteen", sixteen)).toEqual(["Proverbs 28", "Proverbs 28:14"]);
+    // a book named, its number not heard: its verse isn't the last passage's
+    const hebrews = findSpoken("hebrews eleven six", books).context;
+    expect(heard("turn to proverbs twenty-ate and look at verse fourteen", hebrews)).toEqual([]);
+    expect(heard("one more thing proverbs twentynine eihteen proverbs chapter twentynine verse eigteen")).toEqual(["Proverbs 29:18", "Proverbs 29:18"]);
+    expect(heard("listen to what psalm 115 says i'm going to read it to you verses 12 and 13")).toEqual(["Psalms 115", "Psalms 115:12-13"]);
     // without a passage, "verse fourteen" is nothing
     expect(heard("now look at verse fourteen")).toEqual([]);
   });

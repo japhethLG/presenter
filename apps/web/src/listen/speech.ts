@@ -54,6 +54,52 @@ export function decode(logits: Float32Array, frames: number, tokens: string[]): 
     .trim();
 }
 
+export interface Word {
+  word: string;
+  /** Seconds from the start of the sound read. */
+  start: number;
+  end: number;
+}
+
+/** As decode, word by word, with when each was said (20 ms a frame): for reading again from the last word agreed on. */
+export function decodeWords(logits: Float32Array, frames: number, tokens: string[]): Word[] {
+  const size = logits.length / frames;
+  const words: Word[] = [];
+  let word: Word | null = null;
+  let prev = -1;
+  for (let f = 0; f < frames; f++) {
+    let best = 0;
+    let top = -Infinity;
+    for (let k = 0, o = f * size; k < size; k++, o++)
+      if (logits[o]! > top) {
+        top = logits[o]!;
+        best = k;
+      }
+    if (best !== prev && best !== 0) {
+      const t = (tokens[best] ?? "").replace(/<[^>]*>/g, "");
+      if (/^\s+$/.test(t)) word = null;
+      else if (t) {
+        if (!word) words.push((word = { word: "", start: f / 50, end: f / 50 }));
+        word.word += t.trim();
+        word.end = (f + 1) / 50;
+      }
+    } else if (best === prev && best !== 0 && word) word.end = (f + 1) / 50; // a sound held over several frames
+    prev = best;
+  }
+  return words.filter((w) => w.word);
+}
+
+/**
+ * LocalAgreement (as whisper_streaming does it): of two readings in a row of
+ * the same sound, the words both begin with, in the same order, are settled;
+ * the rest may yet change. How many of `next` are settled.
+ */
+export function agreed(previous: string[], next: string[]): number {
+  let n = 0;
+  while (n < previous.length && n < next.length && previous[n] === next[n]) n++;
+  return n;
+}
+
 export interface Piece {
   /** Seconds since listening began. */
   start: number;

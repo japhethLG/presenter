@@ -629,23 +629,55 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - The microphone and the speech model are in a hidden frame,
     `listen.html` (`src/listen/main.ts`), served with
     `Document-Isolation-Policy: isolate-and-credentialless` like LibreOffice's,
-    so its worker (`worker.ts`) has threads: ONNX Runtime's WebAssembly runs
-    the model on up to four (half the cores). Without the isolation (Firefox,
+    so its worker (`worker.ts`) has threads: ONNX Runtime (one build, its
+    WebGPU one, which does WebAssembly too) runs the model on up to four
+    (half the cores), or on the graphics chip. Without the isolation (Firefox,
     Safari) it runs on one. An AudioWorklet hands the microphone's sound,
     at 16 kHz, straight to the worker.
+  - The models (`listen.json`): Meta's Omnilingual ASR, CTC, v2, int8, 300M
+    and 1B (each in the page or native; the 1B's page needs about 3.9 GB and
+    reads at the speaker's pauses on an M4, 0.65 s a second of speech; a model
+    file past 2 GB, ONNX's limit, is native only); OpenAI's
+    Whisper tiny, base and small (8-bit, page) and large-v3-turbo (4-bit,
+    graphics chip only), through Transformers.js on the same ONNX Runtime.
+    Omnilingual hears 1,600 languages, Cebuano and English mixed; Whisper
+    hears one language at a time, told it (English, Tagalog), and has no
+    Cebuano. Each model's files are pinned by SHA-256; `tools/listen-files.mjs
+    [id|all]` puts them in `.cache/listen/<folder>/`, the dev and test servers
+    serve them from there by name, `tools/deploy.sh` puts them on the site at
+    `listen/<folder>/`. The browser keeps them in the worker's cache
+    (`listen-model`) or Transformers.js's (both left alone by `sw.js`); the
+    desktop app keeps them in its user data (`main.js keptFile`, folder
+    `listen`; `PRESENTER_LISTEN_DIR` for a local copy). Transformers.js is
+    pointed at our copies (`env.remoteHost`), never at Hugging Face.
+  - The desktop app runs Omnilingual natively (`apps/desktop/listen.js`, a
+    utility process, `listen-worker.js`, with ONNX Runtime for Node; DirectML
+    on Windows, else the processor): about four times the page's speed (1B:
+    0.11 s a second of speech, keeping up word by word). The worker cuts the pieces as ever and asks for each to be read
+    (`read`): the frame passes it to the operator window, whose preload
+    (`presenterDesktop.listen.read`) passes it to the main process. The
+    packaged app carries that platform's ONNX Runtime binaries only, unpacked
+    from the asar (`tools/package-desktop.mjs`); there is none for Intel Macs,
+    which use the page.
   - The worker cuts the sound into pieces at the speaker's pauses
-    (`speech.ts Pieces`), reads each piece when it ends (`final`), and reads
-    the piece going on about every 1.5 s when it has the time (not `final`),
-    so a reference shows a second or two after it's said. A piece it would
-    read too late (30 s) is skipped and the strip says "Falling behind".
-  - The model: Omnilingual ASR CTC 300M v2, int8 (`listen.json`, pinned by
-    SHA-256; `tools/listen-files.mjs` puts it in `.cache/listen`, the dev and
-    test servers serve it from there, `tools/deploy.sh` puts it on the site at
-    `listen/<version>/`). The browser keeps it in the worker's cache
-    (`listen-model`, which the offline copy's `sw.js` leaves alone); the
-    desktop app keeps it in its user data (`main.js officeFile`, folder
-    `listen`; `PRESENTER_LISTEN_DIR` for a local copy). Settings, Listening
-    downloads it ahead of a service.
+    (`speech.ts Pieces`) and reads each piece when it ends (`final`). While a
+    piece goes on, it reads it early, about every 1.5 s when there's time,
+    word by word (LocalAgreement, as whisper_streaming does it): words two
+    readings in a row agree on are settled, and an Omnilingual reading starts
+    a second before the last settled word (its words come with when they were
+    said), never more sound than fits the time between readings, so streaming
+    costs the same however long the piece. Early, only settled words make
+    suggestions; the strip shows the rest too. Whisper reads 30 s each time
+    whatever its length, so only its small models read early. A piece read
+    too late (30 s) is skipped and the strip says "Falling behind".
+  - The system check (`listen/check.ts`, Settings, Listening, "Check this
+    computer"): this computer's memory, cores, WebGPU and native runtime
+    (`presenterDesktop.listen.system` in the desktop app), and its speed, the
+    300M timing 8 s of sound in the page and natively against an M4's. Each
+    model's cost on the M4 (`listen.json m4`) scaled by that, or the speed seen
+    while listening (`listenMeasured`), gives each model, run the best way
+    here, a verdict: recommended (the largest Omnilingual that keeps up within
+    a second or two), works, too slow, not enough memory, not here.
   - Text to suggestions is core's: `findSpoken` (`spoken.ts`) for references
     said, `VerseIndex` (`quoted.ts`) for verses quoted, by runs of three words
     (indexed for every Bible in the library when listening starts: about 0.4 s
@@ -655,9 +687,23 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     minutes. `passageRef` writes a suggestion as the reference a scripture
     item takes.
   - Settings, Listening (this computer): the microphone, the Bible
-    suggestions are in (`listenDevice`, `listenBible`).
-  - `node tools/listen.mjs <recording>` runs a recording through the same
-    steps, natively (onnxruntime-node), for trying a church's sermons.
+    suggestions are in, the model and how it runs, Whisper's language
+    (`listenDevice`, `listenBible`, `listenModel`, `listenRun`,
+    `listenLanguage`), and the check's findings (`listenCheck`).
+  - `node tools/listen.mjs <recording> [--model <id>]` runs a recording
+    through the same steps, natively (onnxruntime-node; Transformers.js on it
+    for Whisper), for trying a church's sermons and comparing models.
+    `--replay <its output>` hears the transcript again without the model (for
+    changes to `spoken.ts`, `quoted.ts`, `hearing.ts`); `--key <key.json>`
+    scores the suggestions against an answer key: references to show found
+    and missed, suggestions the key hasn't. `tools/listen-key.mjs <recording>`
+    makes the key: Gemini (3.8 Flash, through the Antigravity CLI, `agy`)
+    listens to the recording in 10.5-minute parts, each told where the last
+    left off, and lists every reference with its time, kind (said in full, in
+    part, read, quoted, alluded to, a book named) and whether an operator would
+    show it. The recording goes to Google, so only sermons that may be shared;
+    keys and recordings stay out of git. `tools/sound.mjs` reads and writes
+    the sound for both.
   - The desktop app asks macOS for the microphone
     (`NSMicrophoneUsageDescription`, `systemPreferences.askForMediaAccess`).
 - **Live's tabs** (`core/liveTabs.ts`, `LiveTabStrip` in `App.tsx`): each

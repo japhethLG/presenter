@@ -22,6 +22,12 @@ contextBridge.exposeInMainWorld("presenterDesktop", {
       return () => ipcRenderer.removeListener("update:ready", listener);
     },
   },
+  /** Listening for verses (listen.js): a model run natively reads a piece of sound; this computer, for the system check. 0.10 and later. */
+  listen: {
+    read: (model, sound) => ipcRenderer.invoke("listen:read", model, sound),
+    unload: () => ipcRenderer.invoke("listen:unload"),
+    system: () => ipcRenderer.invoke("listen:system"),
+  },
   remote: {
     start: () => ipcRenderer.invoke("remote:start"),
     stop: () => ipcRenderer.invoke("remote:stop"),

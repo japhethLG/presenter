@@ -140,10 +140,12 @@ const CHAPTER = ["chapter", "chapters", "kapitulo", "capitulo", "kapitolo", "cha
 const VERSE = ["verse", "verses", "bersikulo", "versikulo", "versiculo", "bersikulo", "berso", "v"];
 const TO = ["to", "through", "thru", "until", "hangtod", "hasta", "ngadto"];
 const ORDINAL: Record<string, number> = {};
-words(ORDINAL, "first 1st one i una unang primera primero ikauna|second 2nd two ii ikaduha ikaduhang segunda segundo|third 3rd three iii ikatulo ikatulong tercera tercero", 1);
+words(ORDINAL, "first 1st 1 one i una unang primera primero ikauna|second 2nd 2 two ii ikaduha ikaduhang segunda segundo|third 3rd 3 three iii ikatulo ikatulong tercera tercero", 1);
 
 const lookup = (table: Record<string, number>, w: string): number | undefined => {
   if (w in table) return table[w];
+  // a short word only as said: "says" sounds like "sais" (six), "to" like nothing
+  if (w.length < 5) return undefined;
   for (const [k, v] of Object.entries(table)) if (like(w, k)) return v;
   return undefined;
 };
@@ -222,20 +224,30 @@ function numberAt(t: Token[], i: number): { values: number[][]; next: number } |
 
 function tokens(text: string): Token[] {
   const out: Token[] = [];
-  for (const m of text.matchAll(/[\p{L}\p{N}]+(?:['’-][\p{L}]+)*(?::\d+)?/gu)) out.push({ word: plain(m[0]).replace(/’/g, "'"), start: m.index, end: m.index + m[0].length });
+  // a dash between numbers is "to" ("3:16-18", "3:16–18", as Whisper writes ranges)
+  for (const m of text.matchAll(/[\p{L}\p{N}]+(?:['’-][\p{L}]+)*(?::\d+)?|(?<=\d\s*)[-–—](?=\s*\d)/gu))
+    out.push({ word: /^[-–—]$/.test(m[0]) ? "to" : plain(m[0]).replace(/’/g, "'"), start: m.index, end: m.index + m[0].length });
   // "nag-ingon", "kap-atan" stay whole; "taga-roma" splits; "1eighteen" (a number written twice by recognition) is "eighteen"
+  const isNumber = (w: string) => w in UNITS || w in TEENS || w in TENS;
   for (const t of out) {
     const glued = /^\d+([a-z]+)$/.exec(t.word);
-    if (glued && (glued[1]! in UNITS || glued[1]! in TEENS || glued[1]! in TENS)) t.word = glued[1]!;
+    if (glued && isNumber(glued[1]!)) t.word = glued[1]!;
   }
-  return out.flatMap((t) =>
-    /^taga-/.test(t.word)
-      ? [
-          { ...t, word: "taga" },
-          { ...t, word: t.word.slice(5) },
-        ]
-      : [t],
-  );
+  return out.flatMap((t) => {
+    if (/^taga-/.test(t.word))
+      return [
+        { ...t, word: "taga" },
+        { ...t, word: t.word.slice(5) },
+      ];
+    // a number run into the next word by recognition: "twenty eightand look at verse fourteen", "twentynine", "twenty-nine"
+    const run = /^([a-z]+?)(and|ug)$/.exec(t.word) ?? /^([a-z]+?ty)-?([a-z]+)$/.exec(t.word);
+    if (run && isNumber(run[1]!) && (run[2] === "and" || run[2] === "ug" || run[2]! in UNITS))
+      return [
+        { ...t, word: run[1]!, end: t.start + run[1]!.length },
+        { ...t, word: run[2]!, start: t.start + run[1]!.length },
+      ];
+    return [t];
+  });
 }
 
 /** A book named from token i: "first john", "una nga corinto", "mga taga-roma", "psalm". */
@@ -277,23 +289,27 @@ export function findSpoken(text: string, books: BibleBook[], context?: HeardCont
   const bookOf = (n: number) => books.find((b) => b.number === n);
   const verses = (book: BibleBook, chapter: number) => book.chapters[chapter - 1] ?? 0;
   const pending = [...anchors].sort((a, b) => a.at - b.at);
+  // a book just named without a passage heard: "verse fourteen" after it isn't another book's
+  let named: { book: number; at: number } | undefined;
   let i = 0;
   while (i < t.length) {
     while (pending.length && pending[0]!.at <= t[i]!.start) context = pending.shift()!.context;
     const found = bookAt(t, i);
     const book = found && bookOf(found.book);
     if (found && book) {
-      const r = referenceAfter(t, found.next, book, verses, found.exact && !EVERYDAY.has(found.book));
+      const r = referenceAfter(t, found.next, book, verses, found.exact && !EVERYDAY.has(found.book), context?.book === book.number ? context.chapter : undefined);
       if (r) {
         heard.push({ ...r.heard, start: t[i]!.start });
         context = { book: book.number, chapter: r.heard.passage.from.chapter };
         i = r.next;
         continue;
       }
+      if (found.exact) named = { book: book.number, at: i };
     }
     // "verse fourteen", "verses three to five", "chapter four": of the passage being read
     const w = t[i]!.word;
-    if (context && (isWord(VERSE, w) || isWord(CHAPTER, w))) {
+    const elsewhere = named && named.book !== context?.book && i - named.at <= 8;
+    if (context && !elsewhere && (isWord(VERSE, w) || isWord(CHAPTER, w))) {
       const book = bookOf(context.book);
       const n = numberAt(t, i + 1);
       if (book && n && n.values[0]!.length === 1) {
@@ -329,16 +345,24 @@ export function findSpoken(text: string, books: BibleBook[], context?: HeardCont
   return { heard, context };
 }
 
-/** "to eighteen", "through twenty": the last verse of a range, if said. */
+/** "to eighteen", "through twenty", "12 and 13": the last verse of a range, if said. */
 function rangeEnd(t: Token[], i: number, max: number, from: number): { verse: number; next: number } | undefined {
-  if (!isWord(TO, t[i]?.word)) return undefined;
+  const and = isWord(AND, t[i]?.word);
+  if (!and && !isWord(TO, t[i]?.word)) return undefined;
   const n = numberAt(t, i + 1);
   const v = n?.values.find((x) => x.length === 1)?.[0];
-  return n && v !== undefined && v > from && v <= max ? { verse: v, next: n.next } : undefined;
+  return n && v !== undefined && v > from && v <= max && (!and || v === from + 1) ? { verse: v, next: n.next } : undefined;
 }
 
 /** After a book's name: "chapter three verse sixteen", "three sixteen", "3:16", "316", "twenty three". */
-function referenceAfter(t: Token[], i: number, book: BibleBook, verses: (b: BibleBook, c: number) => number, chapterAlone: boolean): { heard: Omit<Heard, "start">; next: number } | undefined {
+function referenceAfter(
+  t: Token[],
+  i: number,
+  book: BibleBook,
+  verses: (b: BibleBook, c: number) => number,
+  chapterAlone: boolean,
+  reading?: number,
+): { heard: Omit<Heard, "start">; next: number } | undefined {
   let j = i;
   const saidChapter = isWord(CHAPTER, t[j]?.word);
   if (saidChapter) j++;
@@ -355,7 +379,10 @@ function referenceAfter(t: Token[], i: number, book: BibleBook, verses: (b: Bibl
   // every reading, most likely first ("28" is 28 before 2 and 8, "316" 3 and 16 where there's no chapter 316); the first the Bible has wins
   const said = second && second.values[0]!.length === 1 ? second.values[0]![0]! : undefined;
   const readings: { chapter: number; verse?: number; next: number }[] = [];
+  // digits run together lose a chapter's first figure: "proverbs 620" in Proverbs 16 is 16:20
+  const run = /^\d{3,4}$/.test(t[saidChapter ? i + 1 : i]?.word ?? "");
   for (const v of first.values) {
+    if (v.length === 2 && run && reading && reading > v[0]! && String(reading).endsWith(String(v[0]!)) && v[1]! <= verses(book, reading)) readings.push({ chapter: reading, verse: v[1]!, next: j });
     if (v.length === 2) readings.push({ chapter: v[0]!, verse: v[1]!, next: j });
     else if (said !== undefined) {
       readings.push({ chapter: v[0]!, verse: said, next: second!.next });

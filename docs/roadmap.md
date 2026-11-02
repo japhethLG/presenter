@@ -437,11 +437,83 @@ book names and Spanish numbers come through, misheard more than English.
 through the same steps and prints the transcript and the suggestions: the way
 to try a church's own sermons.
 
+**More models, a system check, streaming** (2 November,
+`feature/listening-models`).
+- Models (Settings, Listening): Meta's Omnilingual 300M and 1B (about 1 GB),
+  each in the page or natively, and OpenAI's
+  Whisper tiny, base, small (page) and large-v3-turbo (graphics chip). Whisper
+  hears one language, told it, and no Cebuano; on the English sermon Whisper
+  base found as many as Omnilingual (32 against 30 and 33), small no more at
+  three times the work.
+- Whisper runs through Transformers.js on the same ONNX Runtime, from our own
+  copies of its files. whisper.apr, a Rust engine with "streaming", was tried:
+  on this M4 it read 3–4 times slower than ONNX Runtime natively (tiny 1.3 s
+  against 0.45 s for 11 s of speech), its own figure in Chrome is 0.62 s a
+  second of speech against ONNX Runtime's 0.05, and its browser build needs a
+  WebAssembly-capable C compiler macOS doesn't have.
+- The desktop app runs Omnilingual natively (ONNX Runtime for Node): four
+  times the page's speed (300M: 0.04 s a second of speech on an M4, natively;
+  1B: 0.11), and DirectML on Windows. The 1B in a page (Chrome, four
+  threads): 0.65 s a second of speech and about 3.9 GB, so it keeps up at the
+  speaker's pauses rather than word by word.
+- The system check times the 300M on this computer and judges every model
+  from that: which keeps up, which is too slow, which needs more memory than
+  there is, which can't run here. It recommends the largest Omnilingual that
+  keeps up.
+- Streaming: no model here streams word by word (each reads a whole stretch of
+  sound). The closest, as whisper_streaming does it: the piece going on is read
+  again every 1.5 s from its last settled word, and words two readings agree
+  on are settled; suggestions come from settled words. A reference shows one
+  to three seconds after it's said.
+- Omnilingual 1B against 300M: on synthesized Cebuano it heard "Juan
+  kapitulo 3 versikulo 16" where the 300M heard "njuan kapitulo ei 6"
+  (suggesting a wrong Psalm 20); on the English sermon, about the same.
+
+**An answer key** (2 November). Gemini, which hears audio, listed every
+reference in the English sermon (`tools/listen-key.mjs`): 79, of which 21 an
+operator would show; the rest are phrases quoted in passing ("God manifest in
+the flesh"), allusions (Jesus at twelve in the temple) and books named. Scored
+against it (`tools/listen.mjs --replay … --key …`), the 1B's transcript found
+20 of the 21 and suggested 3 wrong verses, all from numbers misheard:
+"Proverbs 16:20" heard as "proverbs 620" (now the chapter being read, 16, when
+its last figure matches), "twenty eightand" ("eight" run into "and", now
+split, as is "twentynine"), and "Psalm 115 says" read as "sais", Cebuano for
+six (a short word is a number only as said). The miss was "happy is everyone
+that retaineth her": the KJV's "every one" (compounds the KJV writes as two
+words are split), and "every one that", in hundreds of verses, broke the
+quote's row (a run too common to count now bridges it). After: 21 of 21, none
+wrong; Whisper small the same, the 300M 19 and one wrong, Whisper base 20 and
+one wrong, all from garbled words.
+- A verbatim transcript (`tools/listen-key.mjs --transcript`: Gemini writes
+  down the words, numbers as said, no references picked out), replayed,
+  shows what the app makes of words heard right; and read through by Claude
+  it gave a second key, 46 references, 23 to show. Heard right, two more
+  slips showed: "twenty-eight" with a hyphen wasn't a number (so "verse
+  fourteen" went to the passage before; now a verse just after a book named
+  isn't another book's), and "The Bible says the expectation of the wicked
+  shall perish" (Proverbs 10:28) was too short a quote to be sure of (after
+  "the Bible says", "it is written", "ang Bibliya nag-ingon", a quote needs
+  half the score). Against that key: the transcript, the 1B and Whisper
+  small 23 of 23, none wrong; Whisper base 22, the 300M 21.
+- Transcription against Gemini's (8,136 words; digits as words): Whisper
+  small 5.6% of words wrong, the 1B 6.0%, Whisper base 7.8%, the 300M 11.6%.
+  Of the book names and numbers (163 words): 90%, 88%, 85%, 73% right.
+  Whisper leaves out repetitions and false starts; the 1B keeps them, and
+  misses casual words ("them" as "him"); the 300M confuses short ones ("and"
+  as "in", "unto" as "under"). The 1B is as good as Whisper small in English,
+  twice as fast natively, and hears Cebuano.
+- "Turn to John 3:16", "verse 17", "the next verse", a verse read without its
+  reference: all came through in this sermon. Allusions and phrases in passing
+  aren't suggested, and an operator wouldn't show them.
+
 **Still to do.**
-- Bisaya sermons, recorded at the church, through `tools/listen.mjs`.
-- Speed on a modest Windows laptop (the Windows VM): WebAssembly is about a
-  quarter of native speed. If it can't keep up, the desktop app could run the
-  model natively.
+- Bisaya sermons, recorded at the church, through `tools/listen.mjs` and an
+  answer key: the 1B's lead on Cebuano is from synthesized speech so far.
+- Omnilingual 3B (native only, about 3 GB): Meta publishes it as PyTorch;
+  converting it to ONNX is next. The 7B (about 25 GB at full precision) needs
+  a computer with more memory than 24 GB to convert, and few church computers
+  could run it.
+- Speed on a modest Windows laptop (the Windows VM), page and native.
 
 **Others do this too**, for comparison: SmartVerses
 ([Capterra](https://www.capterra.com/p/10050638/SmartVerses/)), Pewbeam

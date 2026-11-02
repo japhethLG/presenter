@@ -67,6 +67,8 @@ export interface Listening {
   hear(sound: Float32Array): void;
   /** The model loaded. */
   model?: string;
+  /** Every reading of what was heard as it comes (of each model, early ones too): autopilot follows a passage being read with it. Returns how to stop. */
+  onWords(listener: (model: string, text: string) => void): () => void;
   /** The system check: what this computer is, and how fast it reads (kept in its settings, `listenCheck`). */
   check(): Promise<Machine>;
 }
@@ -245,9 +247,16 @@ export function useListening({
     [indexFor],
   );
 
+  const wordsListeners = useRef(new Set<(model: string, text: string) => void>());
+  const onWords = useCallback((listener: (model: string, text: string) => void) => {
+    wordsListeners.current.add(listener);
+    return () => void wordsListeners.current.delete(listener);
+  }, []);
+
   const onHeard = useCallback(
     (model: string, text: string, at: number, final: boolean, shown = text) => {
       lastAt.current = Math.max(lastAt.current, at);
+      for (const listener of wordsListeners.current) listener(model, shown);
       // two together: Nemotron's words are shown (word by word), the 1B's only make suggestions
       const parts = partsOf(using.current);
       if (parts.length < 2 || (parts.find((m) => m.family === "transducer") ?? parts[0])!.id === model) setWords(shown);
@@ -428,7 +437,7 @@ export function useListening({
   const hear = useCallback((sound: Float32Array) => void listenFrame().then((f) => send(f, { type: "hear", sound }, [sound.buffer])), []);
   const clear = useCallback(() => setSuggestions([]), []);
 
-  return { state, unavailable, progress, message, level, words, suggestions, behind, microphone, devices, start, stop, prepare, listDevices, clear, hear, bible, model, check };
+  return { state, unavailable, progress, message, level, words, suggestions, behind, microphone, devices, start, stop, prepare, listDevices, clear, hear, bible, model, check, onWords };
 }
 
 /** The microphone and Bible chosen for listening, on this device. */

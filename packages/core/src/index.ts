@@ -30,3 +30,4 @@ export * from "./liveTabs.ts";
 export { findSpoken, type Heard, type HeardContext } from "./spoken.ts";
 export { VerseIndex, type Quoted } from "./quoted.ts";
 export { Hearing, type Suggestion } from "./hearing.ts";
+export { Following, followWords } from "./following.ts";

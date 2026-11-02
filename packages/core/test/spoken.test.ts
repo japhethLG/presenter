@@ -14,6 +14,28 @@ function heard(text: string, context?: HeardContext): string[] {
 }
 
 describe("references in speech", () => {
+  it('a passage announced as recognition ran it together (a preacher, read fast: "second peter chapter one verses one through four")', () => {
+    // "seond": a letter off; "verses 14" and nothing more: one through four
+    expect(heard("seond peter chapter 1 verses 14 simon peter a servant")).toEqual(["2 Peter 1:1-4"]);
+    expect(heard("second peter chapter one verses one through four")).toEqual(["2 Peter 1:1-4"]);
+    // one verse, or a range said in full: as said
+    expect(heard("second peter chapter one verse 14")).toEqual(["2 Peter 1:14"]);
+    expect(heard("second peter chapter one verses 14 and 15")).toEqual(["2 Peter 1:14-15"]);
+    // as said in words, or digits at the end of what's heard so far (a reading may yet add "and 15"): the verse
+    expect(heard("second peter chapter one verses sixteen he says")).toEqual(["2 Peter 1:16"]);
+    expect(heard("second peter chapter one verses 14")).toEqual(["2 Peter 1:14"]);
+    // four to one isn't a range, and there's no 1:41
+    expect(heard("second peter chapter one verses 41")).toEqual([]);
+  });
+
+  it("a book with others of its name, without its number: the one being read, else the first", () => {
+    expect(heard("peter chapter one verse three", { book: 61, chapter: 1 })).toEqual(["2 Peter 1:3"]);
+    expect(heard("peter chapter one verse three")).toEqual(["1 Peter 1:3"]);
+    expect(heard("corinthians thirteen four", { book: 47, chapter: 5 })).toEqual(["2 Corinthians 13:4"]);
+    // John is the gospel, whatever epistle is being read
+    expect(heard("john three sixteen", { book: 62, chapter: 1 })).toEqual(["John 3:16"]);
+  });
+
   it("hears English, as recognition writes it", () => {
     expect(heard("please turn with me to the gospel of john chapter three verse sixteen for god so loved the world")).toEqual(["John 3:16"]);
     expect(heard("and in first corinthians thirteen four love is patient")).toEqual(["1 Corinthians 13:4"]);

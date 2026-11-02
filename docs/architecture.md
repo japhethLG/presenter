@@ -728,6 +728,25 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     Autopilot switch. Pewbeam's auto mode works the same way (a cooldown, a
     minimum time on screen); SmartVerses only shows what the operator
     approves.
+  - Following the reading (core's `following.ts`, run by `useAutopilot.ts`
+    with every reading of every model, `Listening.onWords`): a passage of
+    several verses where autopilot shows verses (put there by it, or by the
+    operator) has its slide moved to each verse as the preacher begins it.
+    Matched against that passage's verses alone (in every Bible of the
+    library, as the preacher may read another than the screen shows), only
+    forward, a verse at a time: three words in a row (or two long ones) found
+    in the next verse and not in the one being read, words a letter off
+    counting. It follows while the verse being read is heard (within 20 s of
+    it, or of the passage going up); after that (the sermon went on), only
+    that verse heard again takes it up. A verse of the passage said ("verse
+    two") goes straight to its slide, back too; verses of it quoted are left
+    to the follower, and nothing replaces the passage meanwhile. On "Partakers
+    of the Divine Nature" (my3bc.com, 2 Peter 1:1-4 read straight through)
+    each verse was up 0.7–2.5 s after it began (the 1B and Nemotron
+    together), where quotes had been 6–10 s late, out of order or missing.
+  - `node tools/listen.mjs <recording> --stream --follow "<passage>"
+    [--follow-key <json>]` follows a passage as the app would, and with each
+    verse's start times says how late each move was.
   - `node tools/listen.mjs <recording> --stream [--key <key.json>]` hears it
     as the app does while the speaker speaks (the early readings, at the
     model's speed in the companion, `--pace` otherwise) and says how soon each

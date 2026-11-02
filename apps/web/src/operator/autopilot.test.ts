@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AUTOPILOT, autopilotOf, decide, worthShowing } from "./autopilot.ts";
+import { AUTOPILOT, autopilotOf, decide, inPassage, worthShowing } from "./autopilot.ts";
 
 const live = autopilotOf({ on: true });
 const nothing = { kind: "nothing" as const, since: 0 };
@@ -44,5 +44,18 @@ describe("autopilot", () => {
     const preview = { ...live, to: "preview" as const };
     expect(decide("John 3:17", 0, 1, { kind: "verse", passage: "John 3:16", since: 0 }, preview)).toEqual({ do: "show" });
     expect(decide("John 3:17", 0, 1, { kind: "other", since: 0 }, preview)).toEqual({ do: "show" });
+  });
+
+  it("a passage being followed (2 Peter 1:1-4): a verse of it said goes to its slide, back too; its quotes and itself again leave it; others are autopilot's as ever", () => {
+    const p = (from: number, to = from, book = 61) => ({ book, from: { chapter: 1, verse: from }, to: { chapter: 1, verse: to } });
+    const followed = { passage: p(1, 4), verses: [1, 2, 3, 4].map((verse) => ({ chapter: 1, verse })) };
+    expect(inPassage({ kind: "verse", passage: p(3) }, followed)).toEqual({ do: "go", index: 2 });
+    expect(inPassage({ kind: "reference", passage: p(1) }, followed)).toEqual({ do: "go", index: 0 });
+    // the follower has the verses quoted ("1:2-3" a moment after the reading had moved on to verse 3)
+    expect(inPassage({ kind: "quote", passage: p(2, 3) }, followed)).toEqual({ do: "stay" });
+    expect(inPassage({ kind: "reference", passage: p(1, 4) }, followed)).toEqual({ do: "stay" });
+    expect(inPassage({ kind: "chapter", passage: p(1, 1) }, followed)).toEqual({ do: "stay" });
+    // outside: 2 Peter 1:14, 1 Peter 1:3, the whole chapter
+    for (const passage of [p(14), p(3, 3, 60), p(1, 21)]) expect(inPassage({ kind: "reference", passage }, followed)).toEqual({ do: "outside" });
   });
 });

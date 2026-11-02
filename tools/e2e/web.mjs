@@ -2074,6 +2074,28 @@ const ok = await run("web e2e", [
       // the library's Bibles are opened as it loads
       await bibleSelect(page).locator("option", { hasText: "Cebuano Ang Biblia (Bugna Version)" }).waitFor({ state: "attached", timeout: 30_000 });
       await bibleSelect(page).selectOption({ label: "King James Version" });
+
+      // the default Bible (Settings, Bible): the Scripture tab opens on it
+      await page.getByRole("button", { name: "Settings", exact: true }).click();
+      const settings = page.getByRole("dialog", { name: "Settings" });
+      await settings.getByRole("button", { name: "Bible", exact: true }).click();
+      await settings.getByLabel("Default Bible").selectOption({ label: "Cebuano Ang Biblia (Bugna Version)" });
+      await settings.getByRole("button", { name: "Close" }).click();
+      await tab(page, "Songs");
+      await tab(page, "Scripture");
+      const picked = () => bibleSelect(page).evaluate((s) => s.selectedOptions[0].textContent);
+      expectEqual(await picked(), "Cebuano Ang Biblia (Bugna Version)", "the Scripture tab opens on the default Bible");
+      expect(await page.getByText("Default", { exact: true }).isVisible(), "marked as the default");
+      // another made the default from its menu
+      await bibleSelect(page).selectOption({ label: "King James Version" });
+      expect(!(await page.getByText("Default", { exact: true }).isVisible()), "the King James isn't the default yet");
+      await page.getByRole("button", { name: "Bible actions" }).click();
+      await page.getByRole("menuitem", { name: "Set as default" }).click();
+      await page.getByText("Default", { exact: true }).waitFor();
+      await page.getByRole("button", { name: "Settings", exact: true }).click();
+      await settings.getByRole("button", { name: "Bible", exact: true }).click();
+      expectEqual(await settings.getByLabel("Default Bible").evaluate((s) => s.selectedOptions[0].textContent), "King James Version", "Settings says so too");
+      await settings.getByRole("button", { name: "Close" }).click();
       await tab(page, "Songs");
     },
   ],

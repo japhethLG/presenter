@@ -1006,6 +1006,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     await remove("bibles", id);
     await dropUnusedFiles([record.hash]);
     setBibles((all) => new Map([...all].filter(([k]) => k !== id)));
+    if (settings.bibleId === id) saveSettings({ ...settings, bibleId: undefined });
     if (preview && uses(preview.item)) setPreview(null);
     setStatus(`Deleted the Bible "${bible.name}"`);
   }
@@ -1294,6 +1295,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     setSettings(next);
     storeSettings(next);
   };
+  /** The default Bible's abbreviation: the one chosen, while there; else the first. */
+  const defaultBible = settings.bibleId && bibles.has(settings.bibleId) ? settings.bibleId : [...bibles.keys()].sort()[0];
 
   // ---- live output
 
@@ -1818,6 +1821,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     downloadSchedule,
     openSchedule,
     saveSettings,
+    defaultBible,
     openScheduleById,
     duplicateSchedule,
     deleteSchedule,

@@ -111,7 +111,18 @@ const send = (f: HTMLIFrameElement, m: ListenRequest, transfer: Transferable[] =
 const within = (a: Passage, b: Passage) => a.book === b.book && a.from.chapter === b.from.chapter;
 
 /** `liveBible` and `livePassage`: the verses shown live, if any (a verse of them may be said alone next). */
-export function useListening({ bibles, liveBible, livePassage }: { bibles: Map<string, EwBible>; liveBible?: string; livePassage?: string }): Listening & { bible?: EwBible } {
+export function useListening({
+  bibles,
+  defaultBible,
+  liveBible,
+  livePassage,
+}: {
+  bibles: Map<string, EwBible>;
+  /** The account's default Bible: suggestions are in it unless this computer chose another for listening. */
+  defaultBible?: string;
+  liveBible?: string;
+  livePassage?: string;
+}): Listening & { bible?: EwBible } {
   const [state, setState] = useState<Listening["state"]>("off");
   const [progress, setProgress] = useState<Listening["progress"]>();
   const [message, setMessage] = useState<string>();
@@ -127,9 +138,8 @@ export function useListening({ bibles, liveBible, livePassage }: { bibles: Map<s
   const lastAt = useRef(0);
   const nextId = useRef(1);
 
-  // the Bible suggestions are in: the one chosen for listening, else the first
-  const ids = [...bibles.keys()].sort();
-  const bibleId = device().listenBible && bibles.has(device().listenBible!) ? device().listenBible! : ids[0];
+  // the Bible suggestions are in: the one chosen for listening, else the default one
+  const bibleId = device().listenBible && bibles.has(device().listenBible!) ? device().listenBible! : defaultBible;
   const bible = bibleId ? bibles.get(bibleId) : undefined;
 
   const books = bible?.books;

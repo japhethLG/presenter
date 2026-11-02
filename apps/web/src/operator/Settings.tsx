@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Laptop, Layers, Mic, Monitor, Star, SunMoon, UserRound, X, type LucideIcon } from "lucide-react";
+import { BookOpen, Laptop, Layers, Mic, Monitor, Star, SunMoon, UserRound, X, type LucideIcon } from "lucide-react";
 import { placeWindow, screenKey, screenName, type LiveTabGrouping, type ScreenInfo, type WindowKind } from "@ewport/core";
 import { desktop } from "../platform.ts";
 import { canPlace, getScreens, type Screens } from "../screens.ts";
@@ -14,11 +14,12 @@ import { type Status, verdicts } from "../listen/check.ts";
 import { type ListenDevice, MODELS, modelBytes } from "../listen/protocol.ts";
 import { type Listening, listenChoice, measuredPace } from "./useListening.ts";
 
-export type SettingsSection = "account" | "logo" | "live" | "listening" | "appearance" | "screens" | "companion";
+export type SettingsSection = "account" | "logo" | "live" | "bible" | "listening" | "appearance" | "screens" | "companion";
 const SECTIONS: { id: SettingsSection; label: string; icon: LucideIcon }[] = [
   { id: "account", label: "Account", icon: UserRound },
   { id: "logo", label: "Logo", icon: Star },
   { id: "live", label: "Live's tabs", icon: Layers },
+  { id: "bible", label: "Bible", icon: BookOpen },
   { id: "listening", label: "Listening", icon: Mic },
   { id: "appearance", label: "Appearance", icon: SunMoon },
   { id: "screens", label: "Screens", icon: Monitor },
@@ -38,6 +39,8 @@ export function Settings({
   onLiveTabs,
   listening,
   bibles,
+  defaultBible,
+  onDefaultBible,
   onClose,
 }: {
   section?: SettingsSection;
@@ -52,6 +55,9 @@ export function Settings({
   /** Listening for verses, and the Bibles its suggestions can be in. */
   listening: Listening;
   bibles: { id: string; name: string }[];
+  /** The account's default Bible (its abbreviation), and choosing another. */
+  defaultBible: string | undefined;
+  onDefaultBible(id: string): void;
   onClose(): void;
 }) {
   const [section, setSection] = useState(asked ?? lastSection);
@@ -149,7 +155,34 @@ export function Settings({
                 <p className="muted">For the operator window. The output and stage display always show the slides as they are.</p>
               </section>
             )}
-            {section === "listening" && <ListeningSettings d={d} change={change} listening={listening} bibles={bibles} />}
+            {section === "bible" && (
+              <section className="settings-section" aria-label="Bible">
+                <h3>
+                  Bible <span className="scope">Every computer on the account</span>
+                </h3>
+                {bibles.length ? (
+                  <label className="field">
+                    <span>Default Bible</span>
+                    <select aria-label="Default Bible" value={defaultBible ?? ""} onChange={(e) => onDefaultBible(e.target.value)}>
+                      {[...bibles]
+                        .sort((a, b) => a.id.localeCompare(b.id))
+                        .map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                ) : (
+                  <p className="muted">No Bibles yet: import one in the Scripture tab.</p>
+                )}
+                <p className="muted">
+                  The Scripture tab opens on it, verses found in a document are put in it, and listening suggests verses in it unless a computer chose another (Listening). Another Bible can still be
+                  picked for any passage.
+                </p>
+              </section>
+            )}
+            {section === "listening" && <ListeningSettings d={d} change={change} listening={listening} bibles={bibles} defaultBible={defaultBible} />}
             {section === "screens" && <ScreenSettings d={d} change={change} />}
             {section === "companion" && <CompanionSettings />}
           </div>
@@ -163,7 +196,19 @@ const STATUS_LABEL: Record<Status, string> = { recommended: "Recommended", works
 const RUN_LABEL: Record<ListenDevice, string> = { wasm: "in the page", webgpu: "on the graphics chip", native: "natively, in the desktop app" };
 const megabytes = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`);
 
-function ListeningSettings({ d, change, listening, bibles }: { d: DeviceSettings; change(d: DeviceSettings): void; listening: Listening; bibles: { id: string; name: string }[] }) {
+function ListeningSettings({
+  d,
+  change,
+  listening,
+  bibles,
+  defaultBible,
+}: {
+  d: DeviceSettings;
+  change(d: DeviceSettings): void;
+  listening: Listening;
+  bibles: { id: string; name: string }[];
+  defaultBible: string | undefined;
+}) {
   const [ready, setReady] = useState<"no" | "getting" | "yes">("no");
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<string>();
@@ -218,7 +263,7 @@ function ListeningSettings({ d, change, listening, bibles }: { d: DeviceSettings
       <label className="field">
         <span>Verses from</span>
         <select aria-label="Bible for suggestions" value={d.listenBible ?? ""} onChange={(e) => change({ ...d, listenBible: e.target.value || undefined })}>
-          <option value="">{bibles.length ? `The first Bible (${[...bibles].sort((a, b) => a.id.localeCompare(b.id))[0]!.name})` : "No Bible yet: import one"}</option>
+          <option value="">{bibles.length ? `The default Bible (${bibles.find((b) => b.id === defaultBible)?.name ?? defaultBible})` : "No Bible yet: import one"}</option>
           {bibles.map((b) => (
             <option key={b.id} value={b.id}>
               {b.name}

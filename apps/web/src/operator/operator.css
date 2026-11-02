@@ -157,6 +157,8 @@ button.primary .kbd { background: transparent; border-color: rgb(255 255 255 / 0
 .monitors.single { grid-template-columns: minmax(0, 1fr); }
 /* the monitors, with what listening heard above them (App.tsx HeardStrip) */
 .monitor-stack { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+/* in the second row with the strip or without it: alone, the first row (auto) would hold them at their least */
+.monitor-stack > .monitors { grid-row: 2; }
 .heard-strip { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); min-width: 0; }
 .heard-status { display: flex; align-items: center; flex: none; }
 .heard-level { display: block; width: 44px; height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }

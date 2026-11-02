@@ -4,15 +4,14 @@
 // experiment"). It cuts and reads the sound as the app does
 // (apps/web/src/listen/speech.ts), with the same model, run natively.
 //
-// usage: node tools/listen.mjs <recording> [--bible <zefania.xml>] [--model <id>] [--language en] [--threads 4] [--key <key.json>]
+// usage: node tools/listen.mjs <recording> [--bible <zefania.xml>] [--model <id>] [--threads 4] [--key <key.json>]
 //        node tools/listen.mjs --replay <its output> [--bible <zefania.xml>] [--key <key.json>]
 //   any sound file macOS's afconvert reads (mp3, m4a, wav…); prints
 //   "[12:34] text" a piece, "  → John 3:16" for each suggestion, and a count
 //   at the end. With a Bible (Zefania XML, as the app imports), verses quoted
 //   without their reference are found too, in its words. --model is a model
-//   of apps/web/listen.json (omni-300m when not given: omni-1b, whisper-base…),
+//   of apps/web/listen.json (omni-300m when not given: omni-1b, nemotron-en),
 //   or a folder with an Omnilingual model.int8.onnx and tokens.txt;
-//   --language is Whisper's (en, tl), which it is told rather than guessing.
 //   --replay hears an earlier run's transcript again, without the model: for
 //   changes to what's made of the words (packages/core spoken.ts, quoted.ts,
 //   hearing.ts). --key scores the suggestions against an answer key
@@ -27,7 +26,6 @@
 //   finished with it.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { env, pipeline } from "@huggingface/transformers";
 import * as ort from "onnxruntime-node";
 import { Hearing } from "../packages/core/src/hearing.ts";
 import { BOOK_NAMES, openBible, readZefania } from "../packages/core/src/openBible.ts";
@@ -48,7 +46,7 @@ const stream = args.includes("--stream");
 /** Seconds between early readings (as listen/worker.ts). */
 const EARLY = 1.5;
 if (!recording && !replay) {
-  console.error("usage: node tools/listen.mjs <recording> [--bible <zefania.xml>] [--model <id>] [--language en] [--threads 4]");
+  console.error("usage: node tools/listen.mjs <recording> [--bible <zefania.xml>] [--model <id>] [--threads 4]");
   process.exit(2);
 }
 
@@ -56,14 +54,6 @@ if (!recording && !replay) {
 async function reader(asked = "omni-300m") {
   const model = catalog.models.find((m) => m.id === asked);
   const dir = model ? await listenFiles(model.id) : asked;
-  if (model?.family === "whisper") {
-    // Transformers.js on ONNX Runtime for Node, from the files fetched, never from the internet
-    env.allowRemoteModels = false;
-    env.localModelPath = join(dir, "..");
-    const asr = await pipeline("automatic-speech-recognition", model.folder, { device: "cpu", dtype: model.dtype === "quantized" ? "q8" : model.dtype });
-    const language = option("--language") ?? "en";
-    return async (sound) => ({ text: (await asr(sound, { language, task: "transcribe" })).text.trim() });
-  }
   const tokens = readTokens(readFileSync(join(dir, "tokens.txt"), "utf8"));
   const session = await ort.InferenceSession.create(join(dir, "model.int8.onnx"), { intraOpNumThreads: threads });
   return async (sound) => {
@@ -118,16 +108,15 @@ async function* heard() {
 /**
  * As the app hears it, speaking: 0.1 s of sound at a time; each piece read
  * whole when the speaker pauses, and the piece going on read early every 1.5 s
- * from its last settled word (Omnilingual) or whole (Whisper), each reading
+ * from its last settled word, each reading
  * finishing `pace` later. `when`: the time the reading is done, as the app
  * would have it.
  */
 async function* streamed(read, samples) {
   const model = catalog.models.find((m) => m.id === (option("--model") ?? "omni-300m"));
-  const whisper = model?.family === "whisper";
   const every = Number(option("--every")) || EARLY;
-  const pace = Number(option("--pace")) || (whisper ? model?.m4.browser?.perReading : model?.m4.browser?.perSecond) || 0.25;
-  const cost = (seconds) => (whisper ? pace : seconds * pace);
+  const pace = Number(option("--pace")) || model?.m4.browser?.perSecond || 0.25;
+  const cost = (seconds) => seconds * pace;
   const early = new EarlyReading();
   const done = [];
   const cutter = new Pieces((p) => done.push(p));
@@ -148,7 +137,7 @@ async function* streamed(read, samples) {
     }
     const current = cutter.current();
     if (!current || now - lastEarly < every) continue;
-    const from = whisper ? 0 : early.from(current, pace, every * 0.6 * 0.9);
+    const from = early.from(current, pace, every * 0.6 * 0.9);
     const window = current.sound.subarray(Math.floor(from * RATE));
     if (cost(window.length / RATE) >= every * 0.6) continue;
     lastEarly = now;
@@ -159,7 +148,7 @@ async function* streamed(read, samples) {
   }
   cutter.flush();
   for (const piece of done) yield { start: piece.start, text: (await read(piece.sound)).text, final: true, when: samples.length / RATE };
-  console.log(`\n${clock(samples.length / RATE)} of sound, heard as it was spoken, read at ${pace} s ${whisper ? "a reading" : "per second of sound"}`);
+  console.log(`\n${clock(samples.length / RATE)} of sound, heard as it was spoken, read at ${pace} s per second of sound`);
 }
 
 /** A streaming model (transducer.ts), as the app runs it: 0.1 s at a time; while a sentence goes on, its last word held back. Always as heard (--stream or not). */

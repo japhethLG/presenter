@@ -158,8 +158,6 @@ which models keep up here:
 - Meta's Omnilingual 300M and 1B hear English, Cebuano and 1,600 other
   languages, mixed. The 1B is better at Cebuano (about 1 GB); in a browser it
   needs a fast computer, and the desktop app runs it four times as fast.
-- OpenAI's Whisper (tiny, base, small, large-v3-turbo) hears one language at a
-  time, English or Tagalog, and no Cebuano.
 - NVIDIA's Nemotron Streaming (English) truly streams: each word as it's said,
   nothing read twice, so verses read aloud reach the screen while they're
   still being read. English only (references said in English inside Cebuano

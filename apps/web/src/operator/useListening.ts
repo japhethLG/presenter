@@ -9,30 +9,29 @@ import { DEFAULT_MODEL, type ListenDevice, type ListenModel, type ListenReply, t
 import { desktop } from "../platform.ts";
 import { device, saveDevice } from "../store.ts";
 
-/** The model this computer listens with, how it runs it, and Whisper's language (Settings, Listening). */
+/** The model this computer listens with, and how it runs it (Settings, Listening). */
 export interface ListenChoice {
   model: ListenModel;
   device: ListenDevice;
-  language: string;
 }
 export function listenChoice(): ListenChoice {
   const d = device();
   const model = MODELS.find((m) => m.id === d.listenModel) ?? MODELS.find((m) => m.id === DEFAULT_MODEL)!;
-  return { model, device: d.listenRun && runsOn(model, d.listenRun) ? d.listenRun : defaultDevice(model), language: d.listenLanguage ?? "en" };
+  return { model, device: d.listenRun && runsOn(model, d.listenRun) ? d.listenRun : defaultDevice(model) };
 }
 /** Whether a model can run so: natively only in the desktop app. */
 export const runsOn = (m: ListenModel, how: ListenDevice) =>
   how === "native" ? Boolean(desktop?.listen) && m.runs.includes("native") : how === "webgpu" ? m.runs.includes("gpu") : m.runs.includes("browser");
 const defaultDevice = (m: ListenModel): ListenDevice => (m.runs.includes("browser") ? "wasm" : m.runs.includes("gpu") ? "webgpu" : "native");
 
-/** Speed seen while listening, kept per model and way of running: seconds per second of speech, or per reading (Whisper). */
+/** Speed seen while listening, kept per model and way of running: seconds of work per second of speech. */
 export function measuredPace(model: string, how: ListenDevice): number | undefined {
   return device().listenMeasured?.[`${model}:${how}`];
 }
 function measure(model: ListenModel, how: ListenDevice, took: number, seconds: number) {
   const d = device();
   const key = `${model.id}:${how}`;
-  const pace = model.family === "whisper" ? took : took / Math.max(seconds, 0.5);
+  const pace = took / Math.max(seconds, 0.5);
   const old = d.listenMeasured?.[key];
   saveDevice({ ...d, listenMeasured: { ...d.listenMeasured, [key]: old === undefined ? pace : old * 0.8 + pace * 0.2 } });
 }
@@ -232,7 +231,7 @@ export function useListening({
         removeEventListener("message", done);
       };
       addEventListener("message", done);
-      send(f, { type: "load", model: choice.model.id, device: choice.device, language: choice.language });
+      send(f, { type: "load", model: choice.model.id, device: choice.device });
     });
     return f;
   }, []);

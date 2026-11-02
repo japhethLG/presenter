@@ -319,15 +319,6 @@ function ListeningSettings({
           );
         })}
       </div>
-      {chosen.model.family === "whisper" && (
-        <label className="field">
-          <span>Whisper hears</span>
-          <select aria-label="Whisper's language" value={chosen.language} onChange={(e) => change({ ...d, listenLanguage: e.target.value })}>
-            <option value="en">English</option>
-            <option value="tl">Tagalog</option>
-          </select>
-        </label>
-      )}
       <p className="muted">
         {chosen.model.name}, {megabytes(modelBytes(chosen.model))}, is downloaded once and kept on this computer. Download it before a service, so listening works without the internet.
       </p>

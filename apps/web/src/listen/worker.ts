@@ -11,8 +11,8 @@
 // Two families of model (apps/web/listen.json):
 // - Meta's Omnilingual (CTC): a character every 20 ms, from sound of any length;
 //   its cost grows with the sound read.
-// - OpenAI's Whisper, through Transformers.js: it reads 30 s each time (shorter
-//   sound is padded), so each reading costs about the same.
+// - A streaming transducer (NVIDIA's Nemotron, transducer.ts): the sound as it
+//   comes, nothing read twice.
 import * as ort from "onnxruntime-web/webgpu";
 // the build ort.webgpu runs on: WebAssembly, and WebGPU (its webgpuInit; the older "jsep" build has none)
 import mjsUrl from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url";
@@ -46,7 +46,7 @@ const pieces = new Pieces((p) => {
 });
 let busy = false;
 let lastEarly = 0;
-/** How long reading takes: per second of sound (Omnilingual), per reading (Whisper); the last piece's. */
+/** How long reading takes, per second of sound: the last piece's. */
 let pace = 0.5;
 /** As `pace`, from whole pieces only: steadier than a short early reading's (whose cost is mostly getting started). */
 let piecePace = 0.25;
@@ -54,21 +54,21 @@ let levelSum = 0;
 let levelCount = 0;
 
 /** How long reading this much sound would take, from the last reading. */
-const estimate = (seconds: number) => (family === "whisper" ? pace : seconds * pace);
+const estimate = (seconds: number) => seconds * pace;
 
 async function timed(sound: Float32Array): Promise<{ text: string; words?: Word[]; took: number }> {
   const t = performance.now();
   const out = await read!(sound);
   const took = (performance.now() - t) / 1000;
-  pace = family === "whisper" ? took : took / (sound.length / RATE);
+  pace = took / (sound.length / RATE);
   return { ...out, took };
 }
 
 /** The piece going on, read early (speech.ts EarlyReading); Omnilingual alone, which says when each word was. */
 const early = new EarlyReading();
 
-/** Where an early reading of the piece going on starts: the whole piece (Whisper), else from the last word settled. */
-const earlyFrom = (now: Piece) => (family === "whisper" ? 0 : early.from(now, piecePace, EARLY * 0.6 * 0.9));
+/** Where an early reading of the piece going on starts: from the last word settled. */
+const earlyFrom = (now: Piece) => early.from(now, piecePace, EARLY * 0.6 * 0.9);
 
 async function readEarly(now: Piece): Promise<void> {
   const from = earlyFrom(now);
@@ -99,9 +99,9 @@ async function pump(): Promise<void> {
       }
       // nothing finished: the piece going on, early, if reading it takes well under the time between readings
       const now = pieces.current();
-      // what an early reading reads: the whole piece (Whisper), or from the last word settled (Omnilingual)
+      // what an early reading reads: from the last word settled
       const seconds = now ? now.sound.length / RATE - earlyFrom(now) : 0;
-      const cost = family === "whisper" ? pace : seconds * piecePace;
+      const cost = seconds * piecePace;
       if (now && heard - lastEarly >= EARLY && cost < EARLY * 0.6) {
         lastEarly = heard;
         await readEarly(now);
@@ -166,34 +166,6 @@ async function omnilingual(m: Extract<WorkerRequest, { type: "load" }>): Promise
     const logits = out[session.outputNames[0]!]!;
     const words = decodeWords(logits.data as Float32Array, logits.dims[1]!, tokens);
     return { text: words.map((w) => w.word).join(" "), words };
-  };
-}
-
-/** Whisper in this worker: Transformers.js (on the same ONNX Runtime), from our own copies of its files, never the internet's. */
-async function whisper(m: Extract<WorkerRequest, { type: "load" }>): Promise<Read> {
-  const { env, pipeline } = await import("@huggingface/transformers");
-  env.allowLocalModels = false;
-  env.allowRemoteModels = true;
-  env.remoteHost = m.base;
-  env.remotePathTemplate = "{model}/";
-  // the browser keeps them in Transformers.js's cache; the desktop app keeps them itself
-  env.useBrowserCache = m.keep;
-  const sizes = new Map<string, [number, number]>();
-  const asr = await pipeline("automatic-speech-recognition", m.model.folder, {
-    device: m.device === "webgpu" ? "webgpu" : "wasm",
-    dtype: (m.model.dtype === "quantized" ? "q8" : m.model.dtype) as "q8" | "q4f16",
-    progress_callback: (p: { status: string; file?: string; loaded?: number; total?: number }) => {
-      if (p.status !== "progress" || !p.file) return;
-      sizes.set(p.file, [p.loaded ?? 0, p.total ?? 0]);
-      const all = [...sizes.values()];
-      reply({ type: "progress", loaded: all.reduce((n, [l]) => n + l, 0), total: all.reduce((n, [, t]) => n + t, 0) });
-    },
-  });
-  const language = m.language ?? "en";
-  release = () => asr.dispose();
-  return async (sound) => {
-    const out = (await asr(sound, { language, task: "transcribe" })) as { text: string };
-    return { text: out.text.trim() };
   };
 }
 
@@ -291,8 +263,10 @@ onmessage = async (e: MessageEvent<WorkerRequest | { type: "port"; port: Message
       if (m.model.family === "transducer") {
         await transducer(m);
         read = undefined;
-      } else read = m.device === "native" ? native() : m.model.family === "whisper" ? await whisper(m) : await omnilingual(m);
-      pace = family === "whisper" ? 1 : 0.5;
+      } else read = m.device === "native" ? native() : await omnilingual(m);
+      pace = 0.5;
+      // Whisper's files, from before it was retired (0.15), in Transformers.js's cache
+      void caches.delete("transformers-cache").catch(() => {});
       loaded = { model: m.model.id, device: m.device, threads: ort.env.wasm.numThreads as number };
       reply({ type: "loaded", model: m.model.id, device: m.device, threads: loaded.threads });
       void pump();

@@ -33,9 +33,8 @@ describe("the system check", () => {
     expect([small.device, small.status]).toEqual(["wasm", "works"]);
     expect(small.why).toMatch(/pauses/);
     expect(all.find((v) => v.model.id === "omni-1b")!).toMatchObject({ device: "wasm", status: "slow" });
-    // Whisper large needs the graphics chip
-    expect(all.find((v) => v.model.id === "whisper-large-v3-turbo")!.status).toBe("unavailable");
-    expect(all.find((v) => v.model.id === "whisper-tiny")!.status).toBe("works");
+    // Nemotron (streaming) is judged against its own bar: it reads each second once
+    expect(all.find((v) => v.model.id === "nemotron-en")!).toMatchObject({ device: "wasm" });
   });
 
   it("the same laptop in the desktop app: the 1B natively, since it keeps up", () => {

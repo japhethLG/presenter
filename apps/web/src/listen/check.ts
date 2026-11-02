@@ -42,7 +42,8 @@ export function judge(model: ListenModel, device: ListenDevice, machine: Machine
   if (device === "native" && (!machine.native || !model.runs.includes("native"))) return v("unavailable", machine.native ? "Not run natively." : "Only in the desktop app (and not on Intel Macs).");
   if (device === "webgpu" && !machine.gpu) return v("unavailable", "This computer's browser has no WebGPU.");
   if (device === "wasm" && !model.runs.includes("browser")) return v("unavailable", "Doesn't run in a page.");
-  if (device === "webgpu" && !model.runs.includes("gpu") && !model.runs.includes("browser")) return v("unavailable", "Not on the graphics chip.");
+  // only where it was seen to run there (Omnilingual's int8 isn't)
+  if (device === "webgpu" && !model.runs.includes("gpu")) return v("unavailable", "Not on the graphics chip.");
 
   const m4 = model.m4[kind(device)] ?? model.m4.browser;
   const memory = m4?.memoryGB ?? 1;

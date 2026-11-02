@@ -22,7 +22,7 @@ export function listenChoice(): ListenChoice {
 }
 /** Whether a model can run so: natively only in the desktop app. */
 export const runsOn = (m: ListenModel, how: ListenDevice) =>
-  how === "native" ? Boolean(desktop?.listen) && m.runs.includes("native") : how === "webgpu" ? m.runs.includes("gpu") || m.runs.includes("browser") : m.runs.includes("browser");
+  how === "native" ? Boolean(desktop?.listen) && m.runs.includes("native") : how === "webgpu" ? m.runs.includes("gpu") : m.runs.includes("browser");
 const defaultDevice = (m: ListenModel): ListenDevice => (m.runs.includes("browser") ? "wasm" : m.runs.includes("gpu") ? "webgpu" : "native");
 
 /** Speed seen while listening, kept per model and way of running: seconds per second of speech, or per reading (Whisper). */

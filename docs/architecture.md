@@ -690,6 +690,17 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     suggestions are in, the model and how it runs, Whisper's language
     (`listenDevice`, `listenBible`, `listenModel`, `listenRun`,
     `listenLanguage`), and the check's findings (`listenCheck`).
+  - Autopilot (`operator/autopilot.ts` decides, `useAutopilot.ts` runs it in
+    the operator window; `listenAutopilot`): each new suggestion of a verse
+    said (or quoted, when asked; never a chapter) waits `wait` seconds,
+    replaced by any newer one meanwhile, then goes to Preview or the output.
+    To the output, it waits until the verse there has been up `hold`
+    seconds, and is dropped when a song, presentation or anything else is on
+    the output unless `interrupt`, or when that verse is already there. The
+    Heard strip shows the pending verse with a countdown and Cancel, and an
+    Autopilot switch. Pewbeam's auto mode works the same way (a cooldown, a
+    minimum time on screen); SmartVerses only shows what the operator
+    approves.
   - `node tools/listen.mjs <recording> [--model <id>]` runs a recording
     through the same steps, natively (onnxruntime-node; Transformers.js on it
     for Whisper), for trying a church's sermons and comparing models.

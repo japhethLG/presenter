@@ -506,6 +506,18 @@ one wrong, all from garbled words.
   reference: all came through in this sermon. Allusions and phrases in passing
   aren't suggested, and an operator wouldn't show them.
 
+**Autopilot** (2 November, `feature/listening-autopilot`): verses heard go to
+the output (or Preview) by themselves, after a wait that lets a corrected
+reference replace a hasty one, each kept up a while before the next, never
+over a song or presentation unless allowed, never a whole chapter; quotes
+only when asked. Settings, Listening; a switch and the next verse's countdown,
+with Cancel, on the Heard strip. With it, Whisper on the graphics chip
+(WebGPU) works at last: the listening frame gave ONNX Runtime its "jsep"
+build, which has no WebGPU for ort.webgpu (`webgpuInit is not a function`);
+it has the "asyncify" build now, as fast on WebAssembly (the 300M 0.23 s a
+second of speech on an M4). Whisper base 1.3 s a reading on WebGPU, small 3.2,
+large-v3-turbo 1.3. Omnilingual isn't offered on WebGPU.
+
 **Still to do.**
 - Bisaya sermons, recorded at the church, through `tools/listen.mjs` and an
   answer key: the 1B's lead on Cebuano is from synthesized speech so far.

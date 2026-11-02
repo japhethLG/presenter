@@ -1,5 +1,5 @@
 {
-  "about": "The speech models listening for verses can use (docs/roadmap.md, 9; apps/web/src/listen/). Not in git: tools/listen-files.mjs downloads a model's files from its source into .cache/listen/<folder>/ and checks each against its SHA-256; the site serves them at listen/<folder>/ (tools/deploy.sh), and the desktop app keeps a copy of the ones it uses. runs: where it can run (browser: WebAssembly in the listening frame; native: the desktop app, ONNX Runtime for Node; gpu: WebGPU). m4: measured on an Apple M4 (seconds of work per second of speech, or per reading for Whisper, which reads 30 s each time), for the system check's estimates.",
+  "about": "The speech models listening for verses can use (docs/roadmap.md, 9; apps/web/src/listen/). Not in git: tools/listen-files.mjs downloads a model's files from its source into .cache/listen/<folder>/ and checks each against its SHA-256; the site serves them at listen/<folder>/ (tools/deploy.sh), and the desktop app keeps a copy of the ones it uses. runs: where it can run (browser: WebAssembly in the listening frame; native: the desktop app, ONNX Runtime for Node; gpu: WebGPU, measured in Chrome for the models that have it). m4: measured on an Apple M4 (seconds of work per second of speech, or per reading for Whisper, which reads 30 s each time), for the system check's estimates.",
   "models": [
     {
       "id": "omni-300m",
@@ -100,7 +100,7 @@
           "bytes": 30719241
         }
       },
-      "runs": ["browser"],
+      "runs": ["browser", "gpu"],
       "m4": {
         "browser": {
           "perReading": 0.55,
@@ -147,7 +147,7 @@
           "bytes": 53693315
         }
       },
-      "runs": ["browser"],
+      "runs": ["browser", "gpu"],
       "m4": {
         "browser": {
           "perReading": 1.0,
@@ -194,7 +194,7 @@
           "bytes": 156750845
         }
       },
-      "runs": ["browser"],
+      "runs": ["browser", "gpu"],
       "m4": {
         "browser": {
           "perReading": 2.9,

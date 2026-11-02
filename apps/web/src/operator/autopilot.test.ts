@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { AUTOPILOT, autopilotOf, decide, worthShowing } from "./autopilot.ts";
+
+const live = autopilotOf({ on: true });
+const nothing = { kind: "nothing" as const, since: 0 };
+
+describe("autopilot", () => {
+  it("shows a verse said, and a quote only when asked; never a chapter", () => {
+    expect(worthShowing({ kind: "reference" }, live)).toBe(true);
+    expect(worthShowing({ kind: "verse" }, live)).toBe(true);
+    expect(worthShowing({ kind: "chapter" }, live)).toBe(false);
+    expect(worthShowing({ kind: "quote" }, live)).toBe(false);
+    expect(worthShowing({ kind: "quote" }, { ...live, quotes: true })).toBe(true);
+  });
+
+  it("waits its moment first", () => {
+    expect(decide("John 3:16", 2000, 1000, nothing, live)).toEqual({ do: "wait", until: 2000 });
+    expect(decide("John 3:16", 2000, 2000, nothing, live)).toEqual({ do: "show" });
+  });
+
+  it("keeps a verse on the output a while before the next", () => {
+    const verse = { kind: "verse" as const, passage: "John 3:16", since: 10_000 };
+    expect(decide("John 3:17", 12_000, 12_000, verse, live)).toEqual({ do: "wait", until: 10_000 + AUTOPILOT.hold * 1000 });
+    expect(decide("John 3:17", 12_000, 20_000, verse, live)).toEqual({ do: "show" });
+    // the same verse: nothing to do
+    expect(decide("John 3:16", 12_000, 30_000, verse, live).do).toBe("drop");
+  });
+
+  it("leaves a song on the output alone, unless told otherwise", () => {
+    const song = { kind: "other" as const, since: 0 };
+    expect(decide("John 3:16", 0, 60_000, song, live)).toEqual({ do: "drop", why: "something else is on the output" });
+    expect(decide("John 3:16", 0, 60_000, song, { ...live, interrupt: true })).toEqual({ do: "show" });
+  });
+
+  it("to Preview: no hold, nothing to interrupt", () => {
+    const preview = { ...live, to: "preview" as const };
+    expect(decide("John 3:17", 0, 1, { kind: "verse", passage: "John 3:16", since: 0 }, preview)).toEqual({ do: "show" });
+    expect(decide("John 3:17", 0, 1, { kind: "other", since: 0 }, preview)).toEqual({ do: "show" });
+  });
+});

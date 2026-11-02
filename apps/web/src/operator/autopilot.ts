@@ -6,7 +6,7 @@
 // twenty… twenty-eight, verse fourteen"), keeps each verse on the output a
 // while before the next, and leaves a song or presentation on the output alone
 // unless told otherwise.
-import type { Suggestion } from "@ewport/core";
+import type { Passage, Suggestion } from "@ewport/core";
 
 export interface Autopilot {
   on: boolean;
@@ -52,4 +52,24 @@ export function decide(passage: string, due: number, now: number, screen: Screen
   const corrected = screen.ours && screen.kind === "verse" && now - screen.since < CORRECTION * 1000;
   const until = Math.max(due, output && screen.kind !== "nothing" && !corrected ? screen.since + o.hold * 1000 : 0);
   return now >= until ? { do: "show" } : { do: "wait", until };
+}
+
+const order = (v: { chapter: number; verse: number }) => v.chapter * 1000 + v.verse;
+/** `a` is all inside `b`. */
+const within = (a: Passage, b: Passage) => a.book === b.book && order(a.from) >= order(b.from) && order(a.to) <= order(b.to);
+
+/**
+ * A suggestion while a passage of several verses is being followed (its
+ * verses, a slide each): outside it, autopilot's as ever (`decide`); inside
+ * it, a verse said goes to its slide (back too), and the rest (the passage
+ * said again, a verse of it quoted: the follower has it) leaves it be.
+ */
+export function inPassage(
+  s: Pick<Suggestion, "kind" | "passage">,
+  followed: { passage: Passage; verses: { chapter: number; verse: number }[] },
+): { do: "outside" } | { do: "stay" } | { do: "go"; index: number } {
+  if (!within(s.passage, followed.passage)) return { do: "outside" };
+  if (within(followed.passage, s.passage) || (s.kind !== "reference" && s.kind !== "verse")) return { do: "stay" };
+  const index = followed.verses.findIndex((v) => v.chapter === s.passage.from.chapter && v.verse === s.passage.from.verse);
+  return index >= 0 ? { do: "go", index } : { do: "stay" };
 }

@@ -21,6 +21,9 @@ describe("references in speech", () => {
     // one verse, or a range said in full: as said
     expect(heard("second peter chapter one verse 14")).toEqual(["2 Peter 1:14"]);
     expect(heard("second peter chapter one verses 14 and 15")).toEqual(["2 Peter 1:14-15"]);
+    // as said in words, or digits at the end of what's heard so far (a reading may yet add "and 15"): the verse
+    expect(heard("second peter chapter one verses sixteen he says")).toEqual(["2 Peter 1:16"]);
+    expect(heard("second peter chapter one verses 14")).toEqual(["2 Peter 1:14"]);
     // four to one isn't a range, and there's no 1:41
     expect(heard("second peter chapter one verses 41")).toEqual([]);
   });

@@ -390,8 +390,16 @@ function referenceAfter(
   // every reading, most likely first ("28" is 28 before 2 and 8, "316" 3 and 16 where there's no chapter 316); the first the Bible has wins
   const said = second && second.values[0]!.length === 1 ? second.values[0]![0]! : undefined;
   const readings: { chapter: number; verse?: number; to?: number; next: number }[] = [];
-  // "verses 14" and nothing more: "verses one (through) four" run together (one verse isn't "verses")
-  const runTogether = t[j]?.word === "verses" && said !== undefined && said > 11 && said < 100 && Math.floor(said / 10) < said % 10 && !rangeEnd(t, second!.next, 999, said);
+  // "verses 14" and words after, no more numbers: "verses one (through) four" run together into digits (one verse isn't "verses");
+  // not "verses sixteen" (as said), nor digits a reading may yet add to ("verses 14" at its end)
+  const runTogether =
+    t[j]?.word === "verses" &&
+    said !== undefined &&
+    /^\d\d$/.test(t[k]!.word) &&
+    Math.floor(said / 10) < said % 10 &&
+    t[second!.next] !== undefined &&
+    !numberAt(t, second!.next) &&
+    !rangeEnd(t, second!.next, 999, said);
   // digits run together lose a chapter's first figure: "proverbs 620" in Proverbs 16 is 16:20
   const run = /^\d{3,4}$/.test(t[saidChapter ? i + 1 : i]?.word ?? "");
   for (const v of first.values) {

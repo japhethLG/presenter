@@ -13,7 +13,7 @@
 import { type EwBible, Following, type Passage, parsePassage, passageRef, passageVerses, type ScheduleItem, type Verse } from "@ewport/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { device, saveDevice } from "../store.ts";
-import { type Autopilot, autopilotOf, decide, type Screen, worthShowing } from "./autopilot.ts";
+import { type Autopilot, autopilotOf, decide, inPassage, type Screen, worthShowing } from "./autopilot.ts";
 import type { Heard, Listening } from "./useListening.ts";
 import type { Operator } from "./useOperator.ts";
 
@@ -23,11 +23,6 @@ export function heardItem(s: Heard, bible: EwBible | undefined): ScheduleItem | 
   const ref = passageRef(s.passage, bible.books);
   return { id: "library", type: "scripture", bibleId: bible.abbrev, passage: ref, title: `${ref} (${bible.abbrev})` } as ScheduleItem;
 }
-
-const order = (v: { chapter: number; verse: number }) => v.chapter * 1000 + v.verse;
-/** `a` is all inside `b`. */
-const within = (a: Passage, b: Passage) => a.book === b.book && order(a.from) >= order(b.from) && order(a.to) <= order(b.to);
-const same = (a: Passage, b: Passage) => within(a, b) && within(b, a);
 
 export interface Pending {
   heard: Heard;
@@ -50,9 +45,10 @@ export function useAutopilot(op: Operator, listening: Listening & { bible?: EwBi
   const now = useRef({ op, bible: listening.bible, liveSince: Date.now() });
   /** The passage autopilot showed last: one heard moments after it takes its place at once (autopilot.ts CORRECTION). */
   const ours = useRef<string>(undefined);
-  const lastLive = useRef(op.live);
-  if (lastLive.current !== op.live) {
-    lastLive.current = op.live;
+  // since the item went live: another slide of it (following the reading, or the operator's) is the same item, its hold and correction as they were
+  const lastLive = useRef(op.live?.item);
+  if (lastLive.current !== op.live?.item) {
+    lastLive.current = op.live?.item;
     now.current.liveSince = Date.now();
   }
   now.current.op = op;
@@ -114,17 +110,13 @@ export function useAutopilot(op: Operator, listening: Listening & { bible?: EwBi
     if (!o.on || !s || !listening.bible) return;
     // in the passage being followed: a verse of it said goes to its slide at once (a quote of it is the follower's); the passage stays
     const f = followed();
-    if (f && within(s.passage, f.passage)) {
-      if ((s.kind === "reference" || s.kind === "verse") && !same(s.passage, f.passage)) {
-        const index = f.verses.findIndex((v) => v.chapter === s.passage.from.chapter && v.verse === s.passage.from.verse);
-        if (index >= 0) {
-          f.following.goTo(index, Date.now() / 1000);
-          setPending(undefined);
-          moveTo(f.item, index);
-        }
-      }
-      return;
+    const inside = f ? inPassage(s, f) : { do: "outside" as const };
+    if (inside.do === "go") {
+      f!.following.goTo(inside.index, Date.now() / 1000);
+      setPending(undefined);
+      moveTo(f!.item, inside.index);
     }
+    if (inside.do !== "outside") return;
     const due = Date.now() + o.wait * 1000;
     setPending({ heard: s, passage: passageRef(s.passage, listening.bible.books), due, until: due });
   }, [listening.suggestions, listening.bible, followed, moveTo]);

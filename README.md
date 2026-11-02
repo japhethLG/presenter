@@ -160,6 +160,10 @@ which models keep up here:
   needs a fast computer, and the desktop app runs it four times as fast.
 - OpenAI's Whisper (tiny, base, small, large-v3-turbo) hears one language at a
   time, English or Tagalog, and no Cebuano.
+- NVIDIA's Nemotron Streaming (English) truly streams: each word as it's said,
+  nothing read twice, so verses read aloud reach the screen while they're
+  still being read. English only (references said in English inside Cebuano
+  preaching mostly come through); about 660 MB; NVIDIA's Open Model License.
 
 **Autopilot** (Settings → Listening) shows the verses heard without a click:
 on the output, or in Preview. It waits half a second first, and a reference

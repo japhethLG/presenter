@@ -2174,6 +2174,35 @@ const ok = await run("web e2e", [
       expectEqual(await strip.getByRole("button", { name: "Autopilot" }).getAttribute("aria-pressed"), "false", "paused");
       await strip.getByRole("button", { name: "Stop listening" }).click();
       await strip.waitFor({ state: "detached" });
+
+      // a streaming model (Nemotron, English; transducer.ts): the words as they're said, the same suggestions
+      await page.getByRole("button", { name: "Settings", exact: true }).click();
+      await settings.getByRole("button", { name: "Listening" }).click();
+      await row("Nemotron Streaming").click();
+      expectEqual(await row("Nemotron Streaming").getAttribute("aria-checked"), "true", "Nemotron chosen");
+      expect(/English only/.test(await row("Nemotron Streaming").innerText()), "it says it hears English only");
+      await settings.getByRole("button", { name: "Close" }).click();
+      await page.getByRole("button", { name: "Listen for verses" }).click();
+      // its files (about 660 MB) download first
+      await strip.getByLabel("Microphone level").waitFor({ timeout: process.env.E2E_URL ? 900_000 : 120_000 });
+      await page
+        .waitForFunction(
+          () =>
+            document.querySelector("[aria-label='Verses heard'] [role=listitem]:first-child")?.textContent?.includes("John 3:16") &&
+            document.querySelectorAll("[aria-label='Verses heard'] [role=listitem]").length >= 3,
+          null,
+          { timeout: 60_000 },
+        )
+        .catch(async (e) => {
+          throw new Failure(`Nemotron suggested no new John 3:16; the strip: ${await strip.innerText()} (${e.message.split("\n")[0]})`);
+        });
+      await strip.getByRole("button", { name: "Stop listening" }).click();
+      await strip.waitFor({ state: "detached" });
+      // back to the 300M for the scenarios after
+      await page.getByRole("button", { name: "Settings", exact: true }).click();
+      await settings.getByRole("button", { name: "Listening" }).click();
+      await row("Omnilingual 300M").click();
+      await settings.getByRole("button", { name: "Close" }).click();
     },
   ],
 

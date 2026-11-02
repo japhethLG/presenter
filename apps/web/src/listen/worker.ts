@@ -18,7 +18,8 @@ import * as ort from "onnxruntime-web/webgpu";
 import mjsUrl from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url";
 import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
 import { type ListenModel, type ListenReply, MODELS, type WorkerRequest } from "./protocol.ts";
-import { decodeWords, EarlyReading, normalize, type Piece, Pieces, RATE, readTokens, type Word } from "./speech.ts";
+import { decodeWords, EarlyReading, heldBack, normalize, type Piece, Pieces, RATE, readTokens, type Word } from "./speech.ts";
+import { type Ort, type OrtSession, Transducer } from "./transducer.ts";
 
 const reply = (message: ListenReply, transfer: Transferable[] = []) => postMessage(message, { transfer });
 
@@ -196,6 +197,70 @@ async function whisper(m: Extract<WorkerRequest, { type: "load" }>): Promise<Rea
   };
 }
 
+/**
+ * A streaming model in this worker (transducer.ts): the sound goes to it as it
+ * comes, and each change of the sentence going on comes back, the last word
+ * held back until the sentence ends ("six thirty" may yet be "six thirty-three").
+ */
+let stream: Transducer | undefined;
+const streamed: Float32Array[] = [];
+let streaming = false;
+/** Since the sentence going on began: the sound read, and how long it took (the speed seen, for the system check). */
+let sentence = { seconds: 0, took: 0 };
+
+async function transducer(m: Extract<WorkerRequest, { type: "load" }>): Promise<void> {
+  const names = Object.keys(m.model.files);
+  const got = new Map<string, number>();
+  const total = Object.values(m.model.files).reduce((n, f) => n + f.bytes, 0);
+  const files = await Promise.all(
+    names.map((name) =>
+      fetchFile(`${m.base}${m.model.folder}/${name}`, m.keep, (loaded) => {
+        got.set(name, loaded);
+        reply({ type: "progress", loaded: [...got.values()].reduce((n, x) => n + x, 0), total });
+      }),
+    ),
+  );
+  const file = (name: string) => files[names.indexOf(name)]!;
+  const options = { executionProviders: ["wasm"], graphOptimizationLevel: "all" as const };
+  const [encoder, decoder, joiner] = await Promise.all(["encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx"].map((n) => ort.InferenceSession.create(file(n), options)));
+  const session = (x: ort.InferenceSession | undefined) => x as unknown as OrtSession;
+  stream = new Transducer(ort as unknown as Ort, session(encoder), session(decoder), session(joiner), { ...m.model.stream!, tokens: readTokens(new TextDecoder().decode(file("tokens.txt"))) });
+  release = async () => {
+    stream = undefined;
+    await Promise.all([encoder, decoder, joiner].map((s) => s!.release()));
+  };
+}
+
+async function pumpStream(): Promise<void> {
+  if (streaming) return;
+  streaming = true;
+  try {
+    while (stream && streamed.length) {
+      // more waiting than is worth reading: this computer can't keep up
+      if (streamed.length / 10 > TOO_LATE) {
+        streamed.length = 0;
+        reply({ type: "behind" });
+        break;
+      }
+      const sound = streamed.shift()!;
+      const t = performance.now();
+      const out = await stream.push(sound);
+      sentence.took += (performance.now() - t) / 1000;
+      sentence.seconds += sound.length / RATE;
+      pace = sentence.took / sentence.seconds;
+      for (const h of out) {
+        const settled = h.final ? undefined : heldBack(h.text);
+        reply({ type: "heard", text: h.text, settled, at: h.start, final: h.final, took: sentence.took, seconds: sentence.seconds });
+        if (h.final) sentence = { seconds: 0, took: 0 };
+      }
+    }
+  } catch (e) {
+    reply({ type: "failed", message: e instanceof Error ? e.message : String(e) });
+  } finally {
+    streaming = false;
+  }
+}
+
 /** A model the desktop app runs natively: each piece goes to it (`read`), its text comes back (`read-text`). */
 const asked = new Map<number, { resolve(out: { text: string; words?: Word[] }): void; reject(e: Error): void }>();
 let lastAsked = 0;
@@ -221,7 +286,12 @@ onmessage = async (e: MessageEvent<WorkerRequest | { type: "port"; port: Message
       ort.env.wasm.wasmPaths = { mjs: new URL(mjsUrl, location.href).href, wasm: new URL(wasmUrl, location.href).href };
       // threads are set once, before the first session
       if (!loaded) ort.env.wasm.numThreads = m.threads;
-      read = m.device === "native" ? native() : m.model.family === "whisper" ? await whisper(m) : await omnilingual(m);
+      stream = undefined;
+      streamed.length = 0;
+      if (m.model.family === "transducer") {
+        await transducer(m);
+        read = undefined;
+      } else read = m.device === "native" ? native() : m.model.family === "whisper" ? await whisper(m) : await omnilingual(m);
       pace = family === "whisper" ? 1 : 0.5;
       loaded = { model: m.model.id, device: m.device, threads: ort.env.wasm.numThreads as number };
       reply({ type: "loaded", model: m.model.id, device: m.device, threads: loaded.threads });
@@ -231,8 +301,20 @@ onmessage = async (e: MessageEvent<WorkerRequest | { type: "port"; port: Message
       m.port.onmessage = (ev: MessageEvent<Float32Array>) => hear(ev.data);
     } else if (m.type === "sound") hear(m.sound);
     else if (m.type === "flush") {
+      // a streaming model: a moment of silence ends the sentence going on
+      if (stream) {
+        streamed.push(new Float32Array(RATE * 1.5));
+        void pumpStream();
+      }
       pieces.flush();
       void pump();
+    } else if (m.type === "time" && stream) {
+      // a streaming model: faint noise through it, then back to the start
+      const sound = new Float32Array(m.seconds * RATE).map(() => (Math.random() - 0.5) * 0.01);
+      const t = performance.now();
+      for (let i = 0; i < sound.length; i += RATE / 10) await stream.push(sound.subarray(i, i + RATE / 10));
+      stream.restart();
+      reply({ type: "timed", took: (performance.now() - t) / 1000, seconds: m.seconds });
     } else if (m.type === "time") {
       if (!read) throw new Error("no speech model loaded");
       // faint noise: Omnilingual's cost is the sound's length, whatever is said
@@ -252,7 +334,10 @@ onmessage = async (e: MessageEvent<WorkerRequest | { type: "port"; port: Message
 
 function hear(sound: Float32Array): void {
   heard += sound.length / RATE;
-  pieces.push(sound);
+  if (stream) {
+    streamed.push(sound);
+    void pumpStream();
+  } else pieces.push(sound);
   for (const v of sound) levelSum += v * v;
   levelCount += sound.length;
   if (levelCount >= RATE / 10) {
@@ -262,5 +347,5 @@ function hear(sound: Float32Array): void {
     levelSum = 0;
     levelCount = 0;
   }
-  void pump();
+  if (!stream) void pump();
 }

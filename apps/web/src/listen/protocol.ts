@@ -6,13 +6,16 @@ import type { Word } from "./speech.ts";
 /** A speech model of apps/web/listen.json. */
 export interface ListenModel {
   id: string;
-  family: "omnilingual" | "whisper";
+  /** omnilingual (CTC, read in pieces), whisper (30 s readings), transducer (streaming: transducer.ts). */
+  family: "omnilingual" | "whisper" | "transducer";
   name: string;
   folder: string;
   languages: string;
   files: Record<string, { sha256: string; bytes: number }>;
   /** Whisper's files' kind: "quantized" (8-bit), "q4f16". */
   dtype?: string;
+  /** A streaming transducer's shape (transducer.ts TransducerConfig, less its tokens). */
+  stream?: Omit<import("./transducer.ts").TransducerConfig, "tokens">;
   /** Where it can run: browser (WebAssembly), native (the desktop app), gpu (WebGPU). */
   runs: ("browser" | "native" | "gpu")[];
   /** Measured on an Apple M4: seconds of work per second of speech (Omnilingual) or per reading (Whisper), and memory. */

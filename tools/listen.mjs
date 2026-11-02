@@ -34,7 +34,8 @@ import { BOOK_NAMES, openBible, readZefania } from "../packages/core/src/openBib
 import { VerseIndex } from "../packages/core/src/quoted.ts";
 import { formatRef, parsePassage } from "../packages/core/src/scripture.ts";
 import { KJV_VERSES } from "../packages/core/test/fixtures/kjvVerses.ts";
-import { decodeWords, EarlyReading, normalize, Pieces, RATE, readTokens } from "../apps/web/src/listen/speech.ts";
+import { decodeWords, EarlyReading, heldBack, normalize, Pieces, RATE, readTokens } from "../apps/web/src/listen/speech.ts";
+import { Transducer } from "../apps/web/src/listen/transducer.ts";
 import { catalog, listenFiles } from "./listen-files.mjs";
 import { sound } from "./sound.mjs";
 
@@ -86,6 +87,11 @@ async function* heard() {
       const m = /^\[(\d+(?::\d+)+)\] ?(.*)$/.exec(line);
       if (m) yield { start: m[1].split(":").reduce((s, n) => s * 60 + Number(n), 0), text: m[2] };
     }
+    return;
+  }
+  const model = catalog.models.find((m) => m.id === option("--model"));
+  if (model?.family === "transducer") {
+    yield* transduced(model, sound(recording));
     return;
   }
   const read = await reader(option("--model"));
@@ -154,6 +160,24 @@ async function* streamed(read, samples) {
   cutter.flush();
   for (const piece of done) yield { start: piece.start, text: (await read(piece.sound)).text, final: true, when: samples.length / RATE };
   console.log(`\n${clock(samples.length / RATE)} of sound, heard as it was spoken, read at ${pace} s ${whisper ? "a reading" : "per second of sound"}`);
+}
+
+/** A streaming model (transducer.ts), as the app runs it: 0.1 s at a time; while a sentence goes on, its last word held back. Always as heard (--stream or not). */
+async function* transduced(model, samples) {
+  const dir = await listenFiles(model.id);
+  const session = (name) => ort.InferenceSession.create(join(dir, name), { intraOpNumThreads: threads });
+  const [encoder, decoder, joiner] = await Promise.all(["encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx"].map(session));
+  const t = new Transducer(ort, encoder, decoder, joiner, { ...model.stream, tokens: readTokens(readFileSync(join(dir, "tokens.txt"), "utf8")) });
+  let busy = 0;
+  for (let i = 0; i < samples.length; i += RATE / 10) {
+    const start = performance.now();
+    const out = await t.push(samples.subarray(i, i + RATE / 10));
+    busy += performance.now() - start;
+    const when = (i + RATE / 10) / RATE;
+    for (const h of out) yield { start: h.start, text: h.final ? h.text : heldBack(h.text), final: h.final, when };
+  }
+  const seconds = samples.length / RATE;
+  console.log(`\n${clock(seconds)} of sound, streamed; the model took ${(busy / 1000).toFixed(0)} s (${((busy / 1000 / seconds) * 100).toFixed(1)}% of the time, ${threads} threads)`);
 }
 
 const suggestions = [];

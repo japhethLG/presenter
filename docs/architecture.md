@@ -650,6 +650,20 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     desktop app keeps them in its user data (`main.js keptFile`, folder
     `listen`; `PRESENTER_LISTEN_DIR` for a local copy). Transformers.js is
     pointed at our copies (`env.remoteHost`), never at Hugging Face.
+  - A streaming model (`transducer.ts`; NVIDIA's Nemotron Speech Streaming
+    English 0.6B, sherpa-onnx's int8 export, 560 ms chunks): the worker gives
+    it the sound a tenth of a second at a time, with no pieces and no early
+    readings, and it keeps its encoder's caches and its decoder's LSTM state
+    between chunks (cache-aware FastConformer RNN-T, greedy). Its features are
+    kaldi-native-fbank's as sherpa-onnx sets them for NeMo models (128
+    librosa mel bins, Hann window, pre-emphasis, reflected edges); its text
+    matches sherpa-onnx's (98.4% of words on three minutes of a sermon, the
+    rest at sentence breaks). A sentence ends at a pause (0.6 s after words)
+    or at 15 s. Of a sentence still going on, suggestions come only from
+    `speech.ts heldBack`: all but its last word, and no number that may still
+    grow ("Matthew six thirty"… three). The same class runs in the page
+    (onnxruntime-web, four threads: about 0.35 s a second of speech on an M4)
+    and in `tools/listen.mjs` (onnxruntime-node: about 0.1).
   - The desktop app runs Omnilingual natively (`apps/desktop/listen.js`, a
     utility process, `listen-worker.js`, with ONNX Runtime for Node; DirectML
     on Windows, else the processor): about four times the page's speed (1B:

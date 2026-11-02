@@ -5,15 +5,19 @@
 // kept waiting), with ONNX Runtime for Node. The models' files are downloaded
 // from where the page says the first time, each checked against the SHA-256
 // in this app's own catalog (listen.json), and kept in its user data.
+import { fork } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { cpus } from "node:os";
+import { cpus, totalmem } from "node:os";
 import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
-import { powerSaveBlocker, utilityProcess } from "electron";
+
+// Electron's (the app); outside it (the tests, in Node), a child process stands in, and nothing keeps the computer awake
+const electron = await import("electron").catch(() => ({}));
+const { powerSaveBlocker = null, utilityProcess = null } = typeof electron === "object" ? electron : {};
 
 const here = dirname(fileURLToPath(import.meta.url));
 // packaged: beside this file; in development, the web app's own
@@ -30,6 +34,12 @@ export function nativeHere() {
   }
 }
 
+/** A child process of Node, as a utility process is used: postMessage, "message", "exit", kill. */
+function nodeChild(file) {
+  const child = fork(file, [], { stdio: "inherit", serialization: "advanced" });
+  return { postMessage: (m) => child.send(m), on: (event, f) => child.on(event, f), kill: () => child.kill() };
+}
+
 /** Idle this long (no reading), the models are let go: their memory back (a gigabyte or two). */
 const IDLE_MS = 15 * 60_000;
 
@@ -44,13 +54,14 @@ export function createListening({ dataDir }) {
   const touch = () => {
     clearTimeout(idle);
     idle = setTimeout(() => void unload(), IDLE_MS);
-    if (awake === null) awake = powerSaveBlocker.start("prevent-app-suspension");
+    if (awake === null && powerSaveBlocker) awake = powerSaveBlocker.start("prevent-app-suspension");
   };
 
   function worker(id) {
     const existing = workers.get(id);
     if (existing) return existing;
-    const child = utilityProcess.fork(join(here, "listen-worker.js"), [], { serviceName: `Presenter speech model (${id})`, stdio: "inherit" });
+    const file = join(here, "listen-worker.js");
+    const child = utilityProcess ? utilityProcess.fork(file, [], { serviceName: `Presenter speech model (${id})`, stdio: "inherit" }) : nodeChild(file);
     const w = { child, waiting: new Map(), loaded: null };
     child.on("message", (m) => {
       const ask = w.waiting.get(m.id);
@@ -111,15 +122,15 @@ export function createListening({ dataDir }) {
     return path;
   }
 
-  /** The models this computer can run here: the catalog's, where ONNX Runtime has a build. */
+  /** The models this computer can run here (the catalog's, where ONNX Runtime has a build), and the computer, for the page's system check. */
   function status() {
     const ok = nativeHere();
-    return { native: ok, models: ok ? catalog.models.filter((m) => m.runs.includes("companion")).map((m) => m.id) : [] };
+    return { native: ok, models: ok ? catalog.models.map((m) => m.id) : [], memoryGB: totalmem() / 2 ** 30, cpus: cpus().length };
   }
 
   /** A model ready to read: its files (downloaded from `base` the first time), then loaded. `progress(loaded, total)`. */
   async function load(id, base, progress = () => {}) {
-    const model = catalog.models.find((m) => m.id === id && m.runs.includes("companion"));
+    const model = catalog.models.find((m) => m.id === id);
     if (!model) throw new Error(`"${id}" isn't a speech model this companion runs: it may need updating`);
     if (!nativeHere()) throw new Error("This computer can't run the speech models natively.");
     touch();
@@ -161,7 +172,7 @@ export function createListening({ dataDir }) {
 
   async function unload() {
     clearTimeout(idle);
-    if (awake !== null) powerSaveBlocker.stop(awake);
+    if (awake !== null) powerSaveBlocker?.stop(awake);
     awake = null;
     for (const w of [...workers.values()]) w.child.kill();
     workers.clear();

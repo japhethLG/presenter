@@ -1,29 +1,25 @@
-// The listening frame's worker (main.ts): the speech model, run with ONNX
-// Runtime in the frame (WebAssembly on threads, the frame being isolated for
-// them, or WebGPU), or natively by the desktop app (`read`: the frame passes the
-// piece on through the operator window). Sound comes in as it is heard (from the
-// microphone's AudioWorklet, or `hear`), is cut into pieces at the speaker's
-// pauses (speech.ts), and each piece's text goes back. While a piece goes on,
-// it is read early, about every second and a half, when this computer has time
-// to: a reference shows a second or two after it's said, not at the next pause.
-// A piece read too late to matter is skipped (`behind`).
+// A listening frame's worker (main.ts; two when two models listen together).
+// The speech model runs natively in Presenter Companion: what to ask it goes
+// out (`companion`), the frame passes it on to the operator window, which
+// holds the connection, and the answer comes back (`companion-answer`). Sound
+// comes in as it is heard (from the microphone's AudioWorklet, or `hear`), is
+// cut into pieces at the speaker's pauses (speech.ts), and each piece's text
+// goes back. While a piece goes on, it is read early, about every second and
+// a half, when there is time to: a reference shows a second or two after it's
+// said, not at the next pause. A piece read too late to matter is skipped
+// (`behind`).
 //
 // Two families of model (apps/web/listen.json):
 // - Meta's Omnilingual (CTC): a character every 20 ms, from sound of any length;
 //   its cost grows with the sound read.
 // - A streaming transducer (NVIDIA's Nemotron, transducer.ts): the sound as it
-//   comes, nothing read twice.
-import * as ort from "onnxruntime-web/webgpu";
-// the build ort.webgpu runs on: WebAssembly, and WebGPU (its webgpuInit; the older "jsep" build has none)
-import mjsUrl from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url";
-import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
-import { type ListenModel, type ListenReply, MODELS, type WorkerRequest } from "./protocol.ts";
-import { decodeWords, EarlyReading, heldBack, normalize, type Piece, Pieces, RATE, readTokens, type Word } from "./speech.ts";
-import { type Ort, type OrtSession, Transducer } from "./transducer.ts";
+//   comes, a tenth of a second at a time, nothing read twice.
+import type { CompanionAsk, ListenReply, WorkerRequest } from "./protocol.ts";
+import { EarlyReading, heldBack, type Piece, Pieces, RATE, type Word } from "./speech.ts";
+import type { Heard } from "./transducer.ts";
 
 const reply = (message: ListenReply, transfer: Transferable[] = []) => postMessage(message, { transfer });
 
-const CACHE = "listen-model";
 /** Seconds: a piece that would be suggested later than this after it ended is skipped. */
 const TOO_LATE = 30;
 /** Seconds between early readings of the piece going on. */
@@ -32,10 +28,9 @@ const EARLY = 1.5;
 /** The model's reading of some sound: its text, and (Omnilingual) its words with when each was said. */
 type Read = (sound: Float32Array) => Promise<{ text: string; words?: Word[] }>;
 let read: Read | undefined;
-/** Lets the loaded model's memory go, before another is loaded. */
-let release = async () => {};
-let family: ListenModel["family"] = "omnilingual";
-let loaded: { model: string; device: string; threads: number } | undefined;
+let loaded: string | undefined;
+/** The model loaded's id, which what it hears is told with. */
+let modelId = "";
 
 /** Seconds of sound heard so far. */
 let heard = 0;
@@ -74,9 +69,9 @@ async function readEarly(now: Piece): Promise<void> {
   const from = earlyFrom(now);
   const window = now.sound.subarray(Math.floor(from * RATE));
   const { text, words, took } = await timed(window);
-  if (!words) return reply({ type: "heard", text, at: now.start, final: false, took, seconds: window.length / RATE });
+  if (!words) return reply({ type: "heard", model: modelId, text, at: now.start, final: false, took, seconds: window.length / RATE });
   const { settled, shown, sure } = early.take(now, from, words);
-  reply({ type: "heard", text: shown, settled, sure, at: now.start, final: false, took, seconds: window.length / RATE });
+  reply({ type: "heard", model: modelId, text: shown, settled, sure, at: now.start, final: false, took, seconds: window.length / RATE });
 }
 
 async function pump(): Promise<void> {
@@ -94,7 +89,7 @@ async function pump(): Promise<void> {
         const { text, took } = await timed(piece.sound);
         piecePace = pace;
         early.ended(piece.start);
-        reply({ type: "heard", text, at: piece.start, final: true, took, seconds });
+        reply({ type: "heard", model: modelId, text, at: piece.start, final: true, took, seconds });
         continue;
       }
       // nothing finished: the piece going on, early, if reading it takes well under the time between readings
@@ -116,92 +111,20 @@ async function pump(): Promise<void> {
   }
 }
 
-/** A file of the model, from the kept copy, else downloaded (and kept, with `keep`), telling how far along. */
-async function fetchFile(url: string, keep: boolean, progress?: (loaded: number, total: number) => void): Promise<Uint8Array> {
-  const cache = keep ? await caches.open(CACHE) : undefined;
-  const kept = await cache?.match(url);
-  if (kept) return new Uint8Array(await kept.arrayBuffer());
-  const res = await fetch(url);
-  if (!res.ok || !res.body) throw new Error(`the speech model couldn't be downloaded (${res.status})`);
-  const total = Number(res.headers.get("content-length")) || 0;
-  // straight into one buffer when the size is known: a second copy of a large model is memory it may not have
-  let bytes = new Uint8Array(total);
-  let loaded = 0;
-  const reader = res.body.getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (loaded + value.length > bytes.length) {
-      const bigger = new Uint8Array(Math.max(bytes.length * 2, loaded + value.length));
-      bigger.set(bytes.subarray(0, loaded));
-      bytes = bigger;
-    }
-    bytes.set(value, loaded);
-    loaded += value.length;
-    progress?.(loaded, total);
-  }
-  if (loaded !== bytes.length) bytes = bytes.slice(0, loaded);
-  if (cache)
-    try {
-      // older versions' files go first, making room (another model's stay: the check uses the 300M)
-      const current = new Set(MODELS.map((m) => m.folder));
-      for (const req of await cache.keys()) if (!current.has(new URL(req.url).pathname.split("/").at(-2) ?? "")) await cache.delete(req);
-      await cache.put(url, new Response(bytes, { headers: { "Content-Type": "application/octet-stream" } }));
-    } catch (e) {
-      // no room (a private window, a full disk): it's used all the same, and downloaded again next time
-      console.warn(`the speech model couldn't be kept: ${e instanceof Error ? e.message : e}`);
-    }
-  return bytes;
-}
-
-/** Omnilingual in this worker: ONNX Runtime, on WebAssembly's threads or WebGPU. */
-async function omnilingual(m: Extract<WorkerRequest, { type: "load" }>): Promise<Read> {
-  const url = (name: string) => `${m.base}${m.model.folder}/${name}`;
-  const [bytes, tokenText] = await Promise.all([fetchFile(url("model.int8.onnx"), m.keep, (loaded, total) => reply({ type: "progress", loaded, total })), fetchFile(url("tokens.txt"), m.keep)]);
-  const tokens = readTokens(new TextDecoder().decode(tokenText));
-  const session = await ort.InferenceSession.create(bytes, { executionProviders: [m.device === "webgpu" ? "webgpu" : "wasm"], graphOptimizationLevel: "all" });
-  release = () => session.release();
-  return async (sound) => {
-    const out = await session.run({ x: new ort.Tensor("float32", normalize(sound), [1, sound.length]) });
-    const logits = out[session.outputNames[0]!]!;
-    const words = decodeWords(logits.data as Float32Array, logits.dims[1]!, tokens);
-    return { text: words.map((w) => w.word).join(" "), words };
-  };
-}
-
 /**
- * A streaming model in this worker (transducer.ts): the sound goes to it as it
- * comes, and each change of the sentence going on comes back, the last word
+ * A streaming model (transducer.ts, in the companion): the sound goes to it as
+ * it comes, and each change of the sentence going on comes back, the last word
  * held back until the sentence ends ("six thirty" may yet be "six thirty-three").
  */
-let stream: Transducer | undefined;
+interface Stream {
+  push(sound: Float32Array): Promise<Heard[]>;
+  restart(): void;
+}
+let stream: Stream | undefined;
 const streamed: Float32Array[] = [];
 let streaming = false;
 /** Since the sentence going on began: the sound read, and how long it took (the speed seen, for the system check). */
 let sentence = { seconds: 0, took: 0 };
-
-async function transducer(m: Extract<WorkerRequest, { type: "load" }>): Promise<void> {
-  const names = Object.keys(m.model.files);
-  const got = new Map<string, number>();
-  const total = Object.values(m.model.files).reduce((n, f) => n + f.bytes, 0);
-  const files = await Promise.all(
-    names.map((name) =>
-      fetchFile(`${m.base}${m.model.folder}/${name}`, m.keep, (loaded) => {
-        got.set(name, loaded);
-        reply({ type: "progress", loaded: [...got.values()].reduce((n, x) => n + x, 0), total });
-      }),
-    ),
-  );
-  const file = (name: string) => files[names.indexOf(name)]!;
-  const options = { executionProviders: ["wasm"], graphOptimizationLevel: "all" as const };
-  const [encoder, decoder, joiner] = await Promise.all(["encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx"].map((n) => ort.InferenceSession.create(file(n), options)));
-  const session = (x: ort.InferenceSession | undefined) => x as unknown as OrtSession;
-  stream = new Transducer(ort as unknown as Ort, session(encoder), session(decoder), session(joiner), { ...m.model.stream!, tokens: readTokens(new TextDecoder().decode(file("tokens.txt"))) });
-  release = async () => {
-    stream = undefined;
-    await Promise.all([encoder, decoder, joiner].map((s) => s!.release()));
-  };
-}
 
 async function pumpStream(): Promise<void> {
   if (streaming) return;
@@ -222,7 +145,7 @@ async function pumpStream(): Promise<void> {
       pace = sentence.took / sentence.seconds;
       for (const h of out) {
         const settled = h.final ? undefined : heldBack(h.text);
-        reply({ type: "heard", text: h.text, settled, at: h.start, final: h.final, took: sentence.took, seconds: sentence.seconds });
+        reply({ type: "heard", model: modelId, text: h.text, settled, at: h.start, final: h.final, took: sentence.took, seconds: sentence.seconds });
         if (h.final) sentence = { seconds: 0, took: 0 };
       }
     }
@@ -233,42 +156,51 @@ async function pumpStream(): Promise<void> {
   }
 }
 
-/** A model the desktop app runs natively: each piece goes to it (`read`), its text comes back (`read-text`). */
-const asked = new Map<number, { resolve(out: { text: string; words?: Word[] }): void; reject(e: Error): void }>();
+/** What to ask the companion goes out (`companion`), its answer comes back (`companion-answer`). */
+const asked = new Map<number, { resolve(out: Record<string, unknown>): void; reject(e: Error): void }>();
 let lastAsked = 0;
-function native(): Read {
-  return (sound) =>
-    new Promise((resolve, reject) => {
-      const id = ++lastAsked;
-      asked.set(id, { resolve, reject });
-      const copy = sound.slice();
-      reply({ type: "read", id, sound: copy }, [copy.buffer]);
-    });
+function ask<T>(question: CompanionAsk): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const id = ++lastAsked;
+    asked.set(id, { resolve: resolve as (out: Record<string, unknown>) => void, reject });
+    if ("sound" in question) {
+      const sound = question.sound.slice();
+      reply({ type: "companion", id, ask: { ...question, sound } }, [sound.buffer]);
+    } else reply({ type: "companion", id, ask: question });
+  });
+}
+
+/** Loaded in the companion (downloaded there the first time, from this site; the desktop app's pages, from the companion's). */
+async function companion(m: Extract<WorkerRequest, { type: "load" }>): Promise<void> {
+  const model = m.model.id;
+  await ask({ cmd: "listen-load", model, base: m.base });
+  if (m.model.family === "transducer") {
+    stream = {
+      push: async (sound) => (await ask<{ heard: Heard[] }>({ cmd: "listen-stream", model, sound })).heard,
+      restart: () => void ask({ cmd: "listen-restart", model }).catch(() => {}),
+    };
+    read = undefined;
+  } else {
+    stream = undefined;
+    read = (sound) => ask({ cmd: "listen-read", model, sound });
+  }
 }
 
 onmessage = async (e: MessageEvent<WorkerRequest | { type: "port"; port: MessagePort }>) => {
   const m = e.data;
   try {
     if (m.type === "load") {
-      if (loaded?.model === m.model.id && loaded.device === m.device) return reply({ type: "loaded", model: m.model.id, device: m.device, threads: loaded.threads });
+      // loaded again each time: the companion may have let it go (idle, or restarted)
       read = undefined;
-      await release().catch(() => {});
-      release = async () => {};
-      family = m.model.family;
-      ort.env.wasm.wasmPaths = { mjs: new URL(mjsUrl, location.href).href, wasm: new URL(wasmUrl, location.href).href };
-      // threads are set once, before the first session
-      if (!loaded) ort.env.wasm.numThreads = m.threads;
       stream = undefined;
       streamed.length = 0;
-      if (m.model.family === "transducer") {
-        await transducer(m);
-        read = undefined;
-      } else read = m.device === "native" ? native() : await omnilingual(m);
+      modelId = m.model.id;
+      await companion(m);
       pace = 0.5;
-      // Whisper's files, from before it was retired (0.15), in Transformers.js's cache
-      void caches.delete("transformers-cache").catch(() => {});
-      loaded = { model: m.model.id, device: m.device, threads: ort.env.wasm.numThreads as number };
-      reply({ type: "loaded", model: m.model.id, device: m.device, threads: loaded.threads });
+      // the models a page ran itself, before 0.16 (and Whisper's, before 0.15): their files, let go
+      if (!loaded) for (const cache of ["listen-model", "transformers-cache"]) void caches.delete(cache).catch(() => {});
+      loaded = m.model.id;
+      reply({ type: "loaded", model: m.model.id });
       void pump();
     } else if (m.type === "port") {
       // the microphone's sound, straight from its AudioWorklet
@@ -282,24 +214,16 @@ onmessage = async (e: MessageEvent<WorkerRequest | { type: "port"; port: Message
       }
       pieces.flush();
       void pump();
-    } else if (m.type === "time" && stream) {
-      // a streaming model: faint noise through it, then back to the start
-      const sound = new Float32Array(m.seconds * RATE).map(() => (Math.random() - 0.5) * 0.01);
-      const t = performance.now();
-      for (let i = 0; i < sound.length; i += RATE / 10) await stream.push(sound.subarray(i, i + RATE / 10));
-      stream.restart();
-      reply({ type: "timed", took: (performance.now() - t) / 1000, seconds: m.seconds });
     } else if (m.type === "time") {
-      if (!read) throw new Error("no speech model loaded");
-      // faint noise: Omnilingual's cost is the sound's length, whatever is said
-      const sound = new Float32Array(m.seconds * RATE).map(() => (Math.random() - 0.5) * 0.01);
-      const { took } = await timed(sound);
+      // the companion times it itself: faint noise (Omnilingual's cost is the sound's length, whatever is said)
+      if (!loaded) throw new Error("no speech model loaded");
+      const { took } = await ask<{ took: number }>({ cmd: "listen-time", model: modelId, seconds: m.seconds });
       reply({ type: "timed", took, seconds: m.seconds });
-    } else if (m.type === "read-text") {
+    } else if (m.type === "companion-answer") {
       const waiting = asked.get(m.id);
       asked.delete(m.id);
       if (m.error !== undefined) waiting?.reject(new Error(m.error));
-      else waiting?.resolve({ text: m.text ?? "", words: m.words });
+      else waiting?.resolve(m.result ?? {});
     }
   } catch (err) {
     reply({ type: "failed", message: err instanceof Error ? err.message : String(err) });

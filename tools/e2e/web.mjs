@@ -2101,7 +2101,7 @@ const ok = await run("web e2e", [
   ],
 
   [
-    "listens for verses: a reference said is suggested above Preview, and previewed with a click",
+    "listens for verses, in Presenter Companion only: without it, Listen says why; with it, a reference said is suggested above Preview, previewed with a click, shown by autopilot, heard by two models at once",
     async () => {
       // the Bible suggestions are in, and the microphones, in Settings
       await page.getByRole("button", { name: "Settings", exact: true }).click();
@@ -2109,98 +2109,137 @@ const ok = await run("web e2e", [
       await settings.getByRole("button", { name: "Listening" }).click();
       await settings.getByLabel("Bible for suggestions").selectOption({ label: "King James Version" });
       await settings.getByLabel("Microphone").locator("option").nth(1).waitFor({ state: "attached" });
-      // the system check: which models this computer runs, and how; the 300M is timed
-      await settings.getByRole("button", { name: "Check this computer" }).click();
-      // the first check downloads the 300M (about 330 MB) before timing it: minutes from the live site
-      await settings.getByRole("button", { name: "Check again" }).waitFor({ timeout: process.env.E2E_URL ? 600_000 : 120_000 });
-      const machine = await settings.getByTestId("machine").innerText();
-      expect(/cores/.test(machine) && /speed in the page/.test(machine), `what the check found: ${machine}`);
-      const row = (name) => settings.getByRole("radio", { name: new RegExp(`^${name}`) });
-      // a browser doesn't run models natively: the 1B runs in the page too, more slowly
-      const big = await row("Omnilingual 1B").innerText();
-      expect(/Works|Too slow/.test(big) && /in the page/.test(big), `the 1B in a page: ${big}`);
-      const small = await row("Omnilingual 300M").innerText();
-      // its verdict is this computer's speed as timed (a busy computer: Too slow); in the page, in any case
-      expect(/Works|Recommended|Too slow/.test(small) && /in the page/.test(small), `the 300M in the page: ${small.replace(/\s+/g, " ")}`);
-      expect(/English only/.test(await row("Nemotron Streaming").innerText()), "Nemotron says it hears English only");
-      expectEqual(await settings.getByText(/Whisper/).count(), 0, "Whisper is retired");
-      await row("Omnilingual 300M").click();
-      expectEqual(await row("Omnilingual 300M").getAttribute("aria-checked"), "true", "the 300M chosen");
-      await settings.screenshot({ path: `${out}/settings-listening.png` });
+      // without the companion: no listening at all (a page runs no speech model), and it says why
+      const unavailable = settings.getByTestId("listen-unavailable");
+      await unavailable.waitFor();
+      expect(/needs Presenter Companion/.test(await unavailable.innerText()), `why: ${await unavailable.innerText()}`);
+      expect(await settings.getByRole("button", { name: "Check this computer" }).isDisabled(), "no check without it");
+      expectEqual(await settings.getByText(/Whisper|in the page|WebGPU/).count(), 0, "nothing runs in the page");
       await settings.getByRole("button", { name: "Close" }).click();
-      // Listen: the speech model loads, the microphone (Chrome's stand-in) is heard
-      await page.getByRole("button", { name: "Listen for verses" }).click();
+      const listen = page.getByRole("button", { name: "Listen for verses" });
+      expect((await listen.isDisabled()) && /needs Presenter Companion/.test(await listen.getAttribute("title")), "Listen is off, and says why");
+
+      // the companion, running the models natively (apps/companion/listen.js), each downloaded from this site the first time
+      const { createCompanion } = await import("../../apps/companion/companion.js");
+      const { createListening } = await import("../../apps/companion/listen.js");
+      // kept between runs: 2 GB
+      const listening = createListening({ dataDir: `${root}.cache/e2e/companion-listen` });
+      // a port of its own (the system picks): never a companion this computer may be running
+      const companion = createCompanion({ version: "9.9.9", port: 0, origins: [new globalThis.URL(page.url()).origin], listening });
+      const port = await companion.start();
+      await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), port);
+      // looked for again when the window comes back
+      await page.evaluate(() => dispatchEvent(new Event("focus")));
+      await page.waitForFunction(() => !document.querySelector("button[aria-label='Listen for verses']")?.disabled);
       const strip = page.getByRole("region", { name: "Heard" });
-      // the first time, the model (about 330 MB) downloads first: a minute or more from the site
-      await strip.getByLabel("Microphone level").waitFor({ timeout: process.env.E2E_URL ? 600_000 : 60_000 });
-      const chip = strip.getByRole("listitem").filter({ hasText: "John 3:16" });
-      await chip.waitFor({ timeout: 60_000 }).catch(async (e) => {
-        // what it did hear, to tell a deaf model from a wrong suggestion
-        throw new Failure(
-          `no John 3:16 in a minute; the strip: ${await strip.innerText()}; heard: ${await strip
-            .locator(".heard-words")
-            .getAttribute("title")
-            .catch(() => "")} (${e.message.split("\n")[0]})`,
-        );
-      });
-      expectEqual(await chip.locator(".heard-kind").innerText(), "said", "a reference said");
-      await page.screenshot({ path: `${out}/listening.png` });
-      // said again and again (the stand-in loops): one suggestion, not one each time
-      await page.waitForTimeout(8_000);
-      expectEqual(await strip.getByRole("listitem").filter({ hasText: "John 3:16" }).count(), 1, "suggested once");
-      // nothing went live by itself; a click previews it
-      await chip.click();
-      await page.waitForFunction(() => document.querySelector("[aria-label=Preview] [data-testid=slide-label]")?.textContent === "John 3:16");
-      await strip.getByRole("button", { name: "Stop listening" }).click();
-      await strip.waitFor({ state: "detached" });
-      expect(await page.getByRole("button", { name: "Listen for verses" }).isVisible(), "Listen is off again");
+      const row = (name) => settings.getByRole("radio", { name: new RegExp(`^${name.replace(/[()]/g, "\\$&")}\\s+\\d`) });
+      const BOTH = "Omnilingual 1B and Nemotron, together";
+      try {
+        // the system check: the companion times the 300M (downloading it the first time)
+        await page.getByRole("button", { name: "Settings", exact: true }).click();
+        await settings.getByRole("button", { name: "Listening" }).click();
+        await settings.getByRole("button", { name: "Check this computer" }).click();
+        await settings.getByRole("button", { name: "Check again" }).waitFor({ timeout: process.env.E2E_URL ? 900_000 : 120_000 });
+        const machine = await settings.getByTestId("machine").innerText();
+        expect(/GB memory/.test(machine) && /cores/.test(machine) && /of an M4's speed/.test(machine), `what the check found: ${machine}`);
+        for (const name of ["Omnilingual 300M", "Omnilingual 1B", "Nemotron Streaming (English)", BOTH]) {
+          const text = await row(name).innerText();
+          // each judged by this computer's speed as timed (a busy computer: Too slow)
+          expect(/Recommended|Works|Too slow/.test(text), `${name}: ${text.replace(/\s+/g, " ")}`);
+        }
+        expect(/English only/.test(await row("Nemotron Streaming (English)").innerText()), "Nemotron says it hears English only");
+        await row("Omnilingual 300M").click();
+        expectEqual(await row("Omnilingual 300M").getAttribute("aria-checked"), "true", "the 300M chosen");
+        await settings.screenshot({ path: `${out}/settings-listening.png` });
+        await settings.getByRole("button", { name: "Close" }).click();
 
-      // autopilot: the verse heard goes to the output by itself, after its wait; nothing else was on it
-      if (await panel(page, "Live").getByRole("button", { name: "Take off" }).isEnabled()) await panel(page, "Live").getByRole("button", { name: "Take off" }).click();
-      await page.getByRole("button", { name: "Settings", exact: true }).click();
-      await settings.getByRole("button", { name: "Listening" }).click();
-      await settings.getByRole("checkbox", { name: "Autopilot" }).check();
-      expectEqual(await settings.getByLabel("Autopilot shows verses in").inputValue(), "live", "to the output, unless told Preview");
-      await settings.getByRole("button", { name: "Close" }).click();
-      await page.getByRole("button", { name: "Listen for verses" }).click();
-      expectEqual(await strip.getByRole("button", { name: "Autopilot" }).getAttribute("aria-pressed"), "true", "the strip says autopilot is on");
-      await thumbs(page, "Live").filter({ hasText: "John 3:16" }).first().waitFor({ timeout: 60_000 });
-      // the chips of the last time stay; the newest is this one
-      expect((await strip.getByRole("listitem").first().innerText()).includes("John 3:16"), "suggested as well");
-      // its switch pauses it, and stays so
-      await strip.getByRole("button", { name: "Autopilot" }).click();
-      expectEqual(await strip.getByRole("button", { name: "Autopilot" }).getAttribute("aria-pressed"), "false", "paused");
-      await strip.getByRole("button", { name: "Stop listening" }).click();
-      await strip.waitFor({ state: "detached" });
-
-      // a streaming model (Nemotron, English; transducer.ts): the words as they're said, the same suggestions
-      await page.getByRole("button", { name: "Settings", exact: true }).click();
-      await settings.getByRole("button", { name: "Listening" }).click();
-      await row("Nemotron Streaming").click();
-      expectEqual(await row("Nemotron Streaming").getAttribute("aria-checked"), "true", "Nemotron chosen");
-      expect(/English only/.test(await row("Nemotron Streaming").innerText()), "it says it hears English only");
-      await settings.getByRole("button", { name: "Close" }).click();
-      await page.getByRole("button", { name: "Listen for verses" }).click();
-      // its files (about 660 MB) download first
-      await strip.getByLabel("Microphone level").waitFor({ timeout: process.env.E2E_URL ? 900_000 : 120_000 });
-      await page
-        .waitForFunction(
-          () =>
-            document.querySelector("[aria-label='Verses heard'] [role=listitem]:first-child")?.textContent?.includes("John 3:16") &&
-            document.querySelectorAll("[aria-label='Verses heard'] [role=listitem]").length >= 3,
-          null,
-          { timeout: 60_000 },
-        )
-        .catch(async (e) => {
-          throw new Failure(`Nemotron suggested no new John 3:16; the strip: ${await strip.innerText()} (${e.message.split("\n")[0]})`);
+        // Listen: the model loads in the companion, the microphone (Chrome's stand-in) is heard
+        await listen.click();
+        await strip.getByLabel("Microphone level").waitFor({ timeout: 120_000 });
+        const chip = strip.getByRole("listitem").filter({ hasText: "John 3:16" });
+        await chip.waitFor({ timeout: 60_000 }).catch(async (e) => {
+          // what it did hear, to tell a deaf model from a wrong suggestion
+          throw new Failure(
+            `no John 3:16 in a minute; the strip: ${await strip.innerText()}; heard: ${await strip
+              .locator(".heard-words")
+              .getAttribute("title")
+              .catch(() => "")} (${e.message.split("\n")[0]})`,
+          );
         });
-      await strip.getByRole("button", { name: "Stop listening" }).click();
-      await strip.waitFor({ state: "detached" });
-      // back to the 300M for the scenarios after
-      await page.getByRole("button", { name: "Settings", exact: true }).click();
-      await settings.getByRole("button", { name: "Listening" }).click();
-      await row("Omnilingual 300M").click();
-      await settings.getByRole("button", { name: "Close" }).click();
+        expectEqual(await chip.locator(".heard-kind").innerText(), "said", "a reference said");
+        await page.screenshot({ path: `${out}/listening.png` });
+        // said again and again (the stand-in loops): one suggestion, not one each time
+        await page.waitForTimeout(8_000);
+        expectEqual(await strip.getByRole("listitem").filter({ hasText: "John 3:16" }).count(), 1, "suggested once");
+        // nothing went live by itself; a click previews it
+        await chip.click();
+        await page.waitForFunction(() => document.querySelector("[aria-label=Preview] [data-testid=slide-label]")?.textContent === "John 3:16");
+        await strip.getByRole("button", { name: "Stop listening" }).click();
+        await strip.waitFor({ state: "detached" });
+        expect(await listen.isVisible(), "Listen is off again");
+
+        // autopilot: the verse heard goes to the output by itself, after its wait; nothing else was on it
+        if (await panel(page, "Live").getByRole("button", { name: "Take off" }).isEnabled()) await panel(page, "Live").getByRole("button", { name: "Take off" }).click();
+        await page.getByRole("button", { name: "Settings", exact: true }).click();
+        await settings.getByRole("button", { name: "Listening" }).click();
+        await settings.getByRole("checkbox", { name: "Autopilot" }).check();
+        expectEqual(await settings.getByLabel("Autopilot shows verses in").inputValue(), "live", "to the output, unless told Preview");
+        await settings.getByRole("button", { name: "Close" }).click();
+        await listen.click();
+        expectEqual(await strip.getByRole("button", { name: "Autopilot" }).getAttribute("aria-pressed"), "true", "the strip says autopilot is on");
+        await thumbs(page, "Live").filter({ hasText: "John 3:16" }).first().waitFor({ timeout: 60_000 });
+        // the chips of the last time stay; the newest is this one
+        expect((await strip.getByRole("listitem").first().innerText()).includes("John 3:16"), "suggested as well");
+        // its switch pauses it, and stays so
+        await strip.getByRole("button", { name: "Autopilot" }).click();
+        expectEqual(await strip.getByRole("button", { name: "Autopilot" }).getAttribute("aria-pressed"), "false", "paused");
+        await strip.getByRole("button", { name: "Stop listening" }).click();
+        await strip.waitFor({ state: "detached" });
+
+        // the 1B and Nemotron together: downloaded and timed ahead (Download and check), the first to suggest a verse shows it
+        await page.getByRole("button", { name: "Settings", exact: true }).click();
+        await settings.getByRole("button", { name: "Listening" }).click();
+        await row(BOTH).click();
+        expectEqual(await row(BOTH).getAttribute("aria-checked"), "true", "the two together chosen");
+        await settings.getByRole("button", { name: "Download and check" }).click();
+        await settings.getByRole("button", { name: "Ready" }).waitFor({ timeout: process.env.E2E_URL ? 1_800_000 : 300_000 });
+        await settings.getByRole("button", { name: "Close" }).click();
+        await listen.click();
+        await strip.getByLabel("Microphone level").waitFor({ timeout: 120_000 });
+        // the last times' chips (shown again with the strip) cleared away, before either model has heard a whole reference
+        await strip.getByRole("button", { name: "Clear" }).click();
+        await strip.getByRole("listitem").first().waitFor({ state: "detached" });
+        await page
+          .waitForFunction(() => document.querySelector("[aria-label='Verses heard'] [role=listitem]:first-child")?.textContent?.includes("John 3:16"), null, { timeout: 60_000 })
+          .catch(async (e) => {
+            throw new Failure(`the two together suggested no new John 3:16; the strip: ${await strip.innerText()} (${e.message.split("\n")[0]})`);
+          });
+        // both heard it: one suggestion, the first's
+        await page.waitForTimeout(8_000);
+        expectEqual(await strip.getByRole("listitem").filter({ hasText: "John 3:16" }).count(), 1, "suggested once, though both models heard it");
+        // nor "John 3" (the chapter) from the one a moment behind
+        expectEqual(await strip.getByRole("listitem").allInnerTexts(), [await strip.getByRole("listitem").first().innerText()], "one chip in all");
+        await page.screenshot({ path: `${out}/listening-both.png` });
+
+        // the companion goes away mid-service: listening stops, and says why
+        await companion.stop();
+        await strip.getByText("Presenter Companion stopped", { exact: false }).waitFor({ timeout: 30_000 });
+        await strip.getByRole("button", { name: "Stop listening" }).click();
+        await page.evaluate(() => dispatchEvent(new Event("focus")));
+        await page
+          .waitForFunction(() => document.querySelector("button[aria-label='Listen for verses']")?.disabled)
+          .catch(async () => {
+            const b = await page.evaluate(() => {
+              const x = document.querySelector("button[aria-label='Listen for verses'], button[aria-label='Stop listening']");
+              return { label: x?.getAttribute("aria-label"), disabled: x?.disabled, title: x?.title };
+            });
+            throw new Failure(`Listen isn't disabled once the companion has gone: ${JSON.stringify(b)}`);
+          });
+      } finally {
+        await companion.stop();
+        await listening.unload();
+        await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), NO_COMPANION);
+      }
     },
   ],
 

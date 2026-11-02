@@ -666,7 +666,9 @@ function TopBar({
             aria-label={listening.state === "off" ? "Listen for verses" : "Stop listening"}
             aria-pressed={listening.state !== "off"}
             data-open={listening.state === "listening" || undefined}
-            title={listening.state === "off" ? "Listen to the preacher and suggest the verses heard" : "Stop listening"}
+            // the speech models run in Presenter Companion: without it, no listening, and the button says why
+            disabled={listening.state === "off" && Boolean(listening.unavailable)}
+            title={listening.state === "off" ? (listening.unavailable ?? "Listen to the preacher and suggest the verses heard") : "Stop listening"}
             onClick={() => (listening.state === "off" ? listening.start() : listening.stop())}
           >
             <Mic {...ICON} aria-hidden /> Listen <StatusDot on={listening.state === "listening"} />

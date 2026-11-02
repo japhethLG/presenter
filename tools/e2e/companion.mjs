@@ -4,9 +4,11 @@
 //
 //   node tools/e2e/companion.mjs                                                   the app from the repository
 //   E2E_COMPANION_APP="release/…/Presenter Companion.app" node tools/e2e/companion.mjs   a packaged one
-import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { createReadStream, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { _electron } from "playwright-core";
 import { expect, expectEqual, root, run, unregisterBuilds } from "./lib.mjs";
 
@@ -64,6 +66,81 @@ const ok = await run(packaged ? "packaged companion e2e" : "companion e2e", [
     async () => {
       expectEqual((await status("https://example.com")).status, 403, "another site's page");
       expectEqual((await fetch(`http://127.0.0.1:${PORT}/status`)).status, 403, "no page at all");
+    },
+  ],
+
+  [
+    "listens natively (0.16): the 1B reads a reference said, Nemotron streams it, each model downloaded from the site the first time and checked",
+    async () => {
+      const { listening } = await (await status()).json();
+      expect(["omni-300m", "omni-1b", "nemotron-en"].every((m) => listening?.models.includes(m)) && listening.memoryGB > 1 && listening.cpus >= 1, `what it says: ${JSON.stringify(listening)}`);
+      if (!listening.native) return console.log("      (no native build of ONNX Runtime here: skipped)");
+      // the site, its models (tools/listen-files.mjs all)
+      const site = createServer((req, res) =>
+        createReadStream(join(root, ".cache/listen", decodeURIComponent(new URL(req.url, "http://x").pathname)))
+          .on("error", () => res.writeHead(404).end())
+          .pipe(res),
+      );
+      await new Promise((r) => site.listen(0, "127.0.0.1", r));
+      const base = `http://127.0.0.1:${site.address().port}/`;
+      // a reference said (macOS's say), with the pause around it a page cuts pieces at
+      const dir = mkdtempSync(join(tmpdir(), "presenter-said-"));
+      execFileSync("say", ["-o", join(dir, "said.aiff"), "Turn with me to John chapter three verse sixteen."]);
+      execFileSync("afconvert", ["-f", "WAVE", "-d", "LEI16@16000", "-c", "1", join(dir, "said.aiff"), join(dir, "said.wav")]);
+      const wav = readFileSync(join(dir, "said.wav"));
+      const at = wav.indexOf("data") + 8;
+      const sound = new Float32Array([...Array(8000).fill(0), ...Array.from({ length: (wav.length - at) / 2 }, (_, i) => wav.readInt16LE(at + i * 2) / 32768), ...Array(24000).fill(0)]);
+      // as a page asks it, on its WebSocket: a command, the sound as the binary message after
+      const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws`, { headers: { Origin: "app://presenter" } });
+      await new Promise((resolve, reject) => ((ws.onopen = resolve), (ws.onerror = () => reject(new Error("no WebSocket")))));
+      const waiting = new Map();
+      let progress = 0;
+      ws.onmessage = (e) => {
+        const m = JSON.parse(e.data);
+        if (m.event === "listen-progress") progress++;
+        else waiting.get(m.id)?.(m);
+      };
+      let next = 0;
+      const ask = (m, bytes) =>
+        new Promise((resolve, reject) => {
+          const id = ++next;
+          waiting.set(id, (r) => (r.ok ? resolve(r.result) : reject(new Error(r.error))));
+          ws.send(JSON.stringify({ ...m, id }));
+          if (bytes) ws.send(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+        });
+      try {
+        // a file that isn't the catalog's is refused
+        const bad = createServer((_, res) => res.end("not a model")).listen(0, "127.0.0.1");
+        await new Promise((r) => bad.once("listening", r));
+        const refused = await ask({ cmd: "listen-load", model: "nemotron-en", base: `http://127.0.0.1:${bad.address().port}/` }).catch((e) => e.message);
+        bad.close();
+        expect(/checksum|downloaded/.test(String(refused)), `a wrong file refused: ${refused}`);
+
+        await ask({ cmd: "listen-load", model: "omni-1b", base });
+        expect(progress > 0, "its download's progress told");
+        const read = await ask({ cmd: "listen-read", model: "omni-1b" }, sound);
+        expect(/john/i.test(read.text) && /sixteen|16/i.test(read.text), `the 1B heard: ${read.text}`);
+        expect(
+          read.words.every((w, i) => w.end > w.start && (i === 0 || w.start >= read.words[i - 1].end)),
+          "word by word, in order",
+        );
+
+        await ask({ cmd: "listen-load", model: "nemotron-en", base });
+        const heard = [];
+        for (let i = 0; i < sound.length; i += 1600) heard.push(...(await ask({ cmd: "listen-stream", model: "nemotron-en" }, sound.subarray(i, i + 1600))).heard);
+        const said = heard
+          .filter((h) => h.final)
+          .map((h) => h.text)
+          .join(" ");
+        expect(/john/i.test(said) && /sixteen|16/i.test(said), `Nemotron heard: ${said} (as it went: ${heard.length} changes)`);
+        expect((await ask({ cmd: "listen-time", model: "nemotron-en", seconds: 3 })).took < 3, "it keeps up");
+        // a model not of its catalog (Whisper, retired in 0.15)
+        expect(/isn't a speech model/.test(await ask({ cmd: "listen-load", model: "whisper-base", base }).catch((e) => e.message)), "a model it doesn't have");
+      } finally {
+        ws.close();
+        site.close();
+        rmSync(dir, { recursive: true, force: true });
+      }
     },
   ],
 

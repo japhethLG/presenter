@@ -572,6 +572,29 @@ Bisaya, Omnilingual does what Whisper couldn't. Its catalog entries, its
 worker path, Transformers.js and its language choice are gone; its files left
 in a browser's cache are deleted the next time a model loads.
 
+**Listening in Presenter Companion** (0.16, `feature/companion-listening`):
+every model runs natively in the companion, for the website and the desktop
+app alike, and a page runs none: without the companion, no listening (Listen
+says why). The page's WebAssembly and WebGPU paths, onnxruntime-web, and the
+desktop app's own native runtime are gone. Measured on an M4 before choosing:
+- Natively, 8-bit on the processor is fastest: the 300M 0.042 s a second of
+  speech, the 1B 0.116, Nemotron's encoder 0.075. 16-bit natively and
+  CoreML (the Mac's graphics and Neural Engine) are slower; CoreML falls
+  apart on the 1B (8.6). WebGPU in Chrome, 16-bit: the 300M 0.028,
+  Nemotron 0.131, but a browser's graphics chip is shared with the output.
+- Words wrong against Gemini's transcripts: English, the 300M 11.8% (16-bit
+  11.7%), the 1B 6.2%, Nemotron 12.6%; Bisaya, 41.2% (40.5%), 30.5%, 78.3%.
+  Of the book names and numbers: English 71%, 87%, 92%; Bisaya 70%, 77%,
+  88%. 16-bit isn't worth twice the download.
+- Verses found: English (23 in the key), the 1B 23, Nemotron 22, the 300M
+  21; Bisaya (8), the 1B 8, the 300M 8, Nemotron 7. The two together, the
+  first to suggest each verse showing it: every verse of both sermons in
+  time.
+- Through the companion (its WebSocket, a utility process a model): 60 s of
+  speech streamed a tenth of a second at a time in 4.9 s, the 1B's 10 s piece
+  in 1.2 s; the page's round trip, under a millisecond. (Measured first while
+  a game ran: four times slower.)
+
 **Still to do.**
 - Bisaya sermons, recorded at the church, through `tools/listen.mjs` and an
   answer key: the 1B's lead on Cebuano is from synthesized speech so far.
@@ -579,7 +602,7 @@ in a browser's cache are deleted the next time a model loads.
   converting it to ONNX is next. The 7B (about 25 GB at full precision) needs
   a computer with more memory than 24 GB to convert, and few church computers
   could run it.
-- Speed on a modest Windows laptop (the Windows VM), page and native.
+- Speed on a modest Windows laptop (the Windows VM), in the companion.
 
 **Others do this too**, for comparison: SmartVerses
 ([Capterra](https://www.capterra.com/p/10050638/SmartVerses/)), Pewbeam

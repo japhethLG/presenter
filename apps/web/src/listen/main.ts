@@ -1,38 +1,71 @@
 // Listening for verses (docs/roadmap.md, 9), in a frame of its own: the
-// microphone, and the speech model in a worker (worker.ts). The operator
-// window turns the text it hears into suggestions (listening.ts).
+// microphone, and a worker (worker.ts) that cuts its sound and has Presenter
+// Companion read it: the speech models run there, natively, never in the
+// page. The worker asks (`companion`), the operator window passes the question
+// on and the answer back. The operator window turns the text heard into
+// suggestions (useListening.ts).
 //
-// The model runs on several threads, which need SharedArrayBuffer, so the
-// frame is served with `Document-Isolation-Policy: isolate-and-credentialless`
-// as LibreOffice's is (office/main.ts): only this frame is isolated. Without it
-// (Firefox and Safari in 2026) the model runs on one thread, slower.
+// The companion downloads a model's files (apps/web/listen.json: 330 MB to a
+// gigabyte) the first time, from the site this page is from (the desktop
+// app's pages: from the companion's own), and keeps them.
 //
-// The models' files (apps/web/listen.json: 40 MB to a gigabyte) come from the
-// site: the browser keeps them in a cache of the worker's; the desktop app
-// keeps them itself (its app:// pages fetch them
-// through it). A model the desktop app runs natively is read there: the worker
-// asks (`read`), and the operator window passes the piece on and the text back.
-import { type ListenReply, type ListenRequest, MODELS, type WorkerRequest } from "./protocol.ts";
+// A worker a model: two listen together ("both"), each hearing the microphone.
+import { CHOICES, type ListenReply, type ListenRequest, partsOf, type WorkerRequest } from "./protocol.ts";
 import { RATE } from "./speech.ts";
 
-const reply = (message: ListenReply) => parent.postMessage(message, location.origin);
+const reply = (message: ListenReply, transfer: Transferable[] = []) => parent.postMessage(message, location.origin, transfer);
 
-const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
-worker.onmessage = (e: MessageEvent<ListenReply>) => (e.data.type === "read" ? parent.postMessage(e.data, location.origin, [e.data.sound.buffer]) : reply(e.data));
-const toWorker = (m: WorkerRequest, transfer: Transferable[] = []) => worker.postMessage(m, transfer);
-worker.onerror = (e) => reply({ type: "failed", message: e.message || "the speech model's worker stopped" });
+interface Part {
+  worker: Worker;
+  model?: string;
+}
+const parts: Part[] = [];
+/** What the workers asked the companion, by an id of the frame's (each worker numbers its own). */
+const askedBy = new Map<number, { part: Part; id: number }>();
+let lastAsked = 0;
+/** Waiting for the parts of a model loading, and how many are ready. */
+let loading: { model: string; ready: number } | undefined;
+
+function newPart(): Part {
+  const part: Part = { worker: new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }) };
+  part.worker.onmessage = (e: MessageEvent<ListenReply>) => {
+    const m = e.data;
+    if (m.type === "companion") {
+      const id = ++lastAsked;
+      askedBy.set(id, { part, id: m.id });
+      reply({ ...m, id }, "sound" in m.ask ? [m.ask.sound.buffer] : []);
+    } else if (m.type === "loaded") {
+      // the model asked for is ready once each of its parts is
+      if (loading && ++loading.ready === parts.length) {
+        reply({ ...m, model: loading.model });
+        loading = undefined;
+      }
+    } else if (m.type === "level") {
+      // the microphone is the same one: one worker tells its loudness
+      if (part === parts[0]) reply(m);
+    } else reply(m);
+  };
+  part.worker.onerror = (e) => reply({ type: "failed", message: e.message || "the speech model's worker stopped" });
+  return part;
+}
+parts.push(newPart());
+
+const toAll = (m: WorkerRequest) => parts.forEach((p) => p.worker.postMessage(m));
 
 let audio: AudioContext | undefined;
 let stream: MediaStream | undefined;
 
-// Hands the microphone's sound on in pieces of about a tenth of a second, at 16 kHz (the context's rate).
+// Hands the microphone's sound on in pieces of about a tenth of a second, at 16 kHz (the context's rate), to each worker's port (sent it first).
 const WORKLET = `registerProcessor("hear", class extends AudioWorkletProcessor {
-  constructor() { super(); this.buffer = new Float32Array(${RATE / 10}); this.at = 0; }
+  constructor() { super(); this.buffer = new Float32Array(${RATE / 10}); this.at = 0; this.outs = []; this.port.onmessage = (e) => { this.outs = e.data; }; }
   process(inputs) {
     const input = inputs[0] && inputs[0][0];
     if (input) for (let i = 0; i < input.length; i++) {
       this.buffer[this.at++] = input[i];
-      if (this.at === this.buffer.length) { this.port.postMessage(this.buffer, [this.buffer.buffer]); this.buffer = new Float32Array(${RATE / 10}); this.at = 0; }
+      if (this.at === this.buffer.length) {
+        for (const out of this.outs) { const copy = this.buffer.slice(); out.postMessage(copy, [copy.buffer]); }
+        this.at = 0;
+      }
     }
     return true;
   }
@@ -48,7 +81,13 @@ async function start(device?: string): Promise<void> {
   await audio.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));
   const node = new AudioWorkletNode(audio, "hear", { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 1, channelCountMode: "explicit" });
   audio.createMediaStreamSource(stream).connect(node);
-  worker.postMessage({ type: "port", port: node.port }, [node.port]);
+  // a channel a worker: the sound straight from the AudioWorklet to each
+  const channels = parts.map(() => new MessageChannel());
+  node.port.postMessage(
+    channels.map((c) => c.port1),
+    channels.map((c) => c.port1),
+  );
+  parts.forEach((p, i) => p.worker.postMessage({ type: "port", port: channels[i]!.port2 }, [channels[i]!.port2]));
   if (audio.state !== "running") await audio.resume();
   const track = stream.getAudioTracks()[0];
   reply({ type: "listening", device: track?.label ?? "" });
@@ -60,7 +99,7 @@ function stop(): void {
   void audio?.close();
   stream = undefined;
   audio = undefined;
-  worker.postMessage({ type: "flush" });
+  toAll({ type: "flush" });
 }
 
 async function devices(): Promise<void> {
@@ -76,21 +115,33 @@ addEventListener("message", (e: MessageEvent<ListenRequest>) => {
   const m = e.data;
   const failed = (err: unknown) => reply({ type: "failed", message: err instanceof Error ? (err.name === "NotAllowedError" ? "The microphone isn't allowed." : err.message) : String(err) });
   if (m.type === "load") {
-    const model = MODELS.find((x) => x.id === m.model);
+    const model = CHOICES.find((x) => x.id === m.model);
     if (!model) return reply({ type: "failed", message: `There's no speech model "${m.model}".` });
-    // the desktop app keeps the files itself; a browser keeps them in the worker's cache, which it shouldn't clear
-    const keep = location.protocol !== "app:";
-    if (keep) void navigator.storage?.persist?.();
-    // half the computer's cores, up to four: PowerPoint and the output need some too. One, where the frame isn't isolated.
-    const threads = crossOriginIsolated ? Math.max(1, Math.min(4, Math.floor((navigator.hardwareConcurrency || 2) / 2))) : 1;
-    toWorker({ type: "load", model, base: new URL("listen/", location.href).href, keep, threads, device: m.device });
-  } else if (m.type === "read-text" || m.type === "time") toWorker(m);
+    const models = partsOf(model);
+    // a worker a model: more for "both"; one fewer after, its memory let go
+    while (parts.length < models.length) parts.push(newPart());
+    for (const p of parts.splice(models.length)) p.worker.terminate();
+    loading = { model: model.id, ready: 0 };
+    const base = /^https?:$/.test(location.protocol) ? new URL("listen/", location.href).href : undefined;
+    models.forEach((x, i) => {
+      parts[i]!.model = x.id;
+      parts[i]!.worker.postMessage({ type: "load", model: x, base } satisfies WorkerRequest);
+    });
+  } else if (m.type === "companion-answer") {
+    const asked = askedBy.get(m.id);
+    askedBy.delete(m.id);
+    asked?.part.worker.postMessage({ ...m, id: asked.id } satisfies WorkerRequest);
+  } else if (m.type === "time") (parts.find((p) => p.model === m.model) ?? parts[0])!.worker.postMessage({ type: "time", seconds: m.seconds } satisfies WorkerRequest);
   else if (m.type === "start") start(m.device).catch(failed);
   else if (m.type === "stop") {
     stop();
     reply({ type: "stopped" });
   } else if (m.type === "devices") devices().catch(failed);
-  else if (m.type === "hear") toWorker({ type: "sound", sound: m.sound }, [m.sound.buffer]);
+  else if (m.type === "hear")
+    parts.forEach((p, i) => {
+      const sound = i === parts.length - 1 ? m.sound : m.sound.slice();
+      p.worker.postMessage({ type: "sound", sound } satisfies WorkerRequest, [sound.buffer]);
+    });
 });
 
-reply({ type: "listen", state: typeof AudioWorkletNode === "function" && typeof WebAssembly === "object" ? "ready" : "unsupported", gpu: "gpu" in navigator });
+reply({ type: "listen", state: typeof AudioWorkletNode === "function" ? "ready" : "unsupported" });

@@ -1,50 +1,49 @@
 // Listening for verses (docs/roadmap.md, 9), in the operator window: the
 // listening frame (listen/main.ts) hears the preacher; what it hears becomes
 // suggestions (core's Hearing), shown beside Preview. One click previews a
-// suggestion; nothing goes live by itself.
+// suggestion; nothing goes live by itself, unless autopilot is on.
+//
+// The speech models run natively in Presenter Companion, never in the page:
+// this window holds a connection to it a model, and passes on what the
+// frame's workers ask. Without the companion (not running, too old, or on a
+// computer it can't run them on), there's no listening: Listen says why.
 import { Hearing, parsePassage, type Passage, type Suggestion, VerseIndex, type EwBible, type HeardContext } from "@ewport/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type Machine, YARDSTICK } from "../listen/check.ts";
-import { DEFAULT_MODEL, type ListenDevice, type ListenModel, type ListenReply, type ListenRequest, MODELS } from "../listen/protocol.ts";
+import { CompanionConnection, type CompanionStatus, companionKnown, companionStatus, startCompanion } from "../companion.ts";
+import { companionLacks, type Machine, YARDSTICK } from "../listen/check.ts";
+import { CHOICES, type CompanionAsk, DEFAULT_MODEL, type ListenModel, type ListenReply, type ListenRequest, MODELS, partsOf } from "../listen/protocol.ts";
 import { desktop } from "../platform.ts";
 import { device, saveDevice } from "../store.ts";
 
-/** The model this computer listens with, and how it runs it (Settings, Listening). */
-export interface ListenChoice {
-  model: ListenModel;
-  device: ListenDevice;
+/** The model this computer listens with (Settings, Listening): a catalog model, or "both". */
+export function listenChoice(): ListenModel {
+  return CHOICES.find((m) => m.id === device().listenModel) ?? MODELS.find((m) => m.id === DEFAULT_MODEL)!;
 }
-export function listenChoice(): ListenChoice {
-  const d = device();
-  const model = MODELS.find((m) => m.id === d.listenModel) ?? MODELS.find((m) => m.id === DEFAULT_MODEL)!;
-  return { model, device: d.listenRun && runsOn(model, d.listenRun) ? d.listenRun : defaultDevice(model) };
-}
-/** Whether a model can run so: natively only in the desktop app. */
-export const runsOn = (m: ListenModel, how: ListenDevice) =>
-  how === "native" ? Boolean(desktop?.listen) && m.runs.includes("native") : how === "webgpu" ? m.runs.includes("gpu") : m.runs.includes("browser");
-const defaultDevice = (m: ListenModel): ListenDevice => (m.runs.includes("browser") ? "wasm" : m.runs.includes("gpu") ? "webgpu" : "native");
 
-/** Speed seen while listening, kept per model and way of running: seconds of work per second of speech. */
-export function measuredPace(model: string, how: ListenDevice): number | undefined {
-  return device().listenMeasured?.[`${model}:${how}`];
+/** Speed seen while listening, kept per model: seconds of work per second of speech. */
+export function measuredPace(model: string): number | undefined {
+  return device().listenMeasured?.[model];
 }
-function measure(model: ListenModel, how: ListenDevice, took: number, seconds: number) {
+function measure(model: string, took: number, seconds: number) {
   const d = device();
-  const key = `${model.id}:${how}`;
   const pace = took / Math.max(seconds, 0.5);
-  const old = d.listenMeasured?.[key];
-  saveDevice({ ...d, listenMeasured: { ...d.listenMeasured, [key]: old === undefined ? pace : old * 0.8 + pace * 0.2 } });
+  const old = d.listenMeasured?.[model];
+  saveDevice({ ...d, listenMeasured: { ...d.listenMeasured, [model]: old === undefined ? pace : old * 0.8 + pace * 0.2 } });
 }
 
 export interface Heard extends Suggestion {
   id: number;
   /** When it was suggested (ms since 1970). */
   when: number;
+  /** The model that heard it (two listen together: the first to suggest a verse shows it). */
+  by?: string;
 }
 
 export interface Listening {
   state: "off" | "loading" | "listening" | "failed" | "unsupported";
-  /** Downloading the model: how far along. */
+  /** Why listening can't start here (no companion, an old one…); undefined when it can, or isn't known yet. */
+  unavailable?: string;
+  /** Downloading the model (in the companion): how far along. */
   progress?: { loaded: number; total: number };
   message?: string;
   /** The microphone's loudness, 0–1. */
@@ -60,16 +59,14 @@ export interface Listening {
   devices: { id: string; name: string }[];
   start(): void;
   stop(): void;
-  /** Gets the model ready without listening (Settings: before a service). */
+  /** Gets the model ready without listening (Settings: before a service), and times it. */
   prepare(): Promise<void>;
   listDevices(): void;
   clear(): void;
   /** Sound to hear as if from the microphone (16 kHz mono): tests. */
   hear(sound: Float32Array): void;
-  /** The model loaded, and how it runs. */
-  model?: { id: string; device: ListenDevice; threads: number };
-  /** Loads a model as asked (the system check's trial), or this computer's choice. */
-  load(choice?: Partial<ListenChoice>): Promise<void>;
+  /** The model loaded. */
+  model?: string;
   /** The system check: what this computer is, and how fast it reads (kept in its settings, `listenCheck`). */
   check(): Promise<Machine>;
 }
@@ -77,8 +74,6 @@ export interface Listening {
 let frame: Promise<HTMLIFrameElement> | null = null;
 /** The frame's window, for telling its messages from others' (LibreOffice's frame says "failed" too). */
 let frameWindow: Window | null = null;
-/** Whether the frame has WebGPU. */
-let frameGpu = false;
 
 /** The listening frame, started once. */
 function listenFrame(): Promise<HTMLIFrameElement> {
@@ -91,7 +86,6 @@ function listenFrame(): Promise<HTMLIFrameElement> {
     const ready = (e: MessageEvent<ListenReply>) => {
       if (e.source !== f.contentWindow || e.origin !== location.origin || e.data.type !== "listen") return;
       removeEventListener("message", ready);
-      frameGpu = e.data.gpu;
       if (e.data.state === "unsupported") reject(new Error("This browser can't listen: use Chrome or Edge, or the desktop app."));
       else resolve(f);
     };
@@ -105,6 +99,53 @@ function listenFrame(): Promise<HTMLIFrameElement> {
 }
 
 const send = (f: HTMLIFrameElement, m: ListenRequest, transfer: Transferable[] = []) => f.contentWindow?.postMessage(m, location.origin, transfer);
+
+/** A connection to the companion a model: a 1B reading a piece doesn't keep Nemotron's tenths of a second waiting. */
+const links = new Map<string, Promise<CompanionConnection>>();
+/** Downloading in the companion: each model's bytes so far, and of all. */
+const downloading = new Map<string, { loaded: number; total: number }>();
+let onDownload: (progress: { loaded: number; total: number }) => void = () => {};
+
+function link(model: string): Promise<CompanionConnection> {
+  let open = links.get(model);
+  if (!open) {
+    open = CompanionConnection.open().then((c) => {
+      c.onListenProgress = (id, loaded, total) => {
+        downloading.set(id, { loaded, total });
+        const all = [...downloading.values()];
+        onDownload({ loaded: all.reduce((n, x) => n + x.loaded, 0), total: all.reduce((n, x) => n + x.total, 0) });
+      };
+      c.onClose = () => links.delete(model);
+      return c;
+    });
+    open.catch(() => links.delete(model));
+    links.set(model, open);
+  }
+  return open;
+}
+
+/** Asks the companion what a worker asked; the sound, if any, as the binary message after. */
+async function askCompanion(ask: CompanionAsk): Promise<Record<string, unknown>> {
+  // reading follows loading on the same connection: with it gone, so is the model (a companion started again has none loaded)
+  if (!links.has(ask.model) && ask.cmd !== "listen-load" && ask.cmd !== "listen-time") throw new Error("the companion went away");
+  const c = await link(ask.model);
+  if ("sound" in ask) {
+    const { sound, ...rest } = ask;
+    return (await c.send(rest, new Uint8Array(sound.buffer, sound.byteOffset, sound.byteLength))) as Record<string, unknown>;
+  }
+  return (await c.send(ask)) as Record<string, unknown>;
+}
+
+/** The companion as the check sees it: running or not, and what it runs. An older one runs none. */
+const companionOf = (status: CompanionStatus | null): Machine["companion"] => (status ? { models: status.listening?.models ?? [], native: status.listening?.native ?? true } : undefined);
+
+/** The companion, running (the desktop app starts it; a website can't unasked), or null. */
+async function companionHere(): Promise<CompanionStatus | null> {
+  return (await companionStatus()) ?? (desktop?.companion ? await startCompanion() : null);
+}
+
+/** The same verses: two models heard the same thing. */
+const same = (a: Passage, b: Passage) => JSON.stringify(a) === JSON.stringify(b);
 
 /** A chip that only said the chapter, made more of by what came right after (the verse): replaced. */
 const within = (a: Passage, b: Passage) => a.book === b.book && a.from.chapter === b.from.chapter;
@@ -123,6 +164,7 @@ export function useListening({
   livePassage?: string;
 }): Listening & { bible?: EwBible } {
   const [state, setState] = useState<Listening["state"]>("off");
+  const [unavailable, setUnavailable] = useState<string>();
   const [progress, setProgress] = useState<Listening["progress"]>();
   const [message, setMessage] = useState<string>();
   const [level, setLevel] = useState(0);
@@ -131,11 +173,33 @@ export function useListening({
   const [behind, setBehind] = useState(false);
   const [microphone, setMicrophone] = useState("");
   const [devices, setDevices] = useState<{ id: string; name: string }[]>([]);
-  const [model, setModel] = useState<Listening["model"]>();
-  const using = useRef<ListenChoice>(listenChoice());
-  const hearing = useRef<Hearing | null>(null);
+  const [model, setModel] = useState<string>();
+  const using = useRef<ListenModel>(listenChoice());
+  /** Listening, or starting to (Listen pressed, not yet stopped or failed). */
+  const active = useRef(false);
+  /** What each model listening heard so far (two, together). */
+  const hearings = useRef(new Map<string, Hearing>());
   const lastAt = useRef(0);
   const nextId = useRef(1);
+
+  // whether the companion is here to listen: looked for now, when the window comes back, and every 20 s
+  // (a website only once it's known here: looking for it makes Chrome ask the user, companion.ts companionKnown)
+  useEffect(() => {
+    let gone = false;
+    const look = async () => {
+      const known = companionKnown();
+      const why = companionLacks(companionOf(known ? await companionStatus() : null));
+      if (!gone) setUnavailable(why);
+    };
+    void look();
+    const timer = setInterval(() => void look(), 20_000);
+    addEventListener("focus", look);
+    return () => {
+      gone = true;
+      clearInterval(timer);
+      removeEventListener("focus", look);
+    };
+  }, []);
 
   // the Bible suggestions are in: the one chosen for listening, else the default one
   const bibleId = device().listenBible && bibles.has(device().listenBible!) ? device().listenBible! : defaultBible;
@@ -155,26 +219,51 @@ export function useListening({
     return p ? { book: p.book, chapter: p.from.chapter } : undefined;
   }, [liveBible, livePassage, bibles]);
   useEffect(() => {
-    if (reading) hearing.current?.reading(reading, lastAt.current);
+    if (reading) for (const h of hearings.current.values()) h.reading(reading, lastAt.current);
   }, [reading]);
-
-  const onHeard = useCallback((text: string, at: number, final: boolean, shown = text) => {
-    lastAt.current = at;
-    setWords(shown);
-    const found = hearing.current?.add(text, at, final) ?? [];
-    if (!found.length) return;
-    setSuggestions((old) => {
-      let list = old;
-      for (const s of found) {
-        const now = Date.now();
-        // "John chapter three" then, a moment later, "verse sixteen": one chip, the verse
-        const top = list[0];
-        if (top && top.kind === "chapter" && now - top.when < 15_000 && within(top.passage, s.passage)) list = list.slice(1);
-        list = [{ ...s, id: nextId.current++, when: now }, ...list].slice(0, 30);
+  // a model's Hearing is made the first time it hears
+  const booksNow = useRef(books);
+  booksNow.current = books;
+  const readingNow = useRef(reading);
+  readingNow.current = reading;
+  const hearingOf = useCallback(
+    (model: string) => {
+      let h = hearings.current.get(model);
+      if (!h && booksNow.current) {
+        h = new Hearing(booksNow.current, indexFor());
+        if (readingNow.current) h.reading(readingNow.current, lastAt.current);
+        hearings.current.set(model, h);
       }
-      return list;
-    });
-  }, []);
+      return h;
+    },
+    [indexFor],
+  );
+
+  const onHeard = useCallback(
+    (model: string, text: string, at: number, final: boolean, shown = text) => {
+      lastAt.current = Math.max(lastAt.current, at);
+      // two together: Nemotron's words are shown (word by word), the 1B's only make suggestions
+      const parts = partsOf(using.current);
+      if (parts.length < 2 || (parts.find((m) => m.family === "transducer") ?? parts[0])!.id === model) setWords(shown);
+      const found = hearingOf(model)?.add(text, at, final) ?? [];
+      if (!found.length) return;
+      setSuggestions((old) => {
+        let list = old;
+        for (const s of found) {
+          const now = Date.now();
+          // the other model suggested it already: the first to is the one shown
+          // (or only its chapter, a moment behind the other's verse of it)
+          if (list.some((x) => x.by !== model && now - x.when < 30_000 && (same(x.passage, s.passage) || (s.kind === "chapter" && within(x.passage, s.passage))))) continue;
+          // "John chapter three" then, a moment later, "verse sixteen": one chip, the verse
+          const top = list[0];
+          if (top && top.kind === "chapter" && now - top.when < 15_000 && within(top.passage, s.passage)) list = list.slice(1);
+          list = [{ ...s, id: nextId.current++, when: now, by: model }, ...list].slice(0, 30);
+        }
+        return list;
+      });
+    },
+    [hearingOf],
+  );
 
   useEffect(() => {
     const listen = (e: MessageEvent<ListenReply>) => {
@@ -185,41 +274,51 @@ export function useListening({
       if (m.type === "progress") setProgress({ loaded: m.loaded, total: m.total });
       else if (m.type === "loaded") {
         setProgress(undefined);
-        setModel({ id: m.model, device: m.device, threads: m.threads });
-      } else if (m.type === "read") {
-        // a model the desktop app runs natively: the piece goes to it, its text back to the frame
+        setModel(m.model);
+      } else if (m.type === "companion") {
+        // what a worker asks of the companion goes to it, the answer back to the frame
         const f = frameWindow;
-        const answer = (out?: { text: string; words?: { word: string; start: number; end: number }[] }, error?: string) =>
-          f?.postMessage({ type: "read-text", id: m.id, text: out?.text, words: out?.words, error } satisfies ListenRequest, location.origin);
-        if (!desktop?.listen) answer(undefined, "Only the desktop app runs models natively.");
-        else
-          desktop.listen.read(using.current.model.id, m.sound).then(
-            (out) => answer(typeof out === "string" ? { text: out } : out),
-            (err: unknown) => answer(undefined, err instanceof Error ? err.message : String(err)),
-          );
+        askCompanion(m.ask).then(
+          (result) => f?.postMessage({ type: "companion-answer", id: m.id, result } satisfies ListenRequest, location.origin),
+          (err: unknown) => f?.postMessage({ type: "companion-answer", id: m.id, error: err instanceof Error ? err.message : String(err) } satisfies ListenRequest, location.origin),
+        );
       } else if (m.type === "listening") {
         setState("listening");
         setMicrophone(m.device);
-      } else if (m.type === "stopped") setState("off");
+      }
+      // the microphone stopped: off, unless it was stopped for a failure, whose reason stays in the strip till Stop
+      else if (m.type === "stopped") setState((s) => (s === "failed" ? s : "off"));
       else if (m.type === "level") setLevel(m.level);
       else if (m.type === "heard") {
         // early, only the words two readings agreed on make suggestions (a word misheard once isn't a verse); the rest is shown
-        onHeard(m.final ? m.text : (m.settled ?? m.text), m.at, m.final, m.text);
-        if (m.final) measure(using.current.model, using.current.device, m.took, m.seconds);
+        onHeard(m.model, m.final ? m.text : (m.settled ?? m.text), m.at, m.final, m.text);
+        if (m.final) measure(m.model, m.took, m.seconds);
       } else if (m.type === "behind") setBehind(true);
       else if (m.type === "devices") setDevices(m.devices);
       else if (m.type === "failed") {
+        // the first failure while listening stops it (the microphone too) and says why; the companion's requests
+        // still on their way fail after it, and a check's or a download's failure is told by its own promise
+        if (!active.current) return;
+        active.current = false;
+        const gone = /companion (went away|can't be reached)/.test(m.message);
+        void frame?.then((f) => send(f, { type: "stop" }));
         setState("failed");
-        setMessage(m.message);
+        setMessage(gone ? "Presenter Companion stopped: listening needs it running." : m.message);
+        if (gone) setUnavailable(companionLacks(undefined));
       }
     };
     addEventListener("message", listen);
     return () => removeEventListener("message", listen);
   }, [onHeard]);
 
-  /** The frame with a model loaded: this computer's choice, or the one asked for. */
-  const loaded = useCallback(async (asked?: Partial<ListenChoice>) => {
-    const choice = { ...listenChoice(), ...asked };
+  /** The frame with a model loaded in the companion: this computer's choice, or the one asked for. */
+  const loaded = useCallback(async (asked?: ListenModel) => {
+    const choice = asked ?? listenChoice();
+    const lacks = companionLacks(companionOf(await companionHere()), choice);
+    setUnavailable(companionLacks(companionOf(await companionStatus())));
+    if (lacks) throw new Error(lacks);
+    downloading.clear();
+    onDownload = (p) => setProgress(p);
     using.current = choice;
     const f = await listenFrame();
     await new Promise<void>((resolve, reject) => {
@@ -231,7 +330,7 @@ export function useListening({
         removeEventListener("message", done);
       };
       addEventListener("message", done);
-      send(f, { type: "load", model: choice.model.id, device: choice.device });
+      send(f, { type: "load", model: choice.id });
     });
     return f;
   }, []);
@@ -242,6 +341,7 @@ export function useListening({
       setMessage("Import a Bible first: suggestions are verses of it.");
       return;
     }
+    active.current = true;
     setState("loading");
     setMessage(undefined);
     setBehind(false);
@@ -249,48 +349,25 @@ export function useListening({
     void (async () => {
       try {
         const f = await loaded();
-        hearing.current = new Hearing(books, indexFor());
+        hearings.current.clear();
         lastAt.current = 0;
-        if (reading) hearing.current.reading(reading, 0);
         send(f, { type: "start", device: device().listenDevice });
       } catch (e) {
         setState(e instanceof Error && /browser/.test(e.message) ? "unsupported" : "failed");
         setMessage(e instanceof Error ? e.message : String(e));
       }
     })();
-  }, [books, indexFor, loaded, reading]);
+  }, [books, loaded]);
 
   const stop = useCallback(() => {
+    active.current = false;
     void frame?.then((f) => send(f, { type: "stop" }));
     setState("off");
     setLevel(0);
   }, []);
 
-  const prepare = useCallback(async () => {
-    setMessage(undefined);
-    try {
-      await loaded();
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : String(e));
-      throw e;
-    }
-  }, [loaded]);
-
-  const load = useCallback(
-    async (asked?: Partial<ListenChoice>) => {
-      setMessage(undefined);
-      try {
-        await loaded(asked);
-      } catch (e) {
-        setMessage(e instanceof Error ? e.message : String(e));
-        throw e;
-      }
-    },
-    [loaded],
-  );
-
-  /** The loaded model's time to read `seconds` of sound. */
-  const time = useCallback(async (seconds: number) => {
+  /** The loaded model's (of two, `model`'s) time to read `seconds` of sound, in the companion. */
+  const time = useCallback(async (seconds: number, model?: string) => {
     const f = await listenFrame();
     return new Promise<number>((resolve, reject) => {
       const done = (e: MessageEvent<ListenReply>) => {
@@ -301,32 +378,39 @@ export function useListening({
         removeEventListener("message", done);
       };
       addEventListener("message", done);
-      send(f, { type: "time", seconds });
+      send(f, { type: "time", seconds, model });
     });
   }, []);
 
-  const check = useCallback(async (): Promise<Machine> => {
-    const system = await desktop?.listen?.system();
-    const yardstick = MODELS.find((m) => m.id === DEFAULT_MODEL)!;
-    const speed: Machine["speed"] = {};
-    for (const how of ["wasm", ...(system?.native ? ["native" as const] : [])] as const) {
-      await loaded({ model: yardstick, device: how });
-      // once to warm up, then timed
-      await time(3);
-      const took = await time(8);
-      speed[how] = YARDSTICK[how] / (took / 8);
+  const prepare = useCallback(async () => {
+    setMessage(undefined);
+    try {
+      await loaded();
+      // how fast the companion reads it here (each model of two), for the system check
+      for (const m of partsOf(using.current)) {
+        await time(2, m.id);
+        measure(m.id, await time(6, m.id), 6);
+      }
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : String(e));
+      throw e;
     }
+  }, [loaded, time]);
+
+  const check = useCallback(async (): Promise<Machine> => {
+    // the companion knows the computer, and which models it runs
+    const status = await companionHere();
+    const companion = companionOf(status);
+    const lacks = companionLacks(companion);
+    setUnavailable(lacks);
+    if (lacks) throw new Error(lacks);
+    // the 300M times it: once to warm up, then 8 s of sound, against an M4's
+    await loaded(MODELS.find((m) => m.id === DEFAULT_MODEL));
+    await time(3);
+    const speed = YARDSTICK / ((await time(8)) / 8);
     // the model chosen is loaded again when listening starts
     using.current = listenChoice();
-    const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
-    const machine: Machine = {
-      memoryGB: system?.memoryGB,
-      memoryAtLeastGB: system ? undefined : memory,
-      cpus: system?.cpus ?? navigator.hardwareConcurrency ?? 2,
-      gpu: frameGpu,
-      native: Boolean(system?.native),
-      speed,
-    };
+    const machine: Machine = { memoryGB: status?.listening?.memoryGB, cpus: status?.listening?.cpus ?? navigator.hardwareConcurrency ?? 2, companion, speed };
     saveDevice({ ...device(), listenCheck: machine });
     return machine;
   }, [loaded, time]);
@@ -335,7 +419,7 @@ export function useListening({
   const hear = useCallback((sound: Float32Array) => void listenFrame().then((f) => send(f, { type: "hear", sound }, [sound.buffer])), []);
   const clear = useCallback(() => setSuggestions([]), []);
 
-  return { state, progress, message, level, words, suggestions, behind, microphone, devices, start, stop, prepare, listDevices, clear, hear, bible, model, load, check };
+  return { state, unavailable, progress, message, level, words, suggestions, behind, microphone, devices, start, stop, prepare, listDevices, clear, hear, bible, model, check };
 }
 
 /** The microphone and Bible chosen for listening, on this device. */

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
-import { defaultClientConditions, defineConfig, type Plugin } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import listen from "./listen.json" with { type: "json" };
 import office from "./office.json" with { type: "json" };
 
@@ -89,15 +89,14 @@ function officeFiles(): Plugin {
 }
 
 /**
- * Listening for verses (src/listen/main.ts): its frame is isolated as
- * LibreOffice's is, and the dev and test servers serve the speech model
- * (listen/<version>/*) from .cache/listen (tools/listen-files.mjs). The site
- * serves it from beside the build (tools/deploy.sh).
+ * Listening for verses: the dev and test servers serve the speech models
+ * (listen/<version>/*), for Presenter Companion to download, from .cache/listen
+ * (tools/listen-files.mjs). The site serves them from beside the build
+ * (tools/deploy.sh).
  */
 function listenFiles(): Plugin {
   const serve = (req: { url?: string }, res: import("node:http").ServerResponse, next: () => void) => {
     const path = decodeURIComponent((req.url ?? "").split("?")[0]!.replace(/^\//, ""));
-    if (path === "listen.html") res.setHeader("Document-Isolation-Policy", OFFICE_ISOLATION);
     // only the catalog's files, by name
     const model = listen.models.find((m) => path.startsWith(`listen/${m.folder}/`));
     const name = model ? path.slice(`listen/${model.folder}/`.length) : "";
@@ -150,8 +149,6 @@ function offlineCopy(): Plugin {
 export default defineConfig({
   base: "./",
   plugins: [react(), officeFiles(), listenFiles(), offlineCopy(), pageRoutes()],
-  // ONNX Runtime (src/listen/worker.ts) with its WebAssembly glue as a file of its own, which its threads load
-  resolve: { conditions: ["onnxruntime-web-use-extern-wasm", ...defaultClientConditions] },
   worker: { format: "es" },
   server: { proxy: api },
   preview: { proxy: api },

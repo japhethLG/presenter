@@ -94,14 +94,17 @@ async function handle(m) {
   throw new Error(`no such request: ${m.type}`);
 }
 
+// Electron's utility process; outside it (the tests, in Node), a child process
+const parent = process.parentPort ?? { on: (_, f) => process.on("message", (data) => f({ data })), postMessage: (m) => process.send(m) };
+
 // one at a time, in order: a stream's chunks must be read as they came
 let queue = Promise.resolve();
-process.parentPort.on("message", ({ data: m }) => {
+parent.on("message", ({ data: m }) => {
   queue = queue.then(async () => {
     try {
-      process.parentPort.postMessage({ id: m.id, type: "done", ...(await handle(m)) });
+      parent.postMessage({ id: m.id, type: "done", ...(await handle(m)) });
     } catch (e) {
-      process.parentPort.postMessage({ id: m.id, type: "failed", message: e instanceof Error ? e.message : String(e) });
+      parent.postMessage({ id: m.id, type: "failed", message: e instanceof Error ? e.message : String(e) });
     }
   });
 });

@@ -164,7 +164,8 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
     const sound = () => new Float32Array(new Uint8Array(bytes).buffer);
     switch (m.cmd) {
       case "listen-load":
-        return await listening.load(m.model, m.base, (loaded, total) => conn?.text(JSON.stringify({ event: "listen-progress", model: m.model, loaded, total })));
+        // from the page's own site, else (the desktop app's pages) this one's: the files are checked against the catalog either way
+        return await listening.load(m.model, m.base ?? `${SITE}/presenter/listen/`, (loaded, total) => conn?.text(JSON.stringify({ event: "listen-progress", model: m.model, loaded, total })));
       case "listen-read":
         return await listening.read(m.model, sound());
       case "listen-stream":

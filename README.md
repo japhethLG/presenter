@@ -153,15 +153,22 @@ show as they're heard, a second or two behind the preacher. It all happens on
 this computer: the sound never leaves it.
 
 Settings → Listening chooses the microphone (the sound board's feed is best),
-the Bible, and the speech model. **Check this computer** times it and says
-which models keep up here:
+the Bible, and the speech model. The speech models run in **Presenter
+Companion** on the same computer (the desktop app starts it; for the website,
+Settings → Companion app), natively and much faster than a web page could:
+without it running, Listen is disabled and says why, and if it stops during a
+service, listening stops and the Heard strip says so. **Check this computer**
+times it and says which models keep up here:
 - Meta's Omnilingual 300M and 1B hear English, Cebuano and 1,600 other
-  languages, mixed. The 1B is better at Cebuano (about 1 GB); in a browser it
-  needs a fast computer, and the desktop app runs it four times as fast.
+  languages, mixed. The 1B (about 1 GB) is better at both; the 300M (330 MB)
+  is for slower computers.
 - NVIDIA's Nemotron Streaming (English) truly streams: each word as it's said,
   nothing read twice, so verses read aloud reach the screen while they're
   still being read. English only (references said in English inside Cebuano
   preaching mostly come through); about 660 MB; NVIDIA's Open Model License.
+- **The 1B and Nemotron together** (recommended on a fast computer): Nemotron
+  catches English as it's said, the 1B Cebuano a moment later; the first to
+  suggest a verse shows it.
 
 **Autopilot** (Settings → Listening) shows the verses heard without a click:
 on the output, or in Preview. It waits half a second first, and a reference
@@ -171,8 +178,8 @@ told otherwise. Verses quoted count only if asked; a whole chapter never does.
 The Heard strip shows the verse coming next, with Cancel, and its Autopilot
 switch pauses it.
 
-A model downloads the first time it's used; Download and check gets it ahead
-of a service. To try one on a recorded sermon: `node tools/listen.mjs
+A model downloads (into Presenter Companion) the first time it's used;
+Download and check gets it ahead of a service. To try one on a recorded sermon: `node tools/listen.mjs
 sermon.mp3 [--bible bible.xml] [--model omni-1b]`.
 
 **Settings** (the gear in the top bar, or Settings… in the main menu) has

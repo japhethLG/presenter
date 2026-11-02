@@ -11,7 +11,7 @@ import { CompanionSettings } from "./Companion.tsx";
 import { MediaPicker } from "./MediaPicker.tsx";
 import { ICON, IconButton } from "./ui.tsx";
 import { type Status, verdicts } from "../listen/check.ts";
-import { type ListenDevice, MODELS, modelBytes } from "../listen/protocol.ts";
+import { CHOICES, modelBytes } from "../listen/protocol.ts";
 import { type Listening, listenChoice, measuredPace } from "./useListening.ts";
 
 export type SettingsSection = "account" | "logo" | "live" | "bible" | "listening" | "appearance" | "screens" | "companion";
@@ -193,7 +193,6 @@ export function Settings({
 }
 
 const STATUS_LABEL: Record<Status, string> = { recommended: "Recommended", works: "Works", slow: "Too slow", memory: "Not enough memory", unavailable: "Not here" };
-const RUN_LABEL: Record<ListenDevice, string> = { wasm: "in the page", webgpu: "on the graphics chip", native: "natively, in the desktop app" };
 const megabytes = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`);
 
 function ListeningSettings({
@@ -215,13 +214,14 @@ function ListeningSettings({
   const { listDevices } = listening;
   useEffect(() => listDevices(), [listDevices]);
   const { progress } = listening;
-  const machine = d.listenCheck;
+  // a check from before 0.16 (the page's speed) counts for nothing now
+  const machine = typeof d.listenCheck?.speed === "number" ? d.listenCheck : undefined;
   const chosen = listenChoice();
-  const all = machine ? verdicts(MODELS, machine, measuredPace) : [];
+  const all = machine ? verdicts(CHOICES, machine, measuredPace) : [];
   const verdictOf = (id: string) => all.find((v) => v.model.id === id);
   const percent = progress?.total ? ` ${Math.round((progress.loaded / progress.total) * 100)}%` : "";
-  const choose = (v: { model: { id: string }; device: ListenDevice }) => {
-    change({ ...d, listenModel: v.model.id, listenRun: v.device });
+  const choose = (id: string) => {
+    change({ ...d, listenModel: id });
     setReady("no");
   };
   const runCheck = () => {
@@ -232,8 +232,8 @@ function ListeningSettings({
       .then((m) => {
         const next = { ...device(), listenCheck: m };
         // nothing chosen yet: the recommended one
-        const best = verdicts(MODELS, m, measuredPace).find((v) => v.status === "recommended");
-        change(!d.listenModel && best ? { ...next, listenModel: best.model.id, listenRun: best.device } : next);
+        const best = verdicts(CHOICES, m, measuredPace).find((v) => v.status === "recommended");
+        change(!d.listenModel && best ? { ...next, listenModel: best.model.id } : next);
       })
       .catch((e: unknown) => setCheckError(e instanceof Error ? e.message : String(e)))
       .finally(() => setChecking(false));
@@ -246,8 +246,13 @@ function ListeningSettings({
       </h3>
       <p className="muted">
         Listen (in the top bar) hears the preacher and suggests the verses said (&ldquo;John three sixteen&rdquo;, &ldquo;Juan tres disisais&rdquo;) or quoted, above Preview. A click previews one;
-        nothing goes live by itself unless autopilot (below) is on. The sound never leaves this computer.
+        nothing goes live by itself unless autopilot (below) is on. The sound never leaves this computer: Presenter Companion hears it, running the speech model natively.
       </p>
+      {listening.unavailable && (
+        <p className="warn-text" data-testid="listen-unavailable">
+          {listening.unavailable}
+        </p>
+      )}
       <label className="field">
         <span>Microphone</span>
         <select aria-label="Microphone" value={d.listenDevice ?? ""} onChange={(e) => change({ ...d, listenDevice: e.target.value || undefined })}>
@@ -274,58 +279,44 @@ function ListeningSettings({
 
       <h4 className="eyebrow">Speech model</h4>
       <div className="row">
-        <button type="button" disabled={checking} onClick={runCheck}>
+        <button type="button" disabled={checking || Boolean(listening.unavailable)} onClick={runCheck}>
           {checking ? `Checking this computer…${percent}` : machine ? "Check again" : "Check this computer"}
         </button>
         <span className="muted" data-testid="machine">
           {machine
-            ? [
-                machine.memoryGB ? `${Math.round(machine.memoryGB)} GB memory` : machine.memoryAtLeastGB ? `at least ${machine.memoryAtLeastGB} GB memory` : "",
-                `${machine.cpus} cores`,
-                machine.gpu ? "graphics chip (WebGPU)" : "no WebGPU",
-                machine.native ? "runs models natively" : "",
-                machine.speed.wasm ? `${Math.round(machine.speed.wasm * 100)}% of an M4's speed in the page` : "",
-              ]
+            ? [machine.memoryGB ? `${Math.round(machine.memoryGB)} GB memory` : "", `${machine.cpus} cores`, machine.speed ? `${Math.round(machine.speed * 100)}% of an M4's speed` : ""]
                 .filter(Boolean)
                 .join(" · ")
-            : "Which models this computer can run, and how fast. It downloads the smallest model (330 MB) to time it."}
+            : "Which models this computer can run, and how fast. Presenter Companion downloads the smallest model (330 MB) to time it."}
         </span>
       </div>
       {checkError && <p className="warn-text">{checkError}</p>}
       <div className="model-list" role="radiogroup" aria-label="Speech model">
-        {MODELS.map((m) => {
+        {CHOICES.map((m) => {
           const v = verdictOf(m.id);
-          const on = chosen.model.id === m.id;
+          const on = chosen.id === m.id;
           const off = v && (v.status === "unavailable" || v.status === "memory");
           return (
-            <button
-              key={m.id}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              className="model-row"
-              disabled={Boolean(off) && !on}
-              onClick={() => choose(v ?? { model: m, device: m.runs.includes("browser") ? "wasm" : m.runs.includes("gpu") ? "webgpu" : "native" })}
-            >
+            <button key={m.id} type="button" role="radio" aria-checked={on} className="model-row" disabled={Boolean(off) && !on} onClick={() => choose(m.id)}>
               <span className="model-name">
                 {m.name} <span className="muted">{megabytes(modelBytes(m))}</span>
               </span>
               {v && <span className={`model-status ${v.status}`}>{STATUS_LABEL[v.status]}</span>}
               <span className="model-about muted">
                 {m.languages}
-                {v ? `. ${v.status === "unavailable" || v.status === "memory" ? "" : `Runs ${RUN_LABEL[v.device]}. `}${v.why}` : ""}
+                {v ? `. ${v.why}` : ""}
               </span>
             </button>
           );
         })}
       </div>
       <p className="muted">
-        {chosen.model.name}, {megabytes(modelBytes(chosen.model))}, is downloaded once and kept on this computer. Download it before a service, so listening works without the internet.
+        {chosen.name}, {megabytes(modelBytes(chosen))}, is downloaded once and kept on this computer by Presenter Companion. Download it before a service, so listening works without the internet.
       </p>
       <div className="row">
         <button
           type="button"
-          disabled={ready === "getting"}
+          disabled={ready === "getting" || Boolean(listening.unavailable)}
           onClick={() => {
             setReady("getting");
             listening.prepare().then(

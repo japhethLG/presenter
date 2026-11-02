@@ -124,18 +124,6 @@ export interface DesktopUpdate {
   manual?: boolean;
 }
 
-/** This computer, as the desktop app sees it (os module): for the system check. */
-export interface SystemInfo {
-  memoryGB: number;
-  freeGB: number;
-  cpus: number;
-  cpu: string;
-  platform: string;
-  arch: string;
-  /** Whether the desktop app can run models natively here (no build of ONNX Runtime for Intel Macs). */
-  native: boolean;
-}
-
 interface DesktopBridge {
   /** Presenter Companion (apps/companion): its port; starting it (installed first, as the desktop app carries it; 0.5 and later). Not in desktop apps before 0.3. */
   companion?: { port(): Promise<number | null>; start?(): Promise<void> };
@@ -146,14 +134,6 @@ interface DesktopBridge {
     status(): Promise<DesktopUpdate | null>;
     install(): Promise<boolean>;
     onReady(callback: (update: DesktopUpdate) => void): () => void;
-  };
-  /** Listening for verses: models run natively (apps/desktop/listen.js), and this computer, for the system check. Not in desktop apps before 0.10. */
-  listen?: {
-    /** One piece of sound (16 kHz mono) read by a model of apps/web/listen.json: its text, word by word with when each was said. The model is loaded (and downloaded) the first time. */
-    read(model: string, sound: Float32Array): Promise<{ text: string; words?: { word: string; start: number; end: number }[] }>;
-    /** Lets the model go (another was chosen, or listening stopped for good). */
-    unload(): Promise<void>;
-    system(): Promise<SystemInfo>;
   };
   remote: {
     start(): Promise<RemoteStatus>;

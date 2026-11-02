@@ -11,7 +11,7 @@
     "build": "npm run build -w @ewport/web",
     "test": "vitest run",
     "typecheck": "tsc -p packages/core --noEmit && tsc -p apps/web --noEmit",
-    "e2e": "npm run build && node tools/office-files.mjs > /dev/null && node tools/listen-files.mjs > /dev/null && node tools/e2e/web.mjs && node tools/e2e/layout.mjs && node tools/e2e/desktop.mjs && node tools/e2e/companion.mjs && node tools/e2e/render.mjs",
+    "e2e": "npm run build && node tools/office-files.mjs > /dev/null && node tools/listen-files.mjs all > /dev/null && node tools/e2e/web.mjs && node tools/e2e/layout.mjs && node tools/e2e/desktop.mjs && node tools/e2e/companion.mjs && node tools/e2e/render.mjs",
     "check": "npm run typecheck && npm test && npm run e2e",
     "format": "biome format --write",
     "release": "node tools/package-desktop.mjs && E2E_APP=\"release/apps.noindex/Presenter-darwin-arm64/Presenter.app\" node tools/e2e/desktop.mjs && E2E_COMPANION_APP=\"release/apps.noindex/Presenter Companion-darwin-arm64/Presenter Companion.app\" node tools/e2e/companion.mjs && E2E_COMPANION_APP=\"release/apps.noindex/Presenter Companion-darwin-arm64/Presenter Companion.app\" E2E_APP=\"release/apps.noindex/Presenter-darwin-arm64/Presenter.app\" node tools/e2e/update.mjs",

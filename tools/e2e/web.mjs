@@ -2089,7 +2089,8 @@ const ok = await run("web e2e", [
       await settings.getByLabel("Microphone").locator("option").nth(1).waitFor({ state: "attached" });
       // the system check: which models this computer runs, and how; the 300M is timed
       await settings.getByRole("button", { name: "Check this computer" }).click();
-      await settings.getByRole("button", { name: "Check again" }).waitFor({ timeout: 120_000 });
+      // the first check downloads the 300M (about 330 MB) before timing it: minutes from the live site
+      await settings.getByRole("button", { name: "Check again" }).waitFor({ timeout: process.env.E2E_URL ? 600_000 : 120_000 });
       const machine = await settings.getByTestId("machine").innerText();
       expect(/cores/.test(machine) && /speed in the page/.test(machine), `what the check found: ${machine}`);
       const row = (name) => settings.getByRole("radio", { name: new RegExp(`^${name}`) });

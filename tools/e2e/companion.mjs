@@ -14,7 +14,8 @@ import { expect, expectEqual, root, run, unregisterBuilds } from "./lib.mjs";
 
 const PORT = 47393;
 const profile = mkdtempSync(`${tmpdir()}/presenter-companion-e2e-`);
-const env = { ...process.env, PRESENTER_TEST: "1", PRESENTER_COMPANION_PORT: String(PORT), PRESENTER_COMPANION_USER_DATA: profile };
+// a speech model no page holds is let go after 2 s unused, not 15 minutes
+const env = { ...process.env, PRESENTER_TEST: "1", PRESENTER_COMPANION_PORT: String(PORT), PRESENTER_COMPANION_USER_DATA: profile, PRESENTER_LISTEN_IDLE_MS: "2000" };
 delete env.ELECTRON_RUN_AS_NODE; // set in shells started from VS Code; it turns Electron into plain Node
 const packaged = process.env.E2E_COMPANION_APP;
 const executable = packaged ? `${packaged}/Contents/MacOS/Presenter Companion` : (await import("electron")).default;
@@ -91,23 +92,27 @@ const ok = await run(packaged ? "packaged companion e2e" : "companion e2e", [
       const at = wav.indexOf("data") + 8;
       const sound = new Float32Array([...Array(8000).fill(0), ...Array.from({ length: (wav.length - at) / 2 }, (_, i) => wav.readInt16LE(at + i * 2) / 32768), ...Array(24000).fill(0)]);
       // as a page asks it, on its WebSocket: a command, the sound as the binary message after
-      const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws`, { headers: { Origin: "app://presenter" } });
-      await new Promise((resolve, reject) => ((ws.onopen = resolve), (ws.onerror = () => reject(new Error("no WebSocket")))));
-      const waiting = new Map();
       let progress = 0;
-      ws.onmessage = (e) => {
-        const m = JSON.parse(e.data);
-        if (m.event === "listen-progress") progress++;
-        else waiting.get(m.id)?.(m);
-      };
-      let next = 0;
-      const ask = (m, bytes) =>
-        new Promise((resolve, reject) => {
-          const id = ++next;
-          waiting.set(id, (r) => (r.ok ? resolve(r.result) : reject(new Error(r.error))));
-          ws.send(JSON.stringify({ ...m, id }));
-          if (bytes) ws.send(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
-        });
+      async function page() {
+        const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws`, { headers: { Origin: "app://presenter" } });
+        await new Promise((resolve, reject) => ((ws.onopen = resolve), (ws.onerror = () => reject(new Error("no WebSocket")))));
+        const waiting = new Map();
+        ws.onmessage = (e) => {
+          const m = JSON.parse(e.data);
+          if (m.event === "listen-progress") progress++;
+          else waiting.get(m.id)?.(m);
+        };
+        let next = 0;
+        const ask = (m, bytes) =>
+          new Promise((resolve, reject) => {
+            const id = ++next;
+            waiting.set(id, (r) => (r.ok ? resolve(r.result) : reject(new Error(r.error))));
+            ws.send(JSON.stringify({ ...m, id }));
+            if (bytes) ws.send(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+          });
+        return { ws, ask };
+      }
+      const { ws, ask } = await page();
       try {
         // a file that isn't the catalog's is refused
         const bad = createServer((_, res) => res.end("not a model")).listen(0, "127.0.0.1");
@@ -134,8 +139,18 @@ const ok = await run(packaged ? "packaged companion e2e" : "companion e2e", [
           .join(" ");
         expect(/john/i.test(said) && /sixteen|16/i.test(said), `Nemotron heard: ${said} (as it went: ${heard.length} changes)`);
         expect((await ask({ cmd: "listen-time", model: "nemotron-en", seconds: 3 })).took < 3, "it keeps up");
+        // a quiet room: held by the page, the models stay loaded past the idle time
+        await new Promise((r) => setTimeout(r, 3500));
+        expect(/john/i.test((await ask({ cmd: "listen-read", model: "omni-1b" }, sound)).text), "still loaded, the page holding it");
         // a model not of its catalog (Whisper, retired in 0.15)
         expect(/isn't a speech model/.test(await ask({ cmd: "listen-load", model: "whisper-base", base }).catch((e) => e.message)), "a model it doesn't have");
+        // the page gone: let go once unused a while
+        ws.close();
+        await new Promise((r) => setTimeout(r, 3500));
+        const other = await page();
+        const gone = await other.ask({ cmd: "listen-read", model: "omni-1b" }, sound).catch((e) => e.message);
+        other.ws.close();
+        expect(/isn't loaded/.test(String(gone)), `let go after its page went: ${JSON.stringify(gone)}`);
       } finally {
         ws.close();
         site.close();

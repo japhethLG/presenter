@@ -124,6 +124,12 @@ function link(model: string): Promise<CompanionConnection> {
   return open;
 }
 
+/** The connections closed: the companion may let the models go, once unused a while (apps/companion/listen.js). */
+function closeLinks() {
+  for (const open of links.values()) void open.then((c) => c.close()).catch(() => {});
+  links.clear();
+}
+
 /** Asks the companion what a worker asked; the sound, if any, as the binary message after. */
 async function askCompanion(ask: CompanionAsk): Promise<Record<string, unknown>> {
   // reading follows loading on the same connection: with it gone, so is the model (a companion started again has none loaded)
@@ -252,8 +258,9 @@ export function useListening({
         for (const s of found) {
           const now = Date.now();
           // the other model suggested it already: the first to is the one shown
-          // (or only its chapter, a moment behind the other's verse of it)
-          if (list.some((x) => x.by !== model && now - x.when < 30_000 && (same(x.passage, s.passage) || (s.kind === "chapter" && within(x.passage, s.passage))))) continue;
+          if (list.some((x) => x.by !== model && now - x.when < 30_000 && same(x.passage, s.passage))) continue;
+          // only the chapter of a verse suggested lately (by either: a sentence cut after "chapter three"): nothing more
+          if (s.kind === "chapter" && list.some((x) => x.kind !== "chapter" && now - x.when < 120_000 && within(x.passage, s.passage))) continue;
           // "John chapter three" then, a moment later, "verse sixteen": one chip, the verse
           const top = list[0];
           if (top && top.kind === "chapter" && now - top.when < 15_000 && within(top.passage, s.passage)) list = list.slice(1);
@@ -362,6 +369,8 @@ export function useListening({
   const stop = useCallback(() => {
     active.current = false;
     void frame?.then((f) => send(f, { type: "stop" }));
+    // the sentence going on finished first; listening again soon after finds the models still loaded there
+    setTimeout(() => !active.current && closeLinks(), 5000);
     setState("off");
     setLevel(0);
   }, []);

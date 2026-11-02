@@ -165,7 +165,7 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
     switch (m.cmd) {
       case "listen-load":
         // from the page's own site, else (the desktop app's pages) this one's: the files are checked against the catalog either way
-        return await listening.load(m.model, m.base ?? `${SITE}/presenter/listen/`, (loaded, total) => conn?.text(JSON.stringify({ event: "listen-progress", model: m.model, loaded, total })));
+        return await listening.load(m.model, m.base ?? `${SITE}/presenter/listen/`, (loaded, total) => conn?.text(JSON.stringify({ event: "listen-progress", model: m.model, loaded, total })), conn);
       case "listen-read":
         return await listening.read(m.model, sound());
       case "listen-stream":
@@ -284,6 +284,8 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
       },
       async closed() {
         trace(`page ${page} gone: closing ${[...docs].join(", ") || "nothing"}`);
+        // its speech models may be let go
+        listening?.drop(conn);
         for (const session of edits.values()) session.stop();
         edits.clear();
         await watching?.stop();

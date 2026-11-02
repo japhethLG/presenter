@@ -59,7 +59,8 @@ async function handle(m) {
       const options = { intraOpNumThreads: m.threads, graphOptimizationLevel: "all", executionProviders: ["cpu"] };
       const sessions = await Promise.all(["encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx"].map((n) => ort.InferenceSession.create(m.files[n], options)));
       const [encoder, decoder, joiner] = sessions;
-      models.set(m.model, { kind: "stream", sessions, transducer: new Transducer(ort, encoder, decoder, joiner, { ...m.stream, tokens }) });
+      const fresh = () => new Transducer(ort, encoder, decoder, joiner, { ...m.stream, tokens });
+      models.set(m.model, { kind: "stream", sessions, fresh, transducer: fresh() });
     } else models.set(m.model, { kind: "ctc", session: await open(m.files["model.int8.onnx"], m.threads), tokens });
     return {};
   }
@@ -77,13 +78,14 @@ async function handle(m) {
     return {};
   }
   if (m.type === "time") {
-    // faint noise, as the page's check times it; a transducer is back at the start after
+    // faint noise, as the page's check times it
     const model = loaded(m.model);
     const sound = Float32Array.from({ length: m.seconds * 16000 }, () => (Math.random() - 0.5) * 0.01);
     const t = performance.now();
     if (model.kind === "stream") {
-      for (let i = 0; i < sound.length; i += 1600) await model.transducer.push(sound.subarray(i, i + 1600));
-      model.transducer.restart();
+      // a transducer of its own on the same sessions: a stream going on (listening while Settings checks) is left as it is
+      const timing = model.fresh();
+      for (let i = 0; i < sound.length; i += 1600) await timing.push(sound.subarray(i, i + 1600));
     } else await model.session.run({ x: new ort.Tensor("float32", normalize(sound), [1, sound.length]) });
     return { took: (performance.now() - t) / 1000 };
   }

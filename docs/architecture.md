@@ -678,7 +678,11 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     `listen-restart` and `listen-time`, the sound as the binary message
     after. Its status says which models it runs (`listening`), and the
     computer's memory and cores. While models are loaded, macOS isn't let to
-    nap it; after 15 minutes unused they're let go. On an M4: the 1B 0.12 s
+    nap it. A model stays loaded while a page that loaded it is connected
+    (however quiet the room); the page lets go of its connections a few
+    seconds after Stop, and the model goes 15 minutes later, unused. Timing
+    a streaming model (`listen-time`) uses a transducer of its own, leaving
+    a stream going on as it is. On an M4: the 1B 0.12 s
     a second of speech, Nemotron 0.08, with the page's round trips (a
     millisecond). The workers' requests (`companion` messages) go through the
     frame to the operator window (`useListening.ts`), which holds a

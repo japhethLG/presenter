@@ -40,8 +40,12 @@ function nodeChild(file) {
   return { postMessage: (m) => child.send(m), on: (event, f) => child.on(event, f), kill: () => child.kill() };
 }
 
-/** Idle this long (no reading), the models are let go: their memory back (a gigabyte or two). */
-const IDLE_MS = 15 * 60_000;
+/**
+ * A model no page holds (its connection closed) and unused this long is let
+ * go: its memory back (a gigabyte or two). One a page still holds stays
+ * loaded however quiet the room (PRESENTER_LISTEN_IDLE_MS: the tests).
+ */
+const IDLE_MS = Number(process.env.PRESENTER_LISTEN_IDLE_MS) || 15 * 60_000;
 
 export function createListening({ dataDir }) {
   /** A utility process for each model loaded, by its id. */
@@ -53,16 +57,27 @@ export function createListening({ dataDir }) {
 
   const touch = () => {
     clearTimeout(idle);
-    idle = setTimeout(() => void unload(), IDLE_MS);
+    idle = setTimeout(idleOut, IDLE_MS);
     if (awake === null && powerSaveBlocker) awake = powerSaveBlocker.start("prevent-app-suspension");
   };
+  /** The models no page holds let go; the computer let nap once none is loaded. */
+  function idleOut() {
+    for (const [id, w] of workers)
+      if (!w.holders.size) {
+        workers.delete(id);
+        w.child.kill();
+      }
+    if (workers.size) touch();
+    else unload();
+  }
 
   function worker(id) {
     const existing = workers.get(id);
     if (existing) return existing;
     const file = join(here, "listen-worker.js");
     const child = utilityProcess ? utilityProcess.fork(file, [], { serviceName: `Presenter speech model (${id})`, stdio: "inherit" }) : nodeChild(file);
-    const w = { child, waiting: new Map(), loaded: null };
+    /** `holders`: the pages (their connections) that loaded it. */
+    const w = { child, waiting: new Map(), loaded: null, holders: new Set() };
     child.on("message", (m) => {
       const ask = w.waiting.get(m.id);
       w.waiting.delete(m.id);
@@ -128,13 +143,14 @@ export function createListening({ dataDir }) {
     return { native: ok, models: ok ? catalog.models.map((m) => m.id) : [], memoryGB: totalmem() / 2 ** 30, cpus: cpus().length };
   }
 
-  /** A model ready to read: its files (downloaded from `base` the first time), then loaded. `progress(loaded, total)`. */
-  async function load(id, base, progress = () => {}) {
+  /** A model ready to read: its files (downloaded from `base` the first time), then loaded. `progress(loaded, total)`; `holder`: the page's connection, which keeps it loaded. */
+  async function load(id, base, progress = () => {}, holder = null) {
     const model = catalog.models.find((m) => m.id === id);
     if (!model) throw new Error(`"${id}" isn't a speech model this companion runs: it may need updating`);
     if (!nativeHere()) throw new Error("This computer can't run the speech models natively.");
     touch();
     const w = worker(id);
+    if (holder) w.holders.add(holder);
     if (w.loaded) return w.loaded;
     w.loading ??= (async () => {
       const total = Object.values(model.files).reduce((n, f) => n + f.bytes, 0);
@@ -170,6 +186,13 @@ export function createListening({ dataDir }) {
   const restart = (id) => ask(id, { type: "restart", model: id });
   const time = async (id, seconds) => (await ask(id, { type: "time", model: id, seconds })).took;
 
+  /** A page gone (its connection closed): what it loaded may be let go, once unused a while. */
+  function drop(holder) {
+    for (const w of workers.values()) w.holders.delete(holder);
+    if (workers.size) touch();
+  }
+
+  /** Every model let go (quitting, or none left). */
   async function unload() {
     clearTimeout(idle);
     if (awake !== null) powerSaveBlocker?.stop(awake);
@@ -178,5 +201,5 @@ export function createListening({ dataDir }) {
     workers.clear();
   }
 
-  return { status, load, read, stream, restart, time, unload };
+  return { status, load, read, stream, restart, time, drop, unload };
 }

@@ -18,6 +18,13 @@
 //   hearing.ts). --key scores the suggestions against an answer key
 //   (tools/listen-key.mjs): the references to show found, those missed, and
 //   suggestions the key hasn't.
+//   --stream hears the recording as the app does while the speaker speaks:
+//   the piece going on read early every 1.5 s (speech.ts EarlyReading), each
+//   reading taking --pace seconds per second of sound (the model's in a page
+//   on an M4 when not given), so each suggestion has the time it would come;
+//   with --key, how long after each reference was said, and whether, after
+//   autopilot's --wait (2 s), it was on the output before the speaker had
+//   finished with it.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { env, pipeline } from "@huggingface/transformers";
@@ -27,7 +34,7 @@ import { BOOK_NAMES, openBible, readZefania } from "../packages/core/src/openBib
 import { VerseIndex } from "../packages/core/src/quoted.ts";
 import { formatRef, parsePassage } from "../packages/core/src/scripture.ts";
 import { KJV_VERSES } from "../packages/core/test/fixtures/kjvVerses.ts";
-import { decode, normalize, Pieces, RATE, readTokens } from "../apps/web/src/listen/speech.ts";
+import { decodeWords, EarlyReading, normalize, Pieces, RATE, readTokens } from "../apps/web/src/listen/speech.ts";
 import { catalog, listenFiles } from "./listen-files.mjs";
 import { sound } from "./sound.mjs";
 
@@ -36,6 +43,9 @@ const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : u
 const threads = Number(option("--threads")) || 4;
 const recording = args.find((a, i) => !a.startsWith("--") && !args[i - 1]?.startsWith("--"));
 const replay = option("--replay");
+const stream = args.includes("--stream");
+/** Seconds between early readings (as listen/worker.ts). */
+const EARLY = 1.5;
 if (!recording && !replay) {
   console.error("usage: node tools/listen.mjs <recording> [--bible <zefania.xml>] [--model <id>] [--language en] [--threads 4]");
   process.exit(2);
@@ -51,14 +61,15 @@ async function reader(asked = "omni-300m") {
     env.localModelPath = join(dir, "..");
     const asr = await pipeline("automatic-speech-recognition", model.folder, { device: "cpu", dtype: model.dtype === "quantized" ? "q8" : model.dtype });
     const language = option("--language") ?? "en";
-    return async (sound) => (await asr(sound, { language, task: "transcribe" })).text.trim();
+    return async (sound) => ({ text: (await asr(sound, { language, task: "transcribe" })).text.trim() });
   }
   const tokens = readTokens(readFileSync(join(dir, "tokens.txt"), "utf8"));
   const session = await ort.InferenceSession.create(join(dir, "model.int8.onnx"), { intraOpNumThreads: threads });
   return async (sound) => {
     const out = await session.run({ x: new ort.Tensor("float32", normalize(sound), [1, sound.length]) });
     const logits = out[session.outputNames[0]];
-    return decode(logits.data, logits.dims[1], tokens);
+    const words = decodeWords(logits.data, logits.dims[1], tokens);
+    return { text: words.map((w) => w.word).join(" "), words };
   };
 }
 const bible = option("--bible") && openBible(readZefania(readFileSync(option("--bible"), "utf8")));
@@ -79,6 +90,10 @@ async function* heard() {
   }
   const read = await reader(option("--model"));
   const samples = sound(recording);
+  if (stream) {
+    yield* streamed(read, samples);
+    return;
+  }
   const pieces = [];
   const cutter = new Pieces((p) => pieces.push(p));
   for (let i = 0; i < samples.length; i += RATE / 10) cutter.push(samples.subarray(i, i + RATE / 10));
@@ -86,20 +101,69 @@ async function* heard() {
   let busy = 0;
   for (const piece of pieces) {
     const t = performance.now();
-    const text = await read(piece.sound);
+    const { text } = await read(piece.sound);
     busy += performance.now() - t;
-    yield { start: piece.start, text };
+    yield { start: piece.start, text, final: true };
   }
   const seconds = samples.length / RATE;
   console.log(`\n${clock(seconds)} of sound, ${pieces.length} pieces; the model took ${(busy / 1000).toFixed(0)} s (${((busy / 1000 / seconds) * 100).toFixed(1)}% of the time, ${threads} threads)`);
 }
 
+/**
+ * As the app hears it, speaking: 0.1 s of sound at a time; each piece read
+ * whole when the speaker pauses, and the piece going on read early every 1.5 s
+ * from its last settled word (Omnilingual) or whole (Whisper), each reading
+ * finishing `pace` later. `when`: the time the reading is done, as the app
+ * would have it.
+ */
+async function* streamed(read, samples) {
+  const model = catalog.models.find((m) => m.id === (option("--model") ?? "omni-300m"));
+  const whisper = model?.family === "whisper";
+  const every = Number(option("--every")) || EARLY;
+  const pace = Number(option("--pace")) || (whisper ? model?.m4.browser?.perReading : model?.m4.browser?.perSecond) || 0.25;
+  const cost = (seconds) => (whisper ? pace : seconds * pace);
+  const early = new EarlyReading();
+  const done = [];
+  const cutter = new Pieces((p) => done.push(p));
+  let lastEarly = 0;
+  // the reader is busy until then (a reading takes its time; the next waits)
+  let free = 0;
+  for (let i = 0; i < samples.length; i += RATE / 10) {
+    cutter.push(samples.subarray(i, i + RATE / 10));
+    const now = (i + RATE / 10) / RATE;
+    if (now < free) continue;
+    const piece = done.shift();
+    if (piece) {
+      const { text } = await read(piece.sound);
+      early.ended(piece.start);
+      free = now + cost(piece.sound.length / RATE);
+      yield { start: piece.start, text, final: true, when: free };
+      continue;
+    }
+    const current = cutter.current();
+    if (!current || now - lastEarly < every) continue;
+    const from = whisper ? 0 : early.from(current, pace, every * 0.6 * 0.9);
+    const window = current.sound.subarray(Math.floor(from * RATE));
+    if (cost(window.length / RATE) >= every * 0.6) continue;
+    lastEarly = now;
+    const { text, words } = await read(window);
+    free = now + cost(window.length / RATE);
+    const taken = words && early.take(current, from, words);
+    yield { start: current.start, text: taken ? (args.includes("--sure") ? taken.sure : taken.settled) : text, final: false, when: free };
+  }
+  cutter.flush();
+  for (const piece of done) yield { start: piece.start, text: (await read(piece.sound)).text, final: true, when: samples.length / RATE };
+  console.log(`\n${clock(samples.length / RATE)} of sound, heard as it was spoken, read at ${pace} s ${whisper ? "a reading" : "per second of sound"}`);
+}
+
 const suggestions = [];
-for await (const { start, text } of heard()) {
-  console.log(`[${clock(start)}] ${text}`);
-  for (const s of hearing.add(text, start)) {
-    console.log(`  → ${refOf(s.passage)}  (${s.kind}: "${s.words}")`);
-    suggestions.push({ ...s, at: start });
+for await (const { start, text, final = true, when } of heard()) {
+  if (final) console.log(`[${clock(start)}] ${text}`);
+  // --early: what each early reading settled on, and when
+  else if (args.includes("--early")) console.log(`  ~ ${clock(when)}.${Math.floor((when % 1) * 10)} ${text}`);
+  for (const s of hearing.add(text, start, final)) {
+    console.log(`  → ${refOf(s.passage)}  (${s.kind}: "${s.words}")${when !== undefined ? `  at ${clock(when)}.${Math.floor((when % 1) * 10)}${final ? "" : ", early"}` : ""}`);
+    suggestions.push({ ...s, at: when ?? start });
   }
 }
 console.log(`${suggestions.length} suggestions`);
@@ -121,4 +185,26 @@ if (option("--key")) {
   console.log(`  in passing (quoted, alluded to): ${others.filter((e) => suggestions.some((s) => near(s, e))).length} of ${others.length} found`);
   console.log(`  suggestions the key hasn't: ${wrong.length}`);
   for (const s of wrong) console.log(`    ${clock(s.at)} ${refOf(s.passage)} (${s.kind}: "${s.words}")`);
+  if (stream) {
+    // how soon: from when the speaker began on it (the key's time) to the suggestion, and the output after autopilot's wait
+    const wait = Number(option("--wait") ?? 2);
+    const delays = [];
+    let inTime = 0;
+    console.log(`\n  how soon (autopilot showing it ${wait} s after it's suggested):`);
+    // what autopilot shows: verses said, quotes when asked; never a chapter
+    const shows = (x) => x.kind === "reference" || x.kind === "verse" || (x.kind === "quote" && args.includes("--quotes"));
+    for (const e of shown) {
+      const s = suggestions.filter((x) => shows(x) && near(x, e)).sort((a, b) => a.at - b.at)[0];
+      if (!s) continue;
+      const delay = s.at - e.at;
+      const left = e.end - (s.at + wait);
+      delays.push(delay);
+      if (left >= 0) inTime++;
+      console.log(
+        `    ${clock(e.at)} ${e.ref.padEnd(20)} ${delay.toFixed(1).padStart(5)} s after it began; ${left >= 0 ? `up ${left.toFixed(0)} s before` : `up ${(-left).toFixed(0)} s after`} the speaker was done with it (${e.kind})`,
+      );
+    }
+    delays.sort((a, b) => a - b);
+    console.log(`  median ${delays[Math.floor(delays.length / 2)]?.toFixed(1)} s after it began; on the output in time for ${inTime} of ${delays.length} (of ${shown.length} to show)`);
+  }
 }

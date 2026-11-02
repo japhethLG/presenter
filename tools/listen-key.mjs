@@ -15,7 +15,7 @@
 //   --out says otherwise: { recording, model, events: [{ at, end, ref, kind, said, show, note }] },
 //   times in seconds. With --transcript, <recording>.transcript.txt: "[12:34] words" a sentence.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { RATE } from "../apps/web/src/listen/speech.ts";
@@ -94,7 +94,8 @@ const seconds = (t) => t.split(":").reduce((s, n) => s * 60 + Number(n), 0);
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const samples = sound(recording);
 const parts = Math.ceil(samples.length / RATE / PART);
-const dir = mkdtempSync(join(tmpdir(), "presenter-key-"));
+// its real path: the permission rule must name the folder as Gemini sees it (/var is /private/var on a Mac)
+const dir = realpathSync(mkdtempSync(join(tmpdir(), "presenter-key-")));
 
 /** Gemini's answer about one part, in `work`: it may read the files there, nothing else (no commands, no edits). Asked twice if it fails. */
 function ask(work, prompt) {

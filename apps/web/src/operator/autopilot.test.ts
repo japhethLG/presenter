@@ -14,6 +14,7 @@ describe("autopilot", () => {
   });
 
   it("waits its moment first", () => {
+    expect(AUTOPILOT.wait).toBe(0.5);
     expect(decide("John 3:16", 2000, 1000, nothing, live)).toEqual({ do: "wait", until: 2000 });
     expect(decide("John 3:16", 2000, 2000, nothing, live)).toEqual({ do: "show" });
   });
@@ -24,6 +25,13 @@ describe("autopilot", () => {
     expect(decide("John 3:17", 12_000, 20_000, verse, live)).toEqual({ do: "show" });
     // the same verse: nothing to do
     expect(decide("John 3:16", 12_000, 30_000, verse, live).do).toBe("drop");
+  });
+
+  it("lets a verse it showed moments ago give way at once: a reference corrected as it's said", () => {
+    const shown = { kind: "verse" as const, passage: "Proverbs 20:14", since: 10_000, ours: true };
+    expect(decide("Proverbs 28:14", 12_000, 12_000, shown, live)).toEqual({ do: "show" });
+    // the operator's own verse keeps its time
+    expect(decide("Proverbs 28:14", 12_000, 12_000, { ...shown, ours: false }, live).do).toBe("wait");
   });
 
   it("leaves a song on the output alone, unless told otherwise", () => {

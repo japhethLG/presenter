@@ -518,6 +518,35 @@ it has the "asyncify" build now, as fast on WebAssembly (the 300M 0.23 s a
 second of speech on an M4). Whisper base 1.3 s a reading on WebGPU, small 3.2,
 large-v3-turbo 1.3. Omnilingual isn't offered on WebGPU.
 
+**A Bisaya sermon, and how soon** (2 November). The first real Bisaya
+recording: "The Power of Giving" (Paglaom Online Ministry, 37 minutes),
+Cebuano with English throughout. Its 8 references to show were all said or
+read in English inside Cebuano sentences ("Mao bitaw ang Matthew six
+thirty-three"). Read whole, the 300M and the 1B found all 8, none wrong;
+Whisper small, told English, 8 and one wrong; Whisper base 7 and two wrong.
+- How soon, as the app hears it (`tools/listen.mjs --stream`: the early
+  readings of the piece going on, every 1.5 s, at the model's speed in a page
+  on an M4; `--key` says how long after each reference was begun it was
+  suggested, and whether, after autopilot's wait, it was on the output before
+  the speaker was done with it). Autopilot was slow for verses read without
+  their reference (a quote is known only after several of its words) and for
+  words the early readings never agreed on: the 300M reads mixed Cebuano a
+  little differently each time, and a word the reading window slid past
+  waited for the pause ("ang mateo 633", ten seconds). Now a word the window
+  leaves behind is taken as last read (`speech.ts EarlyReading`, shared by
+  the worker and the tool), autopilot waits half a second (was 2 s), and a
+  verse autopilot showed moments ago gives way at once to one said after it
+  (a reference corrected as it's said). Reading before two readings agree
+  added wrong suggestions and gained nothing; reading every second instead of
+  1.5 s gained one verse, within the noise.
+- With quotes shown: English, 12 of 21 on the output in time (11 before);
+  Bisaya 8 of 8 (7 before); spoken references 8 of 9 and 6 of 6.
+- NVIDIA's Nemotron Speech Streaming English 0.6B (sherpa-onnx, int8, 560 ms
+  chunks), truly streaming: English 22 of 23 found and 20 of 21 in time; the
+  Bisaya sermon 7 of 8, 6 in time. About 653 MB, English only, and several
+  times our 300M's work (see below); a candidate for English-preaching
+  churches in the desktop app.
+
 **Still to do.**
 - Bisaya sermons, recorded at the church, through `tools/listen.mjs` and an
   answer key: the 1B's lead on Cebuano is from synthesized speech so far.

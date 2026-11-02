@@ -162,8 +162,8 @@ which models keep up here:
   time, English or Tagalog, and no Cebuano.
 
 **Autopilot** (Settings → Listening) shows the verses heard without a click:
-on the output, or in Preview. It waits a moment first (2 s), so a reference
-corrected as it's said shows as corrected; keeps each verse up a while (10 s)
+on the output, or in Preview. It waits half a second first, and a reference
+corrected as it's said replaces the one before at once; keeps each verse up a while (10 s)
 before the next; and leaves a song or presentation on the output alone unless
 told otherwise. Verses quoted count only if asked; a whole chapter never does.
 The Heard strip shows the verse coming next, with Cancel, and its Autopilot

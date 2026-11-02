@@ -106,6 +106,70 @@ export interface Piece {
   sound: Float32Array;
 }
 
+/**
+ * The piece going on, read early word by word (LocalAgreement): the words two
+ * readings in a row agree on are settled, and later readings start at the last
+ * settled word, a second before it for context, so each costs about the same
+ * however long the piece runs. Omnilingual's words, with when each was said.
+ * The listening worker and tools/listen.mjs --stream both read through it.
+ */
+export class EarlyReading {
+  private s: { piece: number; settled: string[]; until: number; tentative: Word[] } | null = null;
+
+  /**
+   * Where a reading of the piece going on starts, in seconds into it: a second
+   * before the last word settled, but never more sound than this computer
+   * reads (at `pace` seconds per second) in `budget` seconds, nor so little
+   * that words are cut. The full reading, at the pause, makes up any gap.
+   */
+  from(now: Piece, pace: number, budget: number): number {
+    const length = now.sound.length / RATE;
+    const until = this.s?.piece === now.start ? this.s.until : 0;
+    const most = Math.min(8, Math.max(3, budget / Math.max(pace, 0.01)));
+    return Math.max(0, until - 1, length - most);
+  }
+
+  /**
+   * A reading of the piece from `from` seconds into it: the words settled so
+   * far, those shown (settled, then the rest), and `sure`: settled, then the
+   * rest but the last word, which the reading may have cut (a reference said
+   * in full is acted on without waiting for the next reading to agree).
+   */
+  take(now: Piece, from: number, words: Word[]): { settled: string; shown: string; sure: string } {
+    if (this.s?.piece !== now.start) this.s = { piece: now.start, settled: [], until: 0, tentative: [] };
+    const s = this.s;
+    // compared over the sound both readings read (a word cut at this window's start may read differently)
+    const edge = from === 0 ? -Infinity : from + 0.2;
+    // words this reading no longer sees, never agreed on, are taken as last read: they won't be read again
+    // before the pause ("ang mateo 633", read a little differently each time, left behind for ten seconds)
+    const passed = s.tentative.filter((w) => w.start < edge);
+    if (passed.length) {
+      s.settled.push(...passed.map((w) => w.word));
+      s.until = passed[passed.length - 1]!.end;
+    }
+    // the words after those settled (the second of context before them is read again, and left out)
+    const fresh = words.map((w) => ({ ...w, start: w.start + from, end: w.end + from })).filter((w) => (w.start + w.end) / 2 > s.until);
+    const before = s.tentative.filter((w) => w.start >= edge).map((w) => w.word);
+    const now2 = fresh.filter((w) => w.start >= edge);
+    const n = agreed(
+      before,
+      now2.map((w) => w.word),
+    );
+    if (n) {
+      s.settled.push(...now2.slice(0, n).map((w) => w.word));
+      s.until = now2[n - 1]!.end;
+    }
+    s.tentative = fresh.filter((w) => (w.start + w.end) / 2 > s.until);
+    const rest = s.tentative.map((w) => w.word);
+    return { settled: s.settled.join(" "), shown: [...s.settled, ...rest].join(" "), sure: [...s.settled, ...rest.slice(0, -1)].join(" ") };
+  }
+
+  /** The piece read whole (it ended): early readings start over with the next. */
+  ended(piece: number): void {
+    if (this.s?.piece === piece) this.s = null;
+  }
+}
+
 const FRAME = RATE / 50; // 20 ms
 
 /**

@@ -37,6 +37,8 @@ export function useAutopilot(op: Operator, listening: Listening & { bible?: EwBi
 
   // what Preview and the output show, and since when, for the timer to read as it is now
   const now = useRef({ op, bible: listening.bible, liveSince: Date.now() });
+  /** The passage autopilot showed last: one heard moments after it takes its place at once (autopilot.ts CORRECTION). */
+  const ours = useRef<string>(undefined);
   const lastLive = useRef(op.live);
   if (lastLive.current !== op.live) {
     lastLive.current = op.live;
@@ -69,7 +71,7 @@ export function useAutopilot(op: Operator, listening: Listening & { bible?: EwBi
       const screen: Screen = !shown
         ? { kind: "nothing", since: liveSince }
         : shown.item.type === "scripture"
-          ? { kind: "verse", passage: shown.item.passage, since: liveSince }
+          ? { kind: "verse", passage: shown.item.passage, since: liveSince, ours: shown.item.passage === ours.current }
           : { kind: "other", since: liveSince };
       const d = decide(pending.passage, pending.due, Date.now(), screen, o);
       if (d.do === "wait") {
@@ -78,6 +80,7 @@ export function useAutopilot(op: Operator, listening: Listening & { bible?: EwBi
       }
       setPending(undefined);
       if (d.do === "show") {
+        ours.current = pending.passage;
         if (o.to === "live") op.goLive(item, 0);
         else op.setPreview({ item, index: 0 });
       }

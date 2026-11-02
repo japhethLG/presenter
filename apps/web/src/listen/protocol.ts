@@ -56,7 +56,7 @@ export type ListenReply =
    * since listening began; `took` how long the model took, in seconds.
    * `settled`: of what was heard so far, the words two readings agreed on.
    */
-  | { type: "heard"; text: string; at: number; final: boolean; took: number; seconds: number; settled?: string }
+  | { type: "heard"; text: string; at: number; final: boolean; took: number; seconds: number; settled?: string; sure?: string }
   /** Pieces came faster than this computer could read them; some were skipped. */
   | { type: "behind" }
   /** A model run natively: the desktop app is asked to read this piece (the operator window passes it on). */

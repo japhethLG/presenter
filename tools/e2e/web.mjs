@@ -2122,10 +2122,8 @@ const ok = await run("web e2e", [
       const small = await row("Omnilingual 300M").innerText();
       // its verdict is this computer's speed as timed (a busy computer: Too slow); in the page, in any case
       expect(/Works|Recommended|Too slow/.test(small) && /in the page/.test(small), `the 300M in the page: ${small.replace(/\s+/g, " ")}`);
-      expect(/no Cebuano/.test(await row("Whisper base").innerText()), "Whisper says it has no Cebuano");
-      // choosing Whisper asks its language; back to the 300M for the rest
-      await row("Whisper base").click();
-      await settings.getByLabel("Whisper's language").waitFor();
+      expect(/English only/.test(await row("Nemotron Streaming").innerText()), "Nemotron says it hears English only");
+      expectEqual(await settings.getByText(/Whisper/).count(), 0, "Whisper is retired");
       await row("Omnilingual 300M").click();
       expectEqual(await row("Omnilingual 300M").getAttribute("aria-checked"), "true", "the 300M chosen");
       await settings.screenshot({ path: `${out}/settings-listening.png` });

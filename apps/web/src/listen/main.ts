@@ -8,8 +8,8 @@
 // (Firefox and Safari in 2026) the model runs on one thread, slower.
 //
 // The models' files (apps/web/listen.json: 40 MB to a gigabyte) come from the
-// site: the browser keeps them in a cache of the worker's (Transformers.js's,
-// for Whisper); the desktop app keeps them itself (its app:// pages fetch them
+// site: the browser keeps them in a cache of the worker's; the desktop app
+// keeps them itself (its app:// pages fetch them
 // through it). A model the desktop app runs natively is read there: the worker
 // asks (`read`), and the operator window passes the piece on and the text back.
 import { type ListenReply, type ListenRequest, MODELS, type WorkerRequest } from "./protocol.ts";
@@ -83,7 +83,7 @@ addEventListener("message", (e: MessageEvent<ListenRequest>) => {
     if (keep) void navigator.storage?.persist?.();
     // half the computer's cores, up to four: PowerPoint and the output need some too. One, where the frame isn't isolated.
     const threads = crossOriginIsolated ? Math.max(1, Math.min(4, Math.floor((navigator.hardwareConcurrency || 2) / 2))) : 1;
-    toWorker({ type: "load", model, base: new URL("listen/", location.href).href, keep, threads, device: m.device, language: m.language });
+    toWorker({ type: "load", model, base: new URL("listen/", location.href).href, keep, threads, device: m.device });
   } else if (m.type === "read-text" || m.type === "time") toWorker(m);
   else if (m.type === "start") start(m.device).catch(failed);
   else if (m.type === "stop") {

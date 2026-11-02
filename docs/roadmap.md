@@ -567,6 +567,11 @@ Bisaya the 300M stays best (8 of 8 on time); a streaming Cebuano model would
 mean fine-tuning Nemotron's on Cebuano speech, as others have for Hausa,
 Yoruba and Sinhala with about 150 hours.
 
+**Whisper retired** (0.15): Nemotron hears English better and streams; for
+Bisaya, Omnilingual does what Whisper couldn't. Its catalog entries, its
+worker path, Transformers.js and its language choice are gone; its files left
+in a browser's cache are deleted the next time a model loads.
+
 **Still to do.**
 - Bisaya sermons, recorded at the church, through `tools/listen.mjs` and an
   answer key: the 1B's lead on Cebuano is from synthesized speech so far.

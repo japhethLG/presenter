@@ -211,7 +211,7 @@ app.whenReady().then(() => {
     const office = /^office[/\\]([\w.-]+)[/\\](soffice\.[\w.]+)$/.exec(path);
     if (office) return officeFile(office[1], office[2]);
     // a speech model for listening for verses (apps/web/listen.json): downloaded once, kept beside LibreOffice.
-    // Its files: the model (Whisper's under onnx/), its weights, tokens, and Whisper's settings
+    // Its files: the model's graphs, their weights, its tokens (onnx/ was Whisper's, retired in 0.15)
     const listen = /^listen[/\\]([\w-][\w.-]*)[/\\]((?:onnx[/\\])?[\w-][\w.-]*\.(?:onnx|weights|txt|json))$/.exec(path);
     if (listen) return officeFile(listen[1], listen[2].replace(/\\/g, "/"), "listen");
     const res = await net.fetch(pathToFileURL(join(web, path || "index.html")).toString());

@@ -6,20 +6,18 @@ import type { Word } from "./speech.ts";
 /** A speech model of apps/web/listen.json. */
 export interface ListenModel {
   id: string;
-  /** omnilingual (CTC, read in pieces), whisper (30 s readings), transducer (streaming: transducer.ts). */
-  family: "omnilingual" | "whisper" | "transducer";
+  /** omnilingual (CTC, read in pieces), transducer (streaming: transducer.ts). */
+  family: "omnilingual" | "transducer";
   name: string;
   folder: string;
   languages: string;
   files: Record<string, { sha256: string; bytes: number }>;
-  /** Whisper's files' kind: "quantized" (8-bit), "q4f16". */
-  dtype?: string;
   /** A streaming transducer's shape (transducer.ts TransducerConfig, less its tokens). */
   stream?: Omit<import("./transducer.ts").TransducerConfig, "tokens">;
   /** Where it can run: browser (WebAssembly), native (the desktop app), gpu (WebGPU). */
   runs: ("browser" | "native" | "gpu")[];
-  /** Measured on an Apple M4: seconds of work per second of speech (Omnilingual) or per reading (Whisper), and memory. */
-  m4: Partial<Record<"browser" | "native" | "gpu", { perSecond?: number; perReading?: number | null; memoryGB: number }>>;
+  /** Measured on an Apple M4: seconds of work per second of speech, and memory. */
+  m4: Partial<Record<"browser" | "native" | "gpu", { perSecond?: number; memoryGB: number }>>;
 }
 export const MODELS = catalog.models as unknown as ListenModel[];
 export const DEFAULT_MODEL = "omni-300m";
@@ -29,8 +27,8 @@ export const modelBytes = (m: ListenModel) => Object.values(m.files).reduce((n, 
 export type ListenDevice = "wasm" | "webgpu" | "native";
 
 export type ListenRequest =
-  /** Get a model ready: downloaded (kept for next time) and loaded. Whisper is told its language (en, tl). */
-  | { type: "load"; model: string; device: ListenDevice; language?: string }
+  /** Get a model ready: downloaded (kept for next time) and loaded. */
+  | { type: "load"; model: string; device: ListenDevice }
   /** Listen to a microphone (the default one without `device`). */
   | { type: "start"; device?: string }
   | { type: "stop" }
@@ -70,7 +68,7 @@ export type ListenReply =
 
 /** The frame to its worker. */
 export type WorkerRequest =
-  | { type: "load"; model: ListenModel; base: string; keep: boolean; threads: number; device: ListenDevice; language?: string }
+  | { type: "load"; model: ListenModel; base: string; keep: boolean; threads: number; device: ListenDevice }
   | { type: "sound"; sound: Float32Array }
   | { type: "flush" }
   | { type: "read-text"; id: number; text?: string; words?: Word[]; error?: string }

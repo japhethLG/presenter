@@ -12,7 +12,7 @@ export interface Machine {
   memoryGB?: number;
   memoryAtLeastGB?: number;
   cpus: number;
-  /** WebGPU there (the graphics chip, for Whisper large). */
+  /** WebGPU there (the graphics chip). */
   gpu: boolean;
   /** The desktop app can run models natively here. */
   native: boolean;
@@ -25,7 +25,7 @@ export interface Verdict {
   model: ListenModel;
   device: ListenDevice;
   status: Status;
-  /** Seconds of work per second of speech (Omnilingual) or per reading (Whisper), estimated or seen. */
+  /** Seconds of work per second of speech, estimated or seen. */
   cost?: number;
   why: string;
 }
@@ -52,15 +52,14 @@ export function judge(model: ListenModel, device: ListenDevice, machine: Machine
   if (total !== undefined && memory > total * 0.6 && !(machine.memoryGB === undefined && total >= 8))
     return v("memory", `Needs about ${memory.toFixed(1)} GB of memory; this computer has ${machine.memoryGB ? `${Math.round(total)} GB` : `at least ${total} GB`}.`);
 
-  const whisper = model.family === "whisper";
-  const base = whisper ? m4?.perReading : m4?.perSecond;
+  const base = m4?.perSecond;
   const factor = device === "native" ? machine.speed.native : device === "wasm" ? machine.speed.wasm : undefined;
   const cost = measured ?? (base != null && factor ? base / factor : undefined);
   if (cost === undefined) return v("works", device === "webgpu" ? "On the graphics chip: its speed shows once it has listened." : "Run the check to see how fast.");
-  // Omnilingual: per second of speech; with early readings it reads about twice as much. Whisper: per reading, and a piece comes every few seconds.
-  // A streaming model reads each second once: it keeps up while it reads faster than it hears, with room to spare.
-  const [fast, ok] = whisper ? [0.9, 3] : model.family === "transducer" ? [0.6, 0.85] : [0.35, 0.7];
-  const said = whisper ? `${cost.toFixed(1)} s a reading` : `${cost.toFixed(2)} s per second of speech`;
+  // Omnilingual: with early readings it reads about twice as much as it hears. A streaming model reads each second once:
+  // it keeps up while it reads faster than it hears, with room to spare.
+  const [fast, ok] = model.family === "transducer" ? [0.6, 0.85] : [0.35, 0.7];
+  const said = `${cost.toFixed(2)} s per second of speech`;
   if (cost <= fast) return v("works", `Keeps up, a second or two after the words (${said}).`, cost);
   if (cost <= ok) return v("works", `Keeps up at the speaker's pauses (${said}).`, cost);
   return v("slow", `Too slow for this computer (${said}).`, cost);

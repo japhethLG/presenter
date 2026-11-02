@@ -637,19 +637,18 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - The models (`listen.json`): Meta's Omnilingual ASR, CTC, v2, int8, 300M
     and 1B (each in the page or native; the 1B's page needs about 3.9 GB and
     reads at the speaker's pauses on an M4, 0.65 s a second of speech; a model
-    file past 2 GB, ONNX's limit, is native only); OpenAI's
-    Whisper tiny, base and small (8-bit, page) and large-v3-turbo (4-bit,
-    graphics chip only), through Transformers.js on the same ONNX Runtime.
-    Omnilingual hears 1,600 languages, Cebuano and English mixed; Whisper
-    hears one language at a time, told it (English, Tagalog), and has no
-    Cebuano. Each model's files are pinned by SHA-256; `tools/listen-files.mjs
+    file past 2 GB, ONNX's limit, is native only); and NVIDIA's Nemotron
+    Streaming English (below). Omnilingual hears 1,600 languages, Cebuano and
+    English mixed. (Whisper was a choice from 0.10 to 0.14, through
+    Transformers.js; retired in 0.15: Nemotron does English better, streaming,
+    and Whisper has no Cebuano.) Each model's files are pinned by SHA-256; `tools/listen-files.mjs
     [id|all]` puts them in `.cache/listen/<folder>/`, the dev and test servers
     serve them from there by name, `tools/deploy.sh` puts them on the site at
     `listen/<folder>/`. The browser keeps them in the worker's cache
-    (`listen-model`) or Transformers.js's (both left alone by `sw.js`); the
-    desktop app keeps them in its user data (`main.js keptFile`, folder
-    `listen`; `PRESENTER_LISTEN_DIR` for a local copy). Transformers.js is
-    pointed at our copies (`env.remoteHost`), never at Hugging Face.
+    (`listen-model`, left alone by `sw.js`; Transformers.js's cache, from
+    Whisper, is deleted when a model loads); the desktop app keeps them in its
+    user data (`main.js keptFile`, folder `listen`; `PRESENTER_LISTEN_DIR` for
+    a local copy).
   - A streaming model (`transducer.ts`; NVIDIA's Nemotron Speech Streaming
     English 0.6B, sherpa-onnx's int8 export, 560 ms chunks): the worker gives
     it the sound a tenth of a second at a time, with no pieces and no early
@@ -681,8 +680,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     a second before the last settled word (its words come with when they were
     said), never more sound than fits the time between readings, so streaming
     costs the same however long the piece. Early, only settled words make
-    suggestions; the strip shows the rest too. Whisper reads 30 s each time
-    whatever its length, so only its small models read early. A piece read
+    suggestions; the strip shows the rest too. A piece read
     too late (30 s) is skipped and the strip says "Falling behind".
   - The system check (`listen/check.ts`, Settings, Listening, "Check this
     computer"): this computer's memory, cores, WebGPU and native runtime
@@ -701,9 +699,9 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     minutes. `passageRef` writes a suggestion as the reference a scripture
     item takes.
   - Settings, Listening (this computer): the microphone, the Bible
-    suggestions are in, the model and how it runs, Whisper's language
-    (`listenDevice`, `listenBible`, `listenModel`, `listenRun`,
-    `listenLanguage`), and the check's findings (`listenCheck`).
+    suggestions are in, the model and how it runs (`listenDevice`,
+    `listenBible`, `listenModel`, `listenRun`), and the check's findings
+    (`listenCheck`).
   - Autopilot (`operator/autopilot.ts` decides, `useAutopilot.ts` runs it in
     the operator window; `listenAutopilot`): each new suggestion of a verse
     said (or quoted, when asked; never a chapter) waits `wait` seconds,
@@ -721,8 +719,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     reference was suggested and whether autopilot had it up in time;
     `--early` prints each early reading.
   - `node tools/listen.mjs <recording> [--model <id>]` runs a recording
-    through the same steps, natively (onnxruntime-node; Transformers.js on it
-    for Whisper), for trying a church's sermons and comparing models.
+    through the same steps, natively (onnxruntime-node), for trying a church's sermons and comparing models.
     `--replay <its output>` hears the transcript again without the model (for
     changes to `spoken.ts`, `quoted.ts`, `hearing.ts`); `--key <key.json>`
     scores the suggestions against an answer key: references to show found

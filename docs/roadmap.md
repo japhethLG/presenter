@@ -556,6 +556,17 @@ sherpa-onnx's own WebAssembly build is one thread, too slow for it. English
 in time; about 0.35 s a second of speech in Chrome on an M4. The desktop app
 runs it in the page for now; natively (about 0.1) is next.
 
+**Other streaming models, tried on the two sermons** (2 November):
+Nemotron English with 160 ms chunks (20 of 23 and 6 of 8 found: no sooner on
+the output, and several times the work: 560 ms stays); Nemotron 3.5 (35
+languages, no Tagalog or Cebuano; told English, 20 of 23 and 7 of 8, heavier;
+told "auto", it heard the Bisaya sermon as Hindi; on the branch
+`experiment/multilingual-transducer`); Moonshine Streaming medium and small
+(English only, 15 and 14 of 23, and it makes up words in Cebuano). For
+Bisaya the 300M stays best (8 of 8 on time); a streaming Cebuano model would
+mean fine-tuning Nemotron's on Cebuano speech, as others have for Hausa,
+Yoruba and Sinhala with about 150 hours.
+
 **Still to do.**
 - Bisaya sermons, recorded at the church, through `tools/listen.mjs` and an
   answer key: the 1B's lead on Cebuano is from synthesized speech so far.

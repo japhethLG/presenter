@@ -254,7 +254,7 @@ export function App({ planner = false }: { planner?: boolean }) {
                 theme={op.themeOf(preview?.item)}
                 index={preview?.index ?? 0}
                 onSelect={(i) => preview && op.setPreview({ ...preview, index: i })}
-                onActivate={(i) => preview && op.goLive(preview.item, i)}
+                onActivate={planner ? undefined : (i) => preview && op.goLive(preview.item, i)}
                 empty="Select an item in the schedule or the library to preview it."
                 bar={
                   <>
@@ -444,7 +444,7 @@ export function App({ planner = false }: { planner?: boolean }) {
               if (!preview || preview.item.id === "library") return op.setStatus("Select a schedule item first.", "error");
               op.applyTheme(preview.item.id, t.id);
             }}
-            onSetLogo={(path) => op.saveSettings({ ...op.settings, logo: path })}
+            onSetLogo={op.planner ? undefined : (path) => op.saveSettings({ ...op.settings, logo: path })}
             onEditSong={(song) => op.setEditing(song ? { song, isNew: false } : { song: op.newSong(), isNew: true })}
             onEditTheme={(t) => op.setEditingTheme(typeof t === "string" ? { theme: newTheme(t), isNew: true } : { theme: t, isNew: false })}
             // a template's copy is kept at once, to rename and edit in LibreOffice
@@ -476,6 +476,7 @@ export function App({ planner = false }: { planner?: boolean }) {
         ))}
       {op.settingsOpen && (
         <Settings
+          planner={op.planner}
           section={op.settingsOpen === true ? undefined : op.settingsOpen}
           logo={op.settings.logo}
           media={op.media}
@@ -633,8 +634,13 @@ function TopBar({
               ] satisfies MenuEntry[])),
           { label: "Slides and verses from a document…", icon: Sparkles, hint: "AI", onSelect: () => op.setAiDocument({}) },
           { label: "Settings…", icon: SettingsIcon, onSelect: () => op.setSettingsOpen(true) },
-          { label: "Companion app…", icon: Laptop, hint: "PowerPoint, Word", onSelect: () => op.setSettingsOpen("companion") },
-          { label: "Keyboard shortcuts", icon: Keyboard, hint: "?", onSelect: () => op.setHelpOpen(true) },
+          // the planner has no Live: no shortcuts, and PowerPoint and Word are the operator's computer's
+          ...(op.planner
+            ? []
+            : ([
+                { label: "Companion app…", icon: Laptop, hint: "PowerPoint, Word", onSelect: () => op.setSettingsOpen("companion") },
+                { label: "Keyboard shortcuts", icon: Keyboard, hint: "?", onSelect: () => op.setHelpOpen(true) },
+              ] satisfies MenuEntry[])),
         ]}
       />
       <span className="wordmark">Presenter</span>
@@ -690,7 +696,7 @@ function TopBar({
           <Megaphone {...ICON} aria-hidden /> Alerts {alertsOn && <span className="badge">On</span>}
         </button>
       )}
-      <IconButton icon={Keyboard} label="Keyboard shortcuts" onClick={() => op.setHelpOpen((o) => !o)} />
+      {!op.planner && <IconButton icon={Keyboard} label="Keyboard shortcuts" onClick={() => op.setHelpOpen((o) => !o)} />}
       <IconButton icon={SettingsIcon} label="Settings" onClick={() => op.setSettingsOpen(true)} />
 
       <Popover label="Alerts" open={op.alertsOpen} onClose={() => op.setAlertsOpen(false)} anchor={alertsButton}>
@@ -1011,7 +1017,7 @@ function SchedulePanel({
           {schedule.items.length} {schedule.items.length === 1 ? "item" : "items"}
         </footer>
       )}
-      {layout.history && (
+      {layout.history && !op.planner && (
         <Splitter
           axis="y"
           label="Resize the history"
@@ -1023,9 +1029,12 @@ function SchedulePanel({
           }}
         />
       )}
-      <div className="history-holder" style={layout.history ? { height: `${layout.historyShare * 100}%` } : undefined}>
-        <HistorySection op={op} open={layout.history} onToggle={() => saveLayout({ ...layout, history: !layout.history })} />
-      </div>
+      {/* what went live: the operator's, and the planner has no Live */}
+      {!op.planner && (
+        <div className="history-holder" style={layout.history ? { height: `${layout.historyShare * 100}%` } : undefined}>
+          <HistorySection op={op} open={layout.history} onToggle={() => saveLayout({ ...layout, history: !layout.history })} />
+        </div>
+      )}
     </section>
   );
 }

@@ -398,7 +398,9 @@ on a phone, with no sign-in.
 The planner (`/presenter/plan`, or **Open the planner** in the main menu) is for
 pastors and others who prepare services. It signs in to the church's account,
 and has the schedules and the library, with Preview but no Live, output or
-alerts. Whoever runs the service sees the changes as they sync, with a note
+alerts: nothing goes live from it (a double-click previews), and it leaves
+out what only the operator uses (the History, keyboard shortcuts, the
+companion app, and Settings other than Account, Bible and Appearance). Whoever runs the service sees the changes as they sync, with a note
 saying the schedule changed on another computer.
 
 Notes: a schedule item's **Add a note** (on hover) keeps a note for whoever runs

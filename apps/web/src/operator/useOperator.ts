@@ -181,8 +181,10 @@ export interface Shown {
 
 /**
  * `planner`: the planner page (plan.html) prepares schedules with the same
- * library and schedule, but has no Live: it never speaks on the output channel
- * (the operator's output may be open in this browser), and the live keys are off.
+ * library and schedule, but has no Live: nothing goes live (so no output or
+ * stage window opens, and nothing is written to the History), it never speaks
+ * on the output channel (the operator's output may be open in this browser),
+ * and the keyboard shortcuts are off.
  */
 export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   const [songs, setSongs] = useState<Song[]>([]);
@@ -1307,6 +1309,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
    * the click or key still counts, as pop-ups need one.
    */
   const goLive = (item: ScheduleItem, index: number) => {
+    if (planner) return;
     setLive({ item, index });
     if (!desktop && !navigator.userActivation?.isActive) return;
     const d = device();
@@ -1605,11 +1608,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
       // a menu's own keys (it handles them first), and Enter or Space on a button
       // reached with the keyboard (not one just clicked: clicking focuses it too)
       if (e.defaultPrevented || (t instanceof Element && t.closest('[role="menu"]'))) return;
-      // the planner has no Live: only the list of shortcuts
-      if (planner) {
-        if (e.key === "?") e.preventDefault(), setHelpOpen((o) => !o);
-        return;
-      }
+      // the planner has no Live, and so no shortcuts
+      if (planner) return;
       if ((key === "enter" || key === " ") && t instanceof HTMLButtonElement && t !== clicked.current) return;
       if (["arrowright", "arrowdown", "pagedown", " "].includes(key)) step(1);
       else if (["arrowleft", "arrowup", "pageup"].includes(key)) step(-1);
@@ -1638,6 +1638,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   const popups = useRef<Partial<Record<"output" | "stage", Window | null>>>({});
   const [openWindows, setOpenWindows] = useState({ output: false, stage: false });
   async function openWindow(kind: "output" | "stage") {
+    if (planner) return;
     // one already open is brought forward, not reloaded (that would restart its video)
     const current = popups.current[kind];
     if (current && !current.closed) return current.focus();

@@ -87,7 +87,8 @@ export interface LibraryProps {
   defaultBible: string | undefined;
   onSetDefaultBible(id: string): void;
   onApplyTheme(theme: Theme): void;
-  onSetLogo(path: string): void;
+  /** Absent in the planner: the logo is the output's. */
+  onSetLogo?(path: string): void;
   /** Opens the song editor; null for a new song. */
   onEditSong(song: Song | null): void;
   /** Opens the theme editor on a theme, or on a new one of a kind. */
@@ -1006,7 +1007,7 @@ function Media({
                       <CardMenu
                         label={`Actions for ${fileName(path)}`}
                         entries={[
-                          { label: "Set as logo", icon: Star, disabled: settings.logo === path, onSelect: () => onSetLogo(path) },
+                          ...(onSetLogo ? [{ label: "Set as logo", icon: Star, disabled: settings.logo === path, onSelect: () => onSetLogo(path) } satisfies MenuEntry] : []),
                           { label: "New song theme with it", icon: Palette, onSelect: () => onNewThemeWith("song", path) },
                           { label: "New scripture theme with it", icon: Palette, onSelect: () => onNewThemeWith("scripture", path) },
                           "separator",

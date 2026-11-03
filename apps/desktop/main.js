@@ -180,6 +180,18 @@ app.on("will-quit", () => void updater?.swapOnExit());
 app.whenReady().then(() => {
   if (!first) return;
   ipcMain.handle("update:status", () => available);
+  ipcMain.handle("update:version", () => app.getVersion());
+  // asked by the operator (Settings, Updates): the answer once the site is asked (updates.js check); a newer one staged
+  // comes as update:ready, as when it's looked for by itself
+  ipcMain.handle("update:check", async () => {
+    if (updater) return updater.check();
+    const why = !app.isPackaged
+      ? "This copy isn't an installed app (it runs from the source)."
+      : passing(process.execPath)
+        ? "This copy runs from its disk image (or macOS moved it aside): move it to Applications, and it updates itself."
+        : "This copy doesn't update itself.";
+    return { state: "unavailable", current: app.getVersion(), message: why };
+  });
   ipcMain.handle("update:install", () => {
     if (!updater?.ready) return false;
     updater.installOnQuit(true);

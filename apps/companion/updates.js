@@ -68,9 +68,9 @@ const writable = (path) => {
  * The updater of one app. `which`: "companion" or "desktop"; `version`: its
  * own; `onReady(update)`: a newer one is staged ({ version }), or can only be
  * downloaded by hand ({ version, manual: true }). `log`: what it did, and why it
- * didn't.
+ * didn't. `url`: where the site's downloads are (the tests': their own).
  */
-export function createUpdater({ which, version, onReady = () => {}, log = () => {}, location = appLocation() }) {
+export function createUpdater({ which, version, onReady = () => {}, log = () => {}, location = appLocation(), url = UPDATE_URL }) {
   const mac = process.platform === "darwin";
   const name = basename(location);
   // beside the app, so it is moved in place, not copied across disks
@@ -88,7 +88,7 @@ export function createUpdater({ which, version, onReady = () => {}, log = () => 
   const replaceable = () => !passing(location) && writable(dirname(location)) && writable(location);
 
   async function download(update, to) {
-    const res = await fetch(new URL(update.file, UPDATE_URL), { signal: AbortSignal.timeout(30 * 60_000) });
+    const res = await fetch(new URL(update.file, url), { signal: AbortSignal.timeout(30 * 60_000) });
     if (!res.ok || !res.body) throw new Error(`${update.file}: ${res.status}`);
     const hash = createHash("sha256");
     let size = 0;
@@ -137,34 +137,65 @@ export function createUpdater({ which, version, onReady = () => {}, log = () => 
       return ready;
     },
 
-    /** Looks for a newer version; downloads and stages it. One look at a time. */
+    /**
+     * Looks for a newer version; downloads and stages it (onReady when it is).
+     * One look at a time: asked again meanwhile, the same answer. The answer
+     * comes once the site is asked, not after the download (an operator who
+     * asked waits for that alone): `{ state, current }`, and
+     * - "current": nothing newer (`latest`: the site's version, if it has one for this computer);
+     * - "downloading": `version` is out and being downloaded, onReady once it's staged;
+     * - "ready": `version` is staged, to restart into;
+     * - "manual": `version` is out, but this copy can't replace itself (from the site, by hand);
+     * - "error": `message`, why it couldn't look (an update staged before stays staged).
+     */
     check() {
-      checking ??= (async () => {
+      if (checking) return checking;
+      let answer;
+      checking = new Promise((resolve) => (answer = (a) => resolve({ current: version, ...a })));
+      const asked = checking;
+      void (async () => {
         try {
-          const latest = await (await fetch(new URL("latest.json", UPDATE_URL), { cache: "no-store", signal: AbortSignal.timeout(20_000) })).json();
+          let latest;
+          try {
+            const res = await fetch(new URL("latest.json", url), { cache: "no-store", signal: AbortSignal.timeout(20_000) });
+            if (!res.ok) throw new Error(`it answered ${res.status}`);
+            latest = await res.json();
+          } catch (e) {
+            throw new Error(`Couldn't reach the website (${e.name === "SyntaxError" ? "it didn't say which version is newest" : e.message}).`);
+          }
           const update = updateFor(latest, which);
-          if (!update || compareVersions(version, update.version) >= 0) return log(`up to date (${version}${update ? `; the site has ${update.version}` : ""})`);
-          if (ready?.version === update.version) return;
+          if (!update || compareVersions(version, update.version) >= 0) {
+            log(`up to date (${version}${update ? `; the site has ${update.version}` : ""})`);
+            return answer({ state: "current", latest: update?.version });
+          }
+          if (ready?.version === update.version) return answer({ state: "ready", version: update.version });
           if (!replaceable()) {
             log(`${update.version} is out, but ${location} can't be replaced: by hand, from the site`);
-            return onReady({ version: update.version, manual: true });
+            onReady({ version: update.version, manual: true });
+            return answer({ state: "manual", version: update.version });
           }
+          answer({ state: "downloading", version: update.version });
           log(`${update.version}: downloading ${update.file}`);
           const file = join(tmpdir(), `presenter-update-${process.pid}-${update.file}`);
           try {
             await download(update, file);
             await unpack(file, update.version);
             ready = { version: update.version };
+          } catch (e) {
+            // what was staged before is half replaced (unpack begins by removing it)
+            ready = null;
+            throw new Error(`${update.version} couldn't be downloaded: ${e.message}`);
           } finally {
             rmSync(file, { force: true });
           }
           log(`${update.version}: staged at ${staging}`);
           onReady(ready);
         } catch (e) {
-          ready = null;
           log(`update: ${e.message}`);
+          answer({ state: "error", message: e.message });
         } finally {
-          checking = null;
+          // (asked again after the answer, while it downloads: the same answer, "downloading")
+          if (checking === asked) checking = null;
         }
       })();
       return checking;

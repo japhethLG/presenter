@@ -142,7 +142,7 @@ const ok = await run("update e2e", [
     },
   ],
   [
-    "the desktop app: Restart to update, then it comes back as 99.0.0, where it was",
+    "the desktop app: Restart to update (Settings, Updates: a check as asked says it's ready), then it comes back as 99.0.0, where it was",
     async () => {
       const desktopEnv = { ...env, PRESENTER_USER_DATA: mkdtempSync(`${tmpdir()}/presenter-update-desktop-`), PRESENTER_COMPANION_HOME: join(home, "Applications"), PRESENTER_REMOTE_PORT: "0" };
       const app = await _electron.launch({ executablePath: join(desktop, "Contents/MacOS/Presenter"), args: [], env: desktopEnv, timeout: 60_000 });
@@ -150,8 +150,14 @@ const ok = await run("update e2e", [
       const button = page.getByRole("button", { name: "Restart to update" });
       await button.waitFor({ timeout: 120_000 });
       expectEqual(await button.getAttribute("title"), `Presenter ${NEW} is ready. Restart to use it; quitting puts it in too.`, "it says which");
+      // asked in Settings: ready, and restarted from there
+      await page.getByRole("button", { name: "Settings" }).click();
+      const dialog = page.getByRole("dialog", { name: "Settings" });
+      await dialog.getByRole("button", { name: "Updates", exact: true }).click();
+      await dialog.getByRole("button", { name: "Check for updates" }).click();
+      await dialog.getByTestId("update-status").getByText(`Presenter ${NEW} is ready. Restart to use it; quitting puts it in too.`).waitFor({ timeout: 30_000 });
       const closed = new Promise((r) => app.process().once("exit", r));
-      await button.click();
+      await dialog.getByRole("button", { name: "Restart to update" }).click();
       await closed;
       await until(async () => plistVersion(desktop) === NEW, 30_000, "the new one in its place");
       await until(async () => running(desktop) !== "", 30_000, "started again");

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, Laptop, Layers, Mic, Monitor, Star, SunMoon, UserRound, X, type LucideIcon } from "lucide-react";
+import { BookOpen, Laptop, Layers, Mic, Monitor, RefreshCw, Star, SunMoon, UserRound, X, type LucideIcon } from "lucide-react";
 import { placeWindow, screenKey, screenName, type LiveTabGrouping, type ScreenInfo, type WindowKind } from "@ewport/core";
 import { desktop } from "../platform.ts";
 import { canPlace, getScreens, type Screens } from "../screens.ts";
@@ -10,11 +10,12 @@ import { AccountSettings } from "./Account.tsx";
 import { CompanionSettings } from "./Companion.tsx";
 import { MediaPicker } from "./MediaPicker.tsx";
 import { ICON, IconButton } from "./ui.tsx";
+import { canCheckForUpdates, UpdatesSettings } from "./Updates.tsx";
 import { type Status, verdicts } from "../listen/check.ts";
 import { CHOICES, modelBytes } from "../listen/protocol.ts";
 import { type Listening, listenChoice, measuredPace } from "./useListening.ts";
 
-export type SettingsSection = "account" | "logo" | "live" | "bible" | "listening" | "appearance" | "screens" | "companion";
+export type SettingsSection = "account" | "logo" | "live" | "bible" | "listening" | "appearance" | "screens" | "companion" | "updates";
 const SECTIONS: { id: SettingsSection; label: string; icon: LucideIcon }[] = [
   { id: "account", label: "Account", icon: UserRound },
   { id: "logo", label: "Logo", icon: Star },
@@ -24,6 +25,8 @@ const SECTIONS: { id: SettingsSection; label: string; icon: LucideIcon }[] = [
   { id: "appearance", label: "Appearance", icon: SunMoon },
   { id: "screens", label: "Screens", icon: Monitor },
   { id: "companion", label: "Companion app", icon: Laptop },
+  // the desktop app's own (the web version updates itself)
+  ...(canCheckForUpdates() ? [{ id: "updates" as const, label: "Updates", icon: RefreshCw }] : []),
 ];
 /** The section shown last, shown again next time. */
 let lastSection: SettingsSection = "account";
@@ -41,6 +44,7 @@ export function Settings({
   bibles,
   defaultBible,
   onDefaultBible,
+  live = false,
   onClose,
 }: {
   section?: SettingsSection;
@@ -58,6 +62,8 @@ export function Settings({
   /** The account's default Bible (its abbreviation), and choosing another. */
   defaultBible: string | undefined;
   onDefaultBible(id: string): void;
+  /** Something is on the output (a restart to update takes it off a moment). */
+  live?: boolean;
   onClose(): void;
 }) {
   const [section, setSection] = useState(asked ?? lastSection);
@@ -185,6 +191,7 @@ export function Settings({
             {section === "listening" && <ListeningSettings d={d} change={change} listening={listening} bibles={bibles} defaultBible={defaultBible} />}
             {section === "screens" && <ScreenSettings d={d} change={change} />}
             {section === "companion" && <CompanionSettings />}
+            {section === "updates" && <UpdatesSettings live={live} />}
           </div>
         </div>
       </div>

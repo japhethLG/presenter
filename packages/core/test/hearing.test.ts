@@ -64,7 +64,7 @@ describe("hearing a sermon, piece by piece", () => {
     expect(h.add("look at verse eighteen in the same chapter", 16).map(ref)).toEqual(["verse Proverbs 3:18"]);
   });
 
-  it("forgets the passage after five minutes, and suggests again after two", () => {
+  it("forgets the passage heard after twenty minutes, and suggests again after two", () => {
     const h = new Hearing(books, index);
     expect(h.add("proverbs chapter fourteen look at verse twenty one", 794).map(ref)).toEqual(["chapter Proverbs 14:1-35", "verse Proverbs 14:21"]);
     // 25 minutes on, "verse thirteen" isn't Proverbs 14's
@@ -86,5 +86,41 @@ describe("hearing a sermon, piece by piece", () => {
     const h = new Hearing(books);
     h.reading({ book: 19, chapter: 23 }, 0);
     expect(h.add("verse two", 30).map(ref)).toEqual(["verse Psalms 23:2"]);
+  });
+
+  it("keeps the passage shown however long it's shown, until another is said", () => {
+    const h = new Hearing(books, index);
+    h.reading({ book: 44, chapter: 14 }, 0);
+    // twenty minutes on, still shown: Acts 14
+    expect(h.add("and look at verse four", 1200).map(ref)).toEqual(["verse Acts 14:4"]);
+    // a verse quoted meanwhile (its words heard) doesn't take its place
+    expect(h.add("happy is the man that findeth wisdom and the man that getteth understanding", 1300).map(ref)).toEqual(["quote Proverbs 3:13"]);
+    expect(h.add("now verse five", 1400).map(ref)).toEqual(["verse Acts 14:5"]);
+    // a reference said does
+    expect(h.add("turn to john three sixteen", 1500).map(ref)).toEqual(["reference John 3:16"]);
+    expect(h.add("verse seventeen", 1510).map(ref)).toEqual(["verse John 3:17"]);
+    // and once that's forgotten, the passage shown is left
+    expect(h.add("verse six", 2800).map(ref)).toEqual(["verse Acts 14:6"]);
+  });
+
+  it("takes a chapter named over the passage shown before, its verse said a while later", () => {
+    const h = new Hearing(books, index);
+    h.reading({ book: 44, chapter: 14 }, 0);
+    // the book and chapter first (autopilot never shows a chapter: Acts 14 stays on the screen)
+    expect(h.add("so turn with me to romans chapter eight", 60).map(ref)).toEqual(["chapter Romans 8:1-39"]);
+    // ten minutes of preaching, then the verse alone
+    expect(h.add("and look at what verse twenty eight says", 660).map(ref)).toEqual(["verse Romans 8:28"]);
+    // a song shown meanwhile doesn't take it away
+    const g = new Hearing(books, index);
+    g.reading({ book: 44, chapter: 14 }, 0);
+    g.add("turn with me to romans chapter eight", 60);
+    g.reading({ book: 44, chapter: 14 }, 90);
+    g.reading(undefined, 120);
+    expect(g.add("verse twenty eight", 600).map(ref)).toEqual(["verse Romans 8:28"]);
+    // the screen cleared with nothing named since: no passage is being read
+    const k = new Hearing(books, index);
+    k.reading({ book: 44, chapter: 14 }, 0);
+    k.reading(undefined, 30);
+    expect(k.add("verse four", 60).map(ref)).toEqual([]);
   });
 });

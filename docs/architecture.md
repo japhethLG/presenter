@@ -714,9 +714,11 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     said, `VerseIndex` (`quoted.ts`) for verses quoted, by runs of three words
     (indexed for every Bible in the library when listening starts: about 0.4 s
     and 50 MB a Bible), and `Hearing` (`hearing.ts`) for the stream: a piece
-    read with the one before, the passage being read (named, quoted or live)
-    kept five minutes for "verse eighteen", nothing suggested twice in two
-    minutes. `passageRef` writes a suggestion as the reference a scripture
+    read with the one before, the passage being read for "verse eighteen"
+    (the one live, for as long as it's live; one named or quoted since, for
+    twenty minutes: a chapter named may have its verse said a while later,
+    and autopilot never shows a chapter; a quote alone doesn't take the live
+    passage's place), nothing suggested twice in two minutes. `passageRef` writes a suggestion as the reference a scripture
     item takes.
   - Settings, Listening (this computer): the microphone, the Bible
     suggestions are in, the model (`listenDevice`, `listenBible`,
@@ -744,7 +746,12 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     it, or of the passage going up); after that (the sermon went on), only
     that verse heard again takes it up. A verse of the passage said ("verse
     two") goes straight to its slide, back too; verses of it quoted are left
-    to the follower, and nothing replaces the passage meanwhile. On "Partakers
+    to the follower, and nothing replaces the passage meanwhile. Ahead
+    (autopilot's `ahead`, on unless turned off): the verse being read heard to
+    its last words (words the verse before hasn't, there only in it) moves it
+    on too, once words of it were heard in an earlier reading since it came
+    up, so the next verse is up as it begins (0.18: 1.7 s before to 0.7 s after
+    on the same reading, where it was 0.7–2.5 s after). On "Partakers
     of the Divine Nature" (my3bc.com, 2 Peter 1:1-4 read straight through)
     each verse was up 0.7–2.5 s after it began (the 1B and Nemotron
     together), where quotes had been 6–10 s late, out of order or missing.

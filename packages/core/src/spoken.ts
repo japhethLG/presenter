@@ -133,6 +133,15 @@ words(
   20,
   10,
 );
+/** Each number from 1 to 99 as said in English, run together ("sixteen", "twentyone"). */
+const SAID: string[] = (() => {
+  const ones = "one two three four five six seven eight nine".split(" ");
+  const teens = "ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
+  const tens = "twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
+  const out: string[] = [];
+  for (let n = 1; n < 100; n++) out[n] = n < 10 ? ones[n - 1]! : n < 20 ? teens[n - 10]! : tens[Math.floor(n / 10) - 2]! + (n % 10 ? ones[(n % 10) - 1]! : "");
+  return out;
+})();
 /** Every number word, for a misspelt one to be matched against. */
 const NUMBER_WORDS = [...Object.keys(UNITS), ...Object.keys(TEENS), ...Object.keys(TENS)];
 const HUNDRED = ["hundred", "siyento", "ciento", "cien", "gatos"];
@@ -232,12 +241,27 @@ function tokens(text: string): Token[] {
   // "nag-ingon", "kap-atan" stay whole; "taga-roma" splits; "1eighteen" (a number written twice by recognition) is "eighteen"
   const isNumber = (w: string) => w in UNITS || w in TEENS || w in TENS;
   for (const t of out) {
-    // the word misspelt too ("1tirteen", "1eigten"): as a number word alone would be heard
-    const glued = /^\d+([a-z]+)$/.exec(t.word);
-    const word = glued && (isNumber(glued[1]!) ? glued[1]! : NUMBER_WORDS.find((w) => glued[1]!.length >= 5 && like(glued[1]!, w)));
+    const glued = /^(\d+)([a-z]+)$/.exec(t.word);
+    if (!glued) continue;
+    const [, figures, letters] = glued as unknown as [string, string, string];
+    // the number written twice, the second time cut: "16ixten", "5ive" are 16 and 5
+    const said = SAID[Number(figures)];
+    if (said && letters.length >= 2 && [-1, 0, 1].some((k) => letters.length + k <= said.length && distance(letters, said.slice(said.length - letters.length - k), 1) <= 1)) {
+      t.word = figures;
+      continue;
+    }
+    // the word misspelt too ("1tirteen", "1eigten", "1sixtee"): the number word nearest as written (not as it sounds: "sixtee" isn't "siyete")
+    const word = isNumber(letters) ? letters : NUMBER_WORDS.filter((w) => letters.length >= 5 && like(letters, w)).sort((a, b) => distance(letters, a, 9) - distance(letters, b, 9))[0];
     if (word) t.word = word;
   }
   return out.flatMap((t) => {
+    // "chapter" run into the word before it: "xchapter sixteen", "exchapter"
+    const chapter = /^([a-z]+)(chapter)$/.exec(t.word);
+    if (chapter)
+      return [
+        { ...t, word: chapter[1]!, end: t.start + chapter[1]!.length },
+        { ...t, word: "chapter", start: t.start + chapter[1]!.length },
+      ];
     if (/^taga-/.test(t.word))
       return [
         { ...t, word: "taga" },
@@ -280,8 +304,13 @@ function bookAt(t: Token[], i: number): { book: number; next: number; exact: boo
       return { book, next: j + name.words.length, exact, bare: ordinal === undefined && numbered && name.book !== 43 };
     }
   }
+  // "Acts", which recognition hears as many things, right before "chapter" ("ax chapter sixteen", "tacts chapter")
+  if (ordinal === undefined && ACTS_HEARD.includes(t[j]?.word ?? "") && isWord(CHAPTER, t[j + 1]?.word)) return { book: 44, next: j + 1, exact: false, bare: false };
   return undefined;
 }
+
+/** "Acts" as recognition writes it: only before "chapter" (not "at", nor "s", which other books' ends are heard as). */
+const ACTS_HEARD = ["ax", "axe", "ac", "act", "acs", "acks", "aks", "akts", "tacts", "ex", "x"];
 
 // Names that are also everyday words or people: with a chapter alone ("Mark one", "John two"), not a reference unless "chapter" is said.
 const EVERYDAY = new Set([18, 4, 7, 8, 11, 12, 22, 27, 29, 30, 41, 43, 44, 56, 59, 65]);
@@ -299,6 +328,8 @@ export function findSpoken(text: string, books: BibleBook[], context?: HeardCont
   const pending = [...anchors].sort((a, b) => a.at - b.at);
   // a book just named without a passage heard: "verse fourteen" after it isn't another book's
   let named: { book: number; at: number } | undefined;
+  /** Where the last reference heard ended: a number before it is that reference's ("John 3:16, verse 17"). */
+  let after = -1;
   let i = 0;
   while (i < t.length) {
     while (pending.length && pending[0]!.at <= t[i]!.start) context = pending.shift()!.context;
@@ -311,7 +342,7 @@ export function findSpoken(text: string, books: BibleBook[], context?: HeardCont
       if (r) {
         heard.push({ ...r.heard, start: t[i]!.start });
         context = { book: book.number, chapter: r.heard.passage.from.chapter };
-        i = r.next;
+        i = after = r.next;
         continue;
       }
       if (found.exact) named = { book: book.number, at: i };
@@ -332,12 +363,12 @@ export function findSpoken(text: string, books: BibleBook[], context?: HeardCont
             kind: "chapter",
           });
           context = { book: book.number, chapter: value };
-          i = n.next;
+          i = after = n.next;
           continue;
         }
         // "sixteen verse ten": another chapter said, its book not heard ("Luke" lost): not a verse of this one
         let before: number[][] | undefined;
-        for (let j = Math.max(0, i - 3); j < i && !before; j++) if (numberAt(t, j)?.next === i) before = numberAt(t, j)!.values;
+        if (after !== i) for (let j = Math.max(0, i - 3); j < i && !before; j++) if (numberAt(t, j)?.next === i) before = numberAt(t, j)!.values;
         const chapter = context.chapter;
         const otherChapter = before && !before.some((v) => v.length === 1 && v[0] === chapter);
         if (isWord(VERSE, w) && !otherChapter && value >= 1 && value <= verses(book, context.chapter)) {
@@ -348,7 +379,7 @@ export function findSpoken(text: string, books: BibleBook[], context?: HeardCont
             end: t[(end?.next ?? n.next) - 1]!.end,
             kind: "verse",
           });
-          i = end?.next ?? n.next;
+          i = after = end?.next ?? n.next;
           continue;
         }
       }
@@ -385,7 +416,8 @@ function referenceAfter(
   const first = numberAt(t, j);
   if (!first) return undefined;
   j = first.next;
-  // a verse: "verse sixteen", ": sixteen", or just the next number
+  // a verse: "verse sixteen", ": sixteen", or just the next number; "and verse four" after the chapter too
+  if (isWord(AND, t[j]?.word) && isWord(VERSE, t[j + 1]?.word)) j++;
   const k = isWord(VERSE, t[j]?.word) ? j + 1 : j;
   const second = numberAt(t, k);
   const oneChapter = book.chapters.length === 1;

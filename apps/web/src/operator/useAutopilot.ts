@@ -77,6 +77,7 @@ export function useAutopilot(op: Operator, listening: Listening & { bible?: EwBi
       follow.current.following?.goTo(shown.index, at);
       follow.current.index = shown.index;
     }
+    if (follow.current.following) follow.current.following.ahead = o.ahead;
     return follow.current.following ? { ...follow.current, item, following: follow.current.following, passage: follow.current.passage! } : undefined;
   }, []);
   /** The followed passage's slide `index`, where autopilot shows verses. */

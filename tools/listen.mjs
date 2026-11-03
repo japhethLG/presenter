@@ -171,9 +171,10 @@ async function* transduced(model, samples) {
 }
 
 // --follow "<passage>": the passage on the screen, followed as it's read (core's Following): when the slide moves to each verse;
-// --follow-key <json>: { "starts": [seconds each verse begins] }, how late each move is
+// --follow-key <json>: { "starts": [seconds each verse begins] }, how late each move is; --no-ahead: not on to the next verse as one ends
 const followed = option("--follow") && bible && parsePassage(option("--follow"), books);
 const following = followed && new Following(passageVerses(followed, bible.bookVerses).map((v) => [v.text]));
+if (following) following.ahead = !args.includes("--no-ahead");
 const moves = [];
 
 const suggestions = [];
@@ -198,7 +199,8 @@ if (option("--follow-key")) {
   starts.forEach((at, i) => {
     if (i === 0) return;
     const m = moves.find((x) => x.verse === i);
-    console.log(`  verse ${followed.from.verse + i}, begun ${clock(at)}: ${m ? `on the screen ${(m.at - at).toFixed(1)} s after` : "never"}`);
+    const late = m && m.at - at;
+    console.log(`  verse ${followed.from.verse + i}, begun ${clock(at)}: ${m ? `on the screen ${Math.abs(late).toFixed(1)} s ${late < 0 ? "before" : "after"}` : "never"}`);
   });
   const wrong = moves.filter((m, k) => m.verse !== (moves[k - 1]?.verse ?? 0) + 1);
   console.log(`  moves out of order: ${wrong.length}`);

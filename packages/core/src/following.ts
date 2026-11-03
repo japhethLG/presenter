@@ -10,6 +10,13 @@
 // heard that is found there, and only once there ("unto us", "Jesus Christ"
 // come back verse after verse), moves it on. Words a letter off count (a
 // model's "Buy or given unto us" for "Whereby are given unto us").
+//
+// Ahead (`ahead`): the verse being read heard to its last words moves it on
+// too, so the next verse is up as it begins, not once a few of its words are
+// heard. Only once words of this verse (not of the one before) were heard
+// since it came up: its ending quoted alone, or the last verse's words heard
+// again (a second model, a piece re-read), don't. Its ending must be its own:
+// words the verse before has too don't count.
 
 /** Words as they are compared: lower case, letters and digits only. */
 export const followWords = (text: string) =>
@@ -45,6 +52,10 @@ export class Following {
   private verse: number;
   /** When words of the verse being read, or the next, were last heard (seconds). */
   private lastHeard = -Infinity;
+  /** Words of the verse being read, not of the one before, were heard since it came up: it is being read. */
+  private begun = false;
+  /** On to the next verse as the one being read ends (its last words heard). */
+  ahead = false;
 
   /** `verses`: each verse's text, in one or more Bibles; `from`: the verse on the screen; `now`: when it went up (seconds). */
   constructor(verses: string[][], from = 0, now?: number) {
@@ -61,6 +72,7 @@ export class Following {
   /** The verse on the screen was changed by hand (or a verse of it said): following goes on from there. */
   goTo(verse: number, now?: number) {
     this.verse = Math.max(0, Math.min(verse, this.texts.length - 1));
+    this.begun = false;
     if (now !== undefined) this.lastHeard = now;
   }
 
@@ -76,23 +88,46 @@ export class Following {
   hear(text: string, now = 0): number | undefined {
     const heard = followWords(text);
     let moved: number | undefined;
+    // a pause (the sermon went on): the verse is begun again only by its words heard again
+    if (now - this.lastHeard > READING_GAP) this.begun = false;
+    // begun before these words: its ending heard alone (quoted) isn't the verse read
+    let begun = this.begun;
     // a piece read late may hold two verses' beginnings: on as far as it goes
     for (let step = 0; step < 4; step++) {
-      const { inThis, next } = this.match(heard);
+      const { inThis, own, next, ended } = this.match(heard);
       const reading = this.lastHeard === -Infinity || now - this.lastHeard <= READING_GAP || inThis;
       if (inThis) this.lastHeard = now;
-      if (next === undefined || !reading) break;
-      moved = this.verse = next;
-      this.lastHeard = now;
+      if (own && reading) this.begun = true;
+      if (next !== undefined && reading) {
+        moved = this.verse = next;
+        // its own words heard: begun, but its ending in these same words is a late piece's, the next verse's words take it on
+        this.begun = true;
+        begun = false;
+        this.lastHeard = now;
+        continue;
+      }
+      // its last words: on to the next, once (the next verse's own words, heard later, take it further)
+      if (this.ahead && ended && begun && reading && this.verse + 1 < this.texts.length) {
+        moved = this.verse = this.verse + 1;
+        this.begun = false;
+        this.lastHeard = now;
+      }
+      break;
     }
     return moved;
   }
 
-  /** Whether words heard are of the verse being read; and the next verse, if a run of them (the latest first) is in it and not in this one. */
-  private match(heard: string[]): { inThis: boolean; next?: number } {
+  /**
+   * Whether words heard are of the verse being read (`own`: and not of the one
+   * before); the next verse, if a run of them (the latest first) is in it and
+   * not in this one; and `ended`, whether a run heard is this verse's last
+   * words, there only, and not the verse before's.
+   */
+  private match(heard: string[]): { inThis: boolean; own: boolean; next?: number; ended: boolean } {
     const next = this.verse + 1;
-    const has = (verse: number, run: string[]) =>
-      verse < this.texts.length && this.texts[verse]!.some((words) => words.some((_, j) => j + run.length <= words.length && run.every((x, k) => nearly(x, words[j + k]!))));
+    /** Where in a text of the verse the run is (each place it starts). */
+    const at = (words: string[], run: string[]) => words.flatMap((_, j) => (j + run.length <= words.length && run.every((x, k) => nearly(x, words[j + k]!)) ? [j] : []));
+    const has = (verse: number, run: string[]) => verse >= 0 && verse < this.texts.length && this.texts[verse]!.some((words) => at(words, run).length > 0);
     // runs of the words heard, in order: three words, or two long ones
     const runs: string[][] = [];
     for (let i = 0; i < heard.length; i++)
@@ -101,8 +136,17 @@ export class Following {
         if (run.length === r.words && run.join("").length >= r.letters) runs.push(run);
       }
     const inThis = runs.some((run) => has(this.verse, run));
+    const own = runs.some((run) => has(this.verse, run) && !has(this.verse - 1, run));
+    const ended = runs.some(
+      (run) =>
+        !has(this.verse - 1, run) &&
+        this.texts[this.verse]!.some((words) => {
+          const places = at(words, run);
+          return places.length === 1 && places[0]! + run.length === words.length;
+        }),
+    );
     // the latest words first
-    for (const run of runs.reverse()) if (!has(this.verse, run) && has(next, run)) return { inThis, next };
-    return { inThis };
+    for (const run of runs.reverse()) if (!has(this.verse, run) && has(next, run)) return { inThis, own, next, ended };
+    return { inThis, own, ended };
   }
 }

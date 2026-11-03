@@ -20,10 +20,12 @@ export interface Autopilot {
   hold: number;
   /** It may replace a song, presentation or anything else on the output; else only a verse, or nothing. */
   interrupt: boolean;
+  /** A passage being read: on to the next verse as one ends (its last words heard), not once the next one's are. */
+  ahead: boolean;
 }
 
 // the wait: half a second (two sermons, docs/roadmap.md 9: 2 s put one or two verses in ten up after the speaker was done with them, and a reference corrected as it's said now replaces the one before at once)
-export const AUTOPILOT: Autopilot = { on: false, to: "live", quotes: false, wait: 0.5, hold: 10, interrupt: false };
+export const AUTOPILOT: Autopilot = { on: false, to: "live", quotes: false, wait: 0.5, hold: 10, interrupt: false, ahead: true };
 export const autopilotOf = (saved?: Partial<Autopilot>): Autopilot => ({ ...AUTOPILOT, ...saved });
 
 /** Whether autopilot shows a suggestion of this kind. */

@@ -2,7 +2,12 @@
 // piece by piece, turned into suggestions. A reference cut in two between
 // pieces is still heard (each piece is read with the one before it); a verse
 // quoted, or named, sets the passage being read, which "verse eighteen" alone
-// is of, for five minutes; the same suggestion doesn't come again for two.
+// is of, for twenty minutes (a chapter named, its verse said a while later:
+// autopilot never shows a chapter, so it isn't on the screen meanwhile); the
+// passage the operator shows is, for as long as it's shown. The latest of the
+// two counts, but a quote heard doesn't take the place of the passage shown
+// (a reference said does). The same suggestion doesn't come again for two
+// minutes.
 import type { BibleBook } from "./model.ts";
 import type { VerseIndex } from "./quoted.ts";
 import type { Passage } from "./scripture.ts";
@@ -23,13 +28,15 @@ export class Hearing {
   private previousAt = 0;
   private context?: HeardContext;
   private contextAt = 0;
+  /** The passage the operator shows (reading): what "verse four" is of while nothing else has been said since. */
+  private shown?: HeardContext;
   private readonly said = new Map<string, number>();
 
   private readonly books: BibleBook[];
   private readonly index?: VerseIndex;
   private readonly options: { forget: number; repeat: number };
 
-  constructor(books: BibleBook[], index?: VerseIndex, options = { forget: 300, repeat: 120 }) {
+  constructor(books: BibleBook[], index?: VerseIndex, options = { forget: 1200, repeat: 120 }) {
     this.books = books;
     this.index = index;
     this.options = options;
@@ -37,8 +44,14 @@ export class Hearing {
 
   /** The passage being read, as the operator shows it (a verse of it may be said alone next). */
   reading(context: HeardContext | undefined, at: number): void {
-    this.context = context;
-    this.contextAt = at;
+    // the same passage told again (the operator's Bibles reloaded): nothing changed
+    if (context?.book === this.shown?.book && context?.chapter === this.shown?.chapter) return;
+    // nothing shown now (a song, the screen cleared): a passage named since the last one shown stays
+    if (context || this.context === this.shown) {
+      this.context = context;
+      this.contextAt = at;
+    }
+    this.shown = context;
   }
 
   /**
@@ -51,7 +64,8 @@ export class Hearing {
       if (final) this.previous = "";
       return [];
     }
-    if (this.context && at - this.contextAt > this.options.forget) this.context = undefined;
+    // a passage heard is forgotten after a while; the one shown is what's left
+    if (this.context && this.context !== this.shown && at - this.contextAt > this.options.forget) this.context = this.shown;
     // the piece before, if it was just before (not after a long silence)
     const previous = at - this.previousAt <= 30 ? this.previous : "";
     const both = previous ? `${previous} ${text}` : text;
@@ -77,7 +91,11 @@ export class Hearing {
         });
     const spoken = findSpoken(both, this.books, this.context, anchors);
     for (const h of spoken.heard) if (h.end > fresh) out.push({ start: h.start, s: { passage: h.passage, kind: h.kind, at, words: both.slice(h.start, h.end) } });
-    if (spoken.context && (spoken.context.book !== this.context?.book || spoken.context.chapter !== this.context?.chapter || out.length)) {
+    // what's shown stays the passage being read until a reference is said: a quote alone (perhaps words that only
+    // sound like a verse, minutes into the sermon) doesn't take its place
+    const said = spoken.heard.some((h) => h.end > fresh);
+    const moves = spoken.context && (spoken.context.book !== this.context?.book || spoken.context.chapter !== this.context?.chapter || out.length);
+    if (spoken.context && moves && (said || !this.shown || this.context !== this.shown)) {
       this.context = spoken.context;
       this.contextAt = at;
     }

@@ -356,6 +356,9 @@ function AutopilotSettings({ d, change }: { d: DeviceSettings; change(d: DeviceS
       <label className="check">
         <input type="checkbox" disabled={!o.on} checked={o.quotes} onChange={(e) => set({ quotes: e.target.checked })} /> Verses quoted too, not only references said
       </label>
+      <label className="check">
+        <input type="checkbox" disabled={!o.on} checked={o.ahead} onChange={(e) => set({ ahead: e.target.checked })} /> In a passage being read, the next verse as one ends
+      </label>
       <label className="field">
         <span>Wait before showing one</span>
         <span className="row">
@@ -384,8 +387,9 @@ function AutopilotSettings({ d, change }: { d: DeviceSettings; change(d: DeviceS
       <p className="muted">
         A verse said in full (&ldquo;John three sixteen&rdquo;), or a verse of the passage being read (&ldquo;verse seventeen&rdquo;), is shown after the wait; one said in the meantime takes its
         place, and one said within a few seconds after replaces it at once, so a reference corrected as it&apos;s said shows as corrected. A verse read without its reference is recognised only after
-        several of its words: turn on &ldquo;Verses quoted&rdquo; for those. A whole chapter is never shown by itself. The Heard strip shows what comes next, with Cancel, and its Autopilot switch
-        pauses it.
+        several of its words: turn on &ldquo;Verses quoted&rdquo; for those. A passage of several verses follows the reading, a verse at a time; with &ldquo;the next verse as one ends&rdquo;, the next
+        is up as soon as the last words of one are heard (if the preacher stops between verses to comment, the next is already up). A whole chapter is never shown by itself. The Heard strip shows what
+        comes next, with Cancel, and its Autopilot switch pauses it.
       </p>
     </>
   );

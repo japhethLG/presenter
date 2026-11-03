@@ -10,8 +10,9 @@ const KJV = [
 ].map((t) => [t]);
 
 /** What a follower said, hearing these (text, seconds) in turn: the verse it moved to, and when. */
-function follow(heard: [string, number][], verses = KJV) {
+function follow(heard: [string, number][], verses = KJV, ahead = false) {
   const f = new Following(verses, 0, 0);
+  f.ahead = ahead;
   return heard.flatMap(([text, at]) => {
     const moved = f.hear(text, at);
     return moved === undefined ? [] : [[moved, at]];
@@ -90,5 +91,59 @@ describe("following the reading", () => {
     ];
     expect(follow([["ang grasya ug kalinaw madugangan", 3]], both)).toEqual([[1, 3]]);
     expect(follow([["grace and peace be multiplied", 3]], both)).toEqual([[1, 3]]);
+  });
+
+  describe("ahead: on to the next verse as one ends", () => {
+    it("the 1B's pieces: the second verse up as the first ends, not once the second's words are heard", () => {
+      const pieces: [string, number][] = [
+        ["verses one through four the bible says simon peter", 9],
+        ["a servant and an apostle of jesus christ to them that have obtained", 15],
+        ["the righteousness of god and our saviour jesus christ", 27],
+        ["the righteousness of god and our saviour jesus christ grace and peace be multiplied", 30],
+        ["grace and peace be multiplied unto you through the knowledge of god and of jesus our lord", 35],
+        ["hath given unto us all things that pertain unto life and godliness", 41],
+        ["through the knowledge of him that hath called us to glory and virtue", 47],
+        ["whereby are given unto us exceeding great and precious promises", 50],
+      ];
+      expect(follow(pieces, KJV, true)).toEqual([
+        [1, 27],
+        [2, 35],
+        [3, 47],
+      ]);
+      // without it, as before
+      expect(follow(pieces)).toEqual([
+        [1, 30],
+        [2, 41],
+        [3, 50],
+      ]);
+    });
+
+    it("not on its ending heard alone (quoted), nor after a pause until the verse is read again", () => {
+      const f = new Following(KJV, 0, 0);
+      f.ahead = true;
+      expect(f.hear("as he says our saviour jesus christ", 5)).toBeUndefined();
+      const g = new Following(KJV, 0, 0);
+      g.ahead = true;
+      expect(g.hear("simon peter a servant and an apostle", 2)).toBeUndefined();
+      // the sermon goes on; minutes later its ending in passing
+      expect(g.hear("through the righteousness of god and our saviour jesus christ", 2 + READING_GAP + 60)).toBeUndefined();
+      // read again from its beginning: then its ending moves it on
+      expect(g.hear("to them that have obtained like precious faith with us", 2 + READING_GAP + 70)).toBeUndefined();
+      expect(g.hear("through the righteousness of god and our saviour jesus christ", 2 + READING_GAP + 75)).toBe(1);
+    });
+
+    it("one verse at a time, not past the last, and not on an ending the verse before has too", () => {
+      const same = ["the lord is my light and he shall lead me in the end of all days", "the people shall see his glory in the end of all days", "and the earth shall rejoice"].map((t) => [t]);
+      const f = new Following(same, 0, 0);
+      f.ahead = true;
+      expect(f.hear("the lord is my light and he shall lead me", 1)).toBeUndefined();
+      expect(f.hear("the lord is my light and he shall lead me in the end of all days", 3)).toBe(1);
+      // the same words again (a second model): the second verse's ending is the first's too, so it says nothing
+      expect(f.hear("the lord is my light and he shall lead me in the end of all days", 3.5)).toBeUndefined();
+      const last = new Following(KJV, 3, 0);
+      last.ahead = true;
+      expect(last.hear("whereby are given unto us exceeding great and precious promises", 1)).toBeUndefined();
+      expect(last.hear("having escaped the corruption that is in the world through lust", 3)).toBeUndefined();
+    });
   });
 });

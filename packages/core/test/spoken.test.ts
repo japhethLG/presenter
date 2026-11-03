@@ -114,12 +114,26 @@ describe("references in speech", () => {
     expect(heard("listen to what psalm 115 says i'm going to read it to you verses 12 and 13")).toEqual(["Psalms 115", "Psalms 115:12-13"]);
     // without a passage, "verse fourteen" is nothing
     expect(heard("now look at verse fourteen")).toEqual([]);
+    // "and verse" after the chapter: one reference
+    expect(heard("acts chapter 16 and verse 4 and 5")).toEqual(["Acts 16:4-5"]);
+    expect(heard("acts 16 and verse 4")).toEqual(["Acts 16:4"]);
+    expect(heard("john 3 and 4")).toEqual([]);
+    // "Acts" as the models wrote it (synthesised voices): before "chapter" only
+    expect(heard("ax chapter 16ixteen and verse four and five")).toEqual(["Acts 16:4-5"]);
+    expect(heard("exchapter 16 ind verse four and 5ive")).toEqual(["Acts 16", "Acts 16:4-5"]);
+    expect(heard("xchapter sixteen and verse four and five")).toEqual(["Acts 16:4-5"]);
+    expect(heard("tacts chapter sixteen and verse four and five")).toEqual(["Acts 16:4-5"]);
+    expect(heard("lets turn to acts chapter 1sixtee and verse four and five")).toEqual(["Acts 16:4-5"]);
+    expect(heard("look at chapter three")).toEqual([]);
+    expect(heard("an ax for the tree")).toEqual([]);
     // another chapter said before it, its book lost ("Luke sixteen verse ten" without "Luke"): not this chapter's verse
     const matthew = findSpoken("matthew six thirty three", books).context;
     expect(heard("sixteen verse ten", matthew)).toEqual([]);
     expect(heard("look sixteen verse ten", matthew)).toEqual([]);
     // this chapter said again: its verse
     expect(heard("six verse ten", matthew)).toEqual(["Matthew 6:10"]);
+    // a reference's own verse before it: "John three sixteen, verse seventeen"
+    expect(heard("john three sixteen verse seventeen", matthew)).toEqual(["John 3:16", "John 3:17"]);
   });
 
   it("doesn't take everyday words for books", () => {

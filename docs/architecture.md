@@ -741,8 +741,10 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     Matched against that passage's verses alone (in every Bible of the
     library, as the preacher may read another than the screen shows), only
     forward, a verse at a time: three words in a row (or two long ones) found
-    in the next verse and not in the one being read, words a letter off
-    counting. It follows while the verse being read is heard (within 20 s of
+    in the next verse and not in the one being read, nor in the one before
+    (its ending, heard again as the piece grows: 2 Samuel 23:1 ends "of
+    Israel, said", verse 3 begins "The God of Israel said"), words a letter
+    off counting. It follows while the verse being read is heard (within 20 s of
     it, or of the passage going up); after that (the sermon went on), only
     that verse heard again takes it up. A verse of the passage said ("verse
     two") goes straight to its slide, back too; verses of it quoted are left

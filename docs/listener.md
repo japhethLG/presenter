@@ -25,7 +25,7 @@ flowchart LR
     model["Speech model, native ONNX Runtime<br/>Omnilingual: a piece's text<br/>Nemotron, Light: words as said"]
   end
   subgraph operator["Operator window"]
-    hearing["Hearing<br/>one per model: quotes, references"]
+    hearing["Hearing<br/>quotes, references<br/>(one per model with Together)"]
     strip["Heard strip<br/>with Together chosen: one chip,<br/>the first model to suggest it"]
     pilot["Autopilot<br/>waits, holds, then shows"]
     follow["Following<br/>which verse is being read"]

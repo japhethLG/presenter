@@ -206,6 +206,88 @@
         "perSecond": 0.37,
         "memoryGB": 1.2
       }
+    },
+    {
+      "id": "parakeet-eou-120m",
+      "name": "Parakeet Realtime EOU 120M",
+      "folder": "parakeet-eou-120m-int8",
+      "about": "NVIDIA's parakeet_realtime_eou_120m-v1 (cache-aware FastConformer RNN-T, 160 ms; NVIDIA Open Model License), sherpa-onnx's fp32 export (adityakalro/sherpa-onnx-parakeet-eou-120m) made int8 here with onnxruntime 1.31.1 quantize_dynamic(QUInt8). An experiment. Its tokens.txt had a spurious '<eou> 1026' line (the joiner has 1027 outputs, blank 1026): left out here.",
+      "languages": "English only, word by word; a fifth of Nemotron's size",
+      "family": "transducer",
+      "source": "local: experiment/light-streaming (not on the site)",
+      "m4": {
+        "perSecond": 0.04,
+        "memoryGB": 0.4
+      },
+      "files": {
+        "encoder.int8.onnx": {
+          "sha256": "52f12049781d989c817ed9c816a1e377c6d8b60f86427a672d7cfcf94f338042",
+          "bytes": 131503320
+        },
+        "decoder.int8.onnx": {
+          "sha256": "29d1ffe22d63fa7c91ce1342e4b2a7eb1cfecbd48b2d3f6f8deb53d187c45ab2",
+          "bytes": 3957143
+        },
+        "joiner.int8.onnx": {
+          "sha256": "82f19a7778f40a2355bb53949ea7e9dbfda5ae4f4720d04ed2569e8cb79d05f1",
+          "bytes": 1409470
+        },
+        "tokens.txt": {
+          "sha256": "c518acc791fbfd66ca69a9636d21872d724f412db8565b82ea6ea49309f2e544",
+          "bytes": 9238
+        }
+      },
+      "stream": {
+        "window": 25,
+        "shift": 16,
+        "subsampling": 8,
+        "channel": [17, 70, 512],
+        "time": [17, 512, 8],
+        "layers": 1,
+        "hidden": 640,
+        "eou": 1024
+      }
+    },
+    {
+      "id": "fastconformer-480",
+      "name": "FastConformer streaming 114M, 480 ms",
+      "folder": "fastconformer-480ms-int8",
+      "about": "NVIDIA's stt_en_fastconformer_hybrid_large_streaming_multi at 480 ms (NVIDIA, CC BY 4.0), sherpa-onnx's export (csukuangfj/sherpa-onnx-nemo-streaming-fast-conformer-transducer-en-480ms) made int8 here with onnxruntime 1.31.1 quantize_dynamic(QUInt8). An experiment.",
+      "languages": "English only, word by word; a fifth of Nemotron's size",
+      "family": "transducer",
+      "source": "local: experiment/light-streaming (not on the site)",
+      "m4": {
+        "perSecond": 0.04,
+        "memoryGB": 0.4
+      },
+      "files": {
+        "encoder.int8.onnx": {
+          "sha256": "53efe2198063b5dfc8c0790410573d89dd3af058f6d5cc57d4524097beb1cb75",
+          "bytes": 131507595
+        },
+        "decoder.int8.onnx": {
+          "sha256": "4f04431988472f8c7b815f942aa6901976929c9e22353029681fcdb262da0164",
+          "bytes": 3955864
+        },
+        "joiner.int8.onnx": {
+          "sha256": "d2d8e7290a6a8245a83ed211aa0dd8cdf8effb8a7c64fe392399561111b52f30",
+          "bytes": 1408182
+        },
+        "tokens.txt": {
+          "sha256": "618dc110fc2213886b52e063ff42329bbdf37a266ca7705184090fa5f39f3131",
+          "bytes": 11896
+        }
+      },
+      "stream": {
+        "window": 65,
+        "shift": 56,
+        "subsampling": 8,
+        "channel": [17, 70, 512],
+        "time": [17, 512, 8],
+        "layers": 1,
+        "hidden": 640,
+        "mels": 80
+      }
     }
   ]
 }

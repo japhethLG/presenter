@@ -28,10 +28,14 @@ import {
   Trash2,
   Upload,
   X,
+  CornerDownRight,
 } from "lucide-react";
 import {
   embedSlide,
   findBook,
+  formatRef,
+  searchText,
+  VerseSearch,
   isBuiltIn,
   mediaSlide,
   parsePassage,
@@ -559,7 +563,27 @@ function SongFilters({ songs, collections, onSaveCollection, onDeleteCollection,
   );
 }
 
-// ---- scripture: type a reference, or pick the book, chapter and verses
+// ---- scripture: type a reference, or pick the book, chapter and verses; or type words of a verse to find it
+
+/** Each Bible's verses, ready to search by their words (made the first time a search needs them). */
+const searches = new WeakMap<EwBible, VerseSearch>();
+const searchOf = (bible: EwBible) => {
+  let s = searches.get(bible);
+  if (!s) searches.set(bible, (s = new VerseSearch(bible.books.flatMap((b) => bible.bookVerses(b.number)))));
+  return s;
+};
+/** A verse's text, the words searched for marked. */
+function marked(text: string, query: string): ReactNode[] {
+  const words = searchText(query).trim().split(" ").filter(Boolean);
+  if (!words.length) return [text];
+  const out: ReactNode[] = [];
+  // a word of the text whose plain form begins with a word searched for
+  for (const [i, part] of text.split(/([\p{L}\p{N}’']+)/u).entries()) {
+    const plain = searchText(part).trim();
+    out.push(i % 2 && plain && words.some((w) => plain.startsWith(w)) ? <mark key={i}>{part}</mark> : part);
+  }
+  return out;
+}
 
 function Scripture({ bibles, defaultBible, onPreview, onAdd, onImport, onDeleteBible, onSetDefaultBible }: LibraryProps) {
   const ids = [...bibles.keys()].sort();
@@ -608,8 +632,13 @@ function Scripture({ bibles, defaultBible, onPreview, onAdd, onImport, onDeleteB
   const inPassage = (v: number) =>
     passage && chapter !== undefined && passage.from.chapter === passage.to.chapter && passage.from.chapter === chapter && v >= passage.from.verse && v <= passage.to.verse;
   const half = Math.min(39, bible.books.length);
+  // words typed, not a reference, nor a book's name begun: the verses that have them
+  const searching = !passage && !book && /\p{L}{3}/u.test(ref);
+  // (after the early return above: no hook; the Bible's index is made once, a search of it takes a few ms)
+  const results = searching ? searchOf(bible).find(ref) : undefined;
+  const refOf = (v: { book: number; chapter: number; verse: number }) => formatRef(v, bible.books);
   // a chapter or verse number typed that this book doesn't have (a book name alone is still being typed)
-  const notFound = Boolean(ref.trim()) && !passage && (!book || /\d/.test(ref.replace(/^\s*\d\s*/, "")));
+  const notFound = !searching && Boolean(ref.trim()) && !passage && (!book || /\d/.test(ref.replace(/^\s*\d\s*/, "")));
 
   return (
     <>
@@ -635,7 +664,7 @@ function Scripture({ bibles, defaultBible, onPreview, onAdd, onImport, onDeleteB
         <input
           className="search"
           aria-label="Reference"
-          placeholder="Reference, e.g. Jn 3:16-18"
+          placeholder="Reference (Jn 3:16-18) or words of a verse"
           value={ref}
           onChange={(e) => choose(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && item() && onAdd(item()!)}
@@ -644,66 +673,95 @@ function Scripture({ bibles, defaultBible, onPreview, onAdd, onImport, onDeleteB
           <Plus {...ICON} aria-hidden /> Add to schedule
         </button>
       </div>
-      <p className={`hint ${notFound ? "warn" : ""}`}>
-        {passage
-          ? "Enter adds it to the schedule. Shift-click a verse to pick a range."
-          : notFound
-            ? "Not a passage in this Bible."
-            : ref.trim()
-              ? "Pick a chapter."
-              : "Type a reference, or pick a book, chapter and verses."}
+      <p className={`hint ${notFound || (results && !results.total) ? "warn" : ""}`}>
+        {results
+          ? results.total === 0
+            ? `No verse in ${bible.name} has these words.`
+            : results.total > results.found.length
+              ? `${results.total} verses have these words: the first ${results.found.length}, the words in a row first. Add a word to narrow it.`
+              : `${results.total === 1 ? "1 verse has" : `${results.total} verses have`} these words. Click to preview, double-click to add to the schedule.`
+          : passage
+            ? "Enter adds it to the schedule. Shift-click a verse to pick a range."
+            : notFound
+              ? "Not a passage in this Bible."
+              : ref.trim()
+                ? "Pick a chapter."
+                : "Type a reference, or pick a book, chapter and verses."}
       </p>
-      <div className="picker">
-        <div className="picker-col books-col" role="group" aria-label="Books">
-          {[
-            ["Old Testament", bible.books.slice(0, half)],
-            ["New Testament", bible.books.slice(half)],
-          ].map(([title, list]) =>
-            (list as BibleBook[]).length ? (
-              <div key={title as string}>
-                <h4 className="eyebrow">{title as string}</h4>
-                {(list as BibleBook[]).map((b) => (
-                  <button key={b.number} type="button" className="pick-row" aria-pressed={book?.number === b.number} onClick={() => choose(`${b.name} `)}>
-                    {b.name}
+      {results ? (
+        <ul className="verse-results" aria-label="Verses found">
+          {results.found.map(({ verse: v }) => {
+            const at = refOf(v);
+            return (
+              <li key={`${v.book}-${v.chapter}-${v.verse}`} className="verse-result" data-testid="verse-found">
+                <button
+                  type="button"
+                  className="verse-result-main"
+                  title="Click to preview; double-click to add to the schedule"
+                  onClick={() => item(at) && onPreview({ ...item(at)!, title: at } as NewItem)}
+                  onDoubleClick={() => item(at) && onAdd(item(at)!)}
+                >
+                  <span className="verse-result-ref">{at}</span>
+                  <span className="verse-result-text">{marked(v.text, ref)}</span>
+                </button>
+                <IconButton icon={CornerDownRight} label={`Open ${at} in its chapter`} onClick={() => choose(at)} />
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <div className="picker">
+          <div className="picker-col books-col" role="group" aria-label="Books">
+            {[
+              ["Old Testament", bible.books.slice(0, half)],
+              ["New Testament", bible.books.slice(half)],
+            ].map(([title, list]) =>
+              (list as BibleBook[]).length ? (
+                <div key={title as string}>
+                  <h4 className="eyebrow">{title as string}</h4>
+                  {(list as BibleBook[]).map((b) => (
+                    <button key={b.number} type="button" className="pick-row" aria-pressed={book?.number === b.number} onClick={() => choose(`${b.name} `)}>
+                      {b.name}
+                    </button>
+                  ))}
+                </div>
+              ) : null,
+            )}
+          </div>
+          <div className="picker-col" role="group" aria-label="Chapters">
+            <h4 className="eyebrow">{book ? `${book.name}: chapter` : "Chapter"}</h4>
+            {book && (
+              <div className="numbers">
+                {book.chapters.map((_, i) => (
+                  <button key={i} type="button" aria-pressed={chapter === i + 1} onClick={() => choose(`${book.name} ${i + 1}`)}>
+                    {i + 1}
                   </button>
                 ))}
               </div>
-            ) : null,
-          )}
+            )}
+          </div>
+          <div className="picker-col" role="group" aria-label="Verses">
+            <h4 className="eyebrow">{book && chapter ? `${book.name} ${chapter}: verse` : "Verse"}</h4>
+            {book && chapter && (
+              <div className="numbers">
+                {Array.from({ length: book.chapters[chapter - 1] ?? 0 }, (_, i) => i + 1).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-pressed={Boolean(inPassage(v)) && Boolean(passage && (passage.from.verse !== 1 || passage.to.verse !== book.chapters[chapter - 1]))}
+                    onClick={(e) => {
+                      const from = passage?.from.verse;
+                      choose(e.shiftKey && from !== undefined && v > from ? `${book.name} ${chapter}:${from}-${v}` : `${book.name} ${chapter}:${v}`);
+                    }}
+                  >
+                    {v}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-        <div className="picker-col" role="group" aria-label="Chapters">
-          <h4 className="eyebrow">{book ? `${book.name}: chapter` : "Chapter"}</h4>
-          {book && (
-            <div className="numbers">
-              {book.chapters.map((_, i) => (
-                <button key={i} type="button" aria-pressed={chapter === i + 1} onClick={() => choose(`${book.name} ${i + 1}`)}>
-                  {i + 1}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-        <div className="picker-col" role="group" aria-label="Verses">
-          <h4 className="eyebrow">{book && chapter ? `${book.name} ${chapter}: verse` : "Verse"}</h4>
-          {book && chapter && (
-            <div className="numbers">
-              {Array.from({ length: book.chapters[chapter - 1] ?? 0 }, (_, i) => i + 1).map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  aria-pressed={Boolean(inPassage(v)) && Boolean(passage && (passage.from.verse !== 1 || passage.to.verse !== book.chapters[chapter - 1]))}
-                  onClick={(e) => {
-                    const from = passage?.from.verse;
-                    choose(e.shiftKey && from !== undefined && v > from ? `${book.name} ${chapter}:${from}-${v}` : `${book.name} ${chapter}:${v}`);
-                  }}
-                >
-                  {v}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
+      )}
     </>
   );
 }

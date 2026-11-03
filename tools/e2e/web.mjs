@@ -494,7 +494,7 @@ const ok = await run("web e2e", [
       }
       await tab(page, "Scripture");
       await bibleSelect(page).selectOption({ label: "King James Version" });
-      await page.getByPlaceholder("Reference, e.g. Jn 3:16-18").fill("Jn 3:16-18");
+      await page.getByPlaceholder("Reference (Jn 3:16-18) or words of a verse").fill("Jn 3:16-18");
       await page.keyboard.press("Enter");
       await tab(page, "Media");
       await page.getByTestId("media-item").filter({ hasText: "Vivid Gradient Still.jpg" }).dblclick();
@@ -1980,7 +1980,7 @@ const ok = await run("web e2e", [
     "scripture: other Bibles, one-chapter books, bad references",
     async () => {
       await tab(page, "Scripture");
-      const input = page.getByPlaceholder("Reference, e.g. Jn 3:16-18");
+      const input = page.getByPlaceholder("Reference (Jn 3:16-18) or words of a verse");
       await bibleSelect(page).selectOption({ label: "Reina-Valera Antigua" });
       await input.fill("Juan 3:16");
       await page.keyboard.press("Enter");
@@ -1992,6 +1992,36 @@ const ok = await run("web e2e", [
       await input.fill("John 99:1");
       await page.getByText("Not a passage in this Bible.").waitFor();
       expect(await page.getByRole("tabpanel").getByRole("button", { name: "Add to schedule" }).isDisabled(), "can't add a bad reference");
+    },
+  ],
+
+  [
+    "scripture by its words (0.23): the verses found, the words in a row first; previewed, opened in their chapter; accents not counting",
+    async () => {
+      await tab(page, "Scripture");
+      await bibleSelect(page).selectOption({ label: "King James Version" });
+      const input = page.getByLabel("Reference", { exact: true });
+      await input.fill("having your conversation honest");
+      const found = page.getByTestId("verse-found");
+      await found.first().waitFor();
+      expect(/Peter 2:12$/.test(await found.first().locator(".verse-result-ref").innerText()), `1 Peter 2:12 first: ${await found.first().innerText()}`);
+      expectEqual((await found.first().locator("mark").allInnerTexts()).slice(0, 4), ["Having", "your", "conversation", "honest"], "the words marked (each time they come)");
+      await found.first().locator(".verse-result-main").click();
+      expect(/Peter 2:12$/.test((await thumbLabels(page, "Preview"))[0]), "previewed");
+      await found
+        .first()
+        .getByRole("button", { name: /^Open .* in its chapter$/ })
+        .click();
+      expect(/Peter 2:12$/.test(await input.inputValue()), "opened in its chapter: the reference typed");
+      await page.getByRole("group", { name: "Verses", exact: true }).getByRole("button", { name: "13", exact: true }).waitFor();
+      // without the accents, in another Bible
+      await bibleSelect(page).selectOption({ label: "Reina-Valera Antigua" });
+      await input.fill("tal manera amo dios");
+      expect(/Juan 3:16$/.test(await found.first().locator(".verse-result-ref").innerText()), `Juan 3:16: ${await found.first().innerText()}`);
+      await input.fill("zzqx words no verse has");
+      await page.getByText("No verse in Reina-Valera Antigua has these words.").waitFor();
+      await bibleSelect(page).selectOption({ label: "King James Version" });
+      await input.fill("");
     },
   ],
 
@@ -2069,7 +2099,7 @@ const ok = await run("web e2e", [
     "fit sweep: long passages fit (Esther 8:9, Psalm 119)",
     async () => {
       await tab(page, "Scripture");
-      const input = page.getByPlaceholder("Reference, e.g. Jn 3:16-18");
+      const input = page.getByPlaceholder("Reference (Jn 3:16-18) or words of a verse");
       for (const r of ["Esther 8:9", "Psalm 119", "Rev 22"]) {
         await input.fill(r);
         await thumbs(page, "Preview").first().waitFor();
@@ -2086,7 +2116,7 @@ const ok = await run("web e2e", [
       await page.getByText("cebuano.xml: Cebuano Ang Biblia (Bugna Version)").waitFor();
       await tab(page, "Scripture");
       await bibleSelect(page).selectOption({ label: "Cebuano Ang Biblia (Bugna Version)" });
-      const input = page.getByPlaceholder("Reference, e.g. Jn 3:16-18");
+      const input = page.getByPlaceholder("Reference (Jn 3:16-18) or words of a verse");
       await input.fill("Juan 3:16-17");
       await thumbs(page, "Preview").first().waitFor();
       expectEqual(await thumbLabels(page, "Preview"), ["Juan 3:16", "Juan 3:17"], "by the Cebuano name");

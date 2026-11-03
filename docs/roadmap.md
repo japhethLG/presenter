@@ -25,7 +25,7 @@ rough: **S** is about a day, **M** a few days, **L** a week or more.
 | 13 | Updates for the desktop apps | Done in 0.8.0: both apps download a newer version from the site, check it, and put it in (the desktop app on Restart to update or quit; the companion by itself between services); since 0.19 either can be asked to look now (Settings → Updates; the companion's menu); Mac builds signed with one self-signed certificate, so macOS's permissions last across versions |
 | — | A new name | Waiting on a choice |
 
-The desktop app is 0.22.1: it has everything above. Presenter Companion, the small app the website (and the desktop app, which installs it) uses for PowerPoint and Word, is its own app since 0.5.0; since 0.6.0 it drives PowerPoint and Word on Windows too, tested there with real Office.
+The desktop app is 0.23.0: it has everything above. Presenter Companion, the small app the website (and the desktop app, which installs it) uses for PowerPoint and Word, is its own app since 0.5.0; since 0.6.0 it drives PowerPoint and Word on Windows too, tested there with real Office.
 
 ## The ranking
 
@@ -679,6 +679,12 @@ has loaded (`listening.loaded`), the page looks every 5 s while Settings is
 open, and each model's last good test is kept on this computer
 (`listenTested`). Also: History's tabs fold away (kept, `historyFolded`),
 and a strip of slides scrolls sideways with a mouse's wheel.
+
+**Verses by their words** (0.23, `feature/verse-search`): the Scripture
+tab's box takes words as well as references (core's `VerseSearch`): every
+word typed, the last as a beginning, accents and punctuation not counting,
+the words in a row first, at most 50 shown. Typed only when what's in the box
+isn't a passage or the beginning of a book's name.
 
 **Still to do.**
 - Which of the Light models (and Nemotron 1120 ms) to keep, once tried at the

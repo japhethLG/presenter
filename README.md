@@ -191,6 +191,13 @@ from the History is typed into the Scripture tab's Reference box, without
 switching to it, so the verse before or after is a click away there; only a
 passage the Bible has.
 
+The Scripture tab finds verses by their words too: type words of a verse
+in place of a reference ("having your conversation honest", "tal manera amo")
+and it lists the verses of that Bible that have them all, the words in a row
+first; accents and punctuation don't count, and the last word may be begun.
+Click one to preview it, double-click to add it to the schedule, or open it
+in its chapter.
+
 **Autopilot** (Settings → Listening) shows the verses heard without a click:
 on the output, or in Preview. It waits half a second first, and a reference
 corrected as it's said replaces the one before at once; keeps each verse up a while (10 s)

@@ -26,7 +26,7 @@ flowchart LR
   end
   subgraph operator["Operator window"]
     hearing["Hearing<br/>one per model: quotes, references"]
-    strip["Heard strip<br/>two models: the first to suggest counts"]
+    strip["Heard strip<br/>with Together chosen: one chip,<br/>the first model to suggest it"]
     pilot["Autopilot<br/>waits, holds, then shows"]
     follow["Following<br/>which verse is being read"]
   end
@@ -68,7 +68,7 @@ flowchart LR
   repeat --> out
 ```
 
-- Each model has its own Hearing, so a piece joins only with that model's
+- With Together chosen, each of the two models has its own Hearing, so a piece joins only with that model's
   pieces.
 - A reference said, or a quote while nothing is up, sets the passage being
   read. A quote alone never replaces the passage on the screen.
@@ -139,7 +139,7 @@ flowchart LR
 | Pieces joined | ≤ 30 s apart | "John chapter" … "three sixteen" across a cut | `hearing.ts` |
 | A named passage counts for "verse N" | 20 min | a chapter named, its verse said much later | `hearing.ts` |
 | Same suggestion held back | 30 s; 2 min while latest | no repeats from early readings or two models, but a verse comes back once another went up | `hearing.ts` |
-| Two models suggest the same | first within 30 s | one chip: the faster model's | `useListening.ts` |
+| Together: both models suggest the same | first within 30 s | one chip: the faster model's | `useListening.ts` |
 | Autopilot waits | 0.5 s | a fuller reference said right after replaces a hasty one | `autopilot.ts` |
 | Hold on the output | 10 s | the church gets to read the verse | `autopilot.ts` |
 | Own correction | 8 s | autopilot's own mistake is fixed at once | `autopilot.ts` |

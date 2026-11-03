@@ -25,7 +25,7 @@ rough: **S** is about a day, **M** a few days, **L** a week or more.
 | 13 | Updates for the desktop apps | Done in 0.8.0: both apps download a newer version from the site, check it, and put it in (the desktop app on Restart to update or quit; the companion by itself between services); since 0.19 either can be asked to look now (Settings → Updates; the companion's menu); Mac builds signed with one self-signed certificate, so macOS's permissions last across versions |
 | — | A new name | Waiting on a choice |
 
-The desktop app is 0.19.0: it has everything above. Presenter Companion, the small app the website (and the desktop app, which installs it) uses for PowerPoint and Word, is its own app since 0.5.0; since 0.6.0 it drives PowerPoint and Word on Windows too, tested there with real Office.
+The desktop app is 0.20.0: it has everything above. Presenter Companion, the small app the website (and the desktop app, which installs it) uses for PowerPoint and Word, is its own app since 0.5.0; since 0.6.0 it drives PowerPoint and Word on Windows too, tested there with real Office.
 
 ## The ranking
 
@@ -630,7 +630,25 @@ read again as it grew, had "of Israel said", which verse 3 begins with ("The
 God of Israel said"). Words of the verse before no longer move it on. Each
 verse of that reading now goes up as the preacher finishes the one before.
 
+**Nemotron by how much it reads at a time** (0.20, `feature/nemotron-chunks`):
+NVIDIA publishes the streaming Nemotron reading 80, 160, 560 and 1120 ms at a
+time; all four are choices now, the model list grouped by kind (Omnilingual,
+Nemotron, Together) and the ones Presenter Companion has downloaded already
+marked. Measured on an M4, natively (seconds of work a second of speech, the
+English key's 23 verses found, the Bisaya key's 8, verses 2–7 of 2 Samuel 23
+up against when each began):
+- 1120 ms: 0.077; 20 and 7; 1.0–1.8 s before, the last 0.4 s after;
+- 560 ms: 0.136; 22 and 8; 1.4–1.9 s before;
+- 160 ms: 0.25; 22 and 7; 1.3–2.2 s before;
+- 80 ms: 0.63; 22 and 7; as 160 ms.
+560 ms stays the default: 1120 ms is for a slower computer, 160 ms gains about
+a third of a second for twice the work, and 80 ms nothing more.
+
 **Still to do.**
+- Streaming models lighter than Nemotron, on the keyed sermons and the two
+  readings: NVIDIA's Parakeet Realtime EOU 120M and FastConformer Hybrid
+  Large streaming (114M), and Nemotron at 4 bits; Parakeet TDT 0.6B v3
+  (offline, read in pieces; no Cebuano).
 - Bisaya sermons, recorded at the church, through `tools/listen.mjs` and an
   answer key: the 1B's lead on Cebuano is from synthesized speech so far.
 - Omnilingual 3B (native only, about 3 GB): Meta publishes it as PyTorch;

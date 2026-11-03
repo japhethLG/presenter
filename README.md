@@ -178,8 +178,11 @@ told otherwise. Verses quoted count only if asked; a whole chapter never does.
 The Heard strip shows the verse coming next, with Cancel, and its Autopilot
 switch pauses it. When a passage of several verses is up ("Second Peter one,
 verses one through four") and the preacher reads it, autopilot follows the
-reading: the slide moves to each verse a second or two after he begins it,
-and "verse three" said goes straight to that verse.
+reading: the slide moves to the next verse as he finishes one (or, with "the
+next verse as one ends" turned off, a second or two after he begins it), and
+"verse three" said goes straight to that verse. "Verse three" said alone is
+of the passage on the screen, however long it has been up, or of a chapter
+named since ("Romans chapter eight… verse twenty-eight").
 
 A model downloads (into Presenter Companion) the first time it's used;
 Download and check gets it ahead of a service. To try one on a recorded sermon: `node tools/listen.mjs

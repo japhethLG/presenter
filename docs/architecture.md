@@ -660,7 +660,11 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     librosa mel bins, Hann window, pre-emphasis, reflected edges); its text
     matches sherpa-onnx's (98.4% of words on three minutes of a sermon, the
     rest at sentence breaks). A sentence ends at a pause (0.6 s after words)
-    or at 15 s. Of a sentence still going on, suggestions come only from
+    or at 15 s; only its words start over there, the model goes on hearing as
+    it was (since 0.17.1: started over cold, as sherpa-onnx does at an
+    endpoint, it lost the next sentence's first words when the speaker went
+    straight on, 13.5% of words wrong on a sermon's first 15 minutes where
+    going on gets 3.5%). Of a sentence still going on, suggestions come only from
     `speech.ts heldBack`: all but its last word, and no number that may still
     grow ("Matthew six thirty"… three). The class runs in the companion and in
     `tools/listen.mjs` (onnxruntime-node: about 0.08 s a second of speech on

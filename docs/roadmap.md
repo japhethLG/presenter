@@ -686,6 +686,12 @@ word typed, the last as a beginning, accents and punctuation not counting,
 the words in a row first, at most 50 shown. Typed only when what's in the box
 isn't a passage or the beginning of a book's name.
 
+**The planner, trimmed** (`feature/planner-review`): nothing goes live from
+it (a Preview slide's double-click went live there, opening an output
+window and writing the History); the History, keyboard shortcuts, the
+companion app, "Set as logo" and Settings other than Account, Bible and
+Appearance are the operator's only.
+
 **Still to do.**
 - Which of the Light models (and Nemotron 1120 ms) to keep, once tried at the
   church.

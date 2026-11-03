@@ -3516,6 +3516,25 @@ const ok = await run("web e2e", [
       await p.keyboard.press("b");
       await scheduleItem(p, "Amazing Grace").dblclick();
       expect((await thumbLabels(p, "Preview")).includes("Verse 1"), "previewed, not taken live");
+      // a Preview slide double-clicked: chosen, and nothing goes live, no output window opens (0.24)
+      const pagesBefore = pastor.pages().length;
+      await panel(p, "Preview").getByTestId("slide-thumb").nth(1).dblclick();
+      await p.waitForTimeout(800);
+      expectEqual(pastor.pages().length, pagesBefore, "no output window opened");
+      expectEqual(await panel(p, "Preview").getByTestId("slide-thumb").nth(1).getAttribute("aria-current"), "true", "the slide chosen in Preview");
+      // what only the operator has use for isn't here: the History, the shortcuts, the companion, most of Settings
+      for (const [what, n] of [
+        [p.getByRole("region", { name: "History" }), "History"],
+        [p.getByRole("button", { name: "Keyboard shortcuts" }), "the shortcuts button"],
+      ])
+        expectEqual(await what.count(), 0, `no ${n} in the planner`);
+      await p.getByRole("button", { name: "Main menu" }).click();
+      const menuItems = await p.getByRole("menuitem").allInnerTexts();
+      expect(!menuItems.some((m) => /Companion app|Keyboard shortcuts/.test(m)), `the main menu: ${menuItems.join(" | ")}`);
+      await p.keyboard.press("Escape");
+      await p.getByRole("button", { name: "Settings", exact: true }).click();
+      expectEqual(await p.getByRole("navigation", { name: "Settings sections" }).getByRole("button").allInnerTexts(), ["Account", "Bible", "Appearance"], "the planner's Settings");
+      await p.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Close" }).click();
       // a note for whoever runs the service
       await scheduleItem(p, "Amazing Grace").hover();
       await scheduleItem(p, "Amazing Grace").getByRole("button", { name: "Add a note" }).click();

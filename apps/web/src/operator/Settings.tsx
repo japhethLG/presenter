@@ -29,11 +29,14 @@ const SECTIONS: { id: SettingsSection; label: string; icon: LucideIcon }[] = [
   // the desktop app's own (the web version updates itself)
   ...(canCheckForUpdates() ? [{ id: "updates" as const, label: "Updates", icon: RefreshCw }] : []),
 ];
+/** The planner's: no Live, so no logo, Live's tabs, listening, screens or companion (those are the operator's computer's). */
+const PLANNER_SECTIONS = new Set<SettingsSection>(["account", "bible", "appearance"]);
 /** The section shown last, shown again next time. */
 let lastSection: SettingsSection = "account";
 
 /** The account (kept on the server), and this computer's own settings (never synced: every computer has its own screens). */
 export function Settings({
+  planner = false,
   section: asked,
   logo,
   media,
@@ -48,6 +51,8 @@ export function Settings({
   live = false,
   onClose,
 }: {
+  /** The planner page's: only the sections it has use for (PLANNER_SECTIONS). */
+  planner?: boolean;
   section?: SettingsSection;
   /** The logo's media path, and the library's media to pick another from. */
   logo: string | undefined;
@@ -67,7 +72,9 @@ export function Settings({
   live?: boolean;
   onClose(): void;
 }) {
-  const [section, setSection] = useState(asked ?? lastSection);
+  const sections = planner ? SECTIONS.filter((s) => PLANNER_SECTIONS.has(s.id)) : SECTIONS;
+  const has = (s: SettingsSection | undefined) => s !== undefined && sections.some((x) => x.id === s);
+  const [section, setSection] = useState<SettingsSection>(has(asked) ? asked! : has(lastSection) ? lastSection : "account");
   const [d, setD] = useState(device);
   const change = (next: DeviceSettings) => {
     saveDevice(next);
@@ -92,7 +99,7 @@ export function Settings({
         </header>
         <div className="settings-split">
           <nav className="settings-nav" aria-label="Settings sections">
-            {SECTIONS.map(({ id, label, icon: Icon }) => (
+            {sections.map(({ id, label, icon: Icon }) => (
               <button key={id} type="button" aria-current={section === id || undefined} onClick={() => show(id)}>
                 <Icon {...ICON} aria-hidden /> {label}
               </button>

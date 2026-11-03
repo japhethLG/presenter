@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BookOpen, Laptop, Layers, Mic, Monitor, RefreshCw, Star, SunMoon, UserRound, X, type LucideIcon } from "lucide-react";
 import { placeWindow, screenKey, screenName, type LiveTabGrouping, type ScreenInfo, type WindowKind } from "@ewport/core";
 import { desktop } from "../platform.ts";
@@ -208,6 +208,12 @@ const MODEL_GROUPS: { group: NonNullable<ListenModel["group"]> | ListenModel["fa
   { group: "both", label: "Together", about: "Two models listening at once: the first to suggest a verse shows it" },
 ];
 const STATUS_LABEL: Record<Status, string> = { recommended: "Recommended", works: "Works", slow: "Too slow", memory: "Not enough memory", unavailable: "Not here" };
+/** "today", "yesterday", else the date: when a model was tested here. */
+const whenTested = (t: number) => {
+  const day = (x: number) => new Date(new Date(x).toDateString()).getTime();
+  const ago = Math.round((day(Date.now()) - day(t)) / 86_400_000);
+  return ago === 0 ? "today" : ago === 1 ? "yesterday" : `on ${new Date(t).toLocaleDateString([], { month: "short", day: "numeric" })}`;
+};
 const megabytes = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`);
 
 function ListeningSettings({
@@ -223,27 +229,30 @@ function ListeningSettings({
   bibles: { id: string; name: string }[];
   defaultBible: string | undefined;
 }) {
-  const [ready, setReady] = useState<"no" | "getting" | "yes">("no");
+  const [getting, setGetting] = useState(false);
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<string>();
   const { listDevices } = listening;
   useEffect(() => listDevices(), [listDevices]);
-  // the models Presenter Companion has downloaded already, looked at as this opens (a companion before 0.20 doesn't say)
-  const [downloaded, setDownloaded] = useState<string[]>();
-  const lookDownloaded = () => void companionStatus(1500).then((s) => setDownloaded(s?.listening?.downloaded));
-  useEffect(lookDownloaded, []);
-  const isDownloaded = (m: ListenModel) => Boolean(downloaded && partsOf(m).every((p) => downloaded.includes(p.id)));
+  // what Presenter Companion has: the models downloaded (0.20 and later) and loaded now (0.22), looked at while this is open
+  const [had, setHad] = useState<{ downloaded?: string[]; loaded?: string[] }>({});
+  const look = useCallback(() => void companionStatus(1500).then((s) => setHad({ downloaded: s?.listening?.downloaded, loaded: s?.listening?.loaded })), []);
+  useEffect(() => {
+    look();
+    const timer = setInterval(look, 5000);
+    return () => clearInterval(timer);
+  }, [look]);
+  const all_ = (list: string[] | undefined, m: ListenModel) => Boolean(list && partsOf(m).every((p) => list.includes(p.id)));
+  const isDownloaded = (m: ListenModel) => all_(had.downloaded, m);
+  const isLoaded = (m: ListenModel) => all_(had.loaded, m);
   const { progress } = listening;
   // a check from before 0.16 (the page's speed) counts for nothing now
   const machine = typeof d.listenCheck?.speed === "number" ? d.listenCheck : undefined;
   const chosen = listenChoice();
   const all = machine ? verdicts(CHOICES, machine, measuredPace) : [];
   const verdictOf = (id: string) => all.find((v) => v.model.id === id);
-  const percent = progress?.total ? ` ${Math.round((progress.loaded / progress.total) * 100)}%` : "";
-  const choose = (id: string) => {
-    change({ ...d, listenModel: id });
-    setReady("no");
-  };
+  const share = progress?.total ? Math.round((progress.loaded / progress.total) * 100) : undefined;
+  const choose = (id: string) => change({ ...d, listenModel: id });
   const runCheck = () => {
     setChecking(true);
     setCheckError(undefined);
@@ -258,9 +267,30 @@ function ListeningSettings({
       .catch((e: unknown) => setCheckError(e instanceof Error ? e.message : String(e)))
       .finally(() => {
         setChecking(false);
-        lookDownloaded();
+        look();
       });
   };
+  const getReady = () => {
+    setGetting(true);
+    const id = chosen.id;
+    listening
+      .prepare()
+      .then(
+        () => {
+          const now = device();
+          change({ ...now, listenTested: { ...now.listenTested, [id]: Date.now() } });
+        },
+        () => undefined,
+      )
+      .finally(() => {
+        setGetting(false);
+        look();
+      });
+  };
+  const tested = d.listenTested?.[chosen.id];
+  const verdict = verdictOf(chosen.id);
+  const state: "getting" | "ready" | "downloaded" | "none" = getting ? "getting" : isLoaded(chosen) ? "ready" : isDownloaded(chosen) ? "downloaded" : "none";
+  const STATE = { getting: "Getting ready", ready: "Ready to listen", downloaded: "Downloaded", none: "Not downloaded" } as const;
 
   return (
     <section className="settings-section" aria-label="Listening">
@@ -301,17 +331,53 @@ function ListeningSettings({
       </label>
 
       <h4 className="eyebrow">Speech model</h4>
-      <div className="row">
-        <button type="button" disabled={checking || Boolean(listening.unavailable)} onClick={runCheck}>
-          {checking ? `Checking this computer…${percent}` : machine ? "Check again" : "Check this computer"}
+      <div className="model-current" data-state={state} data-testid="model-current">
+        <div className="model-current-text">
+          <div className="model-current-name">
+            {chosen.name} <span className="muted">{megabytes(modelBytes(chosen))}</span>
+          </div>
+          <div className="model-current-state" data-testid="model-state">
+            <span className={`model-chip ${state}`}>{STATE[state]}</span>
+            <span className="muted" data-testid="model-kept">
+              {state === "getting"
+                ? share !== undefined && share < 100
+                  ? `Downloading, ${share}% of ${megabytes(modelBytes(chosen))}`
+                  : "Loading it in Presenter Companion and timing it…"
+                : state === "ready"
+                  ? `Loaded in Presenter Companion.${tested ? ` Tested ${whenTested(tested)}.` : ""}`
+                  : state === "downloaded"
+                    ? "On this computer, not loaded yet: Listen loads it in a few seconds, or load it now."
+                    : "Download it before the service, so listening works without the internet. Presenter Companion keeps it."}
+            </span>
+          </div>
+          {state === "getting" && share !== undefined && share < 100 && (
+            <div className="model-progress" role="progressbar" aria-label="Downloading the speech model" aria-valuenow={share} aria-valuemin={0} aria-valuemax={100}>
+              <span style={{ width: `${share}%` }} />
+            </div>
+          )}
+          {!getting && listening.message && <p className="warn-text">{listening.message}</p>}
+        </div>
+        <button type="button" className={state === "ready" ? "" : "primary"} disabled={getting || Boolean(listening.unavailable)} onClick={getReady}>
+          {state === "getting" ? "Getting ready…" : state === "ready" ? "Test again" : state === "downloaded" ? "Load and test" : "Download and test"}
         </button>
+      </div>
+      {verdict && verdict.status !== "recommended" && verdict.status !== "works" && <p className="warn-text">{verdict.why}</p>}
+
+      <div className="model-machine">
         <span className="muted" data-testid="machine">
           {machine
-            ? [machine.memoryGB ? `${Math.round(machine.memoryGB)} GB memory` : "", `${machine.cpus} cores`, machine.speed ? `${Math.round(machine.speed * 100)}% of an M4's speed` : ""]
+            ? `This computer: ${[
+                machine.memoryGB ? `${Math.round(machine.memoryGB)} GB memory` : "",
+                `${machine.cpus} cores`,
+                machine.speed ? `${Math.round(machine.speed * 100)}% of an M4's speed` : "",
+              ]
                 .filter(Boolean)
-                .join(" · ")
-            : "Which models this computer can run, and how fast. Presenter Companion downloads the smallest model (330 MB) to time it."}
+                .join(" · ")}`
+            : "Check this computer to see which models keep up here. Presenter Companion downloads the smallest one (330 MB) to time it."}
         </span>
+        <button type="button" disabled={checking || Boolean(listening.unavailable)} onClick={runCheck}>
+          {checking ? `Checking…${share !== undefined ? ` ${share}%` : ""}` : machine ? "Check again" : "Check this computer"}
+        </button>
       </div>
       {checkError && <p className="warn-text">{checkError}</p>}
       <div className="model-list" role="radiogroup" aria-label="Speech model">
@@ -328,7 +394,7 @@ function ListeningSettings({
                 <button key={m.id} type="button" role="radio" aria-checked={on} className="model-row" disabled={Boolean(off) && !on} onClick={() => choose(m.id)}>
                   <span className="model-name">
                     {m.name} <span className="muted">{megabytes(modelBytes(m))}</span>
-                    {isDownloaded(m) && <span className="model-downloaded">Downloaded</span>}
+                    {isLoaded(m) ? <span className="model-downloaded loaded">Loaded</span> : isDownloaded(m) && <span className="model-downloaded">Downloaded</span>}
                   </span>
                   {v && <span className={`model-status ${v.status}`}>{STATUS_LABEL[v.status]}</span>}
                   <span className="model-about muted">
@@ -340,31 +406,6 @@ function ListeningSettings({
             })}
           </div>
         ))}
-      </div>
-      <p className="muted" data-testid="model-kept">
-        {isDownloaded(chosen)
-          ? `${chosen.name} is downloaded on this computer, kept by Presenter Companion: listening works without the internet.`
-          : `${chosen.name}, ${megabytes(modelBytes(chosen))}, is downloaded once and kept on this computer by Presenter Companion. Download it before a service, so listening works without the internet.`}
-      </p>
-      <div className="row">
-        <button
-          type="button"
-          disabled={ready === "getting" || Boolean(listening.unavailable)}
-          onClick={() => {
-            setReady("getting");
-            listening
-              .prepare()
-              .then(
-                () => setReady("yes"),
-                () => setReady("no"),
-              )
-              .finally(lookDownloaded);
-          }}
-        >
-          {ready === "yes" ? "Ready" : ready === "getting" ? (percent ? `Downloading…${percent}` : "Getting ready…") : isDownloaded(chosen) ? "Load and check" : "Download and check"}
-        </button>
-        {ready === "yes" && <span className="muted">On this computer, ready to listen.</span>}
-        {ready === "no" && listening.message && <span className="warn-text">{listening.message}</span>}
       </div>
 
       <AutopilotSettings d={d} change={change} />

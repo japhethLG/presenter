@@ -323,6 +323,8 @@ export interface DeviceSettings {
   companion?: boolean;
   /** The History panel's list: in one list (absent), or under Live's tabs. */
   historyByTab?: boolean;
+  /** Its tabs folded away (listed by tab). */
+  historyFolded?: string[];
   /** Listening for verses (operator/useListening.ts): the microphone (the default one when absent), and the Bible suggestions are in (the first when absent). */
   listenDevice?: string;
   listenBible?: string;
@@ -330,6 +332,8 @@ export interface DeviceSettings {
   listenModel?: string;
   /** Speed seen while listening, by model, in the companion: seconds of work per second of speech. */
   listenMeasured?: Record<string, number>;
+  /** When each model was last downloaded, loaded and tested here (Settings, Listening: Download and test), ms since 1970. */
+  listenTested?: Record<string, number>;
   /** The last system check's findings (listen/check.ts Machine). */
   listenCheck?: import("./listen/check.ts").Machine;
   /** Autopilot: verses heard shown without a click (operator/autopilot.ts; off when absent). */

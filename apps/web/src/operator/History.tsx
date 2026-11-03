@@ -3,7 +3,8 @@
 // to take it live, drag it into the schedule. Each entry keeps the words it
 // showed (core/history.ts), so a song deleted since still shows them; one
 // changed since shows as it is now, and says so. Listed as one list, or under
-// Live's tabs (Words, Presentations, Media), each with its own days.
+// Live's tabs (Words, Presentations, Media), each with its own days, each
+// folded away with a click (kept so on this computer).
 import { useMemo, useState } from "react";
 import { BookOpen, ChevronDown, ChevronRight, Film, ImageIcon, MonitorPlay, Music, Plus, Presentation, Trash2, X } from "lucide-react";
 import { historyStatus, lastShown, LIVE_TAB_TITLES, liveTabOf, liveTabs, shownLabels, type HistoryEntry, type LiveTab, type NewScheduleItem, type ScheduleItem } from "@ewport/core";
@@ -57,6 +58,13 @@ export function HistorySection({ op, open, onToggle }: { op: Operator; open: boo
   const [date, setDate] = useState("");
   const [byTab, setByTab] = useState(() => Boolean(device().historyByTab));
   const group = (on: boolean) => (saveDevice({ ...device(), historyByTab: on || undefined }), setByTab(on));
+  // the tabs folded away, by tab
+  const [folded, setFolded] = useState<string[]>(() => device().historyFolded ?? []);
+  const fold = (tab: string) => {
+    const next = folded.includes(tab) ? folded.filter((t) => t !== tab) : [...folded, tab];
+    saveDevice({ ...device(), historyFolded: next.length ? next : undefined });
+    setFolded(next);
+  };
   const groups = useMemo(() => {
     const q = plain(query.trim());
     const range = span(when, date);
@@ -128,55 +136,62 @@ export function HistorySection({ op, open, onToggle }: { op: Operator; open: boo
             {op.history.length > 0 && !groups.length && <p className="history-empty">Nothing shown matches.</p>}
             {groups.map(({ tab, days }) => (
               <div key={tab ?? "all"} role={tab ? "group" : undefined} aria-label={tab ? LIVE_TAB_TITLES[tab] : undefined}>
-                {tab && <div className="history-tab">{LIVE_TAB_TITLES[tab]}</div>}
-                {days.map((d) => (
-                  <div key={d.day} role="group" aria-label={d.day}>
-                    <div className="history-day">{d.day}</div>
-                    <ul>
-                      {d.entries.map((e) => {
-                        const now = op.currentSlides(e.item);
-                        const status = historyStatus(e, now.length ? now : null);
-                        const Icon = iconOf(e.item);
-                        const { id: _, ...item } = e.item;
-                        const isPreview = op.preview?.item.id === `history:${e.id}`;
-                        const labels = shownLabels(e);
-                        return (
-                          <li
-                            key={e.id}
-                            className="history-row"
-                            data-testid="history-entry"
-                            data-status={status}
-                            aria-selected={isPreview}
-                            draggable={status !== "deleted"}
-                            title={status === "deleted" ? "Deleted since: shows the words it showed then" : status === "changed" ? "Changed since: shows as it is now" : undefined}
-                            onDragStart={(ev) => startDrag(ev, { kind: "new", item: item as NewScheduleItem })}
-                            // again at the slide that was on screen when it left Live
-                            onClick={() => op.setPreview({ item: op.historyItem(e), index: lastShown(e) })}
-                            onDoubleClick={() => op.goLive(op.historyItem(e), lastShown(e))}
-                          >
-                            <span className="history-time">{time(e.at)}</span>
-                            <Icon className="item-icon" size={14} strokeWidth={1.75} aria-hidden />
-                            <span className="history-text">
-                              <span className="history-title" data-testid="history-title">
-                                {e.item.title}
-                              </span>
-                              {labels.length > 0 && (
-                                <span className="history-slides" data-testid="history-slides" title={labels.join(" · ")}>
-                                  {labels.join(" · ")}
+                {tab && (
+                  <button type="button" className="history-tab" aria-expanded={!folded.includes(tab)} onClick={() => fold(tab)}>
+                    {folded.includes(tab) ? <ChevronRight {...ICON} aria-hidden /> : <ChevronDown {...ICON} aria-hidden />}
+                    <span>{LIVE_TAB_TITLES[tab]}</span>
+                    <span className="filter-count">{days.reduce((n, d) => n + d.entries.length, 0)}</span>
+                  </button>
+                )}
+                {!(tab && folded.includes(tab)) &&
+                  days.map((d) => (
+                    <div key={d.day} role="group" aria-label={d.day}>
+                      <div className="history-day">{d.day}</div>
+                      <ul>
+                        {d.entries.map((e) => {
+                          const now = op.currentSlides(e.item);
+                          const status = historyStatus(e, now.length ? now : null);
+                          const Icon = iconOf(e.item);
+                          const { id: _, ...item } = e.item;
+                          const isPreview = op.preview?.item.id === `history:${e.id}`;
+                          const labels = shownLabels(e);
+                          return (
+                            <li
+                              key={e.id}
+                              className="history-row"
+                              data-testid="history-entry"
+                              data-status={status}
+                              aria-selected={isPreview}
+                              draggable={status !== "deleted"}
+                              title={status === "deleted" ? "Deleted since: shows the words it showed then" : status === "changed" ? "Changed since: shows as it is now" : undefined}
+                              onDragStart={(ev) => startDrag(ev, { kind: "new", item: item as NewScheduleItem })}
+                              // again at the slide that was on screen when it left Live
+                              onClick={() => op.setPreview({ item: op.historyItem(e), index: lastShown(e) })}
+                              onDoubleClick={() => op.goLive(op.historyItem(e), lastShown(e))}
+                            >
+                              <span className="history-time">{time(e.at)}</span>
+                              <Icon className="item-icon" size={14} strokeWidth={1.75} aria-hidden />
+                              <span className="history-text">
+                                <span className="history-title" data-testid="history-title">
+                                  {e.item.title}
                                 </span>
-                              )}
-                            </span>
-                            {status !== "same" && <span className={`history-mark ${status}`} aria-label={status === "changed" ? "Changed since" : "Deleted since"} />}
-                            <span className="item-actions">
-                              <IconButton icon={Plus} label="Add to schedule" disabled={status === "deleted"} onClick={(ev) => (ev.stopPropagation(), op.addToSchedule(item as NewScheduleItem))} />
-                              <IconButton icon={X} label="Delete from the history" onClick={(ev) => (ev.stopPropagation(), void op.deleteHistory([e.id]))} />
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                ))}
+                                {labels.length > 0 && (
+                                  <span className="history-slides" data-testid="history-slides" title={labels.join(" · ")}>
+                                    {labels.join(" · ")}
+                                  </span>
+                                )}
+                              </span>
+                              {status !== "same" && <span className={`history-mark ${status}`} aria-label={status === "changed" ? "Changed since" : "Deleted since"} />}
+                              <span className="item-actions">
+                                <IconButton icon={Plus} label="Add to schedule" disabled={status === "deleted"} onClick={(ev) => (ev.stopPropagation(), op.addToSchedule(item as NewScheduleItem))} />
+                                <IconButton icon={X} label="Delete from the history" onClick={(ev) => (ev.stopPropagation(), void op.deleteHistory([e.id]))} />
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  ))}
               </div>
             ))}
           </div>

@@ -391,6 +391,79 @@ button.primary .kbd {
   color: var(--text-2);
   white-space: nowrap;
 }
+/* Settings, Listening: the model chosen, its state and its one next step */
+.model-current {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px;
+  margin: 6px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+.model-current[data-state="ready"] {
+  border-color: color-mix(in srgb, var(--ok) 55%, var(--border));
+}
+.model-current-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.model-current-name {
+  font-weight: 600;
+}
+.model-current-state {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: var(--fs-xs);
+}
+.model-chip {
+  flex: none;
+  font-weight: 600;
+  border-radius: 4px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  color: var(--text-2);
+}
+.model-chip.ready {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 50%, transparent);
+}
+.model-chip.getting {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+.model-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+}
+.model-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s;
+}
+.model-current > button {
+  flex: none;
+}
+.model-machine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--fs-xs);
+}
+.model-downloaded.loaded {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 50%, transparent);
+}
 /* Settings, Listening: the speech models, as the system check judged them */
 .model-list {
   display: flex;
@@ -2013,13 +2086,30 @@ button.primary .kbd {
   font-size: var(--fs-xs);
 }
 .history-tab {
-  padding: 8px 12px 2px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: auto;
+  padding: 8px 12px 4px 6px;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-2);
+  background: none;
+  border: 0;
   border-top: 1px solid var(--border);
+  border-radius: 0;
+  text-align: left;
+}
+.history-tab:hover {
+  color: var(--text-1);
+}
+.history-tab .filter-count {
+  margin-left: auto;
+  text-transform: none;
+  letter-spacing: 0;
 }
 .history-tab:first-child {
   border-top: 0;

@@ -72,6 +72,19 @@ export function SlidePanel({ kind, title, slides, theme, index, mode, logo, onSe
   const thumbsHeight = body.h - BAR - (width * 9) / 16 - 2 * MONITOR_PAD;
   const strip = thumbsHeight < 2 * ROW;
 
+  // one strip: a mouse's wheel scrolls it sideways (a trackpad's sideways swipe does already)
+  useEffect(() => {
+    const el = list.current;
+    if (!el || !strip) return;
+    const wheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || el.scrollWidth <= el.clientWidth) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, [strip, slides.length === 0]);
+
   // keep the selected slide in view as it moves (arrow keys, auto-advance)
   useEffect(() => {
     list.current?.children[index]?.scrollIntoView({ block: "nearest", inline: "nearest" });

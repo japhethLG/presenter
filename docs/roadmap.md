@@ -25,7 +25,7 @@ rough: **S** is about a day, **M** a few days, **L** a week or more.
 | 13 | Updates for the desktop apps | Done in 0.8.0: both apps download a newer version from the site, check it, and put it in (the desktop app on Restart to update or quit; the companion by itself between services); since 0.19 either can be asked to look now (Settings → Updates; the companion's menu); Mac builds signed with one self-signed certificate, so macOS's permissions last across versions |
 | — | A new name | Waiting on a choice |
 
-The desktop app is 0.21.1: it has everything above. Presenter Companion, the small app the website (and the desktop app, which installs it) uses for PowerPoint and Word, is its own app since 0.5.0; since 0.6.0 it drives PowerPoint and Word on Windows too, tested there with real Office.
+The desktop app is 0.22.0: it has everything above. Presenter Companion, the small app the website (and the desktop app, which installs it) uses for PowerPoint and Word, is its own app since 0.5.0; since 0.6.0 it drives PowerPoint and Word on Windows too, tested there with real Office.
 
 ## The ranking
 
@@ -670,6 +670,15 @@ before), 1 Peter 3:1-2 and 3:8-11, read on to unnamed, each verse up as
 read. 2 Peter 1:1-4 and 2 Samuel 23:1-7 as before, nothing past them put up
 while the preaching went on; the 1B now follows 2 Samuel 23 too (it had
 put up 23:17). The keyed sermons' suggestions are unchanged.
+
+**Clearer model setup** (0.22, `feature/ui-polish`): Settings → Listening
+puts the model chosen first, with its state and one next step (Download and
+test, Load and test, Test again) and a progress bar; the computer check
+below it; the list only chooses. Presenter Companion says which models it
+has loaded (`listening.loaded`), the page looks every 5 s while Settings is
+open, and each model's last good test is kept on this computer
+(`listenTested`). Also: History's tabs fold away (kept, `historyFolded`),
+and a strip of slides scrolls sideways with a mouse's wheel.
 
 **Still to do.**
 - Which of the Light models (and Nemotron 1120 ms) to keep, once tried at the

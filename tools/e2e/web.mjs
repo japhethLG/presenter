@@ -1181,11 +1181,28 @@ const ok = await run("web e2e", [
         // the Back button says where it goes
         expectEqual(await live.getByRole("button", { name: /^Back/ }).getAttribute("aria-label"), "Back to Jn 3:16-18 (KJV), as it was left (Backspace)", "Back names the verse");
 
+        // a strip of slides wider than its panel scrolls sideways with a mouse's wheel (0.22)
+        // (its slides, few here, made to overflow it: the strip narrowed)
+        const strip = page
+          .locator(".thumbs.strip")
+          .filter({ has: page.locator(".thumb:nth-child(2)") })
+          .first();
+        await strip.evaluate((el) => {
+          el.style.maxWidth = "120px";
+          el.scrollLeft = 0;
+        });
+        expect(await strip.evaluate((el) => el.scrollWidth > el.clientWidth), "the strip narrower than its slides");
+        await strip.hover();
+        await page.mouse.wheel(0, 240);
+        await page.waitForTimeout(300);
+        expect((await strip.evaluate((el) => el.scrollLeft)) > 0, "the wheel scrolled the strip sideways");
+        await strip.evaluate((el) => (el.style.maxWidth = ""));
+
         // History: one entry for the sermon, through the verse in its middle; by tab, under Words, Presentations, Media
         const history = page.getByRole("region", { name: "History" });
         if ((await history.getByRole("button", { name: /^History/ }).getAttribute("aria-expanded")) !== "true") await history.getByRole("button", { name: /^History/ }).click();
         await history.getByRole("radio", { name: "By tab" }).click();
-        const groups = await history.locator(".history-tab").allInnerTexts();
+        const groups = await history.locator(".history-tab > span:not(.filter-count)").allInnerTexts();
         expectEqual(
           groups.map((g) => g.toLowerCase()),
           ["words", "presentations", "media"],
@@ -1193,6 +1210,14 @@ const ok = await run("web e2e", [
         );
         const sermon = history.getByRole("group", { name: "Presentations" }).getByTestId("history-entry").filter({ hasText: "Animated" });
         expectEqual((await sermon.first().getByTestId("history-slides").innerText()).split(" · ").slice(0, 2), ["Slide 1", "Slide 2"], "the sermon's entry goes on through the verse");
+        // each tab folds away (0.22), and stays so
+        const presentations = history.getByRole("button", { name: /^Presentations/ });
+        await presentations.click();
+        expectEqual(await presentations.getAttribute("aria-expanded"), "false", "Presentations folded");
+        expectEqual(await history.getByRole("group", { name: "Presentations" }).getByTestId("history-entry").count(), 0, "its entries hidden");
+        expect((await history.getByRole("group", { name: "Words" }).getByTestId("history-entry").count()) > 0, "Words still open");
+        expect((await page.evaluate(() => JSON.parse(localStorage.getItem("presenter.device") ?? "{}").historyFolded))?.includes("presentations"), "kept on this computer");
+        await presentations.click();
         await history.getByRole("radio", { name: "One list" }).click();
         expectEqual(await history.locator(".history-tab").count(), 0, "one list again");
         await history.getByRole("button", { name: /^History/ }).click();
@@ -2177,7 +2202,9 @@ const ok = await run("web e2e", [
           ["FastConformer 114M, 480 ms", "Parakeet Realtime 120M"],
           "the light ones",
         );
-        await row("Omnilingual 300M").getByText("Downloaded").waitFor();
+        await row("Omnilingual 300M")
+          .getByText(/^(Downloaded|Loaded)$/)
+          .waitFor();
         await row("Omnilingual 300M").click();
         expectEqual(await row("Omnilingual 300M").getAttribute("aria-checked"), "true", "the 300M chosen");
         await settings.screenshot({ path: `${out}/settings-listening.png` });
@@ -2232,8 +2259,21 @@ const ok = await run("web e2e", [
         await row(BOTH).click();
         expectEqual(await row(BOTH).getAttribute("aria-checked"), "true", "the two together chosen");
         // downloaded on an earlier run (the test's companion keeps them): loaded and checked, not downloaded again
-        await settings.getByRole("button", { name: /^(Download|Load) and check$/ }).click();
-        await settings.getByRole("button", { name: "Ready" }).waitFor({ timeout: process.env.E2E_URL ? 1_800_000 : 300_000 });
+        // the model chosen, its state and its one next step (0.22)
+        await settings.getByRole("button", { name: /^(Download|Load) and test$/ }).click();
+        await settings
+          .getByTestId("model-state")
+          .getByText("Ready to listen")
+          .waitFor({ timeout: process.env.E2E_URL ? 1_800_000 : 300_000 });
+        expect(/Loaded in Presenter Companion\. Tested today\./.test(await settings.getByTestId("model-kept").innerText()), "loaded, and tested today");
+        expectEqual(await settings.getByRole("button", { name: "Test again" }).count(), 1, "its next step: test again");
+        expectEqual(await row(BOTH).getByText("Loaded").count(), 1, "the two marked loaded in the list");
+        await settings.screenshot({ path: `${out}/settings-model-ready.png` });
+        // closed and opened again: still ready (the companion says what it has loaded)
+        await settings.getByRole("button", { name: "Close" }).click();
+        await page.getByRole("button", { name: "Settings", exact: true }).click();
+        await settings.getByRole("button", { name: "Listening" }).click();
+        await settings.getByTestId("model-state").getByText("Ready to listen").waitFor({ timeout: 10_000 });
         await settings.getByRole("button", { name: "Close" }).click();
         await listen.click();
         await strip.getByLabel("Microphone level").waitFor({ timeout: 120_000 });

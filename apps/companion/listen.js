@@ -151,13 +151,15 @@ export function createListening({ dataDir }) {
 
   /**
    * The models this computer can run here (the catalog's, where ONNX Runtime
-   * has a build), those of them downloaded already (0.20 and later), and the
-   * computer, for the page's system check.
+   * has a build), those of them downloaded already (0.20 and later), those
+   * loaded now, ready to listen (0.22), and the computer, for the page's
+   * system check.
    */
   function status() {
     const ok = nativeHere();
     const models = ok ? catalog.models : [];
-    return { native: ok, models: models.map((m) => m.id), downloaded: models.filter(downloaded).map((m) => m.id), memoryGB: totalmem() / 2 ** 30, cpus: cpus().length };
+    const loaded = [...workers].filter(([, w]) => w.loaded).map(([id]) => id);
+    return { native: ok, models: models.map((m) => m.id), downloaded: models.filter(downloaded).map((m) => m.id), loaded, memoryGB: totalmem() / 2 ** 30, cpus: cpus().length };
   }
 
   /** A model ready to read: its files (downloaded from `base` the first time), then loaded. `progress(loaded, total)`; `holder`: the page's connection, which keeps it loaded. */

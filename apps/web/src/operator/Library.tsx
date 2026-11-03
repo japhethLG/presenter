@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   BookOpen,
   Brush,
@@ -51,6 +51,7 @@ import { openLink } from "../platform.ts";
 import { LinkDialog } from "./LinkDialog.tsx";
 import { SlideView } from "../SlideView.tsx";
 import { accepts, dragged, startDrag } from "./drag.ts";
+import { lastShownVerse, onShownVerse, type ShownVerse, typedVerse } from "./shownVerse.ts";
 import { Empty, ICON, IconButton, Menu, type MenuEntry } from "./ui.tsx";
 
 type Tab = "songs" | "scripture" | "presentations" | "media" | "themes";
@@ -563,8 +564,22 @@ function SongFilters({ songs, collections, onSaveCollection, onDeleteCollection,
 function Scripture({ bibles, defaultBible, onPreview, onAdd, onImport, onDeleteBible, onSetDefaultBible }: LibraryProps) {
   const ids = [...bibles.keys()].sort();
   // the default Bible, until another is picked here
-  const [bibleId, setBibleId] = useState<string>();
-  const [ref, setRef] = useState("");
+  // the passage last shown from elsewhere (listening, the History), or typed here: in the box, so the verse before or after is a click away
+  const valid = (s: ShownVerse | undefined) => {
+    const b = s && bibles.get(s.bibleId);
+    return b && parsePassage(s.passage, b.books) ? s : undefined;
+  };
+  const [bibleId, setBibleId] = useState<string | undefined>(() => valid(lastShownVerse())?.bibleId);
+  const [ref, setRef] = useState(() => valid(lastShownVerse())?.passage ?? "");
+  useEffect(
+    () =>
+      onShownVerse((s) => {
+        if (!valid(s)) return;
+        setBibleId(s.bibleId);
+        setRef(s.passage);
+      }),
+    [bibles],
+  );
   const bible = (bibleId && bibles.get(bibleId)) || bibles.get(defaultBible ?? "") || bibles.get(ids[0] ?? "");
   if (!bible)
     return (
@@ -583,6 +598,7 @@ function Scripture({ bibles, defaultBible, onPreview, onAdd, onImport, onDeleteB
   /** Sets the reference, and previews it when it is a passage. */
   const choose = (text: string) => {
     setRef(text);
+    typedVerse({ bibleId: bible.abbrev, passage: text });
     const it = item(text);
     if (it) onPreview({ ...it, title: text.trim() } as NewItem);
   };

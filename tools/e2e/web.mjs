@@ -2373,6 +2373,16 @@ const ok = await run("web e2e", [
         expectEqual(on.slice(-2), ["1:5", "1:6"], `verse 5 said, then 6 read on to (the live slides: ${items.join(", ")})`);
         expect(/Peter 1:5-6/.test(await page.getByRole("region", { name: "Live" }).innerText()), "the passage up again, to verse 6");
         await page.screenshot({ path: `${out}/listening-read-on.png` });
+        // the Scripture tab has what autopilot showed typed in (0.23), the verse before or after a click away; a History verse too
+        await tab(page, "Scripture");
+        const reference = page.getByLabel("Reference", { exact: true });
+        expect(/Peter 1:5-6$/.test(await reference.inputValue()), `typed in the Scripture tab: ${await reference.inputValue()}`);
+        expectEqual(await page.getByRole("group", { name: "Verses" }).getByRole("button", { name: "7", exact: true }).count(), 1, "verse 7 there to click");
+        const historyRegion = page.getByRole("region", { name: "History" });
+        if ((await historyRegion.getByRole("button", { name: /^History/ }).getAttribute("aria-expanded")) !== "true") await historyRegion.getByRole("button", { name: /^History/ }).click();
+        await historyRegion.getByTestId("history-entry").filter({ hasText: "John 3:16" }).first().click();
+        expect(/John 3:16$/.test(await reference.inputValue()), `a History verse typed in: ${await reference.inputValue()}`);
+        await historyRegion.getByRole("button", { name: /^History/ }).click();
         await listen.click();
         await strip.getByLabel("Microphone level").waitFor({ timeout: 120_000 });
 

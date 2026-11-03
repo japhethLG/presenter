@@ -18,6 +18,7 @@ import { device, saveDevice } from "../store.ts";
 import { type Autopilot, autopilotOf, decide, inPassage, type Screen, worthShowing } from "./autopilot.ts";
 import type { Heard, Listening } from "./useListening.ts";
 import type { Operator } from "./useOperator.ts";
+import { shownVerse } from "./shownVerse.ts";
 
 /** A suggestion as an item to show: the passage in the Bible listening suggests from. */
 export function heardItem(s: Heard, bible: EwBible | undefined): ScheduleItem | undefined {
@@ -96,6 +97,7 @@ export function useAutopilot(op: Operator, listening: Listening & { bible?: EwBi
       const ref = passageRef({ ...f.passage, to: { chapter: verse.chapter, verse: verse.verse } }, bible.books);
       to = { id: "library", type: "scripture", bibleId: item.bibleId, passage: ref, title: `${ref} (${item.bibleId})` } as ScheduleItem;
       ours.current = ref;
+      shownVerse(to);
     } else if (f) f.index = index;
     if (o.to === "live") now.current.op.goLive(to, index);
     else now.current.op.setPreview({ item: to, index });
@@ -156,6 +158,7 @@ export function useAutopilot(op: Operator, listening: Listening & { bible?: EwBi
       setPending(undefined);
       if (d.do === "show") {
         ours.current = pending.passage;
+        shownVerse(item);
         if (o.to === "live") op.goLive(item, 0);
         else op.setPreview({ item, index: 0 });
       }

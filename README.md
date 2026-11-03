@@ -175,8 +175,13 @@ times it and says which models keep up here:
   560 ms, the balance; 1120 ms, about half the work, each word later and a
   few verses fewer; 160 ms, each word a little sooner for about twice the
   work; 80 ms, no sooner than 160 ms on our sermons, for about five times.
-  The model list groups them (Omnilingual, Nemotron, Together) and marks
-  those Presenter Companion has downloaded already.
+  The model list groups them (Omnilingual, Nemotron, Light, Together) and
+  marks those Presenter Companion has downloaded already.
+- **Light** (0.21, English, streaming; about 140 MB each), to try on slower
+  computers: NVIDIA's FastConformer 114M (480 ms; CC BY 4.0, by NVIDIA), a
+  quarter of Nemotron's work for about twice the misheard words, and
+  Parakeet Realtime 120M (160 ms; NVIDIA's Open Model License), about
+  Nemotron's work, a few more misheard words.
 - **The 1B and Nemotron together** (recommended on a fast computer): Nemotron
   catches English as it's said, the 1B Cebuano a moment later; the first to
   suggest a verse shows it.

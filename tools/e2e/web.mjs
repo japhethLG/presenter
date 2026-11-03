@@ -2142,7 +2142,17 @@ const ok = await run("web e2e", [
         await settings.getByRole("button", { name: "Check again" }).waitFor({ timeout: process.env.E2E_URL ? 900_000 : 120_000 });
         const machine = await settings.getByTestId("machine").innerText();
         expect(/GB memory/.test(machine) && /cores/.test(machine) && /of an M4's speed/.test(machine), `what the check found: ${machine}`);
-        for (const name of ["Omnilingual 300M", "Omnilingual 1B", "Nemotron English, 1120 ms", "Nemotron English, 560 ms", "Nemotron English, 160 ms", "Nemotron English, 80 ms", BOTH]) {
+        for (const name of [
+          "Omnilingual 300M",
+          "Omnilingual 1B",
+          "Nemotron English, 1120 ms",
+          "Nemotron English, 560 ms",
+          "Nemotron English, 160 ms",
+          "Nemotron English, 80 ms",
+          "FastConformer 114M, 480 ms",
+          "Parakeet Realtime 120M",
+          BOTH,
+        ]) {
           const text = await row(name).innerText();
           // each judged by this computer's speed as timed (a busy computer: Too slow)
           expect(/Recommended|Works|Too slow/.test(text), `${name}: ${text.replace(/\s+/g, " ")}`);
@@ -2154,10 +2164,19 @@ const ok = await run("web e2e", [
             .getByRole("radiogroup", { name: "Speech model" })
             .getByRole("group")
             .evaluateAll((gs) => gs.map((g) => g.getAttribute("aria-label"))),
-          ["Omnilingual", "Nemotron", "Together"],
+          ["Omnilingual", "Nemotron", "Light", "Together"],
           "the models' groups",
         );
         expectEqual(await settings.getByRole("group", { name: "Nemotron" }).getByRole("radio").count(), 4, "Nemotron's four");
+        // the light ones (0.21), on their own
+        expectEqual(
+          await settings
+            .getByRole("group", { name: "Light" })
+            .getByRole("radio")
+            .evaluateAll((rs) => rs.map((r) => r.querySelector(".model-name")?.firstChild?.textContent?.trim())),
+          ["FastConformer 114M, 480 ms", "Parakeet Realtime 120M"],
+          "the light ones",
+        );
         await row("Omnilingual 300M").getByText("Downloaded").waitFor();
         await row("Omnilingual 300M").click();
         expectEqual(await row("Omnilingual 300M").getAttribute("aria-checked"), "true", "the 300M chosen");

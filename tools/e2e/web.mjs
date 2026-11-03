@@ -2142,12 +2142,23 @@ const ok = await run("web e2e", [
         await settings.getByRole("button", { name: "Check again" }).waitFor({ timeout: process.env.E2E_URL ? 900_000 : 120_000 });
         const machine = await settings.getByTestId("machine").innerText();
         expect(/GB memory/.test(machine) && /cores/.test(machine) && /of an M4's speed/.test(machine), `what the check found: ${machine}`);
-        for (const name of ["Omnilingual 300M", "Omnilingual 1B", "Nemotron Streaming (English)", BOTH]) {
+        for (const name of ["Omnilingual 300M", "Omnilingual 1B", "Nemotron English, 1120 ms", "Nemotron English, 560 ms", "Nemotron English, 160 ms", "Nemotron English, 80 ms", BOTH]) {
           const text = await row(name).innerText();
           // each judged by this computer's speed as timed (a busy computer: Too slow)
           expect(/Recommended|Works|Too slow/.test(text), `${name}: ${text.replace(/\s+/g, " ")}`);
         }
-        expect(/English only/.test(await row("Nemotron Streaming (English)").innerText()), "Nemotron says it hears English only");
+        expect(/English only/.test(await row("Nemotron English, 560 ms").innerText()), "Nemotron says it hears English only");
+        // grouped by kind; the 300M, downloaded by the check, says so (looked at again once the check is done)
+        expectEqual(
+          await settings
+            .getByRole("radiogroup", { name: "Speech model" })
+            .getByRole("group")
+            .evaluateAll((gs) => gs.map((g) => g.getAttribute("aria-label"))),
+          ["Omnilingual", "Nemotron", "Together"],
+          "the models' groups",
+        );
+        expectEqual(await settings.getByRole("group", { name: "Nemotron" }).getByRole("radio").count(), 4, "Nemotron's four");
+        await row("Omnilingual 300M").getByText("Downloaded").waitFor();
         await row("Omnilingual 300M").click();
         expectEqual(await row("Omnilingual 300M").getAttribute("aria-checked"), "true", "the 300M chosen");
         await settings.screenshot({ path: `${out}/settings-listening.png` });
@@ -2201,7 +2212,8 @@ const ok = await run("web e2e", [
         await settings.getByRole("button", { name: "Listening" }).click();
         await row(BOTH).click();
         expectEqual(await row(BOTH).getAttribute("aria-checked"), "true", "the two together chosen");
-        await settings.getByRole("button", { name: "Download and check" }).click();
+        // downloaded on an earlier run (the test's companion keeps them): loaded and checked, not downloaded again
+        await settings.getByRole("button", { name: /^(Download|Load) and check$/ }).click();
         await settings.getByRole("button", { name: "Ready" }).waitFor({ timeout: process.env.E2E_URL ? 1_800_000 : 300_000 });
         await settings.getByRole("button", { name: "Close" }).click();
         await listen.click();

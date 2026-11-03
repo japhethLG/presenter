@@ -23,8 +23,8 @@ export interface CompanionStatus {
   screenRecording?: boolean;
   /** The kinds of file it can open in Office to edit (0.4 and later, on a Mac for now). */
   editing?: { pptx?: boolean; docx?: boolean };
-  /** Listening for verses natively (0.16 and later): whether it can here (not on an Intel Mac), the models it runs, and the computer. */
-  listening?: { native: boolean; models: string[]; memoryGB: number; cpus: number };
+  /** Listening for verses natively (0.16 and later): whether it can here (not on an Intel Mac), the models it runs, and the computer; `downloaded`: the models whose files it has already (0.20 and later; before, not said). */
+  listening?: { native: boolean; models: string[]; memoryGB: number; cpus: number; downloaded?: string[] };
 }
 
 async function base() {

@@ -652,7 +652,13 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     kept before 0.16 (the worker's cache `listen-model`, Transformers.js's,
     the desktop app's `listen/` folder) is deleted.
   - A streaming model (`transducer.ts`; NVIDIA's Nemotron Speech Streaming
-    English 0.6B, sherpa-onnx's int8 export, 560 ms chunks): the worker gives
+    English 0.6B, sherpa-onnx's int8 exports, 560 ms chunks; since 0.20 also
+    1120, 160 and 80 ms, each its own catalog model, `nemotron-en-<ms>`, the
+    same decoder and joiner with its own encoder and `stream` window and
+    shift, read from the encoder's metadata: 121/112, 25/16, 17/8 frames
+    against 65/56. On an M4, natively, 7.7%, 13.6%, 25% and 63% of the time
+    for 1120, 560, 160 and 80 ms; on the English key 20, 22, 22 and 22 of 23
+    verses, the Bisaya 7, 8, 7 and 7 of 8): the worker gives
     it the sound a tenth of a second at a time, with no pieces and no early
     readings, and it keeps its encoder's caches and its decoder's LSTM state
     between chunks (cache-aware FastConformer RNN-T, greedy). Its features are
@@ -680,8 +686,10 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     `listen-read` (a piece; its words with their times), `listen-stream` (a
     tenth of a second; what was heard of the sentence going on),
     `listen-restart` and `listen-time`, the sound as the binary message
-    after. Its status says which models it runs (`listening`), and the
-    computer's memory and cores. While models are loaded, macOS isn't let to
+    after. Its status says which models it runs (`listening`), which of them
+    it has downloaded already (`downloaded`, 0.20: each file's checked marker
+    and size; Settings marks those, and its button reads Load and check), and
+    the computer's memory and cores. While models are loaded, macOS isn't let to
     nap it. A model stays loaded while a page that loaded it is connected
     (however quiet the room); the page lets go of its connections a few
     seconds after Stop, and the model goes 15 minutes later, unused. Timing

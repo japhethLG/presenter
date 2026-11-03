@@ -24,8 +24,11 @@ export interface LiveState {
   stageMessage?: string;
   /** A countdown on the stage display: when it reaches zero, in ms since 1970. */
   timerEndsAt?: number;
-  /** A video from another site on the output: playing or paused (it starts playing). */
-  embedPlaying?: boolean;
+  /** A live video (Media's, or from another site): playing or paused (it starts playing), and muted (MediaPlayback.ts). */
+  mediaPlaying?: boolean;
+  mediaMuted?: boolean;
+  /** Sound asked for again, the nth time (the output's browser may have refused it). */
+  mediaSoundAsk?: number;
   /** A document's page on the output: how far it is zoomed and scrolled (core/pages.ts). */
   pageView?: PageView;
   /**
@@ -64,7 +67,11 @@ export type BusMessage =
   | { type: "live"; state: LiveState }
   | { type: "hello" }
   | { type: "show-step"; file: string; action: "next" | "prev" }
-  | { type: "show"; file: string; ready: boolean; index?: number; past?: "end" | "start"; click?: number };
+  | { type: "show"; file: string; ready: boolean; index?: number; past?: "end" | "start"; click?: number }
+  /** The output: where the live video is (`key`: its file, or its address). */
+  | ({ type: "media"; key: string } & import("./MediaPlayback.ts").MediaReport)
+  /** The operator: the live video to these seconds. */
+  | { type: "media-seek"; key: string; to: number };
 
 export const outputBus = () => new BroadcastChannel("presenter-output");
 

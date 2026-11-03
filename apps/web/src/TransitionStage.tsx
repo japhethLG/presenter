@@ -26,12 +26,14 @@ type Frames = { in?: Keyframe[]; out?: Keyframe[]; outOnTop?: boolean; easing?: 
  * path commands, so the browser interpolates between them.
  */
 function hexTileFrames(): Keyframe[] {
-  const r = 90, w = Math.sqrt(3) * r, rows = Math.ceil(STAGE_H / (1.5 * r)) + 2, cols = Math.ceil(STAGE_W / w) + 2;
+  const r = 90,
+    w = Math.sqrt(3) * r,
+    rows = Math.ceil(STAGE_H / (1.5 * r)) + 2,
+    cols = Math.ceil(STAGE_W / w) + 2;
   let seed = 7;
   const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
   const cells: { x: number; y: number; start: number }[] = [];
-  for (let row = -1; row < rows; row++)
-    for (let col = -1; col < cols; col++) cells.push({ x: col * w + (row % 2 ? w / 2 : 0), y: row * 1.5 * r, start: random() * 0.55 });
+  for (let row = -1; row < rows; row++) for (let col = -1; col < cols; col++) cells.push({ x: col * w + (row % 2 ? w / 2 : 0), y: row * 1.5 * r, start: random() * 0.55 });
   const steps = 12;
   return Array.from({ length: steps + 1 }, (_, i) => {
     const t = i / steps;
@@ -145,7 +147,21 @@ function LayerView<T>({ layer, animateIn, opaque, onGone, children }: { layer: L
   );
 }
 
-function Track<T>({ contentKey, data, transition, opaque, render, className }: { contentKey: string; data: T; transition: Transition; opaque: boolean; render(data: T): ReactNode; className: string }) {
+function Track<T>({
+  contentKey,
+  data,
+  transition,
+  opaque,
+  render,
+  className,
+}: {
+  contentKey: string;
+  data: T;
+  transition: Transition;
+  opaque: boolean;
+  render(data: T): ReactNode;
+  className: string;
+}) {
   const nextId = useRef(1);
   const [layers, setLayers] = useState<Layer<T>[]>(() => [{ id: 0, key: contentKey, data, leaving: false, transition }]);
 
@@ -172,6 +188,10 @@ function Track<T>({ contentKey, data, transition, opaque, render, className }: {
   );
 }
 
+/** The slide's own video (Media's), not a theme's background: by its file, as each message from the operator is a new copy. */
+const isMediaFill = (fill: Fill | null, state: { slide: { media?: Fill } | null; mode: string }) =>
+  fill?.kind === "video" && state.slide?.media?.kind === "video" && fill.file === state.slide.media.file && (state.mode === "normal" || state.mode === "clear");
+
 export function TransitionStage({ state, width, transition }: { state: LiveState; width: number; transition: Transition }) {
   // Black, Clear and Logo fade, with the slide transition's duration.
   const lastMode = useRef(state.mode);
@@ -187,14 +207,21 @@ export function TransitionStage({ state, width, transition }: { state: LiveState
     state.slide?.embed && state.mode !== "black" && state.mode !== "logo"
       ? ["embed", state.slide.embed.url]
       : state.mode === "normal" && state.slide && !state.slide.media
-      ? state.slide.custom
-        ? [state.slide.custom.texts, state.slide.custom.images, state.slide.custom.drawn?.file]
-        : [state.slide.lines, state.slide.caption, state.theme?.text, state.theme?.caption]
-      : null,
+        ? state.slide.custom
+          ? [state.slide.custom.texts, state.slide.custom.images, state.slide.custom.drawn?.file]
+          : [state.slide.lines, state.slide.caption, state.theme?.text, state.theme?.caption]
+        : null,
   );
   return (
     <Stage width={width}>
-      <Track<Fill | null> className="track-background" contentKey={JSON.stringify(bg)} data={bg} transition={effective} opaque render={(fill) => <SlideBackground fill={fill} />} />
+      <Track<Fill | null>
+        className="track-background"
+        contentKey={JSON.stringify(bg)}
+        data={bg}
+        transition={effective}
+        opaque
+        render={(fill) => <SlideBackground fill={fill} media={isMediaFill(fill, state)} />}
+      />
       <Track className="track-text" contentKey={textKey} data={text} transition={effective} opaque={false} render={(t) => <SlideText {...t} />} />
     </Stage>
   );

@@ -7,42 +7,42 @@ rough: **S** is about a day, **M** a few days, **L** a week or more.
 
 ## Where it stands
 
-| # | Feature | State |
-| - | ------- | ----- |
-| 0 | Old versions tolerate new content | Done; desktop 0.2.3 |
-| 1 | Offline | Done |
-| 2 | History | Done; later moved into the schedule panel, records the slides shown, one entry per showing, with delete, clear and date filters; the CCLI report was taken out |
-| 3 | Links on songs | Done; audio uploads still to do |
-| 4 | Word and PDF | Done |
-| 5 | Songs page | Done; later made public with every song (no public collections), at `/songs` and `/songs/<song>`, with adding and editing songs once signed in |
-| 6 | Planner | Done, at `/plan`, behind the church's account; a planner-only link is still to do |
-| 7 | Picture and video links | Done |
-| 8 | AI planning from a sermon | Done, on the Claude Code CLI on clawd for testing; it moves to an API key before others use it |
-| 9 | Listening for verses | Built (`feature/listening`): Listen in the top bar hears the preacher on this computer (Meta's Omnilingual ASR, Cebuano and English) and suggests the verses said or quoted above Preview. Tried on one English sermon; Bisaya sermons still to try |
-| 10 | Documents as they are; AI slides in the document's own words; editors; templates | Done: pages, LibreOffice in the browser, AI slides and verses, templates, keeping the original. Later, the app's own presentation editor was removed: every presentation is a PowerPoint file, edited in LibreOffice |
-| 11 | PowerPoint animations on the output | Done on a Mac and Windows through Presenter Companion: PowerPoint itself plays the slideshow, unseen, its pictures streamed to the output, and draws the slides; PowerPoint and Word edit the files, each save coming back. LibreOffice 26.8 (built for the browser here) is the stand-in where there is no companion: slideshows off by default, drawing and editing as before |
-| 12 | Live's tabs: back to the sermon after a verse | Done: Words, Presentations and Media tabs, each where it was left (a PowerPoint at its slide and click, its show kept), Back (Backspace, the phone remote), History by tab |
-| 13 | Updates for the desktop apps | Done in 0.8.0: both apps download a newer version from the site, check it, and put it in (the desktop app on Restart to update or quit; the companion by itself between services); since 0.19 either can be asked to look now (Settings → Updates; the companion's menu); Mac builds signed with one self-signed certificate, so macOS's permissions last across versions |
-| — | A new name | Waiting on a choice |
+| #   | Feature                                                                          | State                                                                                                                                                                                                                                                                                                                                                                           |
+| --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0   | Old versions tolerate new content                                                | Done; desktop 0.2.3                                                                                                                                                                                                                                                                                                                                                             |
+| 1   | Offline                                                                          | Done                                                                                                                                                                                                                                                                                                                                                                            |
+| 2   | History                                                                          | Done; later moved into the schedule panel, records the slides shown, one entry per showing, with delete, clear and date filters; the CCLI report was taken out                                                                                                                                                                                                                  |
+| 3   | Links on songs                                                                   | Done; audio uploads still to do                                                                                                                                                                                                                                                                                                                                                 |
+| 4   | Word and PDF                                                                     | Done                                                                                                                                                                                                                                                                                                                                                                            |
+| 5   | Songs page                                                                       | Done; later made public with every song (no public collections), at `/songs` and `/songs/<song>`, with adding and editing songs once signed in                                                                                                                                                                                                                                  |
+| 6   | Planner                                                                          | Done, at `/plan`, behind the church's account; a planner-only link is still to do                                                                                                                                                                                                                                                                                               |
+| 7   | Picture and video links                                                          | Done                                                                                                                                                                                                                                                                                                                                                                            |
+| 8   | AI planning from a sermon                                                        | Done, on the Claude Code CLI on clawd for testing; it moves to an API key before others use it                                                                                                                                                                                                                                                                                  |
+| 9   | Listening for verses                                                             | Built (`feature/listening`): Listen in the top bar hears the preacher on this computer (Meta's Omnilingual ASR, Cebuano and English) and suggests the verses said or quoted above Preview. Tried on one English sermon; Bisaya sermons still to try                                                                                                                             |
+| 10  | Documents as they are; AI slides in the document's own words; editors; templates | Done: pages, LibreOffice in the browser, AI slides and verses, templates, keeping the original. Later, the app's own presentation editor was removed: every presentation is a PowerPoint file, edited in LibreOffice                                                                                                                                                            |
+| 11  | PowerPoint animations on the output                                              | Done on a Mac and Windows through Presenter Companion: PowerPoint itself plays the slideshow, unseen, its pictures streamed to the output, and draws the slides; PowerPoint and Word edit the files, each save coming back. LibreOffice 26.8 (built for the browser here) is the stand-in where there is no companion: slideshows off by default, drawing and editing as before |
+| 12  | Live's tabs: back to the sermon after a verse                                    | Done: Words, Presentations and Media tabs, each where it was left (a PowerPoint at its slide and click, its show kept), Back (Backspace, the phone remote), History by tab                                                                                                                                                                                                      |
+| 13  | Updates for the desktop apps                                                     | Done in 0.8.0: both apps download a newer version from the site, check it, and put it in (the desktop app on Restart to update or quit; the companion by itself between services); since 0.19 either can be asked to look now (Settings → Updates; the companion's menu); Mac builds signed with one self-signed certificate, so macOS's permissions last across versions       |
+| —   | A new name                                                                       | Waiting on a choice                                                                                                                                                                                                                                                                                                                                                             |
 
-The desktop app is 0.23.0: it has everything above. Presenter Companion, the small app the website (and the desktop app, which installs it) uses for PowerPoint and Word, is its own app since 0.5.0; since 0.6.0 it drives PowerPoint and Word on Windows too, tested there with real Office.
+The desktop app is 0.24.0: it has everything above. Presenter Companion, the small app the website (and the desktop app, which installs it) uses for PowerPoint and Word, is its own app since 0.5.0; since 0.6.0 it drives PowerPoint and Word on Windows too, tested there with real Office.
 
 ## The ranking
 
-| #  | Feature | Size | Why it sits here | Depends on |
-| -- | ------- | ---- | ---------------- | ---------- |
-| 0  | [Old versions tolerate new content](#0-old-versions-tolerate-new-content) | S | Every feature below adds data an older app must not crash on | nothing |
-| 1  | [Offline: the page opens without internet](#1-offline-the-page-opens-without-internet) | S–M | Today a closed tab, a reload or a newly opened output window fails without internet: a real risk on a Sunday | nothing |
-| 2  | [History of what was shown](#2-history-of-what-was-shown) | M | High value every Sunday, no outside services | 0 |
-| 3  | [Links on songs](#3-links-on-songs) | S | Small, and the songs page and playing links build on it | 0 |
-| 4  | [Documents: .docx and PDF](#4-documents-docx-and-pdf) | M | Lyric sheets into songs, notes into slides, sermon references into scripture, all without AI | nothing |
-| 5  | [Songs page for the choir (public)](#5-songs-page-for-the-choir-public) | M | The first page for people who aren't operators | 3 |
-| 6  | [Planner page for pastors](#6-planner-page-for-pastors) | M | Lets others prepare schedules without touching the live controls | nothing |
-| 7  | [Picture and video links, played in a service](#7-picture-and-video-links-played-in-a-service) | M–L | Useful; needs internet at church; each site's player behaves differently | 0, 3 |
-| 8  | [AI: a schedule and slides from a sermon](#8-ai-a-schedule-and-slides-from-a-sermon) | M | Smaller than it looks once document import finds the verses | 4 (and 6 to use it from the planner) |
-| 9  | [Listening for verses](#9-listening-for-verses) | L | Nice to have; speech recognition for Bisaya was the open question (Omnilingual ASR has Cebuano) | nothing |
-| 10 | [Documents as they are, and slides built around their words](#10-documents-as-they-are-and-slides-built-around-their-words) | L (A–E together) | Pages for every document, and AI slides that keep the exact wording; replaces parts of 4 and 8 | 4, 8 |
-| —  | [A new name](#a-new-name-choices) | S | Independent of the rest; cheap only if decided before more people install the app | your choice |
+| #   | Feature                                                                                                                     | Size             | Why it sits here                                                                                             | Depends on                           |
+| --- | --------------------------------------------------------------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
+| 0   | [Old versions tolerate new content](#0-old-versions-tolerate-new-content)                                                   | S                | Every feature below adds data an older app must not crash on                                                 | nothing                              |
+| 1   | [Offline: the page opens without internet](#1-offline-the-page-opens-without-internet)                                      | S–M              | Today a closed tab, a reload or a newly opened output window fails without internet: a real risk on a Sunday | nothing                              |
+| 2   | [History of what was shown](#2-history-of-what-was-shown)                                                                   | M                | High value every Sunday, no outside services                                                                 | 0                                    |
+| 3   | [Links on songs](#3-links-on-songs)                                                                                         | S                | Small, and the songs page and playing links build on it                                                      | 0                                    |
+| 4   | [Documents: .docx and PDF](#4-documents-docx-and-pdf)                                                                       | M                | Lyric sheets into songs, notes into slides, sermon references into scripture, all without AI                 | nothing                              |
+| 5   | [Songs page for the choir (public)](#5-songs-page-for-the-choir-public)                                                     | M                | The first page for people who aren't operators                                                               | 3                                    |
+| 6   | [Planner page for pastors](#6-planner-page-for-pastors)                                                                     | M                | Lets others prepare schedules without touching the live controls                                             | nothing                              |
+| 7   | [Picture and video links, played in a service](#7-picture-and-video-links-played-in-a-service)                              | M–L              | Useful; needs internet at church; each site's player behaves differently                                     | 0, 3                                 |
+| 8   | [AI: a schedule and slides from a sermon](#8-ai-a-schedule-and-slides-from-a-sermon)                                        | M                | Smaller than it looks once document import finds the verses                                                  | 4 (and 6 to use it from the planner) |
+| 9   | [Listening for verses](#9-listening-for-verses)                                                                             | L                | Nice to have; speech recognition for Bisaya was the open question (Omnilingual ASR has Cebuano)              | nothing                              |
+| 10  | [Documents as they are, and slides built around their words](#10-documents-as-they-are-and-slides-built-around-their-words) | L (A–E together) | Pages for every document, and AI slides that keep the exact wording; replaces parts of 4 and 8               | 4, 8                                 |
+| —   | [A new name](#a-new-name-choices)                                                                                           | S                | Independent of the rest; cheap only if decided before more people install the app                            | your choice                          |
 
 "Multi domain" is read here as separate pages on the same server: the operator,
 the songs page (5, `/songs`), the planner (6, `/plan`), and the phone remote.
@@ -77,12 +77,12 @@ written.
 **What happens today** (checked in the code: there is no service worker and no
 web app manifest):
 
-| Situation | Today |
-| --------- | ----- |
-| The tab stays open and the internet goes | Everything keeps working: the library, Bibles and media are on the computer (IndexedDB), and changes wait to be sent. |
-| The tab is closed, or reloaded, without internet | The browser can't load the page: its own "no internet" error. The library is still on the computer, but nothing can open it. |
-| The Output or Stage window is opened without internet | It fails the same way, even with the operator tab open: `output.html` and `stage.html` come from the server. |
-| The desktop app without internet | Works: it carries its own copy of the pages. |
+| Situation                                             | Today                                                                                                                        |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| The tab stays open and the internet goes              | Everything keeps working: the library, Bibles and media are on the computer (IndexedDB), and changes wait to be sent.        |
+| The tab is closed, or reloaded, without internet      | The browser can't load the page: its own "no internet" error. The library is still on the computer, but nothing can open it. |
+| The Output or Stage window is opened without internet | It fails the same way, even with the operator tab open: `output.html` and `stage.html` come from the server.                 |
+| The desktop app without internet                      | Works: it carries its own copy of the pages.                                                                                 |
 
 **The fix: an offline-capable web app.**
 - A service worker keeps a copy of the app's pages and files:
@@ -311,16 +311,16 @@ library, so they play offline.
 **Videos on other sites are embedded.** Their sites don't allow downloading
 them, so each site's own player plays them, and each player behaves differently:
 
-| Site | How it would play | Control from the operator | Notes |
-| ---- | ----------------- | ------------------------- | ----- |
-| YouTube | IFrame Player API | play, pause, seek, volume, events | Needs a `Referer` (error 153), below |
-| Facebook (public videos; many churches post there) | [Embedded Video Player](https://developers.facebook.com/docs/plugins/embedded-video-player/) with the JavaScript SDK | play, pause, mute, events | Only public videos; autoplay starts muted; reported to be inconsistent |
-| Vimeo | Vimeo's Player SDK (player.js) | play, pause, seek, volume, events | Private videos need the owner to allow embedding |
-| Dailymotion | [Player](https://developers.dailymotion.com/player/) with its API | play, pause, mute | |
-| TikTok | The [v1 embed player](https://developers.tiktok.com/docs/en/embed-player) | little (an autoplay setting) | Vertical video: shown in the middle with black bars |
-| Instagram Reels | oEmbed embed only | none (no autoplay found) | Better as a link to open, or ask the owner for the file |
-| Google Drive | The file's preview page in a frame | none | The church's own files are better downloaded into the library (a public share link) |
-| Anything else | The page in a frame, if the site allows framing | none | Many sites forbid framing. The desktop app could show them in its own window. |
+| Site                                               | How it would play                                                                                                    | Control from the operator         | Notes                                                                               |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------- |
+| YouTube                                            | IFrame Player API                                                                                                    | play, pause, seek, volume, events | Needs a `Referer` (error 153), below                                                |
+| Facebook (public videos; many churches post there) | [Embedded Video Player](https://developers.facebook.com/docs/plugins/embedded-video-player/) with the JavaScript SDK | play, pause, mute, events         | Only public videos; autoplay starts muted; reported to be inconsistent              |
+| Vimeo                                              | Vimeo's Player SDK (player.js)                                                                                       | play, pause, seek, volume, events | Private videos need the owner to allow embedding                                    |
+| Dailymotion                                        | [Player](https://developers.dailymotion.com/player/) with its API                                                    | play, pause, mute                 |                                                                                     |
+| TikTok                                             | The [v1 embed player](https://developers.tiktok.com/docs/en/embed-player)                                            | little (an autoplay setting)      | Vertical video: shown in the middle with black bars                                 |
+| Instagram Reels                                    | oEmbed embed only                                                                                                    | none (no autoplay found)          | Better as a link to open, or ask the owner for the file                             |
+| Google Drive                                       | The file's preview page in a frame                                                                                   | none                              | The church's own files are better downloaded into the library (a public share link) |
+| Anything else                                      | The page in a frame, if the site allows framing                                                                      | none                              | Many sites forbid framing. The desktop app could show them in its own window.       |
 
 - **How it fits.**
   - A new kind of media item holds the link and the site.
@@ -371,14 +371,14 @@ account per month keeps it bounded.
 **Which AI.** You suggested the Claude CLI on clawd, OpenCode, or Antigravity
 or Gemini, which are free or part of a plan. What their terms and docs say:
 
-| Option | Allowed for this? | Cost | Notes |
-| ------ | ----------------- | ---- | ----- |
-| Claude CLI (`claude -p`) on clawd, signed in with a Pro or Max plan | **No.** Anthropic's terms don't allow routing requests "through Free, Pro, or Max plan credentials on behalf of their users"; products should use API keys ([Claude Code legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)). The plans' limits also assume "ordinary, individual usage". | Part of the plan | Anthropic says it may enforce this without notice, which could cut off your own Claude Code use too. |
-| **Claude API key** | Yes: the route the terms describe for products | Pay per use. At the 28 October 2026 list prices, a long sermon (about 10,000 tokens in, 3,000 out) is about **$0.10 on Claude Opus 5.5** ($4 / $20 per million tokens, plus its thinking) and **well under a cent on Claude Haiku 5.5** ($0.10 / $0.50). A sermon every week for a year: about $5 on Opus 5.5. | Reads PDFs directly; structured outputs return JSON in the app's shapes. |
-| Gemini API key (Google AI Studio), free tier | Yes, programmatic use is what it's for | Free, within daily limits. Reports in 2026 disagree on how much the free tier was cut ([Gemini CLI quotas](https://geminicli.com/docs/resources/quota-and-pricing/), [Tembo](https://www.tembo.io/blog/gemini-cli-pricing)). | Free-tier prompts and answers are used to improve Google's products, and people at Google may read them. Sermons are preached in public, so this may be acceptable. |
-| Gemini CLI, headless, signed in with a Google account | Unclear for a service used by others. A community answer says scripted use of your own account is fine; there is no official ruling ([Google AI forum](https://discuss.ai.google.dev/t/headless-agy-runs-launched-by-a-script-from-another-ai-coding-tool-within-the-additional-terms/185494)). | Free or part of a Google AI plan | Same data use as above on the free tier. |
-| Antigravity | Not for this: it's a coding IDE. Its programmatic access is a paid Google Cloud API ([pricing](https://antigravity.google/pricing)). | — | — |
-| OpenCode (`opencode run`) with its free Zen models | Works headless on a server ([OpenCode CLI](https://opencode.ai/docs/en/cli)) | Free models | Free models may be trained on your data; the list of free models changes often; quality varies. OpenCode itself is just a tool, so its terms are its model's. |
+| Option                                                              | Allowed for this?                                                                                                                                                                                                                                                                                                  | Cost                                                                                                                                                                                                                                                                                                           | Notes                                                                                                                                                               |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude CLI (`claude -p`) on clawd, signed in with a Pro or Max plan | **No.** Anthropic's terms don't allow routing requests "through Free, Pro, or Max plan credentials on behalf of their users"; products should use API keys ([Claude Code legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)). The plans' limits also assume "ordinary, individual usage". | Part of the plan                                                                                                                                                                                                                                                                                               | Anthropic says it may enforce this without notice, which could cut off your own Claude Code use too.                                                                |
+| **Claude API key**                                                  | Yes: the route the terms describe for products                                                                                                                                                                                                                                                                     | Pay per use. At the 28 October 2026 list prices, a long sermon (about 10,000 tokens in, 3,000 out) is about **$0.10 on Claude Opus 5.5** ($4 / $20 per million tokens, plus its thinking) and **well under a cent on Claude Haiku 5.5** ($0.10 / $0.50). A sermon every week for a year: about $5 on Opus 5.5. | Reads PDFs directly; structured outputs return JSON in the app's shapes.                                                                                            |
+| Gemini API key (Google AI Studio), free tier                        | Yes, programmatic use is what it's for                                                                                                                                                                                                                                                                             | Free, within daily limits. Reports in 2026 disagree on how much the free tier was cut ([Gemini CLI quotas](https://geminicli.com/docs/resources/quota-and-pricing/), [Tembo](https://www.tembo.io/blog/gemini-cli-pricing)).                                                                                   | Free-tier prompts and answers are used to improve Google's products, and people at Google may read them. Sermons are preached in public, so this may be acceptable. |
+| Gemini CLI, headless, signed in with a Google account               | Unclear for a service used by others. A community answer says scripted use of your own account is fine; there is no official ruling ([Google AI forum](https://discuss.ai.google.dev/t/headless-agy-runs-launched-by-a-script-from-another-ai-coding-tool-within-the-additional-terms/185494)).                    | Free or part of a Google AI plan                                                                                                                                                                                                                                                                               | Same data use as above on the free tier.                                                                                                                            |
+| Antigravity                                                         | Not for this: it's a coding IDE. Its programmatic access is a paid Google Cloud API ([pricing](https://antigravity.google/pricing)).                                                                                                                                                                               | —                                                                                                                                                                                                                                                                                                              | —                                                                                                                                                                   |
+| OpenCode (`opencode run`) with its free Zen models                  | Works headless on a server ([OpenCode CLI](https://opencode.ai/docs/en/cli))                                                                                                                                                                                                                                       | Free models                                                                                                                                                                                                                                                                                                    | Free models may be trained on your data; the list of free models changes often; quality varies. OpenCode itself is just a tool, so its terms are its model's.       |
 
 **Recommendation.**
 - Build the server feature so the provider can be switched, and treat the AI
@@ -641,8 +641,8 @@ up against when each began):
 - 560 ms: 0.136; 22 and 8; 1.4–1.9 s before;
 - 160 ms: 0.25; 22 and 7; 1.3–2.2 s before;
 - 80 ms: 0.63; 22 and 7; as 160 ms.
-560 ms stays the default: 1120 ms is for a slower computer, 160 ms gains about
-a third of a second for twice the work, and 80 ms nothing more.
+  560 ms stays the default: 1120 ms is for a slower computer, 160 ms gains about
+  a third of a second for twice the work, and 80 ms nothing more.
 
 **Lighter streaming models** (0.21, `feature/light-models`), offered to try
 in a Light group; measured as above (work; English and Bisaya verses; English
@@ -651,9 +651,9 @@ words wrong; book names and numbers right):
   0.035; 23 and 7 (and two wrong suggestions); 7.3%; 92.7%;
 - Parakeet Realtime EOU 120M, 160 ms: 0.10–0.13; 22 and 7; 5.6%; 94.5%;
 - against Nemotron 560 ms: 0.136; 22 and 8; 3.3%; 97.6%.
-Nemotron at 4 bits (MatMulNBits) was no smaller (679 MB) and no faster, and
-isn't offered. Parakeet needed the model started over at its end-of-speech
-token: otherwise it heard nothing after its first sentence.
+  Nemotron at 4 bits (MatMulNBits) was no smaller (679 MB) and no faster, and
+  isn't offered. Parakeet needed the model started over at its end-of-speech
+  token: otherwise it heard nothing after its first sentence.
 
 **Read on past what's up** (0.21.1, `feature/read-on`): in "Honest
 Conversation" (my3bc.com, 1 Peter 2:11-12) the preacher named 2:12, then said
@@ -691,6 +691,16 @@ it (a Preview slide's double-click went live there, opening an output
 window and writing the History); the History, keyboard shortcuts, the
 companion app, "Set as logo" and Settings other than Account, Bible and
 Appearance are the operator's only.
+
+**A live video's controls** (0.24, `feature/media-controls`): over the Live
+monitor, as a document's page tools: play and pause, to the start, a seek
+bar with where it is and how long, and its sound; for the library's videos
+(a media slide's, not a theme's background) and YouTube and Vimeo ones. The
+output says where the video is (`media` on the output channel; YouTube's
+infoDelivery, Vimeo's timeupdate), takes `media-seek`, and Live's monitor
+follows it, muted (`MediaPlayback.ts`). A library video tries sound; refused
+(a browser window nobody clicked), it plays muted and says so, and Turn the
+sound on asks again.
 
 **Still to do.**
 - Which of the Light models (and Nemotron 1120 ms) to keep, once tried at the
@@ -761,7 +771,7 @@ these details:
   sheet…"), so the document dialog doesn't offer songs.
 
 - **PDF:** already drawn page by page with pdf.js (`addPdfPages`).
-- **Word:** converted to PDF *in the browser* with LibreOffice compiled to
+- **Word:** converted to PDF _in the browser_ with LibreOffice compiled to
   WebAssembly ([ZetaOffice](https://zetaoffice.net/), driven by
   [zetajs](https://github.com/allotropia/zetajs), MIT; LibreOffice itself is
   MPL-2.0), then drawn the same way. No server, and it works offline once
@@ -864,8 +874,8 @@ AI never writes a heading.
   Bible. The verse text always comes from that Bible, never from the AI.
 - The review shows each inferred verse next to the sentence it came from, so
   the operator can judge it.
-**Where verses go (decided):** in the schedule, as now. Each verse is a
-scripture item, in the order the document mentions them.
+  **Where verses go (decided):** in the schedule, as now. Each verse is a
+  scripture item, in the order the document mentions them.
 
 **What it replaces.** The hand-written parsers go (decided):
 - the slides part of `PLAN_SYSTEM`, and the AI's free-text `slides`;
@@ -919,7 +929,7 @@ not edited: neither edits one.
   converts Word in A, here with its windows: Writer and Impress, drawn in a
   canvas in the browser. It needs no server and loads in the same isolated
   frame. Its editing UI hasn't been tried here yet.
-- **What both edit:** the *file* (Word, PowerPoint), not this app's
+- **What both edit:** the _file_ (Word, PowerPoint), not this app's
   presentations.
 
 **Proposed: two editors, each for what it edits.**
@@ -1016,16 +1026,16 @@ A choice on every import:
 "Presenter" is a working title, and the product can't use "EasyWorship" (a
 trademark). Pick one of these, or another:
 
-| Name | Meaning | For it | Against it |
-| ---- | ------- | ------ | ---------- |
-| **Suga** | "Light, lamp" in Bisaya | Short, local, easy to say; no software of this kind found using it | Unfamiliar outside the Visayas; also a Japanese surname |
-| **Lampstand** | It gives light; "a lamp unto my feet" (Psalm 119:105); the lampstands of Revelation | Clear in English, memorable; none found | Longer |
-| **Kahayag** | "Light" in Bisaya | Local, meaningful; none found | Harder to spell for non-Bisaya speakers |
-| **Ambo** | The stand Scripture is read from | Very short; none found | A church word not everyone knows |
-| **Lectern** | The reading stand | Clear | A common word, hard to protect as a mark |
-| **Antiphon** | Sung responses | Fits songs | Obscure |
-| **Awit** | "Song" in Filipino and Cebuano | Local, short | The Awit Awards (Philippine music awards) use it |
-| **Selah** | The pause word of the Psalms | Well known | Likely used by many unrelated apps |
+| Name          | Meaning                                                                             | For it                                                             | Against it                                              |
+| ------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------- |
+| **Suga**      | "Light, lamp" in Bisaya                                                             | Short, local, easy to say; no software of this kind found using it | Unfamiliar outside the Visayas; also a Japanese surname |
+| **Lampstand** | It gives light; "a lamp unto my feet" (Psalm 119:105); the lampstands of Revelation | Clear in English, memorable; none found                            | Longer                                                  |
+| **Kahayag**   | "Light" in Bisaya                                                                   | Local, meaningful; none found                                      | Harder to spell for non-Bisaya speakers                 |
+| **Ambo**      | The stand Scripture is read from                                                    | Very short; none found                                             | A church word not everyone knows                        |
+| **Lectern**   | The reading stand                                                                   | Clear                                                              | A common word, hard to protect as a mark                |
+| **Antiphon**  | Sung responses                                                                      | Fits songs                                                         | Obscure                                                 |
+| **Awit**      | "Song" in Filipino and Cebuano                                                      | Local, short                                                       | The Awit Awards (Philippine music awards) use it        |
+| **Selah**     | The pause word of the Psalms                                                        | Well known                                                         | Likely used by many unrelated apps                      |
 
 "Tanglaw" ("beacon" in Tagalog) is already a Filipino devotional app by CBN
 Asia ([CBN Asia](https://www.cbnasia.org/blog/2023/03/30/download-tanglaw-the-first-filipino-devotional-app-in-audio-and-text-format/)),
@@ -1039,13 +1049,13 @@ stores before choosing.
 cheap to change. The identifiers below are not: changing them loses data or
 breaks sign-ins, so they stay "presenter" whatever the name.
 
-| Identifier | Where | What changing it would do |
-| ---------- | ----- | ------------------------- |
-| Electron's user data folder | named after the app (`productName` in `tools/package-desktop.mjs`) | The desktop app would start with an empty library. Pin the old folder before renaming. |
-| The `app://presenter` origin | `apps/desktop/main.js` | The desktop app's IndexedDB and localStorage belong to it. |
-| The bundle ID `io.github.japhethlg.presenter` | `tools/package-desktop.mjs` | macOS would treat the renamed app as a different app. |
-| The server address `…/presenter/` | stored by every signed-in app; the library's owner key is `name@server` | A new address would sign everyone out, and the web version would download the library again. Keep `/presenter/` working for good, even if a new address is added. |
-| IndexedDB `presenter`, localStorage `presenter.*`, the channel `presenter-output` | `store.ts`, `sync.ts`, `platform.ts` | These can simply stay as they are. |
+| Identifier                                                                        | Where                                                                   | What changing it would do                                                                                                                                         |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Electron's user data folder                                                       | named after the app (`productName` in `tools/package-desktop.mjs`)      | The desktop app would start with an empty library. Pin the old folder before renaming.                                                                            |
+| The `app://presenter` origin                                                      | `apps/desktop/main.js`                                                  | The desktop app's IndexedDB and localStorage belong to it.                                                                                                        |
+| The bundle ID `io.github.japhethlg.presenter`                                     | `tools/package-desktop.mjs`                                             | macOS would treat the renamed app as a different app.                                                                                                             |
+| The server address `…/presenter/`                                                 | stored by every signed-in app; the library's owner key is `name@server` | A new address would sign everyone out, and the web version would download the library again. Keep `/presenter/` working for good, even if a new address is added. |
+| IndexedDB `presenter`, localStorage `presenter.*`, the channel `presenter-output` | `store.ts`, `sync.ts`, `platform.ts`                                    | These can simply stay as they are.                                                                                                                                |
 
 ## Decisions
 

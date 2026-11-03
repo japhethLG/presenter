@@ -1490,10 +1490,35 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     if (first) write(s);
   }, [tabs]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // a video from another site starts playing when it goes live; Play and Pause under Live change that
-  const [embedPlaying, setEmbedPlaying] = useState(true);
-  const liveEmbed = liveSlides[Math.max(0, live?.index ?? 0)]?.embed?.url;
-  useEffect(() => setEmbedPlaying(true), [live?.item.id, liveEmbed]);
+  // a live video (Media's, or another site's) starts playing, with sound, when it goes live; Live's media controls
+  // play, pause, seek and mute it, and the output says where it is (MediaPlayback.ts)
+  const liveSlideNow = liveSlides[Math.max(0, live?.index ?? 0)];
+  const liveMedia: { key: string; kind: "video" | "embed" } | undefined = !live
+    ? undefined
+    : liveSlideNow?.embed
+      ? { key: liveSlideNow.embed.url, kind: "embed" }
+      : liveSlideNow?.media?.kind === "video"
+        ? { key: liveSlideNow.media.file, kind: "video" }
+        : undefined;
+  const [mediaPlaying, setMediaPlaying] = useState(true);
+  const [mediaMuted, setMediaMuted] = useState(false);
+  const [soundAsk, setSoundAsk] = useState(0);
+  /** Sound on: asked again even if it's already wanted, as the output's browser may have refused it. */
+  const askSound = () => (setMediaMuted(false), setSoundAsk((n) => n + 1));
+  const [mediaReport, setMediaReport] = useState<(import("../MediaPlayback.ts").MediaReport & { key: string; when: number }) | undefined>();
+  useEffect(() => {
+    setMediaPlaying(true);
+    setMediaMuted(false);
+    setMediaReport(undefined);
+  }, [live?.item.id, liveMedia?.key]);
+  const mediaKeyRef = useRef(liveMedia?.key);
+  mediaKeyRef.current = liveMedia?.key;
+  /** The live video to these seconds. */
+  const seekMedia = (to: number) => {
+    if (planner || !liveMedia) return;
+    bus.postMessage({ type: "media-seek", key: liveMedia.key, to } satisfies BusMessage);
+    setMediaReport((r) => r && { ...r, at: to, when: Date.now() });
+  };
 
   // a document's page, scrolled and zoomed under Live (core/pages.ts); each page starts full width, at its top
   const [pageView, setPageView] = useState<PageView>(PAGE_VIEW);
@@ -1512,7 +1537,9 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     next: nextSlide(),
     stageMessage,
     timerEndsAt,
-    embedPlaying,
+    mediaPlaying,
+    mediaMuted,
+    mediaSoundAsk: soundAsk,
     ...(livePage ? { pageView } : {}),
     ...(live && slideshowOf(live.item) ? { show: { ...slideshowOf(live.item)!, index: liveIndex } } : {}),
     ...(heldShow() ? { held: heldShow() } : nextShow() ? { showNext: nextShow() } : {}),
@@ -1547,6 +1574,10 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
         setPlaying(null);
         bus.postMessage({ type: "live", state: liveRef.current } satisfies BusMessage);
       } else if (e.data.type === "show") onShow.current(e.data);
+      else if (e.data.type === "media" && e.data.key === mediaKeyRef.current) {
+        const { type: _, ...r } = e.data;
+        setMediaReport({ ...r, when: Date.now() });
+      }
     };
   }, [bus]);
 
@@ -1794,8 +1825,15 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     linkItem,
     downloadLink,
     deleteLink,
-    embedPlaying,
-    setEmbedPlaying,
+    /** The live video, if one is up (a file of Media's, or a site's address), and its playback (MediaPlayback.ts). */
+    liveMedia,
+    mediaPlaying,
+    setMediaPlaying,
+    mediaMuted,
+    setMediaMuted,
+    askSound,
+    mediaReport,
+    seekMedia,
     livePage,
     pageView,
     setPageView,

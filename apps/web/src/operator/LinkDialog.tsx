@@ -8,7 +8,11 @@ import { SlideView } from "../SlideView.tsx";
 import { linkInfo } from "../sync.ts";
 import { IconButton } from "./ui.tsx";
 
-export function LinkDialog({ onDownload, onAdd, onClose }: {
+export function LinkDialog({
+  onDownload,
+  onAdd,
+  onClose,
+}: {
   /** Downloads a file into the library; resolves to its path, or null. */
   onDownload(url: string): Promise<string | null>;
   /** Keeps a link in the library, and with `schedule` adds it to the schedule too. */
@@ -57,7 +61,11 @@ export function LinkDialog({ onDownload, onAdd, onClose }: {
             <span>Link</span>
             <input autoFocus value={typed} placeholder="A YouTube, Facebook or Vimeo video, or a picture's or video's address" onChange={(e) => setTyped(e.target.value)} />
           </label>
-          {typed.trim() && !url && <p className="form-error" role="alert">That isn't a web address (http or https).</p>}
+          {typed.trim() && !url && (
+            <p className="form-error" role="alert">
+              That isn't a web address (http or https).
+            </p>
+          )}
           {file && <p className="muted">A picture or video file: it is downloaded into the library, so it plays without the internet.</p>}
           {embed && (
             <div className="link-preview">
@@ -68,8 +76,10 @@ export function LinkDialog({ onDownload, onAdd, onClose }: {
                   <input value={title} placeholder={embed.site} onChange={(e) => (setTitle(e.target.value), setNamed(true))} />
                 </label>
                 <ul className="muted">
-                  <li>{embed.page ? "A page" : `A ${embed.site} video`}, played on the output by {embed.page ? "the site" : `${embed.site}'s player`}. It needs the internet at church.</li>
-                  <li>{embed.control ? "Play and Pause under Live control it." : "Its player can't be paused from here: take it off the output instead."}</li>
+                  <li>
+                    {embed.page ? "A page" : `A ${embed.site} video`}, played on the output by {embed.page ? "the site" : `${embed.site}'s player`}. It needs the internet at church.
+                  </li>
+                  <li>{embed.control ? "The controls over Live play, pause, seek and mute it." : "Its player can't be paused from here: take it off the output instead."}</li>
                   {embed.page && <li className="warn-text">Many sites don't allow being shown inside another page. If it stays blank, open it in a browser instead.</li>}
                 </ul>
               </div>
@@ -79,14 +89,22 @@ export function LinkDialog({ onDownload, onAdd, onClose }: {
         <footer>
           {busy && <span className="muted">Working…</span>}
           <span className="spacer" />
-          <button type="button" onClick={onClose} disabled={busy}>Cancel</button>
+          <button type="button" onClick={onClose} disabled={busy}>
+            Cancel
+          </button>
           {file && (
-            <button type="button" className="primary" disabled={busy} onClick={() => void run(() => onDownload(url!))}>Download into the library</button>
+            <button type="button" className="primary" disabled={busy} onClick={() => void run(() => onDownload(url!))}>
+              Download into the library
+            </button>
           )}
           {embed && (
             <>
-              <button type="button" disabled={busy} onClick={() => void run(() => onAdd(url!, title, false))}>Add to the library</button>
-              <button type="button" className="primary" disabled={busy} onClick={() => void run(() => onAdd(url!, title, true))}>Add to the schedule</button>
+              <button type="button" disabled={busy} onClick={() => void run(() => onAdd(url!, title, false))}>
+                Add to the library
+              </button>
+              <button type="button" className="primary" disabled={busy} onClick={() => void run(() => onAdd(url!, title, true))}>
+                Add to the schedule
+              </button>
             </>
           )}
         </footer>

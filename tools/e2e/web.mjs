@@ -3558,7 +3558,22 @@ const ok = await run("web e2e", [
     "video links: a YouTube link played on the output and paused from Live; a picture link downloaded; a song's video link; a page",
     async () => {
       // the sites stand in: a player that reports what it is told, and a still
-      const standIn = `<body style="margin:0;background:#c81e1e"><script>addEventListener("message", (e) => { try { const d = JSON.parse(e.data); if (d.event === "command") parent.postMessage({ standIn: d.func }, "*"); } catch {} });</script></body>`;
+      // (it says where it is as YouTube's does: infoDelivery, every quarter second, once listened to; 2 minutes long)
+      const standIn = `<body style="margin:0;background:#c81e1e"><script>
+        let t = 0, playing = true, muted = false, timer = 0;
+        const say = () => parent.postMessage(JSON.stringify({ event: "infoDelivery", info: { currentTime: t, duration: 120, playerState: playing ? 1 : 2, muted } }), "*");
+        addEventListener("message", (e) => { try {
+          const d = JSON.parse(e.data);
+          if (d.event === "listening" && !timer) timer = setInterval(() => { if (playing) t = Math.min(120, t + 0.25); say(); }, 250);
+          if (d.event !== "command") return;
+          if (d.func === "playVideo") playing = true;
+          if (d.func === "pauseVideo") playing = false;
+          if (d.func === "seekTo") t = d.args[0];
+          if (d.func === "mute") muted = true;
+          if (d.func === "unMute") muted = false;
+          parent.postMessage({ standIn: d.func }, "*");
+        } catch {} });
+      </script></body>`;
       await context.route(/^https:\/\/www\.youtube\.com\/embed\//, (r) => r.fulfill({ contentType: "text/html", body: standIn }));
       await context.route(/^https:\/\/i\.ytimg\.com\//, (r) => r.fulfill({ contentType: "image/png", body: png(RED, 64, 36) }));
       await output.evaluate(() => {
@@ -3576,7 +3591,7 @@ const ok = await run("web e2e", [
       };
       let dialog = await addLink("https://www.youtube.com/watch?v=AbCdEfGhIjK");
       await dialog.getByLabel("Title").fill("Welcome Video");
-      await dialog.getByText("Play and Pause under Live control it.").waitFor();
+      await dialog.getByText("The controls over Live play, pause, seek and mute it.").waitFor();
       await page.screenshot({ path: `${out}/link-dialog.png` });
       await dialog.getByRole("button", { name: "Add to the schedule" }).click();
       await dialog.waitFor({ state: "detached" });
@@ -3591,9 +3606,25 @@ const ok = await run("web e2e", [
       await output.waitForFunction(() => window.told.includes("playVideo"), null, { timeout: 10_000 });
       expectEqual(await page.locator('iframe:not([title="LibreOffice"])').count(), 0, "no player in the operator window");
       await panel(page, "Live").locator(".embed-poster").first().waitFor();
+      // its controls over the Live monitor (0.24): how long it is and where, as the player says; pause, seek, mute
+      const live = panel(page, "Live");
+      await live.getByTestId("media-duration").getByText("2:00").waitFor({ timeout: 10_000 });
       await page.getByRole("button", { name: "Pause", exact: true }).click();
       await output.waitForFunction(() => window.told.includes("pauseVideo"));
       await page.getByRole("button", { name: "Play", exact: true }).waitFor();
+      await live.getByLabel("Where the video is").fill("60");
+      await output.waitForFunction(() => window.told.includes("seekTo"));
+      await live
+        .getByTestId("media-at")
+        .getByText(/^1:0\d$/)
+        .waitFor({ timeout: 5_000 });
+      await live.getByRole("button", { name: "Mute" }).click();
+      await output.waitForFunction(() => window.told.includes("mute"));
+      await live.getByRole("button", { name: "Turn the sound on" }).waitFor();
+      await page.screenshot({ path: `${out}/live-media-controls.png` });
+      await live.getByRole("button", { name: "Turn the sound on" }).click();
+      await output.waitForFunction(() => window.told.includes("unMute"));
+      await page.getByRole("button", { name: "Play", exact: true }).click();
       // Clear keeps a video, like a picture; Black takes it off
       await press(page, "c");
       await output.waitForTimeout(400);
@@ -3604,6 +3635,27 @@ const ok = await run("web e2e", [
       await press(page, "b");
       await output.waitForFunction(() => document.querySelector("iframe.embed-frame"));
       await output.screenshot({ path: `${out}/output-embed.png` });
+
+      // a video of the library's (0.24): on the output with its controls under Live; paused and sought there, the output's follows
+      await tab(page, "Media");
+      await mediaCard(page, "EWM-ewm_bg #1_14.HD720.mp4").dblclick();
+      await scheduleItem(page, "EWM-ewm_bg #1_14.HD720.mp4").dblclick();
+      await output.waitForFunction(() => document.querySelector("video[data-media-video]")?.readyState >= 1);
+      await live
+        .getByTestId("media-duration")
+        .getByText(/^\d+:\d\d$/)
+        .waitFor({ timeout: 10_000 });
+      await page.getByRole("button", { name: "Pause", exact: true }).click();
+      await output.waitForFunction(() => document.querySelector("video[data-media-video]").paused);
+      await live.getByLabel("Where the video is").fill("2");
+      await output.waitForFunction(() => Math.abs(document.querySelector("video[data-media-video]").currentTime - 2) < 0.5);
+      await page.getByRole("button", { name: "Play", exact: true }).click();
+      await output.waitForFunction(() => !document.querySelector("video[data-media-video]").paused);
+      // the browser here plays it muted (nobody clicked the output window): it says so
+      expect(await live.getByRole("button", { name: /^(Mute|Turn the sound on)$/ }).count(), "its sound button");
+      // the YouTube video live again, as the rest of this scenario has it
+      await scheduleItem(page, "Welcome Video").dblclick();
+      await output.waitForFunction(() => document.querySelector("iframe.embed-frame"));
 
       // a picture at a link: downloaded into the library
       // (here a site of the test's own on this machine; against a deployed copy, that site's icon)

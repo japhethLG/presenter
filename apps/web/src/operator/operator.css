@@ -1018,6 +1018,33 @@ button.primary .kbd {
   margin: 0 3px;
   background: rgb(255 255 255 / 0.16);
 }
+/* a live video's controls: across the foot of the Live monitor */
+.monitor-tools:has(.media-controls) {
+  left: 8px;
+}
+.media-controls {
+  gap: 4px;
+  padding: 2px 6px 2px 2px;
+}
+.media-time {
+  flex: none;
+  min-width: 38px;
+  text-align: center;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: #e8e9ec;
+}
+.media-seek {
+  flex: 1;
+  min-width: 60px;
+  height: 4px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.media-seek:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
 .page-zoom {
   min-width: 40px;
   text-align: center;

@@ -9,6 +9,9 @@ import {
   CircleHelp,
   MonitorPlay,
   Pause,
+  RotateCcw,
+  Volume2,
+  VolumeX,
   Play,
   Sparkles,
   StickyNote,
@@ -74,6 +77,7 @@ import {
 } from "@ewport/core";
 import { type AutopilotState, heardItem, useAutopilot } from "./useAutopilot.ts";
 import { shownVerse } from "./shownVerse.ts";
+import { clock, followedAt, MediaPlaybackContext } from "../MediaPlayback.ts";
 import { desktop, openLink, type DesktopUpdate, type OutputMode } from "../platform.ts";
 import { SyncButton } from "./Account.tsx";
 import { applyUpdate, useUpdateReady } from "../offline.ts";
@@ -310,26 +314,35 @@ export function App({ planner = false }: { planner?: boolean }) {
                 }
               />
               {!planner && (
-                <SlidePanel
-                  kind="live"
-                  title={live?.item.title}
-                  slides={op.liveSlides}
-                  theme={op.liveState.theme}
-                  index={live?.index ?? 0}
-                  mode={op.mode}
-                  logo={op.settings.logo}
-                  transition={op.liveState.transition}
-                  onSelect={(i) => live && op.setLive({ ...live, index: i })}
-                  empty="Nothing is live. Press Go live, or double-click an item."
-                  bar={<LiveControls op={op} />}
-                  tabs={liveStrip ? <LiveTabStrip op={op} /> : undefined}
-                  // the strip's tab says it, where there is a strip
-                  tag={op.slideshowPlaying && !liveStrip && <SlideshowMark />}
-                  page={op.livePage}
-                  pageView={op.pageView}
-                  onPageView={op.setPageView}
-                  monitorTools={op.livePage && <PageControls page={op.livePage} view={op.pageView} onChange={op.setPageView} />}
-                />
+                // Live's monitor: a live video there follows where the output says it is, muted
+                <MediaPlaybackContext.Provider value={{ play: false, playing: op.mediaPlaying, muted: true, follow: op.mediaReport }}>
+                  <SlidePanel
+                    kind="live"
+                    title={live?.item.title}
+                    slides={op.liveSlides}
+                    theme={op.liveState.theme}
+                    index={live?.index ?? 0}
+                    mode={op.mode}
+                    logo={op.settings.logo}
+                    transition={op.liveState.transition}
+                    onSelect={(i) => live && op.setLive({ ...live, index: i })}
+                    empty="Nothing is live. Press Go live, or double-click an item."
+                    bar={<LiveControls op={op} />}
+                    tabs={liveStrip ? <LiveTabStrip op={op} /> : undefined}
+                    // the strip's tab says it, where there is a strip
+                    tag={op.slideshowPlaying && !liveStrip && <SlideshowMark />}
+                    page={op.livePage}
+                    pageView={op.pageView}
+                    onPageView={op.setPageView}
+                    monitorTools={
+                      op.livePage ? (
+                        <PageControls page={op.livePage} view={op.pageView} onChange={op.setPageView} />
+                      ) : op.liveMedia && op.mode !== "black" && op.mode !== "logo" ? (
+                        <MediaControls op={op} media={op.liveMedia} />
+                      ) : undefined
+                    }
+                  />
+                </MediaPlaybackContext.Provider>
               )}
             </div>
           </div>
@@ -1093,20 +1106,67 @@ function SchedulePicker({ op, onImportFile, onDone }: { op: Operator; onImportFi
 
 // ---- live controls: stepping, Black/Clear/Logo, the transition
 
-/** Play and Pause for a video from another site on the output (YouTube and Vimeo players take them). */
-function EmbedControls({ op, url }: { op: Operator; url: string }) {
-  const controllable = Boolean(embedOf(url)?.control);
-  const playing = op.embedPlaying;
+/**
+ * A live video's controls, on the Live monitor (as a document's page tools
+ * are): play and pause, back to its start, where it is (dragged to seek) and
+ * how long it is, and its sound. The output says where it is; a site's player
+ * that can't be told (Facebook, TikTok…) can only be taken off the output.
+ */
+function MediaControls({ op, media }: { op: Operator; media: { key: string; kind: "video" | "embed" } }) {
+  const controllable = media.kind === "video" || Boolean(embedOf(media.key)?.control);
+  const r = op.mediaReport;
+  // where it is now, between the output's reports
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!r?.playing) return;
+    const t = setInterval(() => tick((n) => n + 1), 250);
+    return () => clearInterval(t);
+  }, [r?.playing, r?.when]);
+  const [dragged, setDragged] = useState<number>();
+  const seekTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const at = dragged ?? (r ? followedAt(r) : 0);
+  const duration = r?.duration ?? 0;
+  const muted = r ? r.muted : op.mediaMuted;
+  const known = Boolean(r && duration > 0);
+  const seek = (to: number) => {
+    setDragged(to);
+    clearTimeout(seekTimer.current);
+    seekTimer.current = setTimeout(() => (op.seekMedia(to), setDragged(undefined)), 150);
+  };
+  const why = !controllable ? "This site's player can't be told what to do from here: take it off the output instead" : undefined;
   return (
-    <button
-      type="button"
-      className="embed-control"
-      disabled={!controllable}
-      title={controllable ? undefined : "This site's player can't be paused from here: take it off the output instead"}
-      onClick={() => op.setEmbedPlaying(!playing)}
-    >
-      {playing ? <Pause {...ICON} aria-hidden /> : <Play {...ICON} aria-hidden />} {playing ? "Pause" : "Play"}
-    </button>
+    <div className="page-controls media-controls" role="toolbar" aria-label="Video" title={why}>
+      <IconButton icon={op.mediaPlaying ? Pause : Play} label={op.mediaPlaying ? "Pause" : "Play"} disabled={!controllable} onClick={() => op.setMediaPlaying(!op.mediaPlaying)} />
+      <IconButton icon={RotateCcw} label="Back to the start" disabled={!controllable} onClick={() => (op.seekMedia(0), op.setMediaPlaying(true))} />
+      <span className="media-time" data-testid="media-at">
+        {known ? clock(at) : "–:––"}
+      </span>
+      <input
+        type="range"
+        className="media-seek"
+        aria-label="Where the video is"
+        min={0}
+        max={known ? duration : 1}
+        step={0.1}
+        value={known ? Math.min(at, duration) : 0}
+        disabled={!controllable || !known}
+        title={known ? undefined : controllable ? "Where the video is shows once the output plays it" : why}
+        onChange={(e) => seek(Number(e.target.value))}
+      />
+      <span className="media-time" data-testid="media-duration">
+        {known ? clock(duration) : "–:––"}
+      </span>
+      <span className="sep" />
+      <IconButton
+        icon={muted ? VolumeX : Volume2}
+        label={muted ? "Turn the sound on" : "Mute"}
+        aria-pressed={muted}
+        disabled={!controllable}
+        // muted by the output's browser, not by the operator: it plays sound only once its window has been clicked
+        {...(muted && !op.mediaMuted ? { title: "The browser kept the sound off: click the output window once, then turn the sound on" } : {})}
+        onClick={() => (muted ? op.askSound() : op.setMediaMuted(true))}
+      />
+    </div>
   );
 }
 
@@ -1197,7 +1257,6 @@ function LiveControls({ op }: { op: Operator }) {
         <IconButton icon={ChevronLeft} label="Previous slide" disabled={!op.live} onClick={() => op.step(-1)} />
         <IconButton icon={ChevronRight} label="Next slide" disabled={!op.live} onClick={() => op.step(1)} />
       </div>
-      {op.liveState.slide?.embed && op.mode !== "black" && op.mode !== "logo" && <EmbedControls op={op} url={op.liveState.slide.embed.url} />}
       <div className="button-group modes">
         {MODES.map(({ mode, label, key }) => (
           <button

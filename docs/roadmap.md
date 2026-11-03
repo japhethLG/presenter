@@ -25,7 +25,7 @@ rough: **S** is about a day, **M** a few days, **L** a week or more.
 | 13 | Updates for the desktop apps | Done in 0.8.0: both apps download a newer version from the site, check it, and put it in (the desktop app on Restart to update or quit; the companion by itself between services); Mac builds signed with one self-signed certificate, so macOS's permissions last across versions |
 | — | A new name | Waiting on a choice |
 
-The desktop app is 0.17.1: it has everything above. Presenter Companion, the small app the website (and the desktop app, which installs it) uses for PowerPoint and Word, is its own app since 0.5.0; since 0.6.0 it drives PowerPoint and Word on Windows too, tested there with real Office.
+The desktop app is 0.18.0: it has everything above. Presenter Companion, the small app the website (and the desktop app, which installs it) uses for PowerPoint and Word, is its own app since 0.5.0; since 0.6.0 it drives PowerPoint and Word on Windows too, tested there with real Office.
 
 ## The ranking
 
@@ -423,8 +423,9 @@ previews it, a double-click puts it live; it never goes live by itself.
      words"), and the chapter and verse must exist.
    - `VerseIndex`: a verse quoted without its reference, by its words, five in a
      row at least, in any of the library's Bibles.
-   - `Hearing`: "verse eighteen" alone is of the passage last named, quoted or
-     shown live, for five minutes; the same suggestion doesn't come twice in two.
+   - `Hearing`: "verse eighteen" alone is of the passage shown live, for as long
+     as it's shown, or of one named or quoted since, for twenty minutes; the
+     same suggestion doesn't come twice in two.
 
 **Tried on.** One English sermon, 51 minutes (my3bc.com, "Solomon on how to be
 happy", Proverbs 3:13): 30 suggestions, none seen to be wrong, most of them
@@ -607,6 +608,19 @@ first of the 1B and Nemotron); the 300M alone 2.3, 2.0, 0.7. No move in the
 nine minutes of preaching after the reading, nor on the Proverbs sermon. Also:
 "seond peter", "verses 14" (one through four, run together) and a bare
 "Peter" while 2 Peter is read are heard as meant.
+
+**Ahead, and what "verse four" is of** (0.18, `feature/anticipate`): the next
+verse of a passage being read goes up as the one before ends (its last words
+heard), not once a few of its own are: on the 2 Peter reading, verses 2–4 up
+between 1.7 s before and 0.7 s after each began with each model (they were
+0.7–2.5 s after), and no move in the nine minutes after. A setting
+("the next verse as one ends", on), since a preacher who stops between verses
+to comment has the next one up already. "Verse four" alone is of the passage
+on the screen however long it's been there (it was forgotten after five
+minutes), and a chapter named lasts twenty minutes over an older one shown.
+"Acts chapter 16 and verse 4 and 5" as the models wrote it in six voices ("ax
+chapter", "exchapter", "tacts chapter", "16ixten", "1sixtee") and "Acts 16 and
+verse 4" are heard; before, most of them weren't.
 
 **Still to do.**
 - Bisaya sermons, recorded at the church, through `tools/listen.mjs` and an

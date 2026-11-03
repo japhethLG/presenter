@@ -75,6 +75,11 @@ and unpacks it beside itself.
   services); its menu has **Restart to update** too.
 - A copy that can't replace itself (run from its disk image, or a folder it
   can't write to) says a newer version is out, to download by hand.
+- Either can be asked to look now (0.19 and later): the desktop app in
+  **Settings → Updates** (**Check for updates**), Presenter Companion with
+  **Check for Updates…** in its menu. The answer comes once the website is
+  asked; a newer version downloads in the background, then offers **Restart to
+  update** as above.
 
 Other computers:
 - `npm run release:all` also builds the Windows apps,

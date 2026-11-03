@@ -16,6 +16,9 @@ contextBridge.exposeInMainWorld("presenterDesktop", {
   updates: {
     status: () => ipcRenderer.invoke("update:status"),
     install: () => ipcRenderer.invoke("update:install"),
+    /** This app's version, and looking for a newer one now: the answer once the site is asked (updates.js check). 0.19 and later. */
+    version: () => ipcRenderer.invoke("update:version"),
+    check: () => ipcRenderer.invoke("update:check"),
     onReady: (callback) => {
       const listener = (_event, update) => callback(update);
       ipcRenderer.on("update:ready", listener);

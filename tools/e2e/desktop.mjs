@@ -188,6 +188,24 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
   ],
 
   [
+    "Settings, Updates: this app's version, and a check as asked says why this copy doesn't update itself (the tests' don't, but update.mjs's)",
+    async () => {
+      await main.getByRole("button", { name: "Settings" }).click();
+      const dialog = main.getByRole("dialog", { name: "Settings" });
+      await dialog.getByRole("button", { name: "Updates", exact: true }).click();
+      const version = JSON.parse(readFileSync(`${root}apps/desktop/package.json`, "utf8")).version;
+      await dialog.getByRole("heading", { name: `Presenter ${version}` }).waitFor();
+      await dialog.getByRole("button", { name: "Check for updates" }).click();
+      await dialog
+        .getByTestId("update-status")
+        .getByText(packagedApp ? "This copy doesn't update itself." : "This copy isn't an installed app (it runs from the source).")
+        .waitFor();
+      await dialog.screenshot({ path: `${out}/desktop-updates.png` });
+      await main.getByRole("button", { name: "Close", exact: true }).click();
+    },
+  ],
+
+  [
     "Black works through the desktop shell too",
     async () => {
       await main.locator("body").press("b");

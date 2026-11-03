@@ -124,6 +124,17 @@ export interface DesktopUpdate {
   manual?: boolean;
 }
 
+/**
+ * Looking for a newer version, as asked (apps/companion/updates.js check):
+ * nothing newer; one being downloaded (it's ready, onReady, once it is); one
+ * ready to restart into; one this copy can't put in itself; or why it couldn't
+ * look, or doesn't.
+ */
+export type UpdateCheck =
+  | { state: "current"; current: string; latest?: string }
+  | { state: "downloading" | "ready" | "manual"; current: string; version: string }
+  | { state: "error" | "unavailable"; current: string; message: string };
+
 interface DesktopBridge {
   /** Presenter Companion (apps/companion): its port; starting it (installed first, as the desktop app carries it; 0.5 and later). Not in desktop apps before 0.3. */
   companion?: { port(): Promise<number | null>; start?(): Promise<void> };
@@ -134,6 +145,9 @@ interface DesktopBridge {
     status(): Promise<DesktopUpdate | null>;
     install(): Promise<boolean>;
     onReady(callback: (update: DesktopUpdate) => void): () => void;
+    /** This app's version, and looking for a newer one now. Not in desktop apps before 0.19. */
+    version?(): Promise<string>;
+    check?(): Promise<UpdateCheck>;
   };
   remote: {
     start(): Promise<RemoteStatus>;

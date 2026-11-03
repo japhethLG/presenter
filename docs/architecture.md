@@ -1040,6 +1040,14 @@ it does `housekeeping.js`):
   (`presenterDesktop.updates`, the top bar's update button); a quit puts it
   in anyway. The companion restarts into it by itself when no page is
   connected (`busy()`), and from its menu.
+- **Asked to look** (0.19): `check()` answers once the site's latest.json is
+  read, not after the download: `current` (with the site's version),
+  `downloading`, `ready` (staged already), `manual`, or `error` (why it
+  couldn't look; an update staged before stays staged, to restart into). Asked
+  again while it downloads, the same answer. The desktop app's Settings,
+  Updates (`presenterDesktop.updates.check` and `version`; `unavailable`, with
+  why, for a copy that doesn't update itself), and the companion's menu, Check
+  for Updates…, which says what it found in a dialog.
 - While an update is put in place, a marker beside the app
   (`<app>.updating`) says so: the desktop app waits on it (`updateSettled`)
   before it installs or starts the companion, which may be updating itself at

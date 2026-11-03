@@ -107,7 +107,7 @@ async function listen() {
 /** The packaged app updates itself (the tests: only when they say from where). */
 const updater =
   app.isPackaged && !passing(process.execPath) && (!testing || process.env.PRESENTER_UPDATE_URL)
-    ? createUpdater({ which: "companion", version: app.getVersion(), log: (m) => console.log(`updates: ${m}`), onReady: () => (available = updater.ready ?? available) })
+    ? createUpdater({ which: "companion", version: app.getVersion(), log: (m) => console.log(`updates: ${m}`), onReady: (update) => (available = update) })
     : null;
 /** A newer version: staged (to restart into), or only to be downloaded by hand. */
 let available = null;
@@ -126,6 +126,51 @@ const watchForUpdates = () => {
     testing ? 1000 : 60_000,
   ).unref();
 };
+/** Looking now, as asked (the tray's Check for Updates…), and what it found, in a dialog. */
+let asking = false;
+async function checkForUpdates() {
+  if (asking) return;
+  asking = true;
+  try {
+    const current = app.getVersion();
+    const found = updater
+      ? await updater.check()
+      : {
+          state: "unavailable",
+          message: passing(process.execPath) ? "This copy runs from its disk image (or macOS moved it aside): move it to Applications, and it updates itself." : "This copy doesn't update itself.",
+        };
+    const using = companion.busy() ? " Presenter is using it now: restarting stops a slideshow, or listening, for a moment." : "";
+    const box = {
+      current: { message: `${COMPANION_NAME} ${current} is the newest version.` },
+      downloading: {
+        message: `${COMPANION_NAME} ${found.version} is out.`,
+        detail: "It's downloading. Once it's ready, it restarts into it by itself while nothing uses it, or choose Restart to update in this menu.",
+      },
+      ready: {
+        message: `${COMPANION_NAME} ${found.version} is ready.`,
+        detail: `It restarts into it by itself while nothing uses it, or now.${using}`,
+        buttons: ["Restart Now", "Later"],
+      },
+      manual: {
+        message: `${COMPANION_NAME} ${found.version} is out.`,
+        detail: "This copy can't update itself (it runs from its disk image, or can't be written to): download it from the website.",
+        buttons: ["Download", "Later"],
+      },
+      error: { type: "warning", message: "Couldn't check for updates", detail: found.message },
+      unavailable: { type: "warning", message: "Couldn't check for updates", detail: found.message },
+    }[found.state];
+    // (no window, no Dock icon: the dialog comes forward only if the app does)
+    app.focus({ steal: true });
+    const { response } = await dialog.showMessageBox({ type: "info", buttons: ["OK"], defaultId: 0, cancelId: box.buttons ? 1 : 0, ...box });
+    if (response !== 0) return;
+    if (found.state === "ready" && updater?.ready) {
+      updater.installOnQuit(true);
+      app.quit();
+    } else if (found.state === "manual") void shell.openExternal(new URL("..", UPDATE_URL).href);
+  } finally {
+    asking = false;
+  }
+}
 // as it quits: the staged update put in its place (started again if it restarts for it)
 app.on("will-quit", () => void updater?.swapOnExit({ background: true }));
 
@@ -188,10 +233,12 @@ app.whenReady().then(async () => {
             },
           ]
         : []),
+      { type: "separator" },
+      { label: asking ? "Checking for Updates…" : "Check for Updates…", enabled: !asking, click: () => void checkForUpdates() },
       ...(updater?.ready
-        ? [{ type: "separator" }, { label: `Restart to update to ${updater.ready.version}`, click: () => (updater.installOnQuit(true), app.quit()) }]
+        ? [{ label: `Restart to update to ${updater.ready.version}`, click: () => (updater.installOnQuit(true), app.quit()) }]
         : available?.manual
-          ? [{ type: "separator" }, { label: `${available.version} is out: download it`, click: () => void shell.openExternal(new URL("..", UPDATE_URL).href) }]
+          ? [{ label: `${available.version} is out: download it`, click: () => void shell.openExternal(new URL("..", UPDATE_URL).href) }]
           : []),
       { type: "separator" },
       { label: `Quit ${COMPANION_NAME}`, click: () => app.quit() },

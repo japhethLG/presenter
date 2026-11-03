@@ -486,6 +486,7 @@ export function App({ planner = false }: { planner?: boolean }) {
           bibles={[...op.bibles.values()].map((b) => ({ id: b.abbrev, name: b.name }))}
           defaultBible={op.defaultBible}
           onDefaultBible={(bibleId) => op.saveSettings({ ...op.settings, bibleId })}
+          live={Boolean(op.live)}
           onClose={() => op.setSettingsOpen(false)}
         />
       )}

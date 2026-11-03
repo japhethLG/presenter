@@ -74,7 +74,13 @@ const ok = await run(packaged ? "packaged companion e2e" : "companion e2e", [
     "listens natively (0.16): the 1B reads a reference said, Nemotron streams it, each model downloaded from the site the first time and checked",
     async () => {
       const { listening } = await (await status()).json();
-      expect(["omni-300m", "omni-1b", "nemotron-en"].every((m) => listening?.models.includes(m)) && listening.memoryGB > 1 && listening.cpus >= 1, `what it says: ${JSON.stringify(listening)}`);
+      expect(
+        ["omni-300m", "omni-1b", "nemotron-en-1120", "nemotron-en", "nemotron-en-160", "nemotron-en-80"].every((m) => listening?.models.includes(m)) &&
+          Array.isArray(listening.downloaded) &&
+          listening.memoryGB > 1 &&
+          listening.cpus >= 1,
+        `what it says: ${JSON.stringify(listening)}`,
+      );
       if (!listening.native) return console.log("      (no native build of ONNX Runtime here: skipped)");
       // the site, its models (tools/listen-files.mjs all)
       const site = createServer((req, res) =>
@@ -139,6 +145,18 @@ const ok = await run(packaged ? "packaged companion e2e" : "companion e2e", [
           .join(" ");
         expect(/john/i.test(said) && /sixteen|16/i.test(said), `Nemotron heard: ${said} (as it went: ${heard.length} changes)`);
         expect((await ask({ cmd: "listen-time", model: "nemotron-en", seconds: 3 })).took < 3, "it keeps up");
+        // its 80 ms version (0.20), the soonest: streams it too
+        await ask({ cmd: "listen-load", model: "nemotron-en-80", base });
+        const soon = [];
+        for (let i = 0; i < sound.length; i += 1600) soon.push(...(await ask({ cmd: "listen-stream", model: "nemotron-en-80" }, sound.subarray(i, i + 1600))).heard);
+        const saidSoon = soon
+          .filter((h) => h.final)
+          .map((h) => h.text)
+          .join(" ");
+        expect(/john/i.test(saidSoon) && /sixteen|16/i.test(saidSoon), `Nemotron, 80 ms, heard: ${saidSoon}`);
+        // what it has downloaded, said (0.20): the page marks those
+        const kept = (await (await status()).json()).listening.downloaded;
+        expect(["omni-1b", "nemotron-en", "nemotron-en-80"].every((m) => kept.includes(m)) && !kept.includes("nemotron-en-160"), `downloaded: ${kept}`);
         // a quiet room: held by the page, the models stay loaded past the idle time
         await new Promise((r) => setTimeout(r, 3500));
         expect(/john/i.test((await ask({ cmd: "listen-read", model: "omni-1b" }, sound)).text), "still loaded, the page holding it");

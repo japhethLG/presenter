@@ -137,10 +137,27 @@ export function createListening({ dataDir }) {
     return path;
   }
 
-  /** The models this computer can run here (the catalog's, where ONNX Runtime has a build), and the computer, for the page's system check. */
+  /** Whether a model's files are all here, each checked when it was downloaded (its marker) and its size as the catalog says: no download needed. */
+  function downloaded(model) {
+    return Object.entries(model.files).every(([name, { sha256, bytes }]) => {
+      const path = join(dataDir, model.folder, name);
+      try {
+        return readFileSync(`${path}.sha256`, "utf8") === sha256 && statSync(path).size === bytes;
+      } catch {
+        return false;
+      }
+    });
+  }
+
+  /**
+   * The models this computer can run here (the catalog's, where ONNX Runtime
+   * has a build), those of them downloaded already (0.20 and later), and the
+   * computer, for the page's system check.
+   */
   function status() {
     const ok = nativeHere();
-    return { native: ok, models: ok ? catalog.models.map((m) => m.id) : [], memoryGB: totalmem() / 2 ** 30, cpus: cpus().length };
+    const models = ok ? catalog.models : [];
+    return { native: ok, models: models.map((m) => m.id), downloaded: models.filter(downloaded).map((m) => m.id), memoryGB: totalmem() / 2 ** 30, cpus: cpus().length };
   }
 
   /** A model ready to read: its files (downloaded from `base` the first time), then loaded. `progress(loaded, total)`; `holder`: the page's connection, which keeps it loaded. */

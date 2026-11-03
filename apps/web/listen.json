@@ -48,12 +48,52 @@
       }
     },
     {
+      "id": "nemotron-en-1120",
+      "family": "transducer",
+      "name": "Nemotron English, 1120 ms",
+      "folder": "nemotron-speech-streaming-en-0.6b-1120ms-int8-2026-04-25",
+      "about": "The same Nemotron, reading the sound 1120 ms at a time (csukuangfj2/sherpa-onnx-nemotron-speech-streaming-en-0.6b-1120ms-int8-2026-04-25): about half the 560 ms one's work, each word later.",
+      "languages": "English only; reads 1.1 s at a time: about half the work, for each word later and a few verses fewer found on our English sermon",
+      "source": "https://huggingface.co/csukuangfj2/sherpa-onnx-nemotron-speech-streaming-en-0.6b-1120ms-int8-2026-04-25/resolve/b0b6bae3da99ea3d81b315ba018e951501850c2c/",
+      "files": {
+        "encoder.int8.onnx": {
+          "sha256": "7d2246da3c077e8b57698d398e09d8ca67f50de73b3468af397b22213ce72117",
+          "bytes": 652916852
+        },
+        "decoder.int8.onnx": {
+          "sha256": "0be9702c2f427a2b6bb241d298e0d3836a558de1f5b9fd3018f1cce6e2b3fa98",
+          "bytes": 7257753
+        },
+        "joiner.int8.onnx": {
+          "sha256": "a35eac38a22ebceb04d230ed7afe0d68f446ba6914a036b97f14fece95967e23",
+          "bytes": 1735862
+        },
+        "tokens.txt": {
+          "sha256": "dc0b4584ab2e4ddbf888425c076c61b736e7356a015250db7d307e6f1a8188ff",
+          "bytes": 8952
+        }
+      },
+      "stream": {
+        "window": 121,
+        "shift": 112,
+        "subsampling": 8,
+        "channel": [24, 70, 1024],
+        "time": [24, 1024, 8],
+        "layers": 2,
+        "hidden": 640
+      },
+      "m4": {
+        "perSecond": 0.045,
+        "memoryGB": 1.2
+      }
+    },
+    {
       "id": "nemotron-en",
       "family": "transducer",
-      "name": "Nemotron Streaming (English)",
+      "name": "Nemotron English, 560 ms",
       "folder": "nemotron-speech-streaming-en-0.6b-560ms-int8-2026-04-25",
       "about": "NVIDIA's Nemotron Speech Streaming English 0.6B (cache-aware FastConformer RNN-T, 560 ms chunks; NVIDIA Open Model License), int8, as sherpa-onnx exports it (csukuangfj2/sherpa-onnx-nemotron-speech-streaming-en-0.6b-560ms-int8-2026-04-25). It streams: words as they're said, nothing read twice.",
-      "languages": "English only; streams word by word",
+      "languages": "English only, word by word as it's said; reads 560 ms at a time: the best balance",
       "source": "https://huggingface.co/csukuangfj2/sherpa-onnx-nemotron-speech-streaming-en-0.6b-560ms-int8-2026-04-25/resolve/52056fdc070914a48dcd68b31b44d6a6f5b85902/",
       "files": {
         "encoder.int8.onnx": {
@@ -84,6 +124,86 @@
       },
       "m4": {
         "perSecond": 0.08,
+        "memoryGB": 1.2
+      }
+    },
+    {
+      "id": "nemotron-en-160",
+      "family": "transducer",
+      "name": "Nemotron English, 160 ms",
+      "folder": "nemotron-speech-streaming-en-0.6b-160ms-int8-2026-04-25",
+      "about": "The same Nemotron, reading the sound 160 ms at a time (csukuangfj2/sherpa-onnx-nemotron-speech-streaming-en-0.6b-160ms-int8-2026-04-25): each word sooner, with less of what follows it heard, for several times the work.",
+      "languages": "English only; reads 160 ms at a time: each word a little sooner, for about twice the work",
+      "source": "https://huggingface.co/csukuangfj2/sherpa-onnx-nemotron-speech-streaming-en-0.6b-160ms-int8-2026-04-25/resolve/237e551abd7a411ef92d3595454d9f6ab5fe7d6c/",
+      "files": {
+        "encoder.int8.onnx": {
+          "sha256": "71111f61b18e1e65e01e369434a5c0434868d2f44892742ae54240600c681209",
+          "bytes": 652916849
+        },
+        "decoder.int8.onnx": {
+          "sha256": "0be9702c2f427a2b6bb241d298e0d3836a558de1f5b9fd3018f1cce6e2b3fa98",
+          "bytes": 7257753
+        },
+        "joiner.int8.onnx": {
+          "sha256": "a35eac38a22ebceb04d230ed7afe0d68f446ba6914a036b97f14fece95967e23",
+          "bytes": 1735862
+        },
+        "tokens.txt": {
+          "sha256": "dc0b4584ab2e4ddbf888425c076c61b736e7356a015250db7d307e6f1a8188ff",
+          "bytes": 8952
+        }
+      },
+      "stream": {
+        "window": 25,
+        "shift": 16,
+        "subsampling": 8,
+        "channel": [24, 70, 1024],
+        "time": [24, 1024, 8],
+        "layers": 2,
+        "hidden": 640
+      },
+      "m4": {
+        "perSecond": 0.15,
+        "memoryGB": 1.2
+      }
+    },
+    {
+      "id": "nemotron-en-80",
+      "family": "transducer",
+      "name": "Nemotron English, 80 ms",
+      "folder": "nemotron-speech-streaming-en-0.6b-80ms-int8-2026-04-25",
+      "about": "The same Nemotron, reading the sound 80 ms at a time (csukuangfj2/sherpa-onnx-nemotron-speech-streaming-en-0.6b-80ms-int8-2026-04-25): the soonest, and the most work.",
+      "languages": "English only; reads 80 ms at a time: no sooner than 160 ms on our sermons, for about five times the work",
+      "source": "https://huggingface.co/csukuangfj2/sherpa-onnx-nemotron-speech-streaming-en-0.6b-80ms-int8-2026-04-25/resolve/2866f44b7af4fd6d0da5ce712772b3497b0871bf/",
+      "files": {
+        "encoder.int8.onnx": {
+          "sha256": "29a6aaf9155f25562a08a1aeea1f1a1a5d24b2f44a1d68211faf8a92073d1df6",
+          "bytes": 652916847
+        },
+        "decoder.int8.onnx": {
+          "sha256": "0be9702c2f427a2b6bb241d298e0d3836a558de1f5b9fd3018f1cce6e2b3fa98",
+          "bytes": 7257753
+        },
+        "joiner.int8.onnx": {
+          "sha256": "a35eac38a22ebceb04d230ed7afe0d68f446ba6914a036b97f14fece95967e23",
+          "bytes": 1735862
+        },
+        "tokens.txt": {
+          "sha256": "dc0b4584ab2e4ddbf888425c076c61b736e7356a015250db7d307e6f1a8188ff",
+          "bytes": 8952
+        }
+      },
+      "stream": {
+        "window": 17,
+        "shift": 8,
+        "subsampling": 8,
+        "channel": [24, 70, 1024],
+        "time": [24, 1024, 8],
+        "layers": 2,
+        "hidden": 640
+      },
+      "m4": {
+        "perSecond": 0.37,
         "memoryGB": 1.2
       }
     }

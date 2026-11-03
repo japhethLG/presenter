@@ -12,7 +12,8 @@ import { MediaPicker } from "./MediaPicker.tsx";
 import { ICON, IconButton } from "./ui.tsx";
 import { canCheckForUpdates, UpdatesSettings } from "./Updates.tsx";
 import { type Status, verdicts } from "../listen/check.ts";
-import { CHOICES, modelBytes } from "../listen/protocol.ts";
+import { CHOICES, type ListenModel, modelBytes, partsOf } from "../listen/protocol.ts";
+import { companionStatus } from "../companion.ts";
 import { type Listening, listenChoice, measuredPace } from "./useListening.ts";
 
 export type SettingsSection = "account" | "logo" | "live" | "bible" | "listening" | "appearance" | "screens" | "companion" | "updates";
@@ -199,6 +200,12 @@ export function Settings({
   );
 }
 
+/** The speech models, by kind: Omnilingual (in pieces, many languages), Nemotron (streaming, English, by how much it reads at a time), and two together. */
+const MODEL_GROUPS: { family: ListenModel["family"]; label: string; about: string }[] = [
+  { family: "omnilingual", label: "Omnilingual", about: "Cebuano, English, Tagalog and more, mixed; each piece read as the speaker pauses" },
+  { family: "transducer", label: "Nemotron", about: "English only, word by word as it's said; the less it reads at a time, the sooner each word, and the more work" },
+  { family: "both", label: "Together", about: "Two models listening at once: the first to suggest a verse shows it" },
+];
 const STATUS_LABEL: Record<Status, string> = { recommended: "Recommended", works: "Works", slow: "Too slow", memory: "Not enough memory", unavailable: "Not here" };
 const megabytes = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`);
 
@@ -220,6 +227,11 @@ function ListeningSettings({
   const [checkError, setCheckError] = useState<string>();
   const { listDevices } = listening;
   useEffect(() => listDevices(), [listDevices]);
+  // the models Presenter Companion has downloaded already, looked at as this opens (a companion before 0.20 doesn't say)
+  const [downloaded, setDownloaded] = useState<string[]>();
+  const lookDownloaded = () => void companionStatus(1500).then((s) => setDownloaded(s?.listening?.downloaded));
+  useEffect(lookDownloaded, []);
+  const isDownloaded = (m: ListenModel) => Boolean(downloaded && partsOf(m).every((p) => downloaded.includes(p.id)));
   const { progress } = listening;
   // a check from before 0.16 (the page's speed) counts for nothing now
   const machine = typeof d.listenCheck?.speed === "number" ? d.listenCheck : undefined;
@@ -243,7 +255,10 @@ function ListeningSettings({
         change(!d.listenModel && best ? { ...next, listenModel: best.model.id } : next);
       })
       .catch((e: unknown) => setCheckError(e instanceof Error ? e.message : String(e)))
-      .finally(() => setChecking(false));
+      .finally(() => {
+        setChecking(false);
+        lookDownloaded();
+      });
   };
 
   return (
@@ -299,26 +314,36 @@ function ListeningSettings({
       </div>
       {checkError && <p className="warn-text">{checkError}</p>}
       <div className="model-list" role="radiogroup" aria-label="Speech model">
-        {CHOICES.map((m) => {
-          const v = verdictOf(m.id);
-          const on = chosen.id === m.id;
-          const off = v && (v.status === "unavailable" || v.status === "memory");
-          return (
-            <button key={m.id} type="button" role="radio" aria-checked={on} className="model-row" disabled={Boolean(off) && !on} onClick={() => choose(m.id)}>
-              <span className="model-name">
-                {m.name} <span className="muted">{megabytes(modelBytes(m))}</span>
-              </span>
-              {v && <span className={`model-status ${v.status}`}>{STATUS_LABEL[v.status]}</span>}
-              <span className="model-about muted">
-                {m.languages}
-                {v ? `. ${v.why}` : ""}
-              </span>
-            </button>
-          );
-        })}
+        {MODEL_GROUPS.map((g) => (
+          <div key={g.family} className="model-group" role="group" aria-label={g.label}>
+            <div className="model-group-head">
+              <span className="eyebrow">{g.label}</span> <span className="muted">{g.about}</span>
+            </div>
+            {CHOICES.filter((m) => m.family === g.family).map((m) => {
+              const v = verdictOf(m.id);
+              const on = chosen.id === m.id;
+              const off = v && (v.status === "unavailable" || v.status === "memory");
+              return (
+                <button key={m.id} type="button" role="radio" aria-checked={on} className="model-row" disabled={Boolean(off) && !on} onClick={() => choose(m.id)}>
+                  <span className="model-name">
+                    {m.name} <span className="muted">{megabytes(modelBytes(m))}</span>
+                    {isDownloaded(m) && <span className="model-downloaded">Downloaded</span>}
+                  </span>
+                  {v && <span className={`model-status ${v.status}`}>{STATUS_LABEL[v.status]}</span>}
+                  <span className="model-about muted">
+                    {m.languages}
+                    {v ? `. ${v.why}` : ""}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </div>
-      <p className="muted">
-        {chosen.name}, {megabytes(modelBytes(chosen))}, is downloaded once and kept on this computer by Presenter Companion. Download it before a service, so listening works without the internet.
+      <p className="muted" data-testid="model-kept">
+        {isDownloaded(chosen)
+          ? `${chosen.name} is downloaded on this computer, kept by Presenter Companion: listening works without the internet.`
+          : `${chosen.name}, ${megabytes(modelBytes(chosen))}, is downloaded once and kept on this computer by Presenter Companion. Download it before a service, so listening works without the internet.`}
       </p>
       <div className="row">
         <button
@@ -326,13 +351,16 @@ function ListeningSettings({
           disabled={ready === "getting" || Boolean(listening.unavailable)}
           onClick={() => {
             setReady("getting");
-            listening.prepare().then(
-              () => setReady("yes"),
-              () => setReady("no"),
-            );
+            listening
+              .prepare()
+              .then(
+                () => setReady("yes"),
+                () => setReady("no"),
+              )
+              .finally(lookDownloaded);
           }}
         >
-          {ready === "yes" ? "Ready" : ready === "getting" ? (percent ? `Downloading…${percent}` : "Getting ready…") : "Download and check"}
+          {ready === "yes" ? "Ready" : ready === "getting" ? (percent ? `Downloading…${percent}` : "Getting ready…") : isDownloaded(chosen) ? "Load and check" : "Download and check"}
         </button>
         {ready === "yes" && <span className="muted">On this computer, ready to listen.</span>}
         {ready === "no" && listening.message && <span className="warn-text">{listening.message}</span>}

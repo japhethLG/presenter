@@ -171,6 +171,12 @@ times it and says which models keep up here:
   nothing read twice, so verses read aloud reach the screen while they're
   still being read. English only (references said in English inside Cebuano
   preaching mostly come through); about 660 MB; NVIDIA's Open Model License.
+  It comes in four versions by how much sound it reads at a time (0.20):
+  560 ms, the balance; 1120 ms, about half the work, each word later and a
+  few verses fewer; 160 ms, each word a little sooner for about twice the
+  work; 80 ms, no sooner than 160 ms on our sermons, for about five times.
+  The model list groups them (Omnilingual, Nemotron, Together) and marks
+  those Presenter Companion has downloaded already.
 - **The 1B and Nemotron together** (recommended on a fast computer): Nemotron
   catches English as it's said, the 1B Cebuano a moment later; the first to
   suggest a verse shows it.
@@ -190,7 +196,7 @@ of the passage on the screen, however long it has been up, or of a chapter
 named since ("Romans chapter eight… verse twenty-eight").
 
 A model downloads (into Presenter Companion) the first time it's used;
-Download and check gets it ahead of a service. To try one on a recorded sermon: `node tools/listen.mjs
+Download and check gets it ahead of a service (Load and check, for one downloaded already). To try one on a recorded sermon: `node tools/listen.mjs
 sermon.mp3 [--bible bible.xml] [--model omni-1b]`.
 
 **Settings** (the gear in the top bar, or Settings… in the main menu) has

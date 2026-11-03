@@ -18,6 +18,16 @@ describe("the system check", () => {
     for (const id of ["omni-300m", "omni-1b", "nemotron-en"]) expect(of(all, id).status).toBe("works");
   });
 
+  it("Nemotron's four: each judged by its own work; on a church laptop the 80 ms one falls behind where 560 ms keeps up", () => {
+    const fast = verdicts(CHOICES, m4, none);
+    for (const id of ["nemotron-en-1120", "nemotron-en", "nemotron-en-160", "nemotron-en-80"]) expect(of(fast, id).status).toBe("works");
+    const slow = verdicts(CHOICES, laptop, none);
+    expect(of(slow, "nemotron-en").status).toBe("works");
+    expect(of(slow, "nemotron-en-80").status).toBe("slow");
+    // a companion before 0.20 hasn't the new ones
+    expect(judge(model("nemotron-en-80"), { ...m4, companion: { models: ["omni-300m", "omni-1b", "nemotron-en"], native: true } }).why).toMatch(/Update Presenter Companion to run this model/);
+  });
+
   it("without the companion, nothing listens, and it says why", () => {
     for (const v of verdicts(CHOICES, { ...m4, companion: undefined }, none)) expect(v).toMatchObject({ status: "unavailable", why: expect.stringMatching(/needs Presenter Companion/) });
     expect(companionLacks(undefined)).toMatch(/needs Presenter Companion/);

@@ -622,7 +622,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     browser it opens only while the click or key that went live still counts
     (`navigator.userActivation`), since pop-ups need one: a phone remote's
     change doesn't open it.
-- **Listening for verses** (docs/roadmap.md, 9): Listen in the top bar hears
+- **Listening for verses** (docs/roadmap.md, 9; its logic drawn in docs/listener.md): Listen in the top bar hears
   the preacher and suggests the verses said or quoted, in a strip above
   Preview and Live (`HeardStrip` in `App.tsx`, `operator/useListening.ts`); a
   click previews one, a double-click puts it live.

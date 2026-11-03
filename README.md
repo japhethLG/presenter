@@ -205,8 +205,11 @@ of the passage on the screen, however long it has been up, or of a chapter
 named since ("Romans chapter eight… verse twenty-eight"), unless he says
 whose ("verse twelve of chapter two").
 
-A model downloads (into Presenter Companion) the first time it's used;
-Download and check gets it ahead of a service (Load and check, for one downloaded already). To try one on a recorded sermon: `node tools/listen.mjs
+A model downloads (into Presenter Companion) the first time it's used.
+Settings → Listening shows the model chosen with its state (Not downloaded,
+Downloaded, Ready to listen: loaded in Presenter Companion, and when it was
+last tested here) and its one next step: Download and test before a service,
+Load and test, or Test again. To try one on a recorded sermon: `node tools/listen.mjs
 sermon.mp3 [--bible bible.xml] [--model omni-1b]`.
 
 **Settings** (the gear in the top bar, or Settings… in the main menu) has

@@ -75,7 +75,7 @@ const ok = await run(packaged ? "packaged companion e2e" : "companion e2e", [
     async () => {
       const { listening } = await (await status()).json();
       expect(
-        ["omni-300m", "omni-1b", "nemotron-en-1120", "nemotron-en", "nemotron-en-160", "nemotron-en-80"].every((m) => listening?.models.includes(m)) &&
+        ["omni-300m", "omni-1b", "nemotron-en-1120", "nemotron-en", "nemotron-en-160", "nemotron-en-80", "fastconformer-480", "parakeet-eou-120m"].every((m) => listening?.models.includes(m)) &&
           Array.isArray(listening.downloaded) &&
           listening.memoryGB > 1 &&
           listening.cpus >= 1,
@@ -154,6 +154,17 @@ const ok = await run(packaged ? "packaged companion e2e" : "companion e2e", [
           .map((h) => h.text)
           .join(" ");
         expect(/john/i.test(saidSoon) && /sixteen|16/i.test(saidSoon), `Nemotron, 80 ms, heard: ${saidSoon}`);
+        // the light ones (0.21): FastConformer (80 mel bins) and Parakeet (its end of speech starts it over) stream it too
+        for (const light of ["fastconformer-480", "parakeet-eou-120m"]) {
+          await ask({ cmd: "listen-load", model: light, base });
+          const got = [];
+          for (let i = 0; i < sound.length; i += 1600) got.push(...(await ask({ cmd: "listen-stream", model: light }, sound.subarray(i, i + 1600))).heard);
+          const text = got
+            .filter((h) => h.final)
+            .map((h) => h.text)
+            .join(" ");
+          expect(/john/i.test(text) && /sixteen|16/i.test(text) && !/</.test(text), `${light} heard: ${text}`);
+        }
         // what it has downloaded, said (0.20): the page marks those
         const kept = (await (await status()).json()).listening.downloaded;
         expect(["omni-1b", "nemotron-en", "nemotron-en-80"].every((m) => kept.includes(m)) && !kept.includes("nemotron-en-160"), `downloaded: ${kept}`);

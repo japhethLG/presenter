@@ -13,6 +13,8 @@ export interface ListenModel {
   id: string;
   /** omnilingual (CTC, read in pieces), transducer (streaming: transducer.ts); both: two models listening together (`parts`). */
   family: "omnilingual" | "transducer" | "both";
+  /** Its group in the model picker, when not its family's: light, the smaller streaming English models. */
+  group?: "light";
   name: string;
   folder: string;
   languages: string;

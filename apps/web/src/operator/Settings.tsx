@@ -200,11 +200,12 @@ export function Settings({
   );
 }
 
-/** The speech models, by kind: Omnilingual (in pieces, many languages), Nemotron (streaming, English, by how much it reads at a time), and two together. */
-const MODEL_GROUPS: { family: ListenModel["family"]; label: string; about: string }[] = [
-  { family: "omnilingual", label: "Omnilingual", about: "Cebuano, English, Tagalog and more, mixed; each piece read as the speaker pauses" },
-  { family: "transducer", label: "Nemotron", about: "English only, word by word as it's said; the less it reads at a time, the sooner each word, and the more work" },
-  { family: "both", label: "Together", about: "Two models listening at once: the first to suggest a verse shows it" },
+/** The speech models, by kind: Omnilingual (in pieces, many languages), Nemotron (streaming, English, by how much it reads at a time), lighter streaming ones, and two together. */
+const MODEL_GROUPS: { group: NonNullable<ListenModel["group"]> | ListenModel["family"]; label: string; about: string }[] = [
+  { group: "omnilingual", label: "Omnilingual", about: "Cebuano, English, Tagalog and more, mixed; each piece read as the speaker pauses" },
+  { group: "transducer", label: "Nemotron", about: "English only, word by word as it's said; the less it reads at a time, the sooner each word, and the more work" },
+  { group: "light", label: "Light", about: "English only, word by word: smaller streaming models for slower computers, mishearing more than Nemotron" },
+  { group: "both", label: "Together", about: "Two models listening at once: the first to suggest a verse shows it" },
 ];
 const STATUS_LABEL: Record<Status, string> = { recommended: "Recommended", works: "Works", slow: "Too slow", memory: "Not enough memory", unavailable: "Not here" };
 const megabytes = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`);
@@ -315,11 +316,11 @@ function ListeningSettings({
       {checkError && <p className="warn-text">{checkError}</p>}
       <div className="model-list" role="radiogroup" aria-label="Speech model">
         {MODEL_GROUPS.map((g) => (
-          <div key={g.family} className="model-group" role="group" aria-label={g.label}>
+          <div key={g.group} className="model-group" role="group" aria-label={g.label}>
             <div className="model-group-head">
               <span className="eyebrow">{g.label}</span> <span className="muted">{g.about}</span>
             </div>
-            {CHOICES.filter((m) => m.family === g.family).map((m) => {
+            {CHOICES.filter((m) => (m.group ?? m.family) === g.group).map((m) => {
               const v = verdictOf(m.id);
               const on = chosen.id === m.id;
               const off = v && (v.status === "unavailable" || v.status === "memory");

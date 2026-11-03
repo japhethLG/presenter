@@ -28,6 +28,17 @@ describe("the system check", () => {
     expect(judge(model("nemotron-en-80"), { ...m4, companion: { models: ["omni-300m", "omni-1b", "nemotron-en"], native: true } }).why).toMatch(/Update Presenter Companion to run this model/);
   });
 
+  it("the light ones (0.21): FastConformer and Parakeet keep up on a church laptop, never recommended; an older companion says to update", () => {
+    const slow = verdicts(CHOICES, laptop, none);
+    for (const id of ["fastconformer-480", "parakeet-eou-120m"]) {
+      expect(of(slow, id).status).toBe("works");
+      expect(model(id).group).toBe("light");
+    }
+    expect(judge(model("fastconformer-480"), { ...m4, companion: { models: ["omni-300m", "omni-1b", "nemotron-en", "nemotron-en-80"], native: true } }).why).toMatch(
+      /Update Presenter Companion to run this model/,
+    );
+  });
+
   it("without the companion, nothing listens, and it says why", () => {
     for (const v of verdicts(CHOICES, { ...m4, companion: undefined }, none)) expect(v).toMatchObject({ status: "unavailable", why: expect.stringMatching(/needs Presenter Companion/) });
     expect(companionLacks(undefined)).toMatch(/needs Presenter Companion/);

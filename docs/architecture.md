@@ -661,7 +661,14 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     verses, the Bisaya 7, 8, 7 and 7 of 8): the worker gives
     it the sound a tenth of a second at a time, with no pieces and no early
     readings, and it keeps its encoder's caches and its decoder's LSTM state
-    between chunks (cache-aware FastConformer RNN-T, greedy). Its features are
+    between chunks (cache-aware FastConformer RNN-T, greedy). Since 0.21 two
+    lighter ones of the same kind, the "light" `group`: NeMo's FastConformer
+    hybrid streaming 114M at 480 ms (`fastconformer-480`; 80 mel bins, the
+    `stream`'s `mels`) and Parakeet Realtime EOU 120M at 160 ms
+    (`parakeet-eou-120m`), whose end-of-speech token (`stream.eou`) ends the
+    sentence and starts the model over, caches and decoder (carried on, it
+    hears nothing more); both made int8 here from sherpa-onnx's exports and
+    served from the site. Its features are
     kaldi-native-fbank's as sherpa-onnx sets them for NeMo models (128
     librosa mel bins, Hann window, pre-emphasis, reflected edges); its text
     matches sherpa-onnx's (98.4% of words on three minutes of a sermon, the

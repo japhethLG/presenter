@@ -3,6 +3,7 @@ import { DEFAULT_FONT_SIZE, PAGE_VIEW, pageRect, type Fill, type PageView, type 
 import { knownMediaUrl, mediaUrl, type OutputMode } from "./platform.ts";
 import { onMediaChange } from "./store.ts";
 import { EmbedLayer } from "./Embed.tsx";
+import { followedAt, MediaPlaybackContext } from "./MediaPlayback.ts";
 import "./fonts.css";
 
 // Every view renders the same stage, 1920×1080 by default, and scales it, so
@@ -44,10 +45,82 @@ function useMediaUrl(path: string | undefined) {
   return url;
 }
 
-function Background({ fill, still }: { fill: Fill | null | undefined; still?: boolean }) {
+/**
+ * A video of the library's shown as a slide (not a theme's background): on
+ * the output, played, paused, sought and muted as the operator says, and
+ * saying where it is; on Live's monitor, following where the output is,
+ * muted (MediaPlayback.ts). It tries to play with sound; where the browser
+ * won't (a window nobody has clicked), muted, and it says so.
+ */
+function MediaVideo({ url, fill }: { url: string; fill: Extract<Fill, { kind: "video" }> }) {
+  const ctx = useContext(MediaPlaybackContext);
+  const resume = useContext(ResumeVideoContext);
+  const video = useRef<HTMLVideoElement>(null);
+  const output = Boolean(ctx.report);
+  const lastReport = useRef(0);
+  const report = (force = false) => {
+    const v = video.current;
+    if (!v || !ctx.report || (!force && performance.now() - lastReport.current < 250)) return;
+    lastReport.current = performance.now();
+    ctx.report({ at: v.currentTime, duration: Number.isFinite(v.duration) ? v.duration : 0, playing: !v.paused, muted: v.muted });
+  };
+  // play or pause, with sound when allowed
+  useEffect(() => {
+    const v = video.current;
+    if (!v) return;
+    // Live's monitor: as the output is; with no output saying, as the operator asked
+    const playing = output ? ctx.playing : (ctx.follow?.playing ?? ctx.playing);
+    v.muted = output ? ctx.muted : true;
+    if (!playing) return void (v.pause(), report(true));
+    v.play().catch(() => {
+      // sound refused: muted, then
+      v.muted = true;
+      void v.play().catch(() => undefined);
+      report(true);
+    });
+  }, [output, ctx.playing, ctx.muted, ctx.soundAsk, ctx.follow?.playing]); // eslint-disable-line react-hooks/exhaustive-deps
+  // each seek asked for once, and none asked for before this video came up
+  const sought = useRef(ctx.seek?.n);
+  useEffect(() => {
+    if (!video.current || !ctx.seek || ctx.seek.n === sought.current) return;
+    sought.current = ctx.seek.n;
+    video.current.currentTime = ctx.seek.to;
+    report(true);
+  }, [ctx.seek?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Live's monitor: back to where the output is, when it's a moment off
+  useEffect(() => {
+    const v = video.current;
+    if (!v || !ctx.follow) return;
+    const at = followedAt(ctx.follow);
+    if (Math.abs(v.currentTime - at) > 0.8) v.currentTime = at;
+  }, [ctx.follow]);
+  return (
+    <video
+      ref={video}
+      className="layer cover"
+      src={url}
+      preload="auto"
+      loop={fill.loop}
+      playsInline
+      data-media-video=""
+      onLoadedMetadata={(e) => {
+        const at = resume && videoTimes.get(fill.file);
+        if (at) e.currentTarget.currentTime = at;
+        report(true);
+      }}
+      onTimeUpdate={(e) => (videoTimes.set(fill.file, e.currentTarget.currentTime), report())}
+      onPlay={() => report(true)}
+      onPause={() => report(true)}
+      onVolumeChange={() => report(true)}
+    />
+  );
+}
+
+function Background({ fill, still, media }: { fill: Fill | null | undefined; still?: boolean; media?: boolean }) {
   const url = useMediaUrl(fill && (fill.kind === "image" || fill.kind === "video") ? fill.file : undefined);
   const resume = useContext(ResumeVideoContext);
   if (!fill) return null;
+  if (fill.kind === "video" && media && !still) return url ? <MediaVideo url={url} fill={fill} /> : null;
   switch (fill.kind) {
     case "color":
       return <div className="layer" style={{ background: fill.color }} />;
@@ -199,8 +272,9 @@ export function backgroundOf({ slide, theme, mode = "normal", logo }: Pick<Slide
   return slide?.media ?? theme?.background ?? null;
 }
 
-export function SlideBackground({ fill, still }: { fill: Fill | null; still?: boolean }) {
-  return <Background fill={fill} still={still} />;
+/** `media`: the slide's own video (Media), played as the operator says; not a theme's background. */
+export function SlideBackground({ fill, still, media }: { fill: Fill | null; still?: boolean; media?: boolean }) {
+  return <Background fill={fill} still={still} media={media} />;
 }
 
 /** The text and caption of a slide, positioned on the stage (nothing in Black, Clear or Logo). */
@@ -278,7 +352,7 @@ export function Stage({ width, size = { w: STAGE_W, h: STAGE_H }, children }: { 
 export function SlideView({ slide, theme, mode = "normal", logo, width, still }: SlideViewProps) {
   return (
     <Stage width={width}>
-      <SlideBackground fill={backgroundOf({ slide, theme, mode, logo })} still={still} />
+      <SlideBackground fill={backgroundOf({ slide, theme, mode, logo })} still={still} media={Boolean(slide?.media) && (mode === "normal" || mode === "clear")} />
       <SlideText slide={slide} theme={theme} mode={mode} still={still} />
     </Stage>
   );

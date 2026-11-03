@@ -121,16 +121,16 @@ running `tools/re/extract.sh`.
 
 Keyboard in the operator window:
 
-| Keys                 | Action                         |
-| -------------------- | ------------------------------ |
-| → ↓ Space PageDown   | next slide                     |
-| ← ↑ PageUp           | previous slide                 |
-| Enter                | take the preview live          |
-| B / C / L            | Black / Clear (text) / Logo    |
-| Backspace            | back to Live's tab on the output before |
-| 1 / 2 / 3            | Live's tabs: Words / Presentations / Media |
-| ?                    | the list of shortcuts          |
-| ⌘S / Ctrl+S          | save, in the song or theme editor |
+| Keys               | Action                                     |
+| ------------------ | ------------------------------------------ |
+| → ↓ Space PageDown | next slide                                 |
+| ← ↑ PageUp         | previous slide                             |
+| Enter              | take the preview live                      |
+| B / C / L          | Black / Clear (text) / Logo                |
+| Backspace          | back to Live's tab on the output before    |
+| 1 / 2 / 3          | Live's tabs: Words / Presentations / Media |
+| ?                  | the list of shortcuts                      |
+| ⌘S / Ctrl+S        | save, in the song or theme editor          |
 
 The shortcuts work everywhere, the editors included, except while typing in
 a field.
@@ -313,9 +313,14 @@ Links to videos and pages: the Media tab's **Add a link…**.
   or any other page, is kept under **Links**. On the output, the site's own
   player plays it (it needs the internet at church). Preview and Live show a
   still picture.
-- YouTube and Vimeo videos can be paused and played again with **Pause** and
-  **Play** under Live. Other sites' players can only be shown and taken off.
-  Clear keeps a video on screen, and Black takes it off.
+- A live video has its controls over the Live monitor: play and pause, back
+  to the start, where it is (drag to seek) and how long it is, and its sound.
+  That's so for the library's own videos and for YouTube and Vimeo ones; the
+  output says where the video is, and Live's monitor follows it. Other sites'
+  players can only be shown and taken off. A library video plays with sound
+  where the browser allows it (the desktop app always does; a browser's
+  output window once it has been clicked), else muted, and the sound button
+  says so. Clear keeps a video on screen, and Black takes it off.
 - A song's video link can go straight into the schedule: **Links** in Preview,
   **Add "…" to the schedule**.
 - Many sites don't allow being shown inside another page. If one stays blank,
@@ -415,8 +420,8 @@ Schedules are saved as you change them.
   and themes it uses, so it opens on a computer without the account.
   **Import file…** reads one back, or a schedule saved by EasyWorship
   (`.ewsx`); its songs join the library. The reader matches OpenLP's EasyWorship
-importer, but has not yet been tried on a schedule EasyWorship saved (see
-docs/formats.md).
+  importer, but has not yet been tried on a schedule EasyWorship saved (see
+  docs/formats.md).
 
 Collections and tags: the Songs tab's left column lists all songs, the
 collections and the tags; click one to show only its songs.

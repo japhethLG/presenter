@@ -177,6 +177,12 @@ export interface TransducerConfig {
   hidden: number;
   /** Mel bins (128 when not said). */
   mels?: number;
+  /**
+   * The token a model writes where what was said ends (Parakeet's <EOU>), if
+   * it has one: the sentence ends there, and the model starts over (its caches
+   * and decoder carried on, it hears nothing more).
+   */
+  eou?: number;
   tokens: string[];
 }
 
@@ -189,12 +195,14 @@ export interface Heard {
 }
 
 export class Transducer {
-  private features!: Features;
+  private features: Features;
   /** Feature frames the encoder has read since the sentence began. */
   private processed = 0;
   private sentenceFrom = 0;
   private tokens: number[] = [];
   private trailingBlanks = 0;
+  /** The model wrote its end of what was said (`eou`) in the chunk just read. */
+  private ended = false;
   private caches!: { channel: OrtTensor; time: OrtTensor; length: OrtTensor };
   private lstm!: [OrtTensor, OrtTensor];
   private decoderOut: OrtTensor | null = null;
@@ -212,6 +220,7 @@ export class Transducer {
     this.joiner = joiner;
     this.c = c;
     this.blank = c.tokens.length - 1;
+    this.features = new Features(c.mels);
     this.reset();
   }
 
@@ -254,7 +263,9 @@ export class Transducer {
       const silence = this.trailingBlanks * this.c.subsampling * 0.01;
       const length = this.processed * 0.01;
       const words = this.tokens.length > 0;
-      if ((words && silence >= 0.6) || (!words && silence >= 1.2) || length >= 15) {
+      const ended = this.ended;
+      this.ended = false;
+      if ((words && (silence >= 0.6 || ended)) || (!words && silence >= 1.2) || length >= 15) {
         if (words) out.push({ text: this.text(), start, final: true });
         this.sentenceFrom += this.processed;
         this.processed = 0;
@@ -318,6 +329,15 @@ export class Transducer {
         if (y === this.blank) {
           this.trailingBlanks++;
           break;
+        }
+        if (y === this.c.eou) {
+          // the end of what was said: the model starts over, its caches and decoder from nothing (carried on, from
+          // here it hears nothing more: Parakeet's encoder holds that it ended); this sentence's words end it
+          const kept = this.tokens;
+          this.reset();
+          this.tokens = kept;
+          this.ended = true;
+          return;
         }
         this.tokens.push(y);
         this.trailingBlanks = 0;

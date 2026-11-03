@@ -11,6 +11,7 @@ export const RATE = 16000;
 const SHIFT = 160;
 const LENGTH = 400;
 const FFT = 512;
+/** Mel bins unless a model says otherwise (Nemotron's; NeMo's older FastConformers have 80). */
 const BINS = 128;
 
 /** ONNX Runtime's Tensor and InferenceSession, as both onnxruntime-web and onnxruntime-node have them. */
@@ -33,12 +34,12 @@ const slaney = (hz: number) => (hz < 1000 ? (3 * hz) / 200 : 15 + (27 * Math.log
 const unslaney = (mel: number) => (mel < 15 ? (200 * mel) / 3 : 1000 * Math.exp(((mel - 15) * Math.log(6.4)) / 27));
 
 /** librosa's mel filters (Slaney scale and norm), over the 257 bins of a 512-point FFT, 0 to 8000 Hz. */
-function melBanks(): { first: number; weights: Float32Array }[] {
+function melBanks(bins: number): { first: number; weights: Float32Array }[] {
   const low = slaney(0);
   const high = slaney(8000);
-  const delta = (high - low) / (BINS + 1);
+  const delta = (high - low) / (bins + 1);
   const width = RATE / FFT;
-  return Array.from({ length: BINS }, (_, b) => {
+  return Array.from({ length: bins }, (_, b) => {
     const [left, center, right] = [b, b + 1, b + 2].map((k) => unslaney(low + k * delta)) as [number, number, number];
     const w: number[] = [];
     let first = -1;
@@ -54,7 +55,9 @@ function melBanks(): { first: number; weights: Float32Array }[] {
 }
 
 const HANN = Float32Array.from({ length: LENGTH }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / LENGTH));
-const BANKS = melBanks();
+/** Each count of bins' filters, made once. */
+const BANKS = new Map<number, ReturnType<typeof melBanks>>();
+const banksOf = (bins: number) => BANKS.get(bins) ?? (BANKS.set(bins, melBanks(bins)), BANKS.get(bins)!);
 // the FFT's twiddles and bit reversal
 const COS = Float32Array.from({ length: FFT / 2 }, (_, i) => Math.cos((-2 * Math.PI * i) / FFT));
 const SIN = Float32Array.from({ length: FFT / 2 }, (_, i) => Math.sin((-2 * Math.PI * i) / FFT));
@@ -93,6 +96,12 @@ function power(frame: Float32Array): Float32Array {
 
 /** Log mel features of the sound, 10 ms apart, as it comes: frame f is centred on sample f * 160 + 80 (edges reflected). */
 export class Features {
+  readonly bins: number;
+  private readonly banks: ReturnType<typeof melBanks>;
+  constructor(bins = BINS) {
+    this.bins = bins;
+    this.banks = banksOf(bins);
+  }
   private sound: number[] = [];
   /** The first sample still kept (frames before need none earlier). */
   private offset = 0;
@@ -141,9 +150,9 @@ export class Features {
     w[0] = w[0]! - 0.97 * w[0]!;
     for (let i = 0; i < LENGTH; i++) w[i] = w[i]! * HANN[i]!;
     const p = power(w);
-    const out = new Float32Array(BINS);
-    for (let b = 0; b < BINS; b++) {
-      const { first, weights } = BANKS[b]!;
+    const out = new Float32Array(this.bins);
+    for (let b = 0; b < this.bins; b++) {
+      const { first, weights } = this.banks[b]!;
       let e = 0;
       for (let k = 0; k < weights.length; k++) e += weights[k]! * p[first + k]!;
       out[b] = Math.log(Math.max(e, 1.1920929e-7));
@@ -166,6 +175,8 @@ export interface TransducerConfig {
   /** The decoder's LSTM: layers and size. */
   layers: number;
   hidden: number;
+  /** Mel bins (128 when not said). */
+  mels?: number;
   tokens: string[];
 }
 
@@ -178,7 +189,7 @@ export interface Heard {
 }
 
 export class Transducer {
-  private features = new Features();
+  private features!: Features;
   /** Feature frames the encoder has read since the sentence began. */
   private processed = 0;
   private sentenceFrom = 0;
@@ -206,7 +217,7 @@ export class Transducer {
 
   /** Back to the start: no sound heard, nothing said (after timing it, say). */
   restart(): void {
-    this.features = new Features();
+    this.features = new Features(this.c.mels);
     this.processed = 0;
     this.sentenceFrom = 0;
     this.reset();
@@ -263,6 +274,8 @@ export class Transducer {
     return (
       this.tokens
         .map((t) => this.c.tokens[t] ?? "")
+        // a model's own marks (Parakeet's <EOU>, the end of what was said) aren't words
+        .map((t) => (/^<[^>]*>$/.test(t) ? " " : t))
         .join("")
         .replace(/▁/g, " ")
         .trim()
@@ -275,13 +288,14 @@ export class Transducer {
     const { Tensor } = this.ort;
     const { window } = this.c;
     // [1, 128, window]: the features, a column a frame
-    const x = new Float32Array(BINS * window);
+    const bins = this.features.bins;
+    const x = new Float32Array(bins * window);
     for (let t = 0; t < window; t++) {
       const f = this.features.frames[from + t - this.features.dropped]!;
-      for (let b = 0; b < BINS; b++) x[b * window + t] = f[b]!;
+      for (let b = 0; b < bins; b++) x[b * window + t] = f[b]!;
     }
     const e = await this.encoder.run({
-      audio_signal: new Tensor("float32", x, [1, BINS, window]),
+      audio_signal: new Tensor("float32", x, [1, bins, window]),
       length: new Tensor("int64", BigInt64Array.of(BigInt(window)), [1]),
       cache_last_channel: this.caches.channel,
       cache_last_time: this.caches.time,

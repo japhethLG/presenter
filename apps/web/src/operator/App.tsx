@@ -73,6 +73,7 @@ import {
   passageRef,
 } from "@ewport/core";
 import { type AutopilotState, heardItem, useAutopilot } from "./useAutopilot.ts";
+import { shownVerse } from "./shownVerse.ts";
 import { desktop, openLink, type DesktopUpdate, type OutputMode } from "../platform.ts";
 import { SyncButton } from "./Account.tsx";
 import { applyUpdate, useUpdateReady } from "../offline.ts";
@@ -751,8 +752,8 @@ function HeardStrip({ op, listening, autopilot }: { op: Operator; listening: Lis
               className="heard-chip"
               title={`Heard: “${s.words}”. Click to preview; double-click to go live.`}
               disabled={!it}
-              onClick={() => it && op.setPreview({ item: it, index: 0 })}
-              onDoubleClick={() => it && op.goLive(it, 0)}
+              onClick={() => it && (op.setPreview({ item: it, index: 0 }), shownVerse(it))}
+              onDoubleClick={() => it && (op.goLive(it, 0), shownVerse(it))}
             >
               <span className="heard-ref">{bible ? passageRef(s.passage, bible.books) : ""}</span>
               <span className="heard-kind">{KIND_LABEL[s.kind]}</span>

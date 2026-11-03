@@ -11,6 +11,7 @@ import { historyStatus, lastShown, LIVE_TAB_TITLES, liveTabOf, liveTabs, shownLa
 import { device, saveDevice } from "../store.ts";
 import { startDrag } from "./drag.ts";
 import { ICON, IconButton } from "./ui.tsx";
+import { shownVerse } from "./shownVerse.ts";
 import type { Operator } from "./useOperator.ts";
 
 const ICONS: Record<string, typeof Music> = { song: Music, scripture: BookOpen, presentation: Presentation, embed: MonitorPlay };
@@ -166,8 +167,8 @@ export function HistorySection({ op, open, onToggle }: { op: Operator; open: boo
                               title={status === "deleted" ? "Deleted since: shows the words it showed then" : status === "changed" ? "Changed since: shows as it is now" : undefined}
                               onDragStart={(ev) => startDrag(ev, { kind: "new", item: item as NewScheduleItem })}
                               // again at the slide that was on screen when it left Live
-                              onClick={() => op.setPreview({ item: op.historyItem(e), index: lastShown(e) })}
-                              onDoubleClick={() => op.goLive(op.historyItem(e), lastShown(e))}
+                              onClick={() => (op.setPreview({ item: op.historyItem(e), index: lastShown(e) }), shownVerse(e.item))}
+                              onDoubleClick={() => (op.goLive(op.historyItem(e), lastShown(e)), shownVerse(e.item))}
                             >
                               <span className="history-time">{time(e.at)}</span>
                               <Icon className="item-icon" size={14} strokeWidth={1.75} aria-hidden />

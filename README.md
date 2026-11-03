@@ -186,6 +186,11 @@ times it and says which models keep up here:
   catches English as it's said, the 1B Cebuano a moment later; the first to
   suggest a verse shows it.
 
+A verse put up from listening (by autopilot, or a heard verse clicked) or
+from the History is typed into the Scripture tab's Reference box, without
+switching to it, so the verse before or after is a click away there; only a
+passage the Bible has.
+
 **Autopilot** (Settings → Listening) shows the verses heard without a click:
 on the output, or in Preview. It waits half a second first, and a reference
 corrected as it's said replaces the one before at once; keeps each verse up a while (10 s)

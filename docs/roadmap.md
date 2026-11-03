@@ -25,7 +25,7 @@ rough: **S** is about a day, **M** a few days, **L** a week or more.
 | 13 | Updates for the desktop apps | Done in 0.8.0: both apps download a newer version from the site, check it, and put it in (the desktop app on Restart to update or quit; the companion by itself between services); since 0.19 either can be asked to look now (Settings → Updates; the companion's menu); Mac builds signed with one self-signed certificate, so macOS's permissions last across versions |
 | — | A new name | Waiting on a choice |
 
-The desktop app is 0.21.0: it has everything above. Presenter Companion, the small app the website (and the desktop app, which installs it) uses for PowerPoint and Word, is its own app since 0.5.0; since 0.6.0 it drives PowerPoint and Word on Windows too, tested there with real Office.
+The desktop app is 0.21.1: it has everything above. Presenter Companion, the small app the website (and the desktop app, which installs it) uses for PowerPoint and Word, is its own app since 0.5.0; since 0.6.0 it drives PowerPoint and Word on Windows too, tested there with real Office.
 
 ## The ranking
 
@@ -654,6 +654,22 @@ words wrong; book names and numbers right):
 Nemotron at 4 bits (MatMulNBits) was no smaller (679 MB) and no faster, and
 isn't offered. Parakeet needed the model started over at its end-of-speech
 token: otherwise it heard nothing after its first sentence.
+
+**Read on past what's up** (0.21.1, `feature/read-on`): in "Honest
+Conversation" (my3bc.com, 1 Peter 2:11-12) the preacher named 2:12, then said
+"let's begin reading with verse eleven" and read 11 and 12; 2:11 stayed up
+through verse 12 and his quoting it again: a single verse wasn't followed,
+and a suggestion wasn't made again for two minutes, though off the screen.
+Now the passage up is followed on into its chapter's next verses (by their
+own words only, not ahead), the passage put up again to the verse read; a
+suggestion is held back two minutes only while it's the last one; "verse
+twelve of chapter two" is that chapter's, and "verses 17" (the 1B's "verses
+one through seven") 1-7 alone too. Autopilot, replayed on the sermon (Nemotron,
+the 1B, FastConformer, Parakeet alike): 2:12 up 2–4 s after it began (never,
+before), 1 Peter 3:1-2 and 3:8-11, read on to unnamed, each verse up as
+read. 2 Peter 1:1-4 and 2 Samuel 23:1-7 as before, nothing past them put up
+while the preaching went on; the 1B now follows 2 Samuel 23 too (it had
+put up 23:17). The keyed sermons' suggestions are unchanged.
 
 **Still to do.**
 - Which of the Light models (and Nemotron 1120 ms) to keep, once tried at the

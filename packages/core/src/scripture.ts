@@ -54,9 +54,12 @@ export function parsePassage(input: string, books: BibleBook[]): Passage | undef
 
   const verse = m[3] ? Number(m[3]) : undefined;
   let to: Passage["to"];
-  if (m[4] && m[5]) to = { chapter: Number(m[4]), verse: Number(m[5]) }; // 23:1-24:2
-  else if (m[4] && verse !== undefined) to = { chapter, verse: Number(m[4]) }; // 3:16-18
-  else if (m[4]) to = { chapter: Number(m[4]), verse: chapterCount(Number(m[4])) }; // 1-2
+  if (m[4] && m[5])
+    to = { chapter: Number(m[4]), verse: Number(m[5]) }; // 23:1-24:2
+  else if (m[4] && verse !== undefined)
+    to = { chapter, verse: Number(m[4]) }; // 3:16-18
+  else if (m[4])
+    to = { chapter: Number(m[4]), verse: chapterCount(Number(m[4])) }; // 1-2
   else to = { chapter, verse: verse ?? chapterCount(chapter) };
 
   const from = { chapter, verse: verse ?? 1 };
@@ -68,8 +71,17 @@ export function parsePassage(input: string, books: BibleBook[]): Passage | undef
 const order = (r: { chapter: number; verse: number }) => r.chapter * 1000 + r.verse;
 
 export function passageVerses(passage: Passage, bookVerses: (book: number) => Verse[]): Verse[] {
-  const lo = order(passage.from), hi = order(passage.to);
+  const lo = order(passage.from),
+    hi = order(passage.to);
   return bookVerses(passage.book).filter((v) => order(v) >= lo && order(v) <= hi);
+}
+
+/** The verses after a passage, in its last chapter, at most `count`: those a preacher may read on to without saying so (core's Following). */
+export function versesAfter(passage: Passage, bookVerses: (book: number) => Verse[], count = 3): Verse[] {
+  const hi = order(passage.to);
+  return bookVerses(passage.book)
+    .filter((v) => v.chapter === passage.to.chapter && order(v) > hi)
+    .slice(0, count);
 }
 
 export function formatRef(ref: VerseRef, books: BibleBook[]): string {

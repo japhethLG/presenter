@@ -196,9 +196,14 @@ switch pauses it. When a passage of several verses is up ("Second Peter one,
 verses one through four") and the preacher reads it, autopilot follows the
 reading: the slide moves to the next verse as he finishes one (or, with "the
 next verse as one ends" turned off, a second or two after he begins it), and
-"verse three" said goes straight to that verse. "Verse three" said alone is
+"verse three" said goes straight to that verse. When the preacher reads on
+past what's up without saying so (one verse up, "let's begin with verse
+eleven", then twelve read), the passage goes up again to the verse being
+read ("1 Peter 2:11-12", on verse 12); only the next verse's own words do
+that, never his finishing the last one. "Verse three" said alone is
 of the passage on the screen, however long it has been up, or of a chapter
-named since ("Romans chapter eight… verse twenty-eight").
+named since ("Romans chapter eight… verse twenty-eight"), unless he says
+whose ("verse twelve of chapter two").
 
 A model downloads (into Presenter Companion) the first time it's used;
 Download and check gets it ahead of a service (Load and check, for one downloaded already). To try one on a recorded sermon: `node tools/listen.mjs

@@ -17,6 +17,12 @@
 // since it came up: its ending quoted alone, or the last verse's words heard
 // again (a second model, a piece re-read), don't. Its ending must be its own:
 // words the verse before has too don't count.
+//
+// Past the passage (`named`: the verses on the screen; the rest given, the
+// chapter's next ones): a preacher reads on without saying so ("let's begin
+// reading with verse eleven", then twelve). Only the next verse's own words
+// move it there, never ahead: after the verses named, the preaching usually
+// begins.
 
 /** Words as they are compared: lower case, letters and digits only. */
 export const followWords = (text: string) =>
@@ -56,10 +62,17 @@ export class Following {
   private begun = false;
   /** On to the next verse as the one being read ends (its last words heard). */
   ahead = false;
+  /** The passage's own verses (the first `named`); those after are the verses read on to. */
+  private readonly named: number;
 
-  /** `verses`: each verse's text, in one or more Bibles; `from`: the verse on the screen; `now`: when it went up (seconds). */
-  constructor(verses: string[][], from = 0, now?: number) {
+  /**
+   * `verses`: each verse's text, in one or more Bibles, the passage's (the
+   * first `named`) and the next ones after it; `from`: the verse on the
+   * screen; `now`: when it went up (seconds).
+   */
+  constructor(verses: string[][], from = 0, now?: number, named = verses.length) {
     this.texts = verses.map((alternatives) => alternatives.map(followWords).filter((w) => w.length));
+    this.named = Math.max(1, Math.min(named, verses.length));
     this.verse = Math.max(0, Math.min(from, verses.length - 1));
     if (now !== undefined) this.lastHeard = now;
   }
@@ -107,7 +120,7 @@ export class Following {
         continue;
       }
       // its last words: on to the next, once (the next verse's own words, heard later, take it further)
-      if (this.ahead && ended && begun && reading && this.verse + 1 < this.texts.length) {
+      if (this.ahead && ended && begun && reading && this.verse + 1 < this.named) {
         moved = this.verse = this.verse + 1;
         this.begun = false;
         this.lastHeard = now;

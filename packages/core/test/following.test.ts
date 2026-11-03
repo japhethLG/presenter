@@ -20,6 +20,40 @@ function follow(heard: [string, number][], verses = KJV, ahead = false) {
 }
 
 describe("following the reading", () => {
+  it("read on past the passage (1 Peter 2:11 up, 12 read next): the next verse's own words move it there, its ending never does", () => {
+    // 1 Peter 2:11 on the screen ("let's begin reading with verse eleven"), 12 and 13 after it; Nemotron's sentences ("Honest Conversation")
+    const verses = [
+      "Dearly beloved, I beseech you as strangers and pilgrims, abstain from fleshly lusts, which war against the soul;",
+      "Having your conversation honest among the Gentiles: that, whereas they speak against you as evildoers, they may by your good works, which they shall behold, glorify God in the day of visitation.",
+      "Submit yourselves to every ordinance of man for the Lord's sake: whether it be to the king, as supreme;",
+    ].map((t) => [t]);
+    const read = (heard: [string, number][]) => {
+      const f = new Following(verses, 0, 10, 1);
+      f.ahead = true;
+      return heard.flatMap(([text, at]) => {
+        const moved = f.hear(text, at);
+        return moved === undefined ? [] : [[moved, at]];
+      });
+    };
+    expect(
+      read([
+        ["Dearly beloved I beseech you as strangers and pilgrims", 13],
+        ["abstain from fleshly lust", 15],
+        ["which war against the soul", 17],
+        ["having your", 18.5],
+        ["conversation honest among the Gentiles", 21],
+      ]),
+    ).toEqual([[1, 18.5]]);
+    // verse 11 read to its end, then the preaching: ahead doesn't put 12 up
+    expect(
+      read([
+        ["Dearly beloved I beseech you as strangers and pilgrims abstain from fleshly lust", 15],
+        ["which war against the soul", 17],
+        ["now the soul is what I want to talk about tonight", 20],
+      ]),
+    ).toEqual([]);
+  });
+
   it("the 1B's pieces as they grew (early readings): each verse as it began", () => {
     expect(
       follow([

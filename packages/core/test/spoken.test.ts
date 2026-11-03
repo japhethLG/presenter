@@ -114,6 +114,12 @@ describe("references in speech", () => {
     expect(heard("listen to what psalm 115 says i'm going to read it to you verses 12 and 13")).toEqual(["Psalms 115", "Psalms 115:12-13"]);
     // without a passage, "verse fourteen" is nothing
     expect(heard("now look at verse fourteen")).toEqual([]);
+    // another chapter said before it, its book lost ("Luke sixteen verse ten" without "Luke"): not this chapter's verse
+    const matthew = findSpoken("matthew six thirty three", books).context;
+    expect(heard("sixteen verse ten", matthew)).toEqual([]);
+    expect(heard("look sixteen verse ten", matthew)).toEqual([]);
+    // this chapter said again: its verse
+    expect(heard("six verse ten", matthew)).toEqual(["Matthew 6:10"]);
   });
 
   it("doesn't take everyday words for books", () => {

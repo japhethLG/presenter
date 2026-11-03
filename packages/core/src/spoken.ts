@@ -246,6 +246,11 @@ function tokens(text: string): Token[] {
     const [, figures, letters] = glued as unknown as [string, string, string];
     // the number written twice, the second time cut: "16ixten", "5ive" are 16 and 5
     const said = SAID[Number(figures)];
+    // a letter of it left over: "chapter 2w again" (the 1B, "two")
+    if (said && letters.length === 1 && said.includes(letters)) {
+      t.word = figures;
+      continue;
+    }
     if (said && letters.length >= 2 && [-1, 0, 1].some((k) => letters.length + k <= said.length && distance(letters, said.slice(said.length - letters.length - k), 1) <= 1)) {
       t.word = figures;
       continue;
@@ -371,8 +376,43 @@ export function findSpoken(text: string, books: BibleBook[], context?: HeardCont
         if (after !== i) for (let j = Math.max(0, i - 3); j < i && !before; j++) if (numberAt(t, j)?.next === i) before = numberAt(t, j)!.values;
         const chapter = context.chapter;
         const otherChapter = before && !before.some((v) => v.length === 1 && v[0] === chapter);
-        if (isWord(VERSE, w) && !otherChapter && value >= 1 && value <= verses(book, context.chapter)) {
-          const end = rangeEnd(t, n.next, verses(book, context.chapter), value);
+        // "verse twelve of chapter two": that chapter's, not the one being read (1 Peter 3 read, "…in verse twelve of chapter two")
+        const of = n.next;
+        const its = (t[of]?.word === "of" || t[of]?.word === "in") && isWord(CHAPTER, t[of + 1]?.word) ? numberAt(t, of + 2) : undefined;
+        const ofChapter = its && its.values[0]!.length === 1 && value <= verses(book, its.values[0]![0]!) ? its.values[0]![0]! : undefined;
+        if (isWord(VERSE, w) && ofChapter !== undefined) {
+          heard.push({
+            passage: { book: book.number, from: { chapter: ofChapter, verse: value }, to: { chapter: ofChapter, verse: value } },
+            start: t[i]!.start,
+            end: t[its!.next - 1]!.end,
+            kind: "verse",
+          });
+          context = { book: book.number, chapter: ofChapter };
+          i = after = its!.next;
+          continue;
+        }
+        // "verses 17" and words after, no more numbers: one through seven run together (as after a book's name, referenceAfter)
+        const count = verses(book, context.chapter);
+        const runTogether =
+          w === "verses" &&
+          /^\d\d$/.test(t[i + 1]!.word) &&
+          Math.floor(value / 10) < value % 10 &&
+          value % 10 <= count &&
+          t[n.next] !== undefined &&
+          !numberAt(t, n.next) &&
+          !rangeEnd(t, n.next, 999, value);
+        if (isWord(VERSE, w) && !otherChapter && runTogether) {
+          heard.push({
+            passage: { book: book.number, from: { chapter: context.chapter, verse: Math.floor(value / 10) }, to: { chapter: context.chapter, verse: value % 10 } },
+            start: t[i]!.start,
+            end: t[n.next - 1]!.end,
+            kind: "verse",
+          });
+          i = after = n.next;
+          continue;
+        }
+        if (isWord(VERSE, w) && !otherChapter && value >= 1 && value <= count) {
+          const end = rangeEnd(t, n.next, count, value);
           heard.push({
             passage: { book: book.number, from: { chapter: context.chapter, verse: value }, to: { chapter: context.chapter, verse: end?.verse ?? value } },
             start: t[i]!.start,

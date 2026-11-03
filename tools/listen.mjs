@@ -24,14 +24,21 @@
 //   with --key, how long after each reference was said, and whether, after
 //   autopilot's --wait (2 s), it was on the output before the speaker had
 //   finished with it.
-import { readFileSync } from "node:fs";
+//   --save <file.jsonl>: what the model heard, each reading as it came, for
+//   --events <file.jsonl>: heard again without the model, with this tree's
+//   rules (Hearing, Following, autopilot), timings as they were.
+//   --autopilot: what autopilot puts on the screen (apps/web/src/operator/
+//   autopilot.ts, useAutopilot.ts), and when, from its suggestions and
+//   following the passage it shows; --quotes: verses quoted shown too.
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import * as ort from "onnxruntime-node";
 import { Following } from "../packages/core/src/following.ts";
 import { Hearing } from "../packages/core/src/hearing.ts";
 import { BOOK_NAMES, openBible, readZefania } from "../packages/core/src/openBible.ts";
 import { VerseIndex } from "../packages/core/src/quoted.ts";
-import { formatRef, parsePassage, passageVerses } from "../packages/core/src/scripture.ts";
+import { formatRef, parsePassage, passageRef, passageVerses, versesAfter } from "../packages/core/src/scripture.ts";
+import { AUTOPILOT, decide, inPassage, worthShowing } from "../apps/web/src/operator/autopilot.ts";
 import { KJV_VERSES } from "../packages/core/test/fixtures/kjvVerses.ts";
 import { decodeWords, EarlyReading, heldBack, normalize, Pieces, RATE, readTokens } from "../apps/web/src/listen/speech.ts";
 import { Transducer } from "../apps/web/src/listen/transducer.ts";
@@ -46,7 +53,7 @@ const replay = option("--replay");
 const stream = args.includes("--stream");
 /** Seconds between early readings (as listen/worker.ts). */
 const EARLY = 1.5;
-if (!recording && !replay) {
+if (!recording && !replay && !option("--events")) {
   console.error("usage: node tools/listen.mjs <recording> [--bible <zefania.xml>] [--model <id>] [--threads 4]");
   process.exit(2);
 }
@@ -73,6 +80,10 @@ const refOf = (p) => formatRef({ book: p.book, ...p.from }, books) + (p.to.verse
 
 /** Each piece's start and text: read by the model, or from an earlier run's output. */
 async function* heard() {
+  if (option("--events")) {
+    for (const line of readFileSync(option("--events"), "utf8").split("\n")) if (line) yield JSON.parse(line);
+    return;
+  }
   if (replay) {
     for (const line of readFileSync(replay, "utf8").split("\n")) {
       const m = /^\[(\d+(?::\d+)+)\] ?(.*)$/.exec(line);
@@ -177,8 +188,62 @@ const following = followed && new Following(passageVerses(followed, bible.bookVe
 if (following) following.ahead = !args.includes("--no-ahead");
 const moves = [];
 
+// --autopilot: the screen as autopilot keeps it (useAutopilot.ts): a verse suggested waits, then goes up (decide); the passage up
+// is followed as it's read, on past its end into the chapter's next verses (the passage up again, to the verse read)
+const pilot = args.includes("--autopilot") && bible && { o: { ...AUTOPILOT, on: true, quotes: args.includes("--quotes") }, screen: undefined, pending: undefined, log: [] };
+const show = (passage, index, t, why) => {
+  const verses = passageVerses(passage, bible.bookVerses);
+  const after = versesAfter(passage, bible.bookVerses);
+  const following =
+    verses.length > 1 || after.length
+      ? new Following(
+          [...verses, ...after].map((v) => [v.text]),
+          index,
+          t,
+          verses.length,
+        )
+      : undefined;
+  if (following) following.ahead = !args.includes("--no-ahead");
+  pilot.screen = { passage, verses, after, index, following, since: t, ref: passageRef(passage, books) };
+  hearing.reading({ book: passage.book, chapter: passage.from.chapter }, t);
+  const v = verses[index];
+  pilot.log.push({ at: t, ref: `${pilot.screen.ref}${verses.length > 1 ? ` [${v.chapter}:${v.verse}]` : ""}`, why });
+  console.log(`  ▣ ${pilot.log.at(-1).ref} on the screen at ${clock(t)}.${Math.floor((t % 1) * 10)} (${why})`);
+};
+const tick = (t) => {
+  const p = pilot.pending;
+  if (!p || t < p.due) return;
+  const sc = pilot.screen;
+  const screen = sc ? { kind: "verse", passage: sc.ref, since: sc.since * 1000, ours: true } : { kind: "nothing", since: 0 };
+  const d = decide(passageRef(p.s.passage, books), p.due * 1000, t * 1000, screen, pilot.o);
+  if (d.do === "wait") return;
+  pilot.pending = undefined;
+  if (d.do === "show") show(p.s.passage, 0, t, `${p.s.kind} "${p.s.words}"`);
+};
+const save = option("--save");
+if (save) writeFileSync(save, "");
+
 const suggestions = [];
-for await (const { start, text, shown = text, final = true, when } of heard()) {
+for await (const event of heard()) {
+  const { start, text, shown = text, final = true, when } = event;
+  if (save) appendFileSync(save, `${JSON.stringify(event)}\n`);
+  if (pilot) {
+    const t = when ?? start;
+    tick(t);
+    const sc = pilot.screen;
+    const moved = sc?.following?.hear(shown, t);
+    if (sc && moved !== undefined && moved !== sc.index) {
+      if (moved >= sc.verses.length) {
+        const v = sc.after[moved - sc.verses.length];
+        show({ ...sc.passage, to: { chapter: v.chapter, verse: v.verse } }, moved, t, "read on");
+      } else {
+        sc.index = moved;
+        const v = sc.verses[moved];
+        pilot.log.push({ at: t, ref: `${sc.ref} [${v.chapter}:${v.verse}]`, why: "followed" });
+        console.log(`  ▣ ${pilot.log.at(-1).ref} on the screen at ${clock(t)}.${Math.floor((t % 1) * 10)} (followed)`);
+      }
+    }
+  }
   const moved = following?.hear(shown, when ?? start);
   if (moved !== undefined) {
     moves.push({ verse: moved, at: when ?? start });
@@ -190,6 +255,18 @@ for await (const { start, text, shown = text, final = true, when } of heard()) {
   for (const s of hearing.add(text, start, final)) {
     console.log(`  → ${refOf(s.passage)}  (${s.kind}: "${s.words}")${when !== undefined ? `  at ${clock(when)}.${Math.floor((when % 1) * 10)}${final ? "" : ", early"}` : ""}`);
     suggestions.push({ ...s, at: when ?? start });
+    if (pilot && worthShowing(s, pilot.o)) {
+      const t = when ?? start;
+      const sc = pilot.screen;
+      const inside = sc ? inPassage(s, sc) : { do: "outside" };
+      if (inside.do === "go") {
+        sc.index = inside.index;
+        sc.following?.goTo(inside.index, t);
+        const v = sc.verses[inside.index];
+        pilot.log.push({ at: t, ref: `${sc.ref} [${v.chapter}:${v.verse}]`, why: `${s.kind} "${s.words}"` });
+        console.log(`  ▣ ${pilot.log.at(-1).ref} on the screen at ${clock(t)}.${Math.floor((t % 1) * 10)} (${s.kind})`);
+      } else if (inside.do === "outside") pilot.pending = { s, due: t + pilot.o.wait };
+    }
   }
 }
 console.log(`${suggestions.length} suggestions`);

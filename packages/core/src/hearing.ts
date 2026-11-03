@@ -6,8 +6,11 @@
 // autopilot never shows a chapter, so it isn't on the screen meanwhile); the
 // passage the operator shows is, for as long as it's shown. The latest of the
 // two counts, but a quote heard doesn't take the place of the passage shown
-// (a reference said does). The same suggestion doesn't come again for two
-// minutes.
+// (a reference said does). The same suggestion doesn't come again for half a
+// minute (a piece read again, a second model), nor for two minutes while it's
+// the last verse suggested: once another came since, it may be on the screen
+// no longer ("verse twelve… let's begin with verse eleven", then verse twelve
+// quoted, 1 Peter 2, "Honest Conversation").
 import type { BibleBook } from "./model.ts";
 import type { VerseIndex } from "./quoted.ts";
 import type { Passage } from "./scripture.ts";
@@ -31,12 +34,15 @@ export class Hearing {
   /** The passage the operator shows (reading): what "verse four" is of while nothing else has been said since. */
   private shown?: HeardContext;
   private readonly said = new Map<string, number>();
+  /** The last verse suggested (not a chapter). */
+  private lastVerse?: string;
 
   private readonly books: BibleBook[];
   private readonly index?: VerseIndex;
-  private readonly options: { forget: number; repeat: number };
+  /** Seconds: a passage heard is forgotten; the same suggestion held back while it's the last one; and whatever came since. */
+  private readonly options: { forget: number; repeat: number; again: number };
 
-  constructor(books: BibleBook[], index?: VerseIndex, options = { forget: 1200, repeat: 120 }) {
+  constructor(books: BibleBook[], index?: VerseIndex, options = { forget: 1200, repeat: 120, again: 30 }) {
     this.books = books;
     this.index = index;
     this.options = options;
@@ -104,8 +110,9 @@ export class Hearing {
     for (const { s } of out.sort((a, b) => a.start - b.start)) {
       const key = `${s.passage.book} ${s.passage.from.chapter}:${s.passage.from.verse}-${s.passage.to.chapter}:${s.passage.to.verse}`;
       const last = this.said.get(key);
-      if (last !== undefined && at - last < this.options.repeat) continue;
+      if (last !== undefined && (at - last < this.options.again || (at - last < this.options.repeat && key === this.lastVerse))) continue;
       this.said.set(key, at);
+      if (s.kind !== "chapter") this.lastVerse = key;
       suggestions.push(s);
     }
     return suggestions;

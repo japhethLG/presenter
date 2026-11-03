@@ -98,6 +98,13 @@ describe("references in speech", () => {
     expect(heard("okay second corinthians chapter eight verse two to verse four")).toEqual(["2 Corinthians 8:2-4"]);
     expect(heard("sa bersikulo disiotso", context)).toEqual(["Proverbs 3:18"]);
     expect(heard("then chapter four", context)).toEqual(["Proverbs 4"]);
+    // "verse N of chapter M": that chapter's, not the one being read (1 Peter 3 read: "verse twelve of chapter two", 1 Peter 2:12)
+    expect(heard("notice what he says in verse twelve of chapter two again", context)).toEqual(["Proverbs 2:12"]);
+    expect(findSpoken("in verse 12 of chapter 2", books, context).context).toEqual({ book: 20, chapter: 2 });
+    expect(heard("notice what he says in verse 12 of chapter 2w again", context)).toEqual(["Proverbs 2:12"]);
+    // "verses one through seven" as the 1B ran it together: 1-7, not 17 (2 Samuel 23, "The Lord Spake By Me"); "verses 17" at a reading's end may yet go on
+    expect(heard("our text is verse 2 but we'll read verses 17 when we do read it", context)).toEqual(["Proverbs 3:2", "Proverbs 3:1-7"]);
+    expect(heard("we'll read verses 17", context)).toEqual(["Proverbs 3:17"]);
     // recognition's slips (a sermon, docs/roadmap.md 9): "16:20" with its first figure lost, "eight" run into "and", "says" isn't "sais"
     const sixteen = findSpoken("turn with me to proverbs chapter 16 and look at verse 20", books).context;
     expect(heard("extend mercy to the poor and then this proverbs 620", sixteen)).toEqual(["Proverbs 16:20"]);

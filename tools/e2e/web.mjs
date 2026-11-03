@@ -2297,6 +2297,42 @@ const ok = await run("web e2e", [
         const peter = slides.filter((l) => /Peter 1:\d+$/.test(l)).map((l) => l.replace(/.*Peter /, ""));
         expectEqual(peter, ["1:1", "1:2", "1:3", "1:4"], `the range up, then each verse as it's read (the live slides: ${slides.join(", ")})`);
         await page.screenshot({ path: `${out}/listening-following.png` });
+
+        // read on past what's up (0.21.1): a verse alone said, then the next read without a word of it ("Honest Conversation",
+        // 1 Peter 2:11, then 12): the passage up again to the verse being read, on its last slide
+        const onward = join(mkdtempSync(join(tmpdir(), "presenter-reading-")), "onward");
+        execFileSync("say", [
+          "-o",
+          `${onward}.aiff`,
+          "Now look at Second Peter chapter one, verse five. And beside this, giving all diligence, add to your faith virtue; and to virtue knowledge; " +
+            "and to knowledge temperance; and to temperance patience; and to patience godliness.",
+        ]);
+        execFileSync("afconvert", ["-f", "WAVE", "-d", "LEI16@16000", "-c", "1", `${onward}.aiff`, `${onward}.wav`]);
+        const wav2 = readFileSync(`${onward}.wav`);
+        const at2 = wav2.indexOf("data") + 8;
+        const said2 = [...Array.from({ length: (wav2.length - at2) / 2 }, (_, i) => wav2.readInt16LE(at2 + i * 2) / 32768), ...Array(48000).fill(0)];
+        // past the hold of the passage up (10 s)
+        await page.waitForTimeout(10_000);
+        const items = await page.evaluate(async (said) => {
+          const frame = document.querySelector("iframe[title=Listening]").contentWindow;
+          const seen = [];
+          const look = setInterval(() => {
+            const label = document.querySelector("[aria-label=Live] [aria-current=true] [data-testid=slide-label]")?.textContent;
+            if (label && label !== seen.at(-1)) seen.push(label);
+          }, 100);
+          for (let i = 0; i < said.length; i += 1600) {
+            const sound = Float32Array.from(said.slice(i, i + 1600));
+            frame.postMessage({ type: "hear", sound }, location.origin, [sound.buffer]);
+            await new Promise((r) => setTimeout(r, 100));
+          }
+          await new Promise((r) => setTimeout(r, 3000));
+          clearInterval(look);
+          return seen;
+        }, said2);
+        const on = items.filter((l) => /Peter 1:\d+$/.test(l)).map((l) => l.replace(/.*Peter /, ""));
+        expectEqual(on.slice(-2), ["1:5", "1:6"], `verse 5 said, then 6 read on to (the live slides: ${items.join(", ")})`);
+        expect(/Peter 1:5-6/.test(await page.getByRole("region", { name: "Live" }).innerText()), "the passage up again, to verse 6");
+        await page.screenshot({ path: `${out}/listening-read-on.png` });
         await listen.click();
         await strip.getByLabel("Microphone level").waitFor({ timeout: 120_000 });
 

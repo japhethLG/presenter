@@ -733,7 +733,10 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     (the one live, for as long as it's live; one named or quoted since, for
     twenty minutes: a chapter named may have its verse said a while later,
     and autopilot never shows a chapter; a quote alone doesn't take the live
-    passage's place), nothing suggested twice in two minutes. `passageRef` writes a suggestion as the reference a scripture
+    passage's place), nothing suggested twice in half a minute, nor in two
+    minutes while it's the last verse suggested (once another came since, it
+    may be off the screen: since 0.21.1). "Verse twelve of chapter two" is
+    that chapter's. `passageRef` writes a suggestion as the reference a scripture
     item takes.
   - Settings, Listening (this computer): the microphone, the Bible
     suggestions are in, the model (`listenDevice`, `listenBible`,
@@ -772,9 +775,20 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     of the Divine Nature" (my3bc.com, 2 Peter 1:1-4 read straight through)
     each verse was up 0.7–2.5 s after it began (the 1B and Nemotron
     together), where quotes had been 6–10 s late, out of order or missing.
+    Read on past it (0.21.1; a single verse is followed too): the verses
+    after the passage in its chapter (core's `versesAfter`, three) are
+    matched as well, `Following`'s `named` the passage's own; only the next
+    verse's own words move it there, never ahead (after the verses named, the
+    preaching usually begins). `useAutopilot` then puts the passage up again
+    to that verse, on its last slide ("1 Peter 2:11" read on to 12: "1 Peter
+    2:11-12"), and follows that.
   - `node tools/listen.mjs <recording> --stream --follow "<passage>"
     [--follow-key <json>]` follows a passage as the app would, and with each
-    verse's start times says how late each move was.
+    verse's start times says how late each move was. `--autopilot`
+    (`--quotes`) prints what autopilot puts on the screen, and when, from its
+    suggestions and following what it shows; `--save <file.jsonl>` keeps what
+    the model heard, as it came, for `--events <file.jsonl>` to replay with
+    this tree's rules, without the model.
   - `node tools/listen.mjs <recording> --stream [--key <key.json>]` hears it
     as the app does while the speaker speaks (the early readings, at the
     model's speed in the companion, `--pace` otherwise) and says how soon each

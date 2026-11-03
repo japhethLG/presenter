@@ -73,6 +73,19 @@ describe("hearing a sermon, piece by piece", () => {
     expect(h.add("again proverbs fourteen twenty one", 2340).map(ref)).toEqual([]);
   });
 
+  it("suggests a verse again within two minutes once another came since: it may be off the screen", () => {
+    const h = new Hearing(books, index);
+    // "Honest Conversation": 2:12 named, "let's begin with verse eleven", then 2:12 quoted
+    expect(h.add("proverbs chapter fourteen verse twenty one is our text but let's begin with verse twenty", 0).map(ref)).toEqual(["reference Proverbs 14:21", "verse Proverbs 14:20"]);
+    expect(h.add("now look at verse twenty one", 40).map(ref)).toEqual(["verse Proverbs 14:21"]);
+    // the last one suggested, said again within two minutes: not again
+    expect(h.add("verse twenty one", 70).map(ref)).toEqual([]);
+    expect(h.add("back to verse twenty", 90).map(ref)).toEqual(["verse Proverbs 14:20"]);
+    expect(h.add("now look at verse twenty one", 100).map(ref)).toEqual(["verse Proverbs 14:21"]);
+    // within half a minute, not even after another
+    expect(h.add("verse twenty", 110).map(ref)).toEqual([]);
+  });
+
   it("suggests from a piece read early, and not again when it ends", () => {
     const h = new Hearing(books, index);
     expect(h.add("turn with me to romans", 0, false).map(ref)).toEqual([]);

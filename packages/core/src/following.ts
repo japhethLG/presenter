@@ -145,8 +145,9 @@ export class Following {
           return places.length === 1 && places[0]! + run.length === words.length;
         }),
     );
-    // the latest words first
-    for (const run of runs.reverse()) if (!has(this.verse, run) && has(next, run)) return { inThis, own, next, ended };
+    // the latest words first; words of the verse before aren't the next one's (its ending, heard again as the piece grows,
+    // once ahead moved on: "psalmist of Israel said", 2 Samuel 23:1, isn't "The God of Israel said", verse 3)
+    for (const run of runs.reverse()) if (!has(this.verse, run) && !has(this.verse - 1, run) && has(next, run)) return { inThis, own, next, ended };
     return { inThis, own, ended };
   }
 }

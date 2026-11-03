@@ -145,5 +145,32 @@ describe("following the reading", () => {
       expect(last.hear("whereby are given unto us exceeding great and precious promises", 1)).toBeUndefined();
       expect(last.hear("having escaped the corruption that is in the world through lust", 3)).toBeUndefined();
     });
+
+    it("the verse just ended, heard again as its piece grows, isn't the verse after next (2 Samuel 23: 'of Israel said' ends verse 1 and begins verse 3)", () => {
+      const samuel = [
+        "Now these be the last words of David. David the son of Jesse said, and the man who was raised up on high, the anointed of the God of Jacob, and the sweet psalmist of Israel, said,",
+        "The Spirit of the LORD spake by me, and his word was in my tongue.",
+        "The God of Israel said, the Rock of Israel spake to me, He that ruleth over men must be just, ruling in the fear of God.",
+      ].map((t) => [t]);
+      // Nemotron's readings (my3bc.com, "The Lord Spake By Me"), each sent again as it grew
+      const heard: [string, number][] = [
+        ["now these be the last words of david", 38],
+        ["david the son of jesse said", 41],
+        ["and the man who was raised up on high the anointed of the god of jacob", 46],
+        ["and the sweet psalmist of israel said", 48.8],
+        ["and the sweet psalmist of israel said", 49.3],
+        ["right heres our text the spirit of the lord spake by me", 52.7],
+        ["and his word was in my tongue", 56],
+        ["the god of israel said the rock of israel spake", 59.5],
+      ];
+      expect(follow(heard, samuel, true)).toEqual([
+        [1, 48.8],
+        [2, 56],
+      ]);
+      expect(follow(heard, samuel)).toEqual([
+        [1, 52.7],
+        [2, 59.5],
+      ]);
+    });
   });
 });

@@ -25,7 +25,7 @@ rough: **S** is about a day, **M** a few days, **L** a week or more.
 | 13 | Updates for the desktop apps | Done in 0.8.0: both apps download a newer version from the site, check it, and put it in (the desktop app on Restart to update or quit; the companion by itself between services); Mac builds signed with one self-signed certificate, so macOS's permissions last across versions |
 | — | A new name | Waiting on a choice |
 
-The desktop app is 0.18.0: it has everything above. Presenter Companion, the small app the website (and the desktop app, which installs it) uses for PowerPoint and Word, is its own app since 0.5.0; since 0.6.0 it drives PowerPoint and Word on Windows too, tested there with real Office.
+The desktop app is 0.18.1: it has everything above. Presenter Companion, the small app the website (and the desktop app, which installs it) uses for PowerPoint and Word, is its own app since 0.5.0; since 0.6.0 it drives PowerPoint and Word on Windows too, tested there with real Office.
 
 ## The ranking
 
@@ -621,6 +621,14 @@ minutes), and a chapter named lasts twenty minutes over an older one shown.
 "Acts chapter 16 and verse 4 and 5" as the models wrote it in six voices ("ax
 chapter", "exchapter", "tacts chapter", "16ixten", "1sixtee") and "Acts 16 and
 verse 4" are heard; before, most of them weren't.
+
+**The verse just read isn't the one after next** (0.18.1): reading 2 Samuel
+23:1-7 ("The Lord Spake By Me", my3bc.com, 23 September 2026), verse 2 went up
+as verse 1 ended ("…the sweet psalmist of Israel, said") and verse 3 half a
+second later, while the preacher was still reading verse 2: the same sentence,
+read again as it grew, had "of Israel said", which verse 3 begins with ("The
+God of Israel said"). Words of the verse before no longer move it on. Each
+verse of that reading now goes up as the preacher finishes the one before.
 
 **Still to do.**
 - Bisaya sermons, recorded at the church, through `tools/listen.mjs` and an

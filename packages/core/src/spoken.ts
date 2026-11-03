@@ -335,7 +335,12 @@ export function findSpoken(text: string, books: BibleBook[], context?: HeardCont
           i = n.next;
           continue;
         }
-        if (isWord(VERSE, w) && value >= 1 && value <= verses(book, context.chapter)) {
+        // "sixteen verse ten": another chapter said, its book not heard ("Luke" lost): not a verse of this one
+        let before: number[][] | undefined;
+        for (let j = Math.max(0, i - 3); j < i && !before; j++) if (numberAt(t, j)?.next === i) before = numberAt(t, j)!.values;
+        const chapter = context.chapter;
+        const otherChapter = before && !before.some((v) => v.length === 1 && v[0] === chapter);
+        if (isWord(VERSE, w) && !otherChapter && value >= 1 && value <= verses(book, context.chapter)) {
           const end = rangeEnd(t, n.next, verses(book, context.chapter), value);
           heard.push({
             passage: { book: book.number, from: { chapter: context.chapter, verse: value }, to: { chapter: context.chapter, verse: end?.verse ?? value } },

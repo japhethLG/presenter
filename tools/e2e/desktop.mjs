@@ -217,56 +217,6 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
   ],
 
   [
-    "the phone remote: on with a PIN, follows the live slide, and drives the output",
-    async () => {
-      await main.getByRole("button", { name: "Remote" }).click();
-      const panel = main.getByRole("dialog", { name: "Phone remote" });
-      await panel.getByRole("button", { name: "Turn on" }).click();
-      const pin = await panel.getByTestId("remote-pin").innerText();
-      expect(/^\d{4}$/.test(pin), `a 4-digit PIN, got ${pin}`);
-      const url = new URL(await panel.getByTestId("remote-url").first().innerText());
-      const local = `http://127.0.0.1:${url.port}`;
-
-      const wrong = await fetch(`${local}/events?pin=0000${pin === "0000" ? "1" : ""}`);
-      expectEqual(wrong.status, 403, "a wrong PIN is refused");
-
-      const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--mute-audio"] });
-      try {
-        const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
-        await phone.goto(`${local}/?pin=${pin}`);
-        await phone.locator("#now", { hasText: "Amazing Grace" }).waitFor();
-        expect((await phone.locator("#slides button").count()) > 2, "the live item's slides are listed");
-        await phone.screenshot({ path: `${out}/remote-phone.png` });
-
-        await phone.getByRole("button", { name: "Next" }).click();
-        await output.getByText("Through many dangers").waitFor();
-        await phone.locator("#slide", { hasText: "(3 of" }).waitFor();
-        await phone.getByRole("button", { name: "Black" }).click();
-        await output.waitForFunction(() => !document.querySelector(".stage .layer, .stage .text-box"));
-        await phone.locator('[data-mode="black"].on').waitFor();
-        await phone.getByRole("button", { name: "Black" }).click();
-        await phone.locator("#slides button").first().click();
-        await output.getByText("Amazing grace how sweet the sound").waitFor();
-      } finally {
-        await browser.close();
-      }
-
-      // five wrong PINs in a row shut the device out, the right PIN included
-      for (let i = 0; i < 5; i++) await fetch(`${local}/events?pin=0000`);
-      const locked = await fetch(`${local}/events?pin=${pin}`);
-      expectEqual(locked.status, 429, "locked out after five wrong PINs");
-
-      await panel.getByRole("button", { name: "Turn off" }).click();
-      await panel.getByRole("button", { name: "Turn on" }).waitFor();
-      const off = await fetch(`${local}/`).then(
-        () => "answered",
-        () => "refused",
-      );
-      expectEqual(off, "refused", "the server is off when the remote is turned off");
-    },
-  ],
-
-  [
     "a PDF imported page by page (pdf.js and its worker from app://)",
     async () => {
       await main.setInputFiles('input[aria-label="Import files"]', { name: "Bulletin.pdf", mimeType: "application/pdf", buffer: Buffer.from(pdf([["Welcome"], ["Announcements"]])) });

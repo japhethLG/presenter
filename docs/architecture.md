@@ -907,18 +907,25 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   packaged app gets a copy): full screen on its display, or a 960×540 window
   on the operator's. The stage display goes the same way.
 
-It also runs the phone remote:
+The remote is Presenter Companion's (since 0.26; docs/remote.md):
 
-- `remote.js` is an HTTP server, off until the operator turns it on, guarded
-  by a fresh 4-digit PIN.
-- It serves `remote.html` and streams the live state to phones as
-  server-sent events.
-- It takes commands by POST: `next`, `prev`, `black`, `clear`, `logo`, and
-  `go` to an item and slide.
-- `preload.cjs` gives the operator window `window.presenterDesktop`, which
-  turns the remote on and off, publishes state to it and receives its
-  commands. The schedule and live state stay in the operator window.
-- The web build has no remote, because a browser page can't run a server.
+- `apps/companion/remote.js` listens on the local network (7700), separate
+  from the companion's 127.0.0.1 server, and only relays: it serves the
+  remote page the operator page gave it (its build's files, listed in
+  `remote-files.json`) and passes JSON and files between each remote and the
+  operator page presenting (the one with its output window open, else the
+  last to claim it), without reading them. `mdns.js` answers for
+  presenter.local while it listens.
+- `apps/server/remote-relay.js` does the same online, by each presenting
+  computer's session id, and says whether a remote is signed in to the same
+  account.
+- The operator page (`operator/useRemoteHost.ts`) holds both, decides who's
+  in (pairing codes in the QR code, device tokens kept as hashes in the
+  account's settings, a sign-in to the same account), tells each remote the
+  state (the panels' slides only when they change), answers what it asks (the
+  library, a search, a file), and carries out commands, refusing one based on
+  what has changed since. The remote page (`src/remote/`) draws the slides
+  itself, with SlideView, its pictures from the operator page.
 
 `PRESENTER_TEST`, `PRESENTER_USER_DATA`, `PRESENTER_REMOTE_PORT` and
 `PRESENTER_REMOTE_HOST` let the e2e tests run hidden and muted, in a

@@ -1,6 +1,6 @@
 # The remote: design
 
-Status: agreed 4 November 2026 (the remote may take anything live, from the
+Status: built in 0.26 (phases 1 to 4, but local HTTPS). Agreed 4 November 2026 (the remote may take anything live, from the
 library too; anyone who has paired, or is signed in, may use it; a second, online
 way in; tried on a real phone at church once the local remote is built). It replaces the desktop app's phone remote
 (`apps/desktop/remote.js`), which is desktop-only, local-network-only, and
@@ -191,11 +191,21 @@ carries a protocol version; a mismatch says to reload.
 2. **The local remote**: the companion's local-network listener, relaying to
    the operator page; pairing by QR code; the remote page, on phones and wide
    screens; Live, Preview, the schedule, the library, and the controls. It
-   replaces `apps/desktop/remote.js`.
+   replaces `apps/desktop/remote.js`. *Done (0.26): apps/companion/remote.js,
+   operator/useRemoteHost.ts, src/remote/. The companion relays to the page
+   with its output open, else the last to claim it.*
 3. **The online fallback**: the server relay, the switch both ways, the
-   online way in, media from the server.
+   online way in, media from the server. *Done (0.26):
+   apps/server/remote-relay.js; the local page falls back online after two
+   failed tries and looks at the local network every 5 s to go back; media
+   goes through the relay from the operator page, as on the local network
+   (the server's own file store isn't needed).*
 4. **The rest**: alerts, the speaker view, `presenter.local`, and maybe local
-   HTTPS.
+   HTTPS. *Done (0.26), but local HTTPS: alerts and the stage display's
+   message and countdown from the remote, the speaker view (Speaker, or
+   `#view=speaker` in its address), presenter.local (apps/companion/mdns.js,
+   answering only for that name). Local HTTPS needs a domain whose DNS a
+   service of ours answers, and certificates for it: not built.*
 
 ## Testing
 

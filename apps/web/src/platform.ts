@@ -92,7 +92,15 @@ const lastUrl = new Map<string, string>();
 export const knownMediaUrl = (path: string) => lastUrl.get(path);
 /** After a delete: a file added later under the same name must not start out showing this one. */
 export const forgetMediaUrl = (path: string) => void lastUrl.delete(path);
+/** Where pictures and videos come from instead of this device's library (the remote: from the operator page, src/remote/). */
+let mediaSource: ((path: string) => Promise<string | undefined>) | undefined;
+export const setMediaSource = (source: (path: string) => Promise<string | undefined>) => void (mediaSource = source);
 export async function mediaUrl(path: string): Promise<string | undefined> {
+  if (mediaSource) {
+    const url = await mediaSource(path);
+    if (url) lastUrl.set(path, url);
+    return url;
+  }
   const m = await get("media", path);
   if (!m) return void lastUrl.delete(path);
   let url = urls.get(m.hash);
@@ -114,23 +122,6 @@ export function openLink(url: string) {
 }
 
 // ---- the desktop app's extras (apps/desktop/preload.cjs); absent in a browser
-
-export type RemoteStatus = { on: false } | { on: true; pin: string; port: number; urls: string[] };
-export type RemoteCommand = { cmd: "next" | "prev" | "black" | "clear" | "logo" | "back" } | { cmd: "go"; item: string; slide: number };
-/** What phones see: the live item and slide, the output's mode, the schedule. */
-export interface RemoteState {
-  itemTitle?: string;
-  liveItem?: string;
-  slideLabel?: string;
-  /** The live slide's words. */
-  text?: string[];
-  index: number;
-  slides: string[];
-  mode: OutputMode;
-  schedule: { id: string; title: string }[];
-  /** What Back goes to: the title of the item in the tab on the output before (Live's tabs). */
-  back?: string;
-}
 
 /** A newer version of the desktop app (apps/companion/updates.js): `manual` when it can't replace itself (run from its disk image, say). */
 export interface DesktopUpdate {
@@ -162,13 +153,6 @@ interface DesktopBridge {
     /** This app's version, and looking for a newer one now. Not in desktop apps before 0.19. */
     version?(): Promise<string>;
     check?(): Promise<UpdateCheck>;
-  };
-  remote: {
-    start(): Promise<RemoteStatus>;
-    stop(): Promise<RemoteStatus>;
-    status(): Promise<RemoteStatus>;
-    publish(state: RemoteState): void;
-    onCommand(callback: (command: RemoteCommand) => void): () => void;
   };
 }
 

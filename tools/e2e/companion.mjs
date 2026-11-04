@@ -38,6 +38,40 @@ async function until(test, what) {
 
 const ok = await run(packaged ? "packaged companion e2e" : "companion e2e", [
   [
+    "presenter.local (the remote, phase 4): asked for by name, it answers with this computer's address; nothing for another name",
+    async () => {
+      const { createMdns, questions } = await import("../../apps/companion/mdns.js");
+      const dgram = await import("node:dgram");
+      // its own port and this computer only: never the real network's mDNS
+      const mdnsPort = 45353;
+      const mdns = createMdns({ address: () => "192.168.1.23", port: mdnsPort, group: "224.0.0.251" });
+      await mdns.start();
+      const ask = (name) =>
+        new Promise((resolve) => {
+          const q = Buffer.concat([
+            Buffer.from([0x12, 0x34, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]),
+            ...name.split(".").map((l) => Buffer.concat([Buffer.from([l.length]), Buffer.from(l)])),
+            Buffer.from([0, 0, 1, 0, 1]),
+          ]);
+          const s = dgram.createSocket("udp4");
+          const t = setTimeout(() => (s.close(), resolve(null)), 1500);
+          s.on("message", (m) => (clearTimeout(t), s.close(), resolve(m)));
+          s.send(q, mdnsPort, "127.0.0.1");
+        });
+      try {
+        const reply = await ask("presenter.local");
+        expect(reply, "an answer for presenter.local");
+        expectEqual(reply.readUInt16BE(0), 0x1234, "to the question asked");
+        expectEqual([...reply.subarray(reply.length - 4)].join("."), "192.168.1.23", "this computer's address");
+        expectEqual(questions(reply), null, "an answer, not a question");
+        expectEqual(await ask("other.local"), null, "nothing for another name");
+      } finally {
+        mdns.stop();
+      }
+    },
+  ],
+
+  [
     'the companion of before 0.5 (the desktop app, "Presenter") holding its port: stopped, and the port taken',
     async () => {
       // a stand-in for it: answers as it did, and holds the port

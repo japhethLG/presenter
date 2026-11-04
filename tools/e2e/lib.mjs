@@ -24,7 +24,8 @@ export function expect(ok, message) {
   if (!ok) throw new Failure(message);
 }
 export function expectEqual(actual, expected, what) {
-  const a = JSON.stringify(actual), e = JSON.stringify(expected);
+  const a = JSON.stringify(actual),
+    e = JSON.stringify(expected);
   if (a !== e) throw new Failure(`${what}: expected ${e}, got ${a}`);
 }
 
@@ -55,11 +56,7 @@ export function watchErrors(page, errors) {
 
 /** Text boxes on the page whose text does not fit (the auto-fit gave up or overflowed). */
 export const overflowingText = (page) =>
-  page.evaluate(() =>
-    [...document.querySelectorAll(".text-fit")]
-      .filter((el) => el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2)
-      .map((el) => el.innerText.slice(0, 60)),
-  );
+  page.evaluate(() => [...document.querySelectorAll(".text-fit")].filter((el) => el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2).map((el) => el.innerText.slice(0, 60)));
 
 /** What the output window shows: mode-dependent layers and the text. */
 export const outputState = (page) =>
@@ -104,13 +101,24 @@ export async function startApi(port) {
   const ai = async ({ prompt }) => {
     // a template: maroon and gold, whatever was asked
     if (prompt.startsWith("<description>"))
-      return { title: "Maroon and gold", design: "classic", background: "#5a1020", accent: "#f2c45a", heading: { font: "Source Serif 4", color: "#f2c45a" }, body: { font: "Inter", color: "#fff4dc" }, muted: "#e8c9a0" };
+      return {
+        title: "Maroon and gold",
+        design: "classic",
+        background: "#5a1020",
+        accent: "#f2c45a",
+        heading: { font: "Source Serif 4", color: "#f2c45a" },
+        body: { font: "Inter", color: "#fff4dc" },
+        muted: "#e8c9a0",
+      };
     if (prompt.includes("<document>")) {
       const blocks = [...prompt.matchAll(/^\[(\d+)\](?: \((heading|bold)\))? (.*)$/gm)].map((m) => ({ id: Number(m[1]), kind: m[2] ?? "text", text: m[3] }));
       const last = blocks.length;
       const heads = blocks.filter((b) => b.kind === "heading");
       const slides = heads.length
-        ? [{ kind: "title", heading: heads[0].id, section: null, from: heads[0].id, to: heads[0].id }, ...heads.map((h, i) => ({ kind: "point", heading: h.id, section: null, from: h.id + 1, to: (heads[i + 1]?.id ?? last + 1) - 1 })).filter((s) => s.from <= s.to)]
+        ? [
+            { kind: "title", heading: heads[0].id, section: null, from: heads[0].id, to: heads[0].id },
+            ...heads.map((h, i) => ({ kind: "point", heading: h.id, section: null, from: h.id + 1, to: (heads[i + 1]?.id ?? last + 1) - 1 })).filter((s) => s.from <= s.to),
+          ]
         : [{ kind: "text", heading: null, section: null, from: 1, to: last }];
       const passages = blocks.flatMap((b) => [
         ...[...b.text.matchAll(/((?:[1-3] )?[A-Z][a-z]+) (\d+:\d+(?:-\d+)?)/g)].map((m) => ({ ref: `${m[1]} ${m[2]}`, at: b.id, how: "cited" })),
@@ -133,7 +141,8 @@ export async function startApi(port) {
     }
     throw new Error("the stand-in doesn't know this request");
   };
-  const server = createServer(createApi(data, { allowPrivateFetch: true, ai }));
+  const api = createApi(data, { allowPrivateFetch: true, ai });
+  const server = createServer(api).on("upgrade", api.upgrade);
   await new Promise((r) => server.listen(port, "127.0.0.1", r));
   const stop = () => {
     server.closeAllConnections();
@@ -172,7 +181,12 @@ export async function signInIfAsked(page, name) {
 export function unregisterBuilds() {
   if (process.platform !== "darwin") return;
   const lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
-  for (const app of ["Presenter Companion-darwin-arm64/Presenter Companion.app", "Presenter Companion-darwin-x64/Presenter Companion.app", "Presenter-darwin-arm64/Presenter.app", "Presenter-darwin-x64/Presenter.app"])
+  for (const app of [
+    "Presenter Companion-darwin-arm64/Presenter Companion.app",
+    "Presenter Companion-darwin-x64/Presenter Companion.app",
+    "Presenter-darwin-arm64/Presenter.app",
+    "Presenter-darwin-x64/Presenter.app",
+  ])
     try {
       execFileSync(lsregister, ["-u", `${root}release/apps.noindex/${app}`], { stdio: "ignore" });
     } catch {}

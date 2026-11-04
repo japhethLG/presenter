@@ -49,6 +49,8 @@ export interface Settings {
   liveTabs?: LiveTabGrouping;
   /** The default Bible (its abbreviation): the Scripture tab opens on it, and verses from documents and listening are in it. The first, by abbreviation, when absent or deleted. */
   bibleId?: string;
+  /** The devices paired with the remote (docs/remote.md): each one's token kept only as its SHA-256. */
+  remoteDevices?: { id: string; name: string; hash: string; paired: number; seen?: number }[];
 }
 
 export interface SavedSchedule extends Schedule {
@@ -321,6 +323,10 @@ export interface DeviceSettings {
   libreOfficeSlideshows?: boolean;
   /** The companion was found on this computer (Settings): the app looks for it unasked from then on (companion.ts companionKnown). */
   companion?: boolean;
+  /** The remote is on, on this computer (Presenter Companion relays it on the local network). */
+  remoteOn?: boolean;
+  /** This computer's id with the remote's online relay (useRemoteHost.ts). */
+  remoteSession?: string;
   /** The History panel's list: in one list (absent), or under Live's tabs. */
   historyByTab?: boolean;
   /** Its tabs folded away (listed by tab). */

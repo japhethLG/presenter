@@ -78,6 +78,8 @@ import {
 import { type AutopilotState, heardItem, useAutopilot } from "./useAutopilot.ts";
 import { shownVerse } from "./shownVerse.ts";
 import { clock, followedAt, MediaPlaybackContext } from "../MediaPlayback.ts";
+import { RemotePanel } from "./RemotePanel.tsx";
+import { type RemoteHost, useRemoteHost } from "./useRemoteHost.ts";
 import { desktop, openLink, type DesktopUpdate, type OutputMode } from "../platform.ts";
 import { SyncButton } from "./Account.tsx";
 import { applyUpdate, useUpdateReady } from "../offline.ts";
@@ -178,6 +180,8 @@ export function App({ planner = false }: { planner?: boolean }) {
     livePassage: live?.item.type === "scripture" ? live.item.passage : undefined,
   });
   const autopilot = useAutopilot(op, listening);
+  // the remote, on the local network through Presenter Companion (docs/remote.md)
+  const remoteHost = useRemoteHost(op);
   /** Live's tabs show when there is more than one to switch between (or some, and none on the output). */
   const liveStrip = Object.keys(op.tabs.shown).length > 1 || (!live && Object.keys(op.tabs.shown).length > 0);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -190,6 +194,7 @@ export function App({ planner = false }: { planner?: boolean }) {
       <TopBar
         op={op}
         listening={listening}
+        remoteHost={remoteHost}
         onImport={() => fileInput.current?.click()}
         onImportFolder={() => folderInput.current?.click()}
         onOpenSchedule={() => scheduleInput.current?.click()}
@@ -613,6 +618,7 @@ const stripId = ({ id: _, ...item }: ScheduleItem) => item;
 function TopBar({
   op,
   listening,
+  remoteHost,
   onImport,
   onImportFolder,
   onOpenSchedule,
@@ -620,6 +626,7 @@ function TopBar({
 }: {
   op: Operator;
   listening: Listening;
+  remoteHost: RemoteHost;
   onImport(): void;
   onImportFolder(): void;
   onOpenSchedule(): void;
@@ -715,11 +722,9 @@ function TopBar({
           >
             <Mic {...ICON} aria-hidden /> Listen <StatusDot on={listening.state === "listening"} />
           </button>
-          {desktop && (
-            <button type="button" ref={remoteButton} className="bar-btn" aria-label="Remote" aria-expanded={op.remoteOpen} onClick={() => op.setRemoteOpen((o) => !o)}>
-              <Smartphone {...ICON} aria-hidden /> Remote <StatusDot on={op.remote.on} />
-            </button>
-          )}
+          <button type="button" ref={remoteButton} className="bar-btn" aria-label="Remote" aria-expanded={op.remoteOpen} onClick={() => op.setRemoteOpen((o) => !o)}>
+            <Smartphone {...ICON} aria-hidden /> Remote <StatusDot on={remoteHost.status.phase === "ready"} />
+          </button>
         </>
       )}
       <UpdateButton live={Boolean(op.live)} />
@@ -736,9 +741,9 @@ function TopBar({
       <Popover label="Alerts" open={op.alertsOpen} onClose={() => op.setAlertsOpen(false)} anchor={alertsButton}>
         <AlertsForm op={op} />
       </Popover>
-      {desktop && (
-        <Popover label="Phone remote" open={op.remoteOpen} onClose={() => op.setRemoteOpen(false)} anchor={remoteButton}>
-          <RemoteForm op={op} />
+      {!op.planner && (
+        <Popover label="Remote" open={op.remoteOpen} onClose={() => op.setRemoteOpen(false)} anchor={remoteButton}>
+          <RemotePanel host={remoteHost} presenting={op.presenting} />
         </Popover>
       )}
     </header>
@@ -889,46 +894,6 @@ function AlertsForm({ op }: { op: Operator }) {
           </button>
         </form>
         {timerEndsAt && <p className="muted">Ends at {new Date(timerEndsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>}
-      </section>
-    </div>
-  );
-}
-
-function RemoteForm({ op }: { op: Operator }) {
-  const { remote, switchRemote } = op;
-  return (
-    <div className="popover-body">
-      <section>
-        <h3>Phone remote</h3>
-        {remote.on ? (
-          <>
-            <p className="remote-pin">
-              PIN <strong data-testid="remote-pin">{remote.pin}</strong>
-            </p>
-            <p className="muted">On a phone on the same network, open:</p>
-            <ul className="remote-urls">
-              {remote.urls.map((u) => (
-                <li key={u}>
-                  <code data-testid="remote-url">{u}</code>
-                </li>
-              ))}
-            </ul>
-            <div className="field-row end">
-              <button type="button" onClick={() => void switchRemote(false)}>
-                Turn off
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <p className="muted">Lets a phone on this network change slides, use Black, Clear and Logo, and pick schedule items. Each time it is turned on it gets a new PIN.</p>
-            <div className="field-row end">
-              <button type="button" className="primary" onClick={() => void switchRemote(true)}>
-                Turn on
-              </button>
-            </div>
-          </>
-        )}
       </section>
     </div>
   );

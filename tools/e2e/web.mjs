@@ -2295,7 +2295,14 @@ const ok = await run("web e2e", [
           .getByTestId("model-state")
           .getByText("Ready to listen")
           .waitFor({ timeout: process.env.E2E_URL ? 1_800_000 : 300_000 });
-        expect(/Loaded in Presenter Companion\. Tested today\./.test(await settings.getByTestId("model-kept").innerText()), "loaded, and tested today");
+        // (loaded shows as soon as the companion says so; tested, once its timing is done)
+        await settings
+          .getByTestId("model-kept")
+          .getByText(/Loaded in Presenter Companion\. Tested today\./)
+          .waitFor({ timeout: 60_000 })
+          .catch(async () => {
+            throw new Failure(`not tested today: ${(await settings.getByTestId("model-current").innerText()).replace(/\s+/g, " ")}`);
+          });
         expectEqual(await settings.getByRole("button", { name: "Test again" }).count(), 1, "its next step: test again");
         expectEqual(await row(BOTH).getByText("Loaded").count(), 1, "the two marked loaded in the list");
         await settings.screenshot({ path: `${out}/settings-model-ready.png` });
@@ -3616,6 +3623,167 @@ const ok = await run("web e2e", [
       expectEqual((await outputState(output)).text, before, "the output unchanged by the hand-back");
       await press(page, "ArrowRight");
       await output.getByText("When we've been there").first().waitFor();
+    },
+  ],
+
+  [
+    "the remote on the local network (0.26): paired by its QR code's address, it shows Live as it looks and steps it; previews from the library and goes live; kept paired; removed, shut out",
+    async () => {
+      const { createCompanion } = await import("../../apps/companion/companion.js");
+      const { createRemoteRelay } = await import("../../apps/companion/remote.js");
+      const port = 47396;
+      // (a port of its own: the companion started again later is at the same address, as on a real computer)
+      const relay = createRemoteRelay({ port: 47398, host: "127.0.0.1" });
+      const companion = createCompanion({ version: "9.9.9", port, origins: [new globalThis.URL(page.url()).origin], remote: relay });
+      await companion.start();
+      await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), port);
+      const phoneContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+      try {
+        await scheduleItem(page, "Amazing Grace").dblclick();
+        await output.getByText("Amazing grace how").first().waitFor();
+        // on: the QR code and its address, the pairing code after #
+        await page.getByRole("button", { name: "Remote", exact: true }).click();
+        const popover = page.getByRole("dialog", { name: "Remote" });
+        await popover.getByRole("button", { name: "Turn on" }).click();
+        const url = await popover.getByTestId("remote-url").first().innerText({ timeout: 15_000 });
+        expect(/^http:\/\/127\.0\.0\.1:\d+\/#pair=[\w-]+$/.test(url), `the remote's address: ${url}`);
+        await popover.getByRole("img", { name: /QR code/ }).waitFor();
+        await page.screenshot({ path: `${out}/remote-panel.png` });
+
+        // a phone: Live as it looks (its video background fetched through the relay), and Next steps the output
+        const phone = await phoneContext.newPage();
+        watchErrors(phone, errors);
+        await phone.goto(url);
+        const phoneLive = phone.getByRole("region", { name: "Live" });
+        await phoneLive.getByText("Amazing Grace").first().waitFor({ timeout: 20_000 });
+        expect(/#device=/.test(phone.url()), `its address says who it is now: ${phone.url()}`);
+        await phone.screenshot({ path: `${out}/remote-phone.png` });
+        // a picture of the library, live: drawn on the phone from the file the operator page sends through the relay
+        await scheduleItem(page, "Vivid Gradient Still.jpg").dblclick();
+        await phoneLive.getByText("Vivid Gradient Still.jpg").first().waitFor();
+        await phone
+          .waitForFunction(() => [...document.querySelectorAll(".live .monitor .layer")].some((v) => v.style.backgroundImage.includes("blob:")), null, { timeout: 20_000 })
+          .catch(async () => {
+            throw new Failure(`no picture on the phone's Live: ${(await phoneLive.locator(".monitor").innerHTML()).slice(0, 400)}`);
+          });
+        await scheduleItem(page, "Amazing Grace").dblclick();
+        await phoneLive.getByText("Amazing Grace").first().waitFor();
+        await phoneLive.getByRole("button", { name: "Next ›" }).click();
+        await output.getByText("taught my heart to fear").first().waitFor();
+        // (clicks on the operator page closed the panel: open it again)
+        const panelOpen = async () => (await popover.isVisible()) || (await page.getByRole("button", { name: "Remote", exact: true }).click());
+        await panelOpen();
+        await popover
+          .getByTestId("remote-connected")
+          .getByText(/iPhone|Android|A device|Mac/)
+          .waitFor();
+        expectEqual(await popover.getByTestId("remote-devices").getByRole("listitem").count(), 1, "one device paired");
+        // from the library: previewed on the operator's Preview, then taken live from the phone
+        await phone.getByRole("tab", { name: "Library" }).click();
+        await phone.getByLabel("Search songs").fill("A Heart Like");
+        await phone
+          .getByRole("button", { name: /^A Heart Like Thine/ })
+          .first()
+          .click();
+        await panel(page, "Preview").getByText("A Heart Like Thine").first().waitFor();
+        await phone.getByRole("tab", { name: "Preview" }).click();
+        await phone.getByRole("region", { name: "Preview" }).getByRole("button", { name: "Go live" }).click();
+        await panel(page, "Live").getByText("A Heart Like Thine").first().waitFor();
+        // kept paired: reloaded, it's let in by its own token
+        await phone.reload();
+        await phoneLive.getByText("A Heart Like Thine").first().waitFor({ timeout: 20_000 });
+        // a tablet: Preview and Live side by side, the schedule and the library under them
+        const tablet = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true });
+        const pad = await tablet.newPage();
+        await pad.goto(url.replace(/#.*/, `#${new globalThis.URL(phone.url()).hash.slice(1)}`));
+        await pad.getByRole("region", { name: "Schedule" }).waitFor({ timeout: 20_000 });
+        await pad.getByRole("region", { name: "Library" }).waitFor();
+        await pad.screenshot({ path: `${out}/remote-tablet.png` });
+        await tablet.close();
+        // a device not paired: shut out
+        const stranger = await browser.newContext();
+        const s = await stranger.newPage();
+        await s.goto(url.replace(/#.*/, ""));
+        await s.getByText("This device isn't paired").waitFor({ timeout: 15_000 });
+        await stranger.close();
+        // online (phase 3): the second way in, through the account's server, for a device that can't reach this computer
+        await panelOpen();
+        // (folded away while this network works: opened)
+        await popover.getByText("Can't reach it on this network? Online instead").click({ timeout: 20_000 });
+        const onlineUrl = await popover.getByTestId("remote-online-url").innerText();
+        expect(/\/remote#session=[\w-]+&pair=[\w-]+$/.test(onlineUrl), `the online address: ${onlineUrl}`);
+        const far = await browser.newContext({ viewport: { width: 390, height: 844 } });
+        const farPage = await far.newPage();
+        watchErrors(farPage, errors);
+        await farPage.goto(onlineUrl);
+        await farPage
+          .getByTestId("remote-route")
+          .getByText(/^Online/)
+          .waitFor({ timeout: 20_000 });
+        const beforeNext = await output.evaluate(() => document.body.innerText);
+        await farPage.getByRole("region", { name: "Live" }).getByRole("button", { name: "Next ›" }).click();
+        await output.waitForFunction((was) => document.body.innerText !== was, beforeNext, { timeout: 10_000 });
+        await farPage.screenshot({ path: `${out}/remote-online.png` });
+        await far.close();
+        // signed in to the account on this browser: the website's remote page lets it in without pairing
+        const mine = await context.newPage();
+        await mine.goto(`${URL}remote`);
+        await mine
+          .getByTestId("remote-route")
+          .getByText(/^Online · .*signed in/)
+          .waitFor({ timeout: 20_000 });
+        await mine.close();
+        // the local network gone (the companion stopped): the phone goes online by itself, and back when it returns
+        await companion.stop();
+        await phone
+          .getByTestId("remote-route")
+          .getByText(/^Online/)
+          .waitFor({ timeout: 30_000 });
+        await companion.start();
+        await phone
+          .getByTestId("remote-route")
+          .getByText(/^Local network/)
+          .waitFor({ timeout: 45_000 });
+        // (the phone's browser said so while the local network was gone: as meant, not an error of the app's)
+        for (let i = errors.length - 1; i >= 0; i--) if (errors[i].startsWith("http://127.0.0.1:47398/") && /ERR_CONNECTION_REFUSED/.test(errors[i])) errors.splice(i, 1);
+
+        // phase 4: an alert from the phone, on the output; the speaker view, with the time and a countdown
+        await phone.getByRole("button", { name: /^Alerts/ }).click();
+        await phone.getByLabel("Alert message").fill("The car ABC 123 has its lights on");
+        await phone.getByRole("region", { name: "Alerts" }).getByRole("button", { name: "Show" }).first().click();
+        await output.getByText("The car ABC 123 has its lights on").waitFor({ timeout: 10_000 });
+        await phone.getByRole("region", { name: "Alerts" }).getByRole("button", { name: "Start countdown" }).click();
+        await phone.getByRole("region", { name: "Alerts" }).getByRole("button", { name: "Off" }).first().click();
+        await output.getByText("The car ABC 123 has its lights on").waitFor({ state: "detached", timeout: 10_000 });
+        await phone.getByRole("button", { name: "Speaker" }).click();
+        await phone.getByTestId("speaker-clock").waitFor();
+        // its slides there though sent before it was opened (kept as they came)
+        await phone
+          .locator(".speaker-title")
+          .getByText(/, \d+ of [1-9]\d*$/)
+          .waitFor({ timeout: 5_000 });
+        await phone
+          .getByTestId("speaker-timer")
+          .getByText(/^[45]:\d\d$/)
+          .waitFor({ timeout: 10_000 });
+        await phone.screenshot({ path: `${out}/remote-speaker.png` });
+        await phone.getByRole("button", { name: "Speaker" }).click();
+
+        // removed on the operator: the phone is shut out at once
+        await panelOpen();
+        await popover
+          .getByTestId("remote-devices")
+          .getByRole("button", { name: /^Remove/ })
+          .first()
+          .click();
+        await phone.getByText("This device was removed from the remote.").waitFor({ timeout: 10_000 });
+        await popover.getByRole("button", { name: "Turn off" }).click();
+        await page.keyboard.press("Escape");
+      } finally {
+        await phoneContext.close();
+        await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), NO_COMPANION);
+        await companion.stop();
+      }
     },
   ],
 

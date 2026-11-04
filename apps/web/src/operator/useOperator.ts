@@ -65,7 +65,7 @@ import {
   type LiveTab,
   type LiveTabsState,
 } from "@ewport/core";
-import { desktop, forgetMediaUrl, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode, type RemoteCommand, type RemoteStatus } from "../platform.ts";
+import { desktop, forgetMediaUrl, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode } from "../platform.ts";
 import {
   device,
   doc,
@@ -280,8 +280,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   const [drafts, setDrafts] = useState({ message: "", nursery: "", stage: "", timer: "" });
   const [stageMessage, setStageMessage] = useState("");
   const [timerEndsAt, setTimerEndsAt] = useState<number | undefined>();
-  // the phone remote (desktop app only)
-  const [remote, setRemote] = useState<RemoteStatus>({ on: false });
+  // the remote's panel (useRemoteHost.ts runs the remote)
   const [remoteOpen, setRemoteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   /** The companion here, as it last said (looked for again when this window is focused): what edits and draws files. */
@@ -1663,44 +1662,6 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     };
   }, [bus]);
 
-  // ---- the phone remote: publish what is live, carry out its commands
-
-  useEffect(() => {
-    if (!remote.on || !desktop || passive) return;
-    desktop.remote.publish({
-      itemTitle: live?.item.title,
-      liveItem: live?.item.id,
-      slideLabel: liveState.slide?.label,
-      text: liveState.slide?.custom ? liveState.slide.custom.texts.flatMap((t) => t.lines) : (liveState.slide?.lines ?? []),
-      index: live?.index ?? -1,
-      slides: liveSlides.map((x, i) => x.label || `Slide ${i + 1}`),
-      mode,
-      schedule: schedule.items.map(({ id, title }) => ({ id, title })),
-      back: backTo?.item.title,
-    });
-  });
-
-  const onRemote = useRef<(c: RemoteCommand) => void>(() => {});
-  onRemote.current = (c) => {
-    if (c.cmd === "next") step(1);
-    else if (c.cmd === "prev") step(-1);
-    else if (c.cmd === "back") back();
-    else if (c.cmd === "go") {
-      const item = schedule.items.find((x) => x.id === c.item);
-      if (item) goLive(item, Math.max(0, Math.min(c.slide, slidesOf(item).length - 1)));
-    } else toggle(c.cmd);
-  };
-  useEffect(() => desktop?.remote.onCommand((c) => onRemote.current(c)), []);
-
-  async function switchRemote(on: boolean) {
-    if (!desktop) return;
-    try {
-      setRemote(await (on ? desktop.remote.start() : desktop.remote.stop()));
-    } catch (e) {
-      setStatus(`Remote: ${(e as Error).message}`, "error");
-    }
-  }
-
   // The button last pressed with the mouse or a finger. It keeps the focus, but
   // Enter and Space should then drive Live, not press it again. (:focus-visible
   // can't tell: Chrome sets it on any key pressed while a button has the focus.)
@@ -1862,10 +1823,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     setStageMessage,
     timerEndsAt,
     setTimerEndsAt,
-    remote,
     remoteOpen,
     setRemoteOpen,
-    switchRemote,
     helpOpen,
     setHelpOpen,
     settingsOpen,

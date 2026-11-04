@@ -36,6 +36,7 @@ import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
+import { createRemoteRelay } from "./remote-relay.js";
 
 export const STORES = ["songs", "themes", "presentations", "bibles", "media", "history", "schedules", "collections", "settings"];
 const MAX_JSON = 64 * 1024 * 1024;
@@ -65,7 +66,13 @@ export function openData(dir) {
     INSERT INTO counter SELECT 0 WHERE NOT EXISTS (SELECT 1 FROM counter);
   `);
   // when an account last uploaded or asked for the file (older data has none: long unused)
-  if (!db.prepare("PRAGMA table_info(files)").all().some((c) => c.name === "touched")) db.exec("ALTER TABLE files ADD COLUMN touched INTEGER");
+  if (
+    !db
+      .prepare("PRAGMA table_info(files)")
+      .all()
+      .some((c) => c.name === "touched")
+  )
+    db.exec("ALTER TABLE files ADD COLUMN touched INTEGER");
   return { db, dir };
 }
 
@@ -221,20 +228,26 @@ export function fetchPublic(link, { redirects = 3, allowPrivate = false, timeout
     if (url.protocol !== "https:" && url.protocol !== "http:") return reject(new HttpError(400, "only http and https links"));
     const literal = url.hostname.replace(/^\[|\]$/g, "");
     if (!allowPrivate && isIP(literal) && isPrivateAddress(literal)) return reject(new HttpError(400, "a private address"));
-    const req = (url.protocol === "https:" ? httpsRequest : httpRequest)(url, { lookup: publicLookup(allowPrivate), headers: { "User-Agent": "Presenter (church presentation app)", Accept: "*/*" }, timeout }, (res) => {
-      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-        res.resume();
-        if (!redirects) return reject(new HttpError(502, "too many redirects"));
-        return resolve(fetchPublic(new URL(res.headers.location, url).href, { redirects: redirects - 1, allowPrivate, timeout }));
-      }
-      if (res.statusCode !== 200) {
-        res.resume();
-        return reject(new HttpError(502, `the site answered ${res.statusCode}`));
-      }
-      resolve(res);
-    });
+    const req = (url.protocol === "https:" ? httpsRequest : httpRequest)(
+      url,
+      { lookup: publicLookup(allowPrivate), headers: { "User-Agent": "Presenter (church presentation app)", Accept: "*/*" }, timeout },
+      (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          res.resume();
+          if (!redirects) return reject(new HttpError(502, "too many redirects"));
+          return resolve(fetchPublic(new URL(res.headers.location, url).href, { redirects: redirects - 1, allowPrivate, timeout }));
+        }
+        if (res.statusCode !== 200) {
+          res.resume();
+          return reject(new HttpError(502, `the site answered ${res.statusCode}`));
+        }
+        resolve(res);
+      },
+    );
     req.on("timeout", () => req.destroy(new HttpError(504, "the site took too long")));
-    req.on("error", (e) => reject(e instanceof HttpError ? e : new HttpError(e.code === "EPRIVATE" ? 400 : 502, e.code === "EPRIVATE" ? "a private address" : `can't reach the site (${e.code ?? e.message})`)));
+    req.on("error", (e) =>
+      reject(e instanceof HttpError ? e : new HttpError(e.code === "EPRIVATE" ? 400 : 502, e.code === "EPRIVATE" ? "a private address" : `can't reach the site (${e.code ?? e.message})`)),
+    );
     req.end();
   });
 }
@@ -355,12 +368,18 @@ export function slidesPrompt({ blocks, songs, previous, feedback }) {
  */
 export function checkedPlan(output, last, library = []) {
   const isBlock = (n) => Number.isInteger(n) && n >= 1 && n <= last;
-  const text = (v, max) => String(v ?? "").trim().slice(0, max);
+  const text = (v, max) =>
+    String(v ?? "")
+      .trim()
+      .slice(0, max);
   const known = new Set(library.map((s) => s.id));
   const sermon = output?.kind === "sermon";
   const taken = new Set();
   const slides = [];
-  for (const s of [...(output?.slides ?? [])].filter((s) => isBlock(s?.from) && isBlock(s?.to) && s.from <= s.to).sort((a, b) => a.from - b.from).slice(0, 300)) {
+  for (const s of [...(output?.slides ?? [])]
+    .filter((s) => isBlock(s?.from) && isBlock(s?.to) && s.from <= s.to)
+    .sort((a, b) => a.from - b.from)
+    .slice(0, 300)) {
     const heading = isBlock(s.heading) ? s.heading : null;
     const blocks = [...Array(s.to - s.from + 1)].map((_, i) => s.from + i).concat(heading ?? []);
     // a block already on a slide isn't put on another (one left out inside a slide's range isn't on it)
@@ -368,7 +387,10 @@ export function checkedPlan(output, last, library = []) {
     blocks.forEach((b) => taken.add(b));
     slides.push({ kind: SLIDE_KINDS.includes(s.kind) ? s.kind : "text", heading, section: isBlock(s.section) ? s.section : null, from: s.from, to: s.to });
   }
-  const left = (output?.left ?? []).filter((l) => isBlock(l?.from) && isBlock(l?.to) && l.from <= l.to).slice(0, 500).map((l) => ({ from: l.from, to: l.to, why: LEFT_OUT.includes(l.why) ? l.why : "cue" }));
+  const left = (output?.left ?? [])
+    .filter((l) => isBlock(l?.from) && isBlock(l?.to) && l.from <= l.to)
+    .slice(0, 500)
+    .map((l) => ({ from: l.from, to: l.to, why: LEFT_OUT.includes(l.why) ? l.why : "cue" }));
   const out = new Set([...taken, ...left.flatMap((l) => [...Array(l.to - l.from + 1)].map((_, i) => l.from + i))]);
   return {
     title: text(output?.title, 120),
@@ -382,7 +404,12 @@ export function checkedPlan(output, last, library = []) {
       .filter((p) => isBlock(p?.at) && text(p?.ref, 60))
       .slice(0, 60)
       .map((p) => ({ ref: text(p.ref, 60), at: p.at, how: ["cited", "named", "quoted"].includes(p.how) ? p.how : "cited" })),
-    songs: sermon ? (output?.songs ?? []).filter((s) => known.has(s?.id)).slice(0, 8).map((s) => ({ id: s.id, when: text(s.when, 30), reason: text(s.reason, 240) })) : [],
+    songs: sermon
+      ? (output?.songs ?? [])
+          .filter((s) => known.has(s?.id))
+          .slice(0, 8)
+          .map((s) => ({ id: s.id, when: text(s.when, 30), reason: text(s.reason, 240) }))
+      : [],
   };
 }
 
@@ -431,18 +458,22 @@ export function socketAi(socket) {
     new Promise((resolve, reject) => {
       const req = httpRequest({ socketPath: socket, path: "/run", method: "POST", timeout: 300_000 }, (res) => {
         let text = "";
-        res.on("data", (d) => (text += d)).on("end", () => {
-          let body;
-          try {
-            body = JSON.parse(text);
-          } catch {
-            return reject(new HttpError(502, "the AI helper gave no answer"));
-          }
-          res.statusCode === 200 ? resolve(body.output) : reject(new HttpError(502, body.error ?? "the AI helper failed"));
-        });
+        res
+          .on("data", (d) => (text += d))
+          .on("end", () => {
+            let body;
+            try {
+              body = JSON.parse(text);
+            } catch {
+              return reject(new HttpError(502, "the AI helper gave no answer"));
+            }
+            res.statusCode === 200 ? resolve(body.output) : reject(new HttpError(502, body.error ?? "the AI helper failed"));
+          });
       });
       req.on("timeout", () => req.destroy(new HttpError(504, "the AI took too long")));
-      req.on("error", (e) => reject(e instanceof HttpError ? e : new HttpError(503, e.code === "ENOENT" || e.code === "ECONNREFUSED" ? "AI isn't set up on this server" : `the AI helper: ${e.code ?? e.message}`)));
+      req.on("error", (e) =>
+        reject(e instanceof HttpError ? e : new HttpError(503, e.code === "ENOENT" || e.code === "ECONNREFUSED" ? "AI isn't set up on this server" : `the AI helper: ${e.code ?? e.message}`)),
+      );
       req.end(JSON.stringify(job));
     });
 }
@@ -529,7 +560,10 @@ export function createApi(data, { allowPrivateFetch = false, ai = process.env.PR
   }
 
   // behind the proxy, the client's address is the first in X-Forwarded-For
-  const address = (req) => String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress).split(",")[0].trim();
+  const address = (req) =>
+    String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress)
+      .split(",")[0]
+      .trim();
 
   /** The account, if the password is right; wrong ones count against the address, here and in a password change alike. */
   function checkPassword(req, name, password) {
@@ -652,17 +686,24 @@ export function createApi(data, { allowPrivateFetch = false, ai = process.env.PR
     if (!Array.isArray(blocks) || !blocks.length || blocks.length > 5000) throw new HttpError(400, "blocks: expected the document's numbered blocks");
     if (!Array.isArray(songs) || songs.length > 5000) throw new HttpError(400, "songs: expected a list");
     if (previous !== undefined && (typeof feedback !== "string" || !feedback.trim() || feedback.length > 4000)) throw new HttpError(400, "feedback: expected what to change, with the previous answer");
-    const doc = blocks.map((b) => ({ id: Number(b?.id), text: String(b?.text ?? "").replace(/\s+/g, " ").trim(), kind: ["heading", "bold"].includes(b?.kind) ? b.kind : "text" }));
+    const doc = blocks.map((b) => ({
+      id: Number(b?.id),
+      text: String(b?.text ?? "")
+        .replace(/\s+/g, " ")
+        .trim(),
+      kind: ["heading", "bold"].includes(b?.kind) ? b.kind : "text",
+    }));
     if (doc.some((b, i) => b.id !== i + 1)) throw new HttpError(400, "blocks: expected them numbered from 1, in order");
     if (doc.reduce((n, b) => n + b.text.length, 0) > SERMON_MAX) throw new HttpError(413, `the document is too long (over ${SERMON_MAX.toLocaleString("en")} characters)`);
     countAiUse(user);
-    const library = songs.filter((s) => s && typeof s.id === "string").map((s) => ({ id: s.id, title: String(s.title ?? "").slice(0, 120), tags: String(s.tags ?? "").slice(0, 80), first: String(s.first ?? "").slice(0, 80) }));
+    const library = songs
+      .filter((s) => s && typeof s.id === "string")
+      .map((s) => ({ id: s.id, title: String(s.title ?? "").slice(0, 120), tags: String(s.tags ?? "").slice(0, 80), first: String(s.first ?? "").slice(0, 80) }));
     // what the browser sends back is checked like a fresh answer; only what Claude may give goes back to it
     const before = previous === undefined ? undefined : (({ unplaced, ...rest }) => rest)(checkedPlan(previous, doc.length, library));
     const output = await ai({ system: SLIDES_SYSTEM, prompt: slidesPrompt({ blocks: doc, songs: library, previous: before, feedback: feedback?.trim() }), schema: SLIDES_SCHEMA });
     send(res, 200, checkedPlan(output, doc.length, library));
   }
-
 
   /** A slide template's look from what the church describes: only colours, the app's fonts and its layouts. */
   async function aiTemplate(user, req, res) {
@@ -676,7 +717,10 @@ export function createApi(data, { allowPrivateFetch = false, ai = process.env.PR
     const look = (x, fallback) => ({ font: FONTS.includes(x?.font) ? x.font : "Inter", color: color(x?.color, fallback) });
     // the browser makes the colours readable where they aren't (core/templates.ts templateFromStyle)
     send(res, 200, {
-      title: String(output?.title ?? "").trim().slice(0, 60) || "New look",
+      title:
+        String(output?.title ?? "")
+          .trim()
+          .slice(0, 60) || "New look",
       design: DESIGNS.includes(output?.design) ? output.design : "modern",
       background: color(output?.background, "#16181d"),
       accent: color(output?.accent, "#d9a441"),
@@ -779,7 +823,10 @@ export function createApi(data, { allowPrivateFetch = false, ai = process.env.PR
     createReadStream(filePath(hash)).pipe(res);
   }
 
-  return async function handle(req, res) {
+  // the remote, online: a relay between remotes and the operator page presenting (remote-relay.js)
+  const relay = createRemoteRelay({ userOf: (token) => (token ? q.token.get(tokenHash(token)) : null) ?? null, address });
+
+  async function handle(req, res) {
     // the desktop app calls from its own origin (app://presenter), with a token, never cookies
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
@@ -795,6 +842,7 @@ export function createApi(data, { allowPrivateFetch = false, ai = process.env.PR
       if (path === "/api/me" && req.method === "GET")
         return send(res, 200, { name: user.name, created: q.user.get(user.name).created, devices: q.devices.get(user.id).n, songsPage: songsAccount(data)?.id === user.id });
       if (path === "/api/password" && req.method === "POST") return await changePassword(user, req, res);
+      if (path === "/api/remote/sessions" && req.method === "GET") return send(res, 200, { sessions: relay.sessions(user.id) });
       if (path === "/api/fetch" && req.method === "POST") return await fetchLink(req, res);
       if (path === "/api/ai/slides" && req.method === "POST") return await aiSlides(user, req, res);
       if (path === "/api/ai/template" && req.method === "POST") return await aiTemplate(user, req, res);
@@ -823,7 +871,10 @@ export function createApi(data, { allowPrivateFetch = false, ai = process.env.PR
       res.setHeader("Connection", "close");
       send(res, e.status ?? 500, { error: e instanceof HttpError ? e.message : "server error" });
     }
-  };
+  }
+  // WebSockets: the remote's relay (an unknown one is closed)
+  handle.upgrade = (req, socket) => relay.upgrade(req, socket) || socket.destroy();
+  return handle;
 }
 
 // ---- the command line
@@ -841,7 +892,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     if (!command) {
       const port = Number(process.env.PORT ?? 8090);
-      createServer(createApi(data)).listen(port, process.env.HOST ?? "0.0.0.0", () => console.log(`presenter server on :${port}`));
+      const api = createApi(data);
+      createServer(api)
+        .on("upgrade", api.upgrade)
+        .listen(port, process.env.HOST ?? "0.0.0.0", () => console.log(`presenter server on :${port}`));
       // once a day (not at start: a deploy shouldn't delete anything by itself)
       setInterval(() => console.log(`cleaned files: ${describeClean(cleanFiles(data))}`), FILE_GRACE_MS).unref();
     } else if (command === "add-user" && name) {
@@ -866,7 +920,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     } else if (command === "users") {
       for (const u of data.db.prepare("SELECT name, created FROM users ORDER BY name").all()) console.log(`${u.name}\t${new Date(u.created).toISOString().slice(0, 10)}`);
     } else {
-      console.log("usage: node server.js [add-user <name> [password] | passwd <name> [password] | remove-user <name> | rename-user <name> <new name> | users | songs-account [name] | clean-files [--dry-run]]");
+      console.log(
+        "usage: node server.js [add-user <name> [password] | passwd <name> [password] | remove-user <name> | rename-user <name> <new name> | users | songs-account [name] | clean-files [--dry-run]]",
+      );
       process.exitCode = 2;
     }
   } catch (e) {

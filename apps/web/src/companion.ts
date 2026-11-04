@@ -25,8 +25,12 @@ export interface CompanionStatus {
   editing?: { pptx?: boolean; docx?: boolean };
   /** Listening for verses natively (0.16 and later): whether it can here (not on an Intel Mac), the models it runs, and the computer; `downloaded`: the models whose files it has already (0.20 and later; before, not said). */
   listening?: { native: boolean; models: string[]; memoryGB: number; cpus: number; downloaded?: string[]; loaded?: string[] };
+  /** The remote on the local network, relayed (0.26 and later). */
+  remote?: { lan: boolean };
 }
 
+/** The companion's address on this computer (its port the tests' or a second copy's where set). */
+export const companionBase = () => base();
 async function base() {
   // another port (the tests, a developer's second copy): localStorage presenter.companionPort
   const other = Number(localStorage.getItem("presenter.companionPort")) || undefined;

@@ -12,7 +12,6 @@ import { pipeline } from "node:stream/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ensureCompanion, startCompanion } from "./companion-install.js";
 import { COMPANION_ID, COMPANION_NAME, forgetStaleCopies, oldCompanion, passing, stopProcess } from "./housekeeping.js";
-import { createRemote } from "./remote.js";
 import { createUpdater } from "./updates.js";
 // shared with the web version; in the packaged app it sits next to this file
 import { placeWindow, realScreens } from "./screens.ts";
@@ -241,20 +240,12 @@ app.whenReady().then(() => {
 
   ipcMain.handle("companion:start", () => companionStarted.then(() => companionReady()));
 
-  // The phone remote (remote.js): off until the operator turns it on. Its
-  // commands go to the operator window, which owns the schedule and live state.
+  // (the remote is Presenter Companion's now, relayed to the operator window: apps/companion/remote.js)
   let main = null;
-  const remote = createRemote({ onCommand: (command) => main?.webContents.send("remote:command", command) });
-  const remotePort = Number(process.env.PRESENTER_REMOTE_PORT ?? 7700);
   ipcMain.handle("screens:list", (event) => {
     const { screens: all, operator } = screens(BrowserWindow.fromWebContents(event.sender) ?? main);
     return { screens: all, operator };
   });
-  ipcMain.handle("remote:start", () => remote.start(remotePort, process.env.PRESENTER_REMOTE_HOST));
-  ipcMain.handle("remote:stop", () => remote.stop());
-  ipcMain.handle("remote:status", () => remote.status());
-  ipcMain.on("remote:publish", (_event, state) => remote.publish(state));
-  app.on("before-quit", () => void remote.stop());
 
   openWindow = () => {
     if (main) {

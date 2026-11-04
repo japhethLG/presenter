@@ -3668,7 +3668,7 @@ const ok = await run("web e2e", [
           });
         await scheduleItem(page, "Amazing Grace").dblclick();
         await phoneLive.getByText("Amazing Grace").first().waitFor();
-        await phoneLive.getByRole("button", { name: "Next ›" }).click();
+        await phoneLive.getByRole("button", { name: "Next slide" }).click();
         await output.getByText("taught my heart to fear").first().waitFor();
         // (clicks on the operator page closed the panel: open it again)
         const panelOpen = async () => (await popover.isVisible()) || (await page.getByRole("button", { name: "Remote", exact: true }).click());
@@ -3696,7 +3696,11 @@ const ok = await run("web e2e", [
         const tablet = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true });
         const pad = await tablet.newPage();
         await pad.goto(url.replace(/#.*/, `#${new globalThis.URL(phone.url()).hash.slice(1)}`));
+        // (a laptop's width: the operator window's columns, the schedule beside Preview and Live)
         await pad.getByRole("region", { name: "Schedule" }).waitFor({ timeout: 20_000 });
+        await pad.getByRole("region", { name: "Preview" }).waitFor();
+        await pad.getByRole("region", { name: "Live" }).waitFor();
+        await pad.getByRole("tab", { name: "Library" }).click();
         await pad.getByRole("region", { name: "Library" }).waitFor();
         await pad.screenshot({ path: `${out}/remote-tablet.png` });
         await tablet.close();
@@ -3721,7 +3725,7 @@ const ok = await run("web e2e", [
           .getByText(/^Online/)
           .waitFor({ timeout: 20_000 });
         const beforeNext = await output.evaluate(() => document.body.innerText);
-        await farPage.getByRole("region", { name: "Live" }).getByRole("button", { name: "Next ›" }).click();
+        await farPage.getByRole("region", { name: "Live" }).getByRole("button", { name: "Next slide" }).click();
         await output.waitForFunction((was) => document.body.innerText !== was, beforeNext, { timeout: 10_000 });
         await farPage.screenshot({ path: `${out}/remote-online.png` });
         await far.close();
@@ -3750,11 +3754,12 @@ const ok = await run("web e2e", [
         // phase 4: an alert from the phone, on the output; the speaker view, with the time and a countdown
         await phone.getByRole("button", { name: /^Alerts/ }).click();
         await phone.getByLabel("Alert message").fill("The car ABC 123 has its lights on");
-        await phone.getByRole("region", { name: "Alerts" }).getByRole("button", { name: "Show" }).first().click();
+        await phone.getByRole("dialog", { name: "Alerts" }).getByRole("button", { name: "Show" }).first().click();
         await output.getByText("The car ABC 123 has its lights on").waitFor({ timeout: 10_000 });
-        await phone.getByRole("region", { name: "Alerts" }).getByRole("button", { name: "Start countdown" }).click();
-        await phone.getByRole("region", { name: "Alerts" }).getByRole("button", { name: "Off" }).first().click();
+        await phone.getByRole("dialog", { name: "Alerts" }).getByRole("button", { name: "Start countdown" }).click();
+        await phone.getByRole("dialog", { name: "Alerts" }).getByRole("button", { name: "Off" }).first().click();
         await output.getByText("The car ABC 123 has its lights on").waitFor({ state: "detached", timeout: 10_000 });
+        await phone.getByRole("dialog", { name: "Alerts" }).getByRole("button", { name: "Close" }).click();
         await phone.getByRole("button", { name: "Speaker" }).click();
         await phone.getByTestId("speaker-clock").waitFor();
         // its slides there though sent before it was opened (kept as they came)

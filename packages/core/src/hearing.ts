@@ -42,7 +42,11 @@ export class Hearing {
   /** Seconds: a passage heard is forgotten; the same suggestion held back while it's the last one; and whatever came since. */
   private readonly options: { forget: number; repeat: number; again: number };
 
-  constructor(books: BibleBook[], index?: VerseIndex, options = { forget: 1200, repeat: 120, again: 30 }) {
+  constructor(
+    books: BibleBook[],
+    index?: VerseIndex,
+    options = { forget: 1200, repeat: 120, again: 30 },
+  ) {
     this.books = books;
     this.index = index;
     this.options = options;
@@ -71,7 +75,8 @@ export class Hearing {
       return [];
     }
     // a passage heard is forgotten after a while; the one shown is what's left
-    if (this.context && this.context !== this.shown && at - this.contextAt > this.options.forget) this.context = this.shown;
+    if (this.context && this.context !== this.shown && at - this.contextAt > this.options.forget)
+      this.context = this.shown;
     // the piece before, if it was just before (not after a long silence)
     const previous = at - this.previousAt <= 30 ? this.previous : "";
     const both = previous ? `${previous} ${text}` : text;
@@ -83,24 +88,40 @@ export class Hearing {
 
     const out: { start: number; s: Suggestion }[] = [];
     const quoted = this.index?.find(both) ?? [];
-    const anchors = quoted.map((q) => ({ at: q.end, context: { book: q.ref.book, chapter: q.ref.chapter } }));
+    const anchors = quoted.map((q) => ({
+      at: q.end,
+      context: { book: q.ref.book, chapter: q.ref.chapter },
+    }));
     for (const q of quoted)
       if (q.end > fresh)
         out.push({
           start: q.start,
           s: {
-            passage: { book: q.ref.book, from: { chapter: q.ref.chapter, verse: q.ref.verse }, to: { chapter: q.ref.chapter, verse: q.to ?? q.ref.verse } },
+            passage: {
+              book: q.ref.book,
+              from: { chapter: q.ref.chapter, verse: q.ref.verse },
+              to: { chapter: q.ref.chapter, verse: q.to ?? q.ref.verse },
+            },
             kind: "quote",
             at,
             words: both.slice(q.start, q.end),
           },
         });
     const spoken = findSpoken(both, this.books, this.context, anchors);
-    for (const h of spoken.heard) if (h.end > fresh) out.push({ start: h.start, s: { passage: h.passage, kind: h.kind, at, words: both.slice(h.start, h.end) } });
+    for (const h of spoken.heard)
+      if (h.end > fresh)
+        out.push({
+          start: h.start,
+          s: { passage: h.passage, kind: h.kind, at, words: both.slice(h.start, h.end) },
+        });
     // what's shown stays the passage being read until a reference is said: a quote alone (perhaps words that only
     // sound like a verse, minutes into the sermon) doesn't take its place
     const said = spoken.heard.some((h) => h.end > fresh);
-    const moves = spoken.context && (spoken.context.book !== this.context?.book || spoken.context.chapter !== this.context?.chapter || out.length);
+    const moves =
+      spoken.context &&
+      (spoken.context.book !== this.context?.book ||
+        spoken.context.chapter !== this.context?.chapter ||
+        out.length);
     if (spoken.context && moves && (said || !this.shown || this.context !== this.shown)) {
       this.context = spoken.context;
       this.contextAt = at;
@@ -110,7 +131,12 @@ export class Hearing {
     for (const { s } of out.sort((a, b) => a.start - b.start)) {
       const key = `${s.passage.book} ${s.passage.from.chapter}:${s.passage.from.verse}-${s.passage.to.chapter}:${s.passage.to.verse}`;
       const last = this.said.get(key);
-      if (last !== undefined && (at - last < this.options.again || (at - last < this.options.repeat && key === this.lastVerse))) continue;
+      if (
+        last !== undefined &&
+        (at - last < this.options.again ||
+          (at - last < this.options.repeat && key === this.lastVerse))
+      )
+        continue;
       this.said.set(key, at);
       if (s.kind !== "chapter") this.lastVerse = key;
       suggestions.push(s);

@@ -69,28 +69,98 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - `render.html` is used only by the render check.
 
   How the addresses reach the pages is under "Pages and their addresses".
+- **Shared code** (`src/shared/`), used by more than one page:
+  - `data/`: `store.ts` is this device's copy of the library, `sync.ts`
+    keeps it in step with the server, and `documents.ts` reads Word and PDF
+    files;
+  - `platform/`: `platform.ts` (the desktop app or the browser, and the bus
+    to the output windows), `companion.ts`, `screens.ts` and `offline.ts`;
+  - `slides/`: drawing slides, for every page that shows them:
+    `SlideView.tsx`, `TransitionStage.tsx`, `FillScreen.tsx`, `Embed.tsx`,
+    `Alerts.tsx`, `MediaPlayback.ts`, `base.css` and `fonts.css`;
+  - `ui/`: the operator window's component library (Button, the fields,
+    Menu, Popover, Dialog, Panel, Toast, Empty, Kbd…), in Tailwind, a file
+    each, imported from `ui/index.ts` (docs/styling.md);
+  - `styles/`: the design tokens (`tokens.css`) and the Tailwind theme built
+    on them (`app.css`).
 - **The operator console** (`src/operator/`):
-  - `useOperator.ts` holds all its state and logic;
-  - `App.tsx` lays it out;
-  - `ui.tsx` has the small shared parts (menu, popover, toast, icon button);
-  - `Library.tsx` is the library's tabs; `SongEditor.tsx`,
-    `ThemeEditor.tsx` are the editors, `OfficeEditor.tsx` is LibreOffice's, and
-    `SlidePanel.tsx` is Preview and Live;
-  - `History.tsx` is the History section under the schedule;
-    `DocumentImport.tsx`, `LyricSheetImport.tsx`, `LinkDialog.tsx` and
-    `DocumentSlides.tsx` are the dialogs for importing a document, songs from
-    a lyric sheet, adding a link, and slides and verses from a document by AI;
-  - `mount.tsx` starts the operator window or the planner;
-  - `MediaPicker.tsx` picks a picture or video from the library or adds one
-    from the computer, for a theme's background and for the logo;
-  - `Settings.tsx` is the Settings dialog, with `Account.tsx` for signing
-    in, the sync button and the account page;
-  - `operator.css` starts with the design tokens (colours, sizes, radii) that
-    everything else uses.
+  - `main.tsx` and `mount.tsx` start the operator window or the planner;
+    `App.tsx` lays it out;
+  - `state/`: its state and logic, a hook per domain, which `useOperator.ts`
+    calls in order and returns as one object (`Operator`). `App.tsx` calls it
+    and hands the result down through `OperatorContext.tsx`
+    (`OperatorProvider`); the components read it with `useOperatorContext()`.
+    The hooks, in the order they are called (their effects run in that order):
+    - `useStatus.ts` (the status line) and `useSettings.ts`;
+    - `useLiveTabs.ts`: Preview, Live's tabs and the one on the output, the
+      output's mode; `usePresenting.ts`: the presenting window's lock;
+    - `useDialogs.ts` (which editors and dialogs are open) and `useAlerts.ts`;
+    - `useCompanion.ts`: what the companion can do here (`officeApps`);
+    - `useHistory.ts`: the History, and (`useHistoryRecording`, called by
+      `useLive`) the entries written as things go live;
+    - `useLibrary.ts`: songs, themes and templates, presentations, Bibles,
+      collections, media, links and kept files, loading them, and what only
+      the library takes part in; `libraryFiles.ts` holds its file helpers;
+    - `useSchedule.ts`: the open and saved schedules and schedule files;
+      `useSync.ts`: changes from other devices;
+    - `useDecks.ts`: decks as PowerPoint files and their drawing by
+      PowerPoint or LibreOffice, documents' pages, templates edited in
+      LibreOffice; `useImports.ts`: importing files, profiles and lyric
+      sheets, and the queue of documents to ask about;
+    - `useSlides.ts`: what each item shows, and Preview's and Live's slides;
+    - `actions.ts`: what spans domains (saving a song; deleting from the
+      library what the schedules or Live's tabs show), a plain function;
+    - `useLive.ts`: going live, Back, stepping, auto-advance, the state sent
+      to the output and the bus, with `useSlideshow.ts` (LibreOffice's
+      slideshow on the output), `useMediaPlayback.ts`, `useShortcuts.ts` and
+      `useOutputWindows.ts`.
 
-  The slides' own styles are in `slides.css`, which the output, stage
-  display and render-check pages load without the operator's styles. Icons
-  are Lucide (ISC licence), bundled.
+    Each hook gets what it needs of the ones before it as arguments. Beside
+    them are `appearance.ts`, `drag.ts` and `shownVerse.ts`;
+  - `layout/`: the window's frame: `TopBar.tsx` (with `UpdateButton.tsx`),
+    `Splitter.tsx`, `panelSizes.ts` (the panel sizes, remembered) and
+    `Shortcuts.tsx`;
+  - `library/`: `Library.tsx` is the library's tabs, a file each
+    (`Songs.tsx` with `SongFilters.tsx`, `Scripture.tsx`,
+    `Presentations.tsx`, `Media.tsx`, `Themes.tsx`), with `Card.tsx`,
+    `text.ts` and `types.ts` shared between them;
+  - `schedule/`: `SchedulePanel.tsx` and `SchedulePicker.tsx`;
+  - `live/`: `SlidePanel.tsx` is Preview and Live; `LiveControls.tsx`,
+    `LiveTabStrip.tsx`, `MediaControls.tsx` and `PageControls.tsx` are Live's
+    controls;
+  - `editors/`: `SongEditor.tsx` and `ThemeEditor.tsx`, `OfficeEditor.tsx`
+    (LibreOffice's), `OfficeAppEditor.tsx` (PowerPoint or Word through the
+    companion) and `TemplateAi.tsx`;
+  - `documents/`: `DocumentImport.tsx`, `LyricSheetImport.tsx`,
+    `LinkDialog.tsx` and `DocumentSlides.tsx` are the dialogs for importing a
+    document, songs from a lyric sheet, adding a link, and slides and verses
+    from a document by AI; `DeletePresentation.tsx` asks before a
+    presentation goes; `MediaPicker.tsx` picks a picture or video from the
+    library or adds one from the computer, for a theme's background and for
+    the logo;
+  - `settings/`: `Settings.tsx` is the Settings dialog, with `Account.tsx`
+    for signing in, the sync button and the account page, `Companion.tsx`
+    and `Updates.tsx`;
+  - `listening/`: listening for verses (`useListening.ts`, `HeardStrip.tsx`)
+    and autopilot (`autopilot.ts`, `useAutopilot.ts`);
+  - `remote/`: the phone remote's side here (`useRemoteHost.ts`,
+    `RemotePanel.tsx`);
+  - `alerts/AlertsForm.tsx`, and `history/History.tsx`, the History section
+    under the schedule;
+  - `styles.css` (the page's stylesheet: the app's, then `base.css`, the
+    window's element defaults) and `base.css`.
+
+  Everything is styled with Tailwind utilities in the components
+  (docs/styling.md); each page's `styles.css` imports `shared/styles/app.css`
+  first. The slides are utilities too, in `shared/slides/`, so the output,
+  stage display and render-check pages need none of the operator's styles.
+  Icons are Lucide (ISC licence), bundled.
+- **The phone remote** (`src/remote/`): `Remote.tsx` lays the page out, with
+  a file per panel (`LivePanel.tsx`, `PreviewPanel.tsx`, `SchedulePanel.tsx`,
+  `LibraryPanel.tsx`, `SpeakerView.tsx`, `AlertsSheet.tsx`, `PairScreen.tsx`,
+  `TopBar.tsx`) and the parts they share (`Monitor.tsx`, `SlideGrid.tsx`,
+  `ItemRow.tsx`, `MediaControls.tsx`, `slides.ts`, `parts.ts`); `client.ts`
+  is its connection (docs/remote.md).
 - **Storage** (`store.ts`): each device keeps its own copy of the library,
   and everything works from that copy, so the live output never waits on the
   network.
@@ -254,7 +324,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - A presentation's own text boxes fill each line, as PowerPoint does; song
     and scripture lines keep EasyWorship's balanced halves.
 - **Slides and verses by AI** (`DocumentSlides.tsx`, `POST /api/ai/slides`,
-  `apps/server/ai-helper.mjs`):
+  `apps/server/src/ai/helper.ts`):
   - The browser numbers the document into blocks (`documentBlocks`): each
     heading whole, every other line split into its items and their
     sentences (`Intl.Segmenter`). A list written in one paragraph,
@@ -380,9 +450,9 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     isolate the whole operator window and block its video players. Firefox
     and Safari don't have the header yet, and are asked for Chrome or a PDF.
   - Its files (`soffice.*`, 281 MB, 55 MB compressed) aren't in git or in a
-    build. `tools/office-files.mjs` downloads the pinned version once into
+    build. `tools/dev/office-files.mjs` downloads the pinned version once into
     `.cache/office/<version>/`, checks each file's SHA-256 and compresses it.
-    The dev and test servers serve them from there, and `tools/deploy.sh`
+    The dev and test servers serve them from there, and `tools/release/deploy.sh`
     puts them beside the site, which sends them compressed as stored.
   - The offline copy keeps them in a cache of their own, the first time
     they're used, and keeps that cache across builds until the version
@@ -474,7 +544,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - **A PowerPoint presentation is played by PowerPoint** when the
     companion app can on this computer (`/status` `slideshows`: a Mac with
     PowerPoint, for now): `output/PowerPointShow.ts`, and in the companion
-    `apps/companion/powerpoint.js` and `capture.js`.
+    `apps/companion/powerpoint.ts` and `capture.ts`.
     - The output sends the presentation's file over the companion's
       WebSocket (`ws://127.0.0.1:47320/ws`); PowerPoint opens it and runs
       its slideshow in a window of its own ("browsed by an individual", 16:9
@@ -490,7 +560,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
       the helper looks 120 times a second and puts it back at the real
       screen's edge (tried: it works, with a stutter now and then). It is
       made when a presentation is first opened and goes a minute after the
-      last one closes (`capture.js slideshowScreen`).
+      last one closes (`capture.ts slideshowScreen`).
       - macOS keeps screen settings for each set of screens, and a new set
         starts from defaults: the laptop's "more space" went back to its
         default while the virtual screen was there. The real screens' modes
@@ -510,7 +580,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
         the screen's edge instead, macOS keeps 40 points of it on the screen.)
     - The companion captures that window with `capture-window`
       (`apps/companion/native/capture-window/main.swift`, ScreenCaptureKit, built by
-      `tools/build-capture.sh` into the app's Resources), without the
+      `tools/release/build-capture.sh` into the app's Resources), without the
       pointer, and sends its pictures, 1920×1080 JPEGs at up to 30 a second
       (measured: 29.5, about 290 KB each), which the output draws on a
       canvas over the stage. Everything is PowerPoint's own: Morph, 3D
@@ -536,9 +606,9 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     Chrome ask about "local network access".
     - Drawing: the companion opens the file unseen, exports a PDF (PowerPoint
       for a deck, Word for a document's pages) and closes it; pdf.js draws
-      the pictures from it as from LibreOffice's (`useOperator drawnSlides`,
+      the pictures from it as from LibreOffice's (`useDecks drawnSlides`,
       `addPages`). LibreOffice draws when that fails.
-    - Editing (`OfficeAppEditor.tsx`, `apps/companion/editing.js`): the file
+    - Editing (`OfficeAppEditor.tsx`, `apps/companion/editing.ts`): the file
       opens in front under its own name, in a folder of its own in Office's
       container. The companion watches it; each save there (the file still
       for one poll, 1.5 s) comes back with a PDF exported from the open
@@ -551,7 +621,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     "Play them in LibreOffice where PowerPoint can't", off by default)
     (`output/Slideshow.tsx`, `office.html?show`, `thread.js startShow`)
     when the output can: one whose every slide LibreOffice drew from its
-    `.pptx` (`useOperator slideshowOf`). It plays LibreOffice's own
+    `.pptx` (`useSlideshow slideshowOf`). It plays LibreOffice's own
     slideshow, with its click animations, motion paths, 2D transitions and
     fonts, over the stage, which goes black under it. Black, Clear and Logo
     take it off, and the alerts stay above it.
@@ -614,7 +684,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     shows "Click to fill this screen" when the browser wants a click first.
   - The desktop app gets them from Electron's `screen` module. The operator
     window passes the choice in the address (`output.html?screen=…`), and
-    `main.js` places the window full screen.
+    `main.ts` places the window full screen.
   - A screen is saved by its name and position, since ids change between
     sessions; a saved screen that is gone falls back to automatic.
   - Going live opens the output window if it isn't open (and the stage
@@ -624,7 +694,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     change doesn't open it.
 - **Listening for verses** (docs/roadmap.md, 9; its logic drawn in docs/listener.md): Listen in the top bar hears
   the preacher and suggests the verses said or quoted, in a strip above
-  Preview and Live (`HeardStrip` in `App.tsx`, `operator/useListening.ts`); a
+  Preview and Live (`operator/listening/HeardStrip.tsx`, `useListening.ts`); a
   click previews one, a double-click puts it live.
   - The speech models run natively in Presenter Companion (below), never in
     the page (0.16; from 0.10 to 0.15 they ran in the page with ONNX
@@ -644,9 +714,9 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     a choice made of two catalog models, `parts`) is the 1B and Nemotron
     listening together: a worker each, the first to suggest a verse showing it. (Whisper was a choice from 0.10 to 0.14, through
     Transformers.js; retired in 0.15: Nemotron does English better, streaming,
-    and Whisper has no Cebuano.) Each model's files are pinned by SHA-256; `tools/listen-files.mjs
+    and Whisper has no Cebuano.) Each model's files are pinned by SHA-256; `tools/dev/listen-files.mjs
     [id|all]` puts them in `.cache/listen/<folder>/`, the dev and test servers
-    serve them from there by name, `tools/deploy.sh` puts them on the site at
+    serve them from there by name, `tools/release/deploy.sh` puts them on the site at
     `listen/<folder>/`, and the companion downloads them from there once and
     keeps them in its user data (`listen/`). What a browser or the desktop app
     kept before 0.16 (the worker's cache `listen-model`, Transformers.js's,
@@ -680,14 +750,14 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     going on gets 3.5%). Of a sentence still going on, suggestions come only from
     `speech.ts heldBack`: all but its last word, and no number that may still
     grow ("Matthew six thirty"… three). The class runs in the companion and in
-    `tools/listen.mjs` (onnxruntime-node: about 0.08 s a second of speech on
+    `tools/dev/listen.mjs` (onnxruntime-node: about 0.08 s a second of speech on
     an M4; in a page it was 0.35).
   - Presenter Companion runs the models, for the website and the desktop app
-    alike: `apps/companion/listen.js`, a utility process a model
-    (`listen-worker.js`, ONNX Runtime for Node, 8-bit on the processor;
-    DirectML on Windows for Omnilingual), importing the page's own
-    `speech.ts` and `transducer.ts` (Electron's Node strips their types;
-    packaged, a copy in `listen-src/`). Its WebSocket takes `listen-load`
+    alike: `apps/companion/listen.ts`, a utility process a model
+    (`listen-worker.ts`, ONNX Runtime for Node, 8-bit on the processor;
+    DirectML on Windows for Omnilingual), importing the same `speech.ts` and
+    `transducer.ts` as the page, from `@ewport/listen` (bundled into the
+    packaged app). Its WebSocket takes `listen-load`
     (the files from `base`, the page's site, else this site's; each checked
     against the companion's own catalog's SHA-256; `listen-progress` events),
     `listen-read` (a piece; its words with their times), `listen-stream` (a
@@ -741,10 +811,11 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - Settings, Listening (this computer): the microphone, the Bible
     suggestions are in, the model (`listenDevice`, `listenBible`,
     `listenModel`), and the check's findings (`listenCheck`).
-  - Autopilot (`operator/autopilot.ts` decides, `useAutopilot.ts` runs it in
-    the operator window; `listenAutopilot`): each new suggestion of a verse
-    said (or quoted, when asked; never a chapter) waits `wait` seconds,
-    replaced by any newer one meanwhile, then goes to Preview or the output.
+  - Autopilot (`operator/listening/autopilot.ts` decides, `useAutopilot.ts`
+    runs it in the operator window; `listenAutopilot`): each new suggestion of
+    a verse said (or quoted, when asked; never a chapter) waits `wait`
+    seconds, replaced by any newer one meanwhile, then goes to Preview or the
+    output.
     To the output, it waits until the verse there has been up `hold`
     seconds, and is dropped when a song, presentation or anything else is on
     the output unless `interrupt`, or when that verse is already there. The
@@ -782,30 +853,30 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     preaching usually begins). `useAutopilot` then puts the passage up again
     to that verse, on its last slide ("1 Peter 2:11" read on to 12: "1 Peter
     2:11-12"), and follows that.
-  - `node tools/listen.mjs <recording> --stream --follow "<passage>"
+  - `node tools/dev/listen.mjs <recording> --stream --follow "<passage>"
     [--follow-key <json>]` follows a passage as the app would, and with each
     verse's start times says how late each move was. `--autopilot`
     (`--quotes`) prints what autopilot puts on the screen, and when, from its
     suggestions and following what it shows; `--save <file.jsonl>` keeps what
     the model heard, as it came, for `--events <file.jsonl>` to replay with
     this tree's rules, without the model.
-  - `node tools/listen.mjs <recording> --stream [--key <key.json>]` hears it
+  - `node tools/dev/listen.mjs <recording> --stream [--key <key.json>]` hears it
     as the app does while the speaker speaks (the early readings, at the
     model's speed in the companion, `--pace` otherwise) and says how soon each
     reference was suggested and whether autopilot had it up in time;
     `--early` prints each early reading.
-  - `node tools/listen.mjs <recording> [--model <id>]` runs a recording
+  - `node tools/dev/listen.mjs <recording> [--model <id>]` runs a recording
     through the same steps, natively (onnxruntime-node), for trying a church's sermons and comparing models.
     `--replay <its output>` hears the transcript again without the model (for
     changes to `spoken.ts`, `quoted.ts`, `hearing.ts`); `--key <key.json>`
     scores the suggestions against an answer key: references to show found
-    and missed, suggestions the key hasn't. `tools/listen-key.mjs <recording>`
+    and missed, suggestions the key hasn't. `tools/dev/listen-key.mjs <recording>`
     makes the key: Gemini (3.8 Flash, through the Antigravity CLI, `agy`)
     listens to the recording in 10.5-minute parts, each told where the last
     left off, and lists every reference with its time, kind (said in full, in
     part, read, quoted, alluded to, a book named) and whether an operator would
     show it. The recording goes to Google, so only sermons that may be shared;
-    keys and recordings stay out of git. `tools/sound.mjs` reads and writes
+    keys and recordings stay out of git. `tools/dev/sound.mjs` reads and writes
     the sound for both.
   - The desktop app asks macOS for the microphone
     (`NSMicrophoneUsageDescription`, `systemPreferences.askForMediaAccess`).
@@ -814,7 +885,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   tab opens on it (until another is picked there), the document dialog
   (`DocumentSlides.tsx`) starts on it, and listening suggests in it unless
   the computer chose its own (`listenBible`). Deleting it clears the setting.
-- **Live's tabs** (`core/liveTabs.ts`, `LiveTabStrip` in `App.tsx`): each
+- **Live's tabs** (`core/liveTabs.ts`, `operator/live/LiveTabStrip.tsx`): each
   kind of thing that goes live has a tab, Words (songs and verses; apart as
   Songs and Bible in Settings, `liveTabs`, synced), Presentations and Media,
   which keeps its last item and slide. Going live puts the item in its tab and
@@ -870,7 +941,33 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
 
 ## server
 
-`apps/server/server.js` is one file with no dependencies beyond Node 24:
+`apps/server` is TypeScript with no dependencies beyond Node 24 and the
+shared `@ewport/protocol`. It runs as TypeScript in development
+(`npm run server`; Node strips the types) and is bundled into plain
+JavaScript for deploying (`npm run build -w @ewport/server`: `dist/server.js`
+and `dist/ai-helper.mjs`, which `tools/release/deploy.sh` copies).
+
+```mermaid
+flowchart LR
+  main[src/main.ts<br/>command line] --> api[src/api/index.ts<br/>route table]
+  api --> routes[src/api/routes/*<br/>account, sync, files,<br/>links, ai, songs, remote]
+  routes --> accounts[src/accounts.ts]
+  routes --> files[src/files.ts]
+  routes --> links[src/links.ts<br/>public fetch, oEmbed]
+  routes --> ai[src/ai/*<br/>prompts, checks, client]
+  api --> relay[src/remote-relay.ts] --> ws[src/websocket.ts]
+  routes --> queries[src/api/queries.ts] --> data[src/data.ts<br/>node:sqlite]
+  ai -. Unix socket .-> helper[src/ai-helper.ts<br/>on the host]
+```
+
+- `src/api/index.ts` holds the routes: the public ones (sign-in, the songs
+  page's songs), then those for a signed-in account. Any other request is
+  answered 401 when it isn't signed in, else 404. Handlers get an
+  `ApiContext` (the data, the prepared queries, the options) and the request.
+- The tests are in `test/` (vitest); the end-to-end tests run the API
+  in-process (`tools/e2e/lib.mjs` `startApi`).
+
+What it keeps and how:
 
 - `node:sqlite` holds the accounts, sign-in tokens (stored hashed) and every
   account's records as JSON, each with the time it changed on its device and
@@ -880,7 +977,8 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   that name as they arrive. An account reads only files it has uploaded.
 - Passwords are hashed with scrypt. Ten wrong passwords from one address lock
   it out for ten minutes.
-- There is no sign-up: accounts are made with `node server.js add-user`.
+- There is no sign-up: accounts are made with `node server.js add-user`
+  (`node apps/server/src/main.ts add-user` in development).
 - In the app, an account can change its password (`POST /api/password`, the
   current one first; wrong ones count toward the lockout) and sign out its
   other devices (`POST /api/logout-others`). Both keep the device that asked
@@ -896,31 +994,31 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
 
 ## desktop
 
-`apps/desktop/main.js`:
+`apps/desktop/main.ts`:
 
 - It serves `apps/web/dist` from `app://presenter/`, so both windows share one
   origin. Under `file://` they would not reliably share IndexedDB and
   BroadcastChannel.
 - It catches the operator's `window.open("output.html")` and places that
   window by `screens.ts` (imported as TypeScript: Electron's Node strips the
-  types; `apps/desktop/screens.ts` links to the file in core, and the
+  types; `packages/core/src/screens.ts` links to the file in core, and the
   packaged app gets a copy): full screen on its display, or a 960×540 window
   on the operator's. The stage display goes the same way.
 
 The remote is Presenter Companion's (since 0.26; docs/remote.md):
 
-- `apps/companion/remote.js` listens on the local network (7700), separate
+- `apps/companion/remote.ts` listens on the local network (7700), separate
   from the companion's 127.0.0.1 server, and only relays: it serves the
   remote page the operator page gave it (its build's files, listed in
   `remote-files.json`) and passes JSON and files between each remote and the
   operator page presenting (the one with its output window open, else the
-  last to claim it), without reading them. `mdns.js` answers for
+  last to claim it), without reading them. `mdns.ts` answers for
   presenter.local while it listens.
 - `apps/server/remote-relay.js` does the same online, by each presenting
   computer's session id, and says whether a remote is signed in to the same
   account.
-- The operator page (`operator/useRemoteHost.ts`) holds both, decides who's
-  in (pairing codes in the QR code, device tokens kept as hashes in the
+- The operator page (`operator/remote/useRemoteHost.ts`) holds both, decides
+  who's in (pairing codes in the QR code, device tokens kept as hashes in the
   account's settings, a sign-in to the same account), tells each remote the
   state (the panels' slides only when they change), answers what it asks (the
   library, a search, a file), and carries out commands, refusing one based on
@@ -931,7 +1029,7 @@ The remote is Presenter Companion's (since 0.26; docs/remote.md):
 `PRESENTER_REMOTE_HOST` let the e2e tests run hidden and muted, in a
 throwaway profile, with the remote on a free localhost port.
 
-It carries Presenter Companion and installs it (`companion-install.js`):
+It carries Presenter Companion and installs it (`companion-install.ts`):
 
 - The companion is an app of its own (below), so a website asking for it
   never opens the desktop app. The desktop app's pages reach it as the
@@ -955,7 +1053,7 @@ It carries Presenter Companion and installs it (`companion-install.js`):
   instance lock: 0.5 sees it on the companion's port (`app: "Presenter"`),
   stops it and starts itself again.
 - The Mac's record of older copies of the desktop app, or ones on a disk
-  image, is let go (`housekeeping.js forgetStaleCopies`).
+  image, is let go (`housekeeping.ts forgetStaleCopies`).
 - `PRESENTER_COMPANION_HOME` (the packaged app's test) installs it in a
   folder of the test's own, and starts it with the test's port and profile
   and no login item; the test lets go of the system's record afterwards.
@@ -964,14 +1062,14 @@ It carries Presenter Companion and installs it (`companion-install.js`):
 
 `apps/companion` is Presenter Companion: a small Electron app with no window
 and no dock icon (`LSUIElement`), in the menu bar or the tray. It runs the
-server (`companion.js`, port 47320, origins checked) and drives PowerPoint
-and Word (`powerpoint.js`, `editing.js`, `capture.js`, the Swift helper in
+server (`companion.ts`, port 47320, origins checked) and drives PowerPoint
+and Word (`powerpoint.ts`, `editing.ts`, `capture.ts`, the Swift helper in
 `native/`).
 
 - The website starts it with `presenter-companion://start`, which only it
   answers (bundle id `io.github.japhethlg.presenter.companion`). The desktop
   app starts it itself.
-- Each start it puts itself in order (`housekeeping.js`):
+- Each start it puts itself in order (`housekeeping.ts`):
   - its launch agent (a Mac; the label the 0.4 desktop app used, so it
     replaces that one) or login item (Windows) points at this copy: written
     only when it doesn't, after `launchctl bootout` of the loaded one;
@@ -1000,7 +1098,7 @@ and Word (`powerpoint.js`, `editing.js`, `capture.js`, the Swift helper in
   `.noindex`, and would otherwise register each build it found again. They are
   also unregistered after packaging and their tests (`lib.mjs
   unregisterBuilds`), so a link on the build machine doesn't start them.
-- **Windows** (`windows.js`, `windows/office-host.ps1`, `windows/capture.ps1`,
+- **Windows** (`windows.ts`, `windows/office-host.ps1`, `windows/capture.ps1`,
   in the app's Resources outside its archive): PowerPoint and Word through
   their COM objects, from one PowerShell kept running, as the signed-in
   user. Commands are JSON lines; files are found by their full path in the
@@ -1042,10 +1140,10 @@ and Word (`powerpoint.js`, `editing.js`, `capture.js`, the Swift helper in
 
 ## updates
 
-`apps/companion/updates.js`, shared by both apps (the desktop app links it, as
-it does `housekeeping.js`):
+`packages/electron-common/src/updates.ts`, shared by both apps (the desktop app links it, as
+it does `housekeeping.ts`):
 
-- **What's new:** `download/latest.json` on the site (`tools/deploy.sh`) names
+- **What's new:** `download/latest.json` on the site (`tools/release/deploy.sh`) names
   each app's file for each computer and, under `files`, its SHA-256 and size.
   Each app looks at it 30–60 s after it starts and every 4 hours
   (`PRESENTER_UPDATE_URL` points the tests at a site of their own).

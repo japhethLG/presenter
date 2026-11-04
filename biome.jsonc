@@ -1,0 +1,85 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": ["**", "!**/*.md", "!packages/core/test/fixtures", "!tools/e2e/fixtures"]
+  },
+  "css": {
+    // Tailwind's @theme, @utility and @variant (apps/web/src/shared/styles/app.css)
+    "parser": { "tailwindDirectives": true }
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double",
+      "semicolons": "always",
+      "trailingCommas": "all",
+      "arrowParentheses": "always"
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "style": {
+        // noUncheckedIndexedAccess is on; `!` marks an index that was checked.
+        "noNonNullAssertion": "off"
+      },
+      "correctness": {
+        // Hook dependencies are kept by hand until useOperator is split (docs/refactor-plan.md, Phase 4).
+        "useExhaustiveDependencies": "off"
+      },
+      // These would change elements (a clickable div into a button, autofocus), which changes the
+      // UI. Deferred to a UI pass of their own (docs/refactor-plan.md).
+      "suspicious": {
+        // Kept visible as warnings: the lists keyed by their index are reviewed when the operator's
+        // components are split (docs/refactor-plan.md, Phase 4).
+        "noArrayIndexKey": "warn"
+      },
+      "a11y": {
+        "useSemanticElements": "off",
+        "noStaticElementInteractions": "off",
+        "noAutofocus": "off",
+        "useAriaPropsSupportedByRole": "off",
+        "useKeyWithClickEvents": "off",
+        "noNoninteractiveElementToInteractiveRole": "off",
+        "noInteractiveElementToNoninteractiveRole": "off",
+        "useMediaCaption": "off",
+        "noSvgWithoutTitle": "off",
+        // shared/ui's fields are the inputs inside a label
+        "noLabelWithoutControl": {
+          "level": "error",
+          "options": {
+            "inputComponents": ["Input", "Select", "Textarea", "Checkbox", "ColorInput"]
+          }
+        }
+      }
+    }
+  },
+  "overrides": [
+    {
+      // The hand-written stylesheets go with the move to Tailwind (docs/refactor-plan.md, Phase 5).
+      "includes": ["**/*.css"],
+      "linter": {
+        "rules": {
+          "style": { "noDescendingSpecificity": "warn" },
+          "complexity": { "noImportantStyles": "warn" }
+        }
+      }
+    },
+    {
+      "includes": ["tools/**"],
+      "linter": {
+        "rules": {
+          "performance": { "useDomNodeTextContent": "off" }
+        }
+      }
+    }
+  ],
+  "assist": { "enabled": true, "actions": { "source": { "organizeImports": "on" } } }
+}

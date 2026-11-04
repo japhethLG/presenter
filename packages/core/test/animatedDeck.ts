@@ -17,7 +17,8 @@ const show = (shape: number, paragraph?: number) =>
   `<p:set><p:cBhvr><p:cTn id="${id++}" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn>${target(shape, paragraph)}<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set>`;
 const move = (shape: number, attr: string, from: string, paragraph?: number) =>
   `<p:anim calcmode="lin" valueType="num"><p:cBhvr additive="base"><p:cTn id="${id++}" dur="500" fill="hold"/>${target(shape, paragraph)}<p:attrNameLst><p:attrName>${attr}</p:attrName></p:attrNameLst></p:cBhvr><p:tavLst><p:tav tm="0"><p:val><p:strVal val="${from}"/></p:val></p:tav><p:tav tm="100000"><p:val><p:strVal val="#${attr}"/></p:val></p:tav></p:tavLst></p:anim>`;
-const fade = (shape: number) => `<p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="${id++}" dur="500"/>${target(shape)}</p:cBhvr></p:animEffect>`;
+const fade = (shape: number) =>
+  `<p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="${id++}" dur="500"/>${target(shape)}</p:cBhvr></p:animEffect>`;
 /** One click and the effect it starts. */
 const click = (attrs: string, effect: string) =>
   `<p:par><p:cTn id="${id++}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="${id++}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="${id++}" ${attrs} fill="hold" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>${effect}</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>`;
@@ -34,22 +35,37 @@ export function animatedDeck(): Uint8Array {
     templateSlide(t, "point", ["A box"], [""]),
     templateSlide(t, "point", ["The end"], ["Thank you"]),
   ];
-  const zip = unzipSync(writePptx({ id: "animated", title: "Animated", looping: false, slides }, () => undefined, t));
-  const edit = (n: number, f: (xml: string) => string) => (zip[`ppt/slides/slide${n}.xml`] = strToU8(f(strFromU8(zip[`ppt/slides/slide${n}.xml`]!))));
-  const after = (xml: string, extra: string) => xml.replace("</p:clrMapOvr>", `</p:clrMapOvr>${extra}`);
+  const zip = unzipSync(
+    writePptx({ id: "animated", title: "Animated", looping: false, slides }, () => undefined, t),
+  );
+  const edit = (n: number, f: (xml: string) => string) =>
+    (zip[`ppt/slides/slide${n}.xml`] = strToU8(f(strFromU8(zip[`ppt/slides/slide${n}.xml`]!))));
+  const after = (xml: string, extra: string) =>
+    xml.replace("</p:clrMapOvr>", `</p:clrMapOvr>${extra}`);
   // the text box is shape 3 (the app writes the heading as 2)
   edit(1, (x) =>
     after(
       x,
       timing(
-        [0, 1, 2].map((p) => click('presetID="2" presetClass="entr" presetSubtype="4" grpId="0"', show(3, p) + move(3, "ppt_x", "#ppt_x", p) + move(3, "ppt_y", "1+#ppt_h/2", p))),
+        [0, 1, 2].map((p) =>
+          click(
+            'presetID="2" presetClass="entr" presetSubtype="4" grpId="0"',
+            show(3, p) + move(3, "ppt_x", "#ppt_x", p) + move(3, "ppt_y", "1+#ppt_h/2", p),
+          ),
+        ),
         '<p:bldP spid="3" grpId="0" build="p"/>',
       ),
     ),
   );
   const box = `<p:sp><p:nvSpPr><p:cNvPr id="4" name="Box"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="4000000" y="2800000"/><a:ext cx="4000000" cy="2000000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="2E7DD7"/></a:solidFill></p:spPr></p:sp>`;
   edit(2, (x) =>
-    after(x.replace("</p:spTree>", `${box}</p:spTree>`), timing([float(2), click('presetID="10" presetClass="entr" grpId="0"', show(4) + fade(4))], '<p:bldP spid="4" grpId="0" animBg="1"/>')),
+    after(
+      x.replace("</p:spTree>", `${box}</p:spTree>`),
+      timing(
+        [float(2), click('presetID="10" presetClass="entr" grpId="0"', show(4) + fade(4))],
+        '<p:bldP spid="4" grpId="0" animBg="1"/>',
+      ),
+    ),
   );
   edit(3, (x) => after(x, '<p:transition spd="med"><p:fade/></p:transition>'));
   return zipSync(zip);

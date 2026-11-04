@@ -3,7 +3,18 @@
 // slide's TransitionIn properties can be imported without remapping. The
 // effects themselves are this app's own.
 
-export type TransitionKind = "none" | "blend" | "push" | "cover" | "reveal" | "wipe" | "iris" | "drop" | "cube" | "hextile" | "pageflip";
+export type TransitionKind =
+  | "none"
+  | "blend"
+  | "push"
+  | "cover"
+  | "reveal"
+  | "wipe"
+  | "iris"
+  | "drop"
+  | "cube"
+  | "hextile"
+  | "pageflip";
 
 export interface Transition {
   kind: TransitionKind;
@@ -15,7 +26,10 @@ export interface Transition {
 const FOUR = ["left", "right", "down", "up"];
 const EIGHT = [...FOUR, "left-down", "left-up", "right-down", "right-up"];
 
-export const TRANSITIONS: Record<TransitionKind, { uid: string; title: string; directions: string[] }> = {
+export const TRANSITIONS: Record<
+  TransitionKind,
+  { uid: string; title: string; directions: string[] }
+> = {
   none: { uid: "", title: "None", directions: [] },
   blend: { uid: "sdDXBlend", title: "Blend", directions: [] },
   push: { uid: "sdDXPush", title: "Push", directions: FOUR },
@@ -37,7 +51,10 @@ export const DEFAULT_TRANSITION: Transition = { kind: "blend", direction: "", du
  * Unknown UIDs fall back to Blend.
  */
 export function transitionFromEw(props: Record<string, string>): Transition {
-  const kind = (Object.keys(TRANSITIONS) as TransitionKind[]).find((k) => TRANSITIONS[k].uid && TRANSITIONS[k].uid === props.UID) ?? "blend";
+  const kind =
+    (Object.keys(TRANSITIONS) as TransitionKind[]).find(
+      (k) => TRANSITIONS[k].uid && TRANSITIONS[k].uid === props.UID,
+    ) ?? "blend";
   const directions = TRANSITIONS[kind].directions;
   return {
     kind,

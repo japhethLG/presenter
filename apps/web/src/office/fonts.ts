@@ -30,7 +30,12 @@ const FONTS: Record<string, string> = {
 
 /** The fonts as TrueType files, by their names. */
 export async function appFonts(): Promise<{ name: string; bytes: Uint8Array }[]> {
-  return Promise.all(Object.entries(FONTS).map(async ([name, url]) => ({ name, bytes: woffToSfnt(new Uint8Array(await (await fetch(url)).arrayBuffer())) })));
+  return Promise.all(
+    Object.entries(FONTS).map(async ([name, url]) => ({
+      name,
+      bytes: woffToSfnt(new Uint8Array(await (await fetch(url)).arrayBuffer())),
+    })),
+  );
 }
 
 /**
@@ -44,9 +49,17 @@ export function woffToSfnt(woff: Uint8Array): Uint8Array {
   const count = v.getUint16(12);
   const tables = Array.from({ length: count }, (_, i) => {
     const at = 44 + i * 20;
-    const [offset, compLength, origLength] = [v.getUint32(at + 4), v.getUint32(at + 8), v.getUint32(at + 12)];
+    const [offset, compLength, origLength] = [
+      v.getUint32(at + 4),
+      v.getUint32(at + 8),
+      v.getUint32(at + 12),
+    ];
     const raw = woff.subarray(offset, offset + compLength);
-    return { tag: v.getUint32(at), checksum: v.getUint32(at + 16), data: compLength < origLength ? unzlibSync(raw) : raw };
+    return {
+      tag: v.getUint32(at),
+      checksum: v.getUint32(at + 16),
+      data: compLength < origLength ? unzlibSync(raw) : raw,
+    };
   });
   const head = 12 + count * 16;
   const size = tables.reduce((n, t) => n + ((t.data.length + 3) & ~3), head);

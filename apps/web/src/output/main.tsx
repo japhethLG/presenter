@@ -1,18 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { outputBus, type BusMessage, type LiveState } from "../platform.ts";
-import { PageViewContext, ResumeVideoContext, STAGE_H, STAGE_W } from "../SlideView.tsx";
-import { TransitionStage } from "../TransitionStage.tsx";
-import { AlertsOverlay } from "../Alerts.tsx";
-import { MediaPlaybackContext, type MediaReport } from "../MediaPlayback.ts";
-import { useFillScreen } from "../FillScreen.tsx";
+import { outputBus, type BusMessage, type LiveState } from "../shared/platform/platform.ts";
+import {
+  PageViewContext,
+  ResumeVideoContext,
+  STAGE_H,
+  STAGE_W,
+} from "../shared/slides/SlideView.tsx";
+import { TransitionStage } from "../shared/slides/TransitionStage.tsx";
+import { AlertsOverlay } from "../shared/slides/Alerts.tsx";
+import { MediaPlaybackContext, type MediaReport } from "../shared/slides/MediaPlayback.ts";
+import { useFillScreen } from "../shared/slides/FillScreen.tsx";
 import { useSlideshow } from "./Slideshow.tsx";
 import { DEFAULT_TRANSITION, PAGE_VIEW } from "@ewport/core";
-import "../slides.css";
+import "./styles.css";
 
 // The audience screen: shows whatever the operator window broadcasts.
 function Output() {
-  const [state, setState] = useState<LiveState>({ slide: null, theme: null, mode: "black", transition: DEFAULT_TRANSITION });
+  const [state, setState] = useState<LiveState>({
+    slide: null,
+    theme: null,
+    mode: "black",
+    transition: DEFAULT_TRANSITION,
+  });
   const [size, setSize] = useState({ w: innerWidth, h: innerHeight });
   const fill = useFillScreen();
   const bus = useMemo(outputBus, []);
@@ -20,11 +30,18 @@ function Output() {
   const click = useRef(slideshow.click);
   click.current = slideshow.click;
   // the live video: which it is, sought where the operator says, and saying where it is
-  const mediaKey = state.slide?.embed?.url ?? (state.slide?.media?.kind === "video" ? state.slide.media.file : undefined);
+  const mediaKey =
+    state.slide?.embed?.url ??
+    (state.slide?.media?.kind === "video" ? state.slide.media.file : undefined);
   const keyRef = useRef(mediaKey);
   keyRef.current = mediaKey;
   const [seek, setSeek] = useState<{ to: number; n: number }>();
-  const report = useMemo(() => (r: MediaReport) => keyRef.current && bus.postMessage({ type: "media", key: keyRef.current, ...r } satisfies BusMessage), [bus]);
+  const report = useMemo(
+    () => (r: MediaReport) =>
+      keyRef.current &&
+      bus.postMessage({ type: "media", key: keyRef.current, ...r } satisfies BusMessage),
+    [bus],
+  );
 
   useEffect(() => {
     bus.onmessage = (e: MessageEvent<BusMessage>) => {
@@ -47,13 +64,35 @@ function Output() {
   // Letterbox the 16:9 stage into the window.
   const width = Math.min(size.w, (size.h * STAGE_W) / STAGE_H);
   return (
-    <div className="output-root" title="Click to toggle full screen" onClick={fill.toggle}>
-      <div className="output-frame" style={{ width, height: (width * STAGE_H) / STAGE_W }}>
-        <MediaPlaybackContext.Provider value={{ play: true, playing: state.mediaPlaying !== false, muted: Boolean(state.mediaMuted), soundAsk: state.mediaSoundAsk, seek, report }}>
+    <div
+      className="flex h-screen w-screen cursor-none items-center justify-center"
+      title="Click to toggle full screen"
+      onClick={fill.toggle}
+    >
+      {/* a container of its size: the alerts are sized in cqh, scaling with the output's height */}
+      <div
+        data-slot="output-frame"
+        className="relative [container-type:size]"
+        style={{ width, height: (width * STAGE_H) / STAGE_W }}
+      >
+        <MediaPlaybackContext.Provider
+          value={{
+            play: true,
+            playing: state.mediaPlaying !== false,
+            muted: Boolean(state.mediaMuted),
+            soundAsk: state.mediaSoundAsk,
+            seek,
+            report,
+          }}
+        >
           <PageViewContext.Provider value={state.pageView ?? PAGE_VIEW}>
             <ResumeVideoContext.Provider value={Boolean(state.resume)}>
               {/* under LibreOffice's slideshow, the stage goes black: it fades out as the slideshow fades in, and back */}
-              <TransitionStage state={slideshow.covering ? { ...state, mode: "black" } : state} width={width} transition={state.transition} />
+              <TransitionStage
+                state={slideshow.covering ? { ...state, mode: "black" } : state}
+                width={width}
+                transition={state.transition}
+              />
             </ResumeVideoContext.Provider>
           </PageViewContext.Provider>
         </MediaPlaybackContext.Provider>

@@ -15,10 +15,17 @@ export interface ScheduleFile {
   presentations: Presentation[];
 }
 
-export function packSchedule(schedule: Schedule, songs: Song[], themes: Theme[], presentations: Presentation[] = []): ScheduleFile {
+export function packSchedule(
+  schedule: Schedule,
+  songs: Song[],
+  themes: Theme[],
+  presentations: Presentation[] = [],
+): ScheduleFile {
   const songIds = new Set(schedule.items.flatMap((i) => (i.type === "song" ? [i.songId] : [])));
   const themeIds = new Set(schedule.items.flatMap((i) => (i.themeId ? [i.themeId] : [])));
-  const presentationIds = new Set(schedule.items.flatMap((i) => (i.type === "presentation" ? [i.presentationId] : [])));
+  const presentationIds = new Set(
+    schedule.items.flatMap((i) => (i.type === "presentation" ? [i.presentationId] : [])),
+  );
   return {
     format: SCHEDULE_FORMAT,
     version: 1,
@@ -56,17 +63,29 @@ export function unpackSchedule(text: string): ScheduleFile {
     throw new Error("not a schedule file (not JSON)");
   }
   if (!isObject(data) || data.format !== SCHEDULE_FORMAT) throw new Error("not a schedule file");
-  if (data.version !== 1) throw new Error(`schedule file version ${String(data.version)} is newer than this app`);
+  if (data.version !== 1)
+    throw new Error(`schedule file version ${String(data.version)} is newer than this app`);
   const s = data.schedule;
-  if (!isObject(s) || typeof s.title !== "string" || !Array.isArray(s.items)) throw new Error("schedule file has no schedule");
+  if (!isObject(s) || typeof s.title !== "string" || !Array.isArray(s.items))
+    throw new Error("schedule file has no schedule");
   const bad = s.items.findIndex((i) => !validItem(i));
   if (bad >= 0) throw new Error(`schedule item ${bad + 1} is damaged`);
   return {
     format: SCHEDULE_FORMAT,
     version: 1,
     schedule: { title: s.title, items: s.items as ScheduleItem[] },
-    songs: Array.isArray(data.songs) ? (data.songs as Song[]).filter((x) => isObject(x) && typeof x.id === "string" && Array.isArray(x.sections)) : [],
-    themes: Array.isArray(data.themes) ? (data.themes as Theme[]).filter((x) => isObject(x) && typeof x.id === "string") : [],
-    presentations: Array.isArray(data.presentations) ? (data.presentations as Presentation[]).filter((x) => isObject(x) && typeof x.id === "string" && Array.isArray(x.slides)) : [],
+    songs: Array.isArray(data.songs)
+      ? (data.songs as Song[]).filter(
+          (x) => isObject(x) && typeof x.id === "string" && Array.isArray(x.sections),
+        )
+      : [],
+    themes: Array.isArray(data.themes)
+      ? (data.themes as Theme[]).filter((x) => isObject(x) && typeof x.id === "string")
+      : [],
+    presentations: Array.isArray(data.presentations)
+      ? (data.presentations as Presentation[]).filter(
+          (x) => isObject(x) && typeof x.id === "string" && Array.isArray(x.slides),
+        )
+      : [],
   };
 }

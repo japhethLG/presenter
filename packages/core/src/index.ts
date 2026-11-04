@@ -25,7 +25,13 @@ export * from "./document.ts";
 export * from "./pages.ts";
 export * from "./templates.ts";
 export * from "./designs.ts";
-export { framesFromFile, templateFileOf, templateFiles, TEMPLATE_SAMPLE, type TemplateContent } from "./templateFile.ts";
+export {
+  framesFromFile,
+  templateFileOf,
+  templateFiles,
+  TEMPLATE_SAMPLE,
+  type TemplateContent,
+} from "./templateFile.ts";
 export * from "./liveTabs.ts";
 export { findSpoken, type Heard, type HeardContext } from "./spoken.ts";
 export { VerseIndex, type Quoted } from "./quoted.ts";

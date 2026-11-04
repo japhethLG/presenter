@@ -29,7 +29,7 @@ transitions.
   in git): the engine files, their brotli copies, `build-info.json`,
   `SOURCE.txt` and the licences. The build machine itself was deleted on
   1 November 2026. To rebuild, start over from "Building it again".
-  `.cache/office/<version>/`, which `tools/office-files.mjs` fills from the
+  `.cache/office/<version>/`, which `tools/dev/office-files.mjs` fills from the
   site, is a working cache that may be deleted.
 
 ## Building it again
@@ -62,7 +62,7 @@ Mac: LibreOffice 1 h 36 min, Qt 3 min.
 4. `./build.sh all`. The engine is in
    `work/src/libreoffice-26.8.1.1/workdir/installation/LibreOffice/emscripten/`.
    Copy the four `soffice.*` files into `.cache/office/<version>/`, set
-   `office.json`'s version and SHA-256s, and run `node tools/office-files.mjs`
+   `office.json`'s version and SHA-256s, and run `node tools/dev/office-files.mjs`
    to compress them.
 
 ## Licence

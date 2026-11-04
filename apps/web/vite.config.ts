@@ -1,15 +1,18 @@
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
-import listen from "./listen.json" with { type: "json" };
+import listen from "@ewport/listen/models.json" with { type: "json" };
 import office from "./office.json" with { type: "json" };
 
 // The sync server (apps/server) runs beside the dev and preview servers.
-// (WebSockets too: the remote's online relay, apps/server/remote-relay.js)
-const api = { "/api": { target: `http://127.0.0.1:${process.env.PRESENTER_API_PORT ?? 8790}`, ws: true } };
+// (WebSockets too: the remote's online relay, apps/server/src/remote-relay.ts)
+const api = {
+  "/api": { target: `http://127.0.0.1:${process.env.PRESENTER_API_PORT ?? 8790}`, ws: true },
+};
 
 /**
  * Writes sw.js, the offline copy (sw.js beside this file), with the list of
@@ -20,7 +23,9 @@ const PAGES = ["index", "plan", "output", "stage", "songs", "office", "listen", 
 /** The pages people open by address: /plan, /songs, /songs/<song> (deploy/Caddyfile does the same on the site). */
 export function routePage(path: string): string | null {
   // the pages' files asked for one folder down (a preload scanner reads ./assets/… before the page sets its base)
-  const nested = /^\/(?:songs|plan|remote)\/((?:assets\/|icon|manifest\.webmanifest).*)$/.exec(path);
+  const nested = /^\/(?:songs|plan|remote)\/((?:assets\/|icon|manifest\.webmanifest).*)$/.exec(
+    path,
+  );
   if (nested) return `/${nested[1]}`;
   if (/^\/plan\/?$/.test(path)) return "/plan.html";
   // the remote, online (docs/remote.md)
@@ -47,8 +52,8 @@ function pageRoutes(): Plugin {
  * LibreOffice for the browser (src/office/main.ts): its frame gets the header
  * that isolates it, zetajs's scripts and the frame's worker script go into the
  * build under office/, and the dev and test servers serve LibreOffice itself
- * (office/<version>/soffice.*) from .cache/office (tools/office-files.mjs). The
- * site serves those files from beside the build (tools/deploy.sh).
+ * (office/<version>/soffice.*) from .cache/office (tools/dev/office-files.mjs). The
+ * site serves those files from beside the build (tools/release/deploy.sh).
  */
 export const OFFICE_ISOLATION = "isolate-and-credentialless";
 function officeFiles(): Plugin {
@@ -60,16 +65,29 @@ function officeFiles(): Plugin {
     "office/thread.js": resolve(import.meta.dirname, "src/office/thread.js"),
   };
   const binaries = resolve(import.meta.dirname, "../../.cache/office", office.version);
-  const types: Record<string, string> = { js: "text/javascript", wasm: "application/wasm", metadata: "application/json", txt: "text/plain" };
-  const serve = (req: { url?: string; headers: Record<string, string | string[] | undefined> }, res: import("node:http").ServerResponse, next: () => void) => {
+  const types: Record<string, string> = {
+    js: "text/javascript",
+    wasm: "application/wasm",
+    metadata: "application/json",
+    txt: "text/plain",
+  };
+  const serve = (
+    req: { url?: string; headers: Record<string, string | string[] | undefined> },
+    res: import("node:http").ServerResponse,
+    next: () => void,
+  ) => {
     const path = (req.url ?? "").split("?")[0]!.replace(/^\//, "");
     if (path === "office.html") res.setHeader("Document-Isolation-Policy", OFFICE_ISOLATION);
     const own = `office/${office.version}/`;
-    let file = scripts[path] ?? (path.startsWith(own) && /^soffice\.[\w.]+$/.test(path.slice(own.length)) ? resolve(binaries, path.slice(own.length)) : undefined);
+    let file =
+      scripts[path] ??
+      (path.startsWith(own) && /^soffice\.[\w.]+$/.test(path.slice(own.length))
+        ? resolve(binaries, path.slice(own.length))
+        : undefined);
     if (!file) return next();
     if (!existsSync(file)) {
       res.statusCode = 404;
-      return res.end("LibreOffice's files aren't here yet: run node tools/office-files.mjs");
+      return res.end("LibreOffice's files aren't here yet: run node tools/dev/office-files.mjs");
     }
     res.setHeader("Content-Type", types[file.split(".").pop()!] ?? "application/octet-stream");
     if (String(req.headers["accept-encoding"] ?? "").includes("br") && existsSync(`${file}.br`)) {
@@ -82,11 +100,15 @@ function officeFiles(): Plugin {
   let building = false;
   return {
     name: "office-files",
-    configResolved: (config) => void (building = config.command === "build"),
+    configResolved: (config) => {
+      building = config.command === "build";
+    },
     configureServer: (server) => void server.middlewares.use(serve),
     configurePreviewServer: (server) => void server.middlewares.use(serve),
     buildStart() {
-      if (building) for (const [fileName, from] of Object.entries(scripts)) this.emitFile({ type: "asset", fileName, source: readFileSync(from) });
+      if (building)
+        for (const [fileName, from] of Object.entries(scripts))
+          this.emitFile({ type: "asset", fileName, source: readFileSync(from) });
     },
   };
 }
@@ -94,11 +116,15 @@ function officeFiles(): Plugin {
 /**
  * Listening for verses: the dev and test servers serve the speech models
  * (listen/<version>/*), for Presenter Companion to download, from .cache/listen
- * (tools/listen-files.mjs). The site serves them from beside the build
- * (tools/deploy.sh).
+ * (tools/dev/listen-files.mjs). The site serves them from beside the build
+ * (tools/release/deploy.sh).
  */
 function listenFiles(): Plugin {
-  const serve = (req: { url?: string }, res: import("node:http").ServerResponse, next: () => void) => {
+  const serve = (
+    req: { url?: string },
+    res: import("node:http").ServerResponse,
+    next: () => void,
+  ) => {
     const path = decodeURIComponent((req.url ?? "").split("?")[0]!.replace(/^\//, ""));
     // only the catalog's files, by name
     const model = listen.models.find((m) => path.startsWith(`listen/${m.folder}/`));
@@ -107,9 +133,18 @@ function listenFiles(): Plugin {
     const file = resolve(import.meta.dirname, "../../.cache/listen", model.folder, name);
     if (!existsSync(file)) {
       res.statusCode = 404;
-      return res.end(`The speech model isn't here yet: run node tools/listen-files.mjs ${model.id}`);
+      return res.end(
+        `The speech model isn't here yet: run node tools/dev/listen-files.mjs ${model.id}`,
+      );
     }
-    res.setHeader("Content-Type", name.endsWith(".txt") ? "text/plain; charset=utf-8" : name.endsWith(".json") ? "application/json" : "application/octet-stream");
+    res.setHeader(
+      "Content-Type",
+      name.endsWith(".txt")
+        ? "text/plain; charset=utf-8"
+        : name.endsWith(".json")
+          ? "application/json"
+          : "application/octet-stream",
+    );
     res.setHeader("Content-Length", statSync(file).size);
     createReadStream(file).pipe(res);
   };
@@ -140,8 +175,10 @@ function remoteFiles(): Plugin {
     name: "remote-files",
     apply: "build",
     generateBundle(_, bundle) {
-      const entry = Object.values(bundle).find((o) => o.type === "chunk" && o.isEntry && o.name === "remote");
-      if (!entry || entry.type !== "chunk") return;
+      const entry = Object.values(bundle).find(
+        (o) => o.type === "chunk" && o.isEntry && o.name === "remote",
+      );
+      if (entry?.type !== "chunk") return;
       // the entry and all it loads: chunks, their styles and their assets (fonts)
       const seen = new Set<string>();
       const walk = (name: string) => {
@@ -157,15 +194,24 @@ function remoteFiles(): Plugin {
       // what its styles refer to (fonts): every asset a style of it names
       for (const name of [...seen]) {
         const o = bundle[name];
-        if (o?.type === "asset" && name.endsWith(".css")) for (const a of Object.keys(bundle)) if (String(o.source).includes(a.split("/").pop()!)) seen.add(a);
+        if (o?.type === "asset" && name.endsWith(".css"))
+          for (const a of Object.keys(bundle))
+            if (String(o.source).includes(a.split("/").pop()!)) seen.add(a);
       }
-      const files = ["remote.html", ...[...seen].sort()].map((path) => ({ path: `/${path}`, type: types[path.split(".").pop()!] ?? "application/octet-stream" }));
+      const files = ["remote.html", ...[...seen].sort()].map((path) => ({
+        path: `/${path}`,
+        type: types[path.split(".").pop()!] ?? "application/octet-stream",
+      }));
       const hash = createHash("sha256");
       for (const f of seen) {
         const o = bundle[f]!;
         hash.update(f).update(o.type === "chunk" ? o.code : o.source);
       }
-      this.emitFile({ type: "asset", fileName: "remote-files.json", source: JSON.stringify({ version: hash.digest("hex").slice(0, 12), files }) });
+      this.emitFile({
+        type: "asset",
+        fileName: "remote-files.json",
+        source: JSON.stringify({ version: hash.digest("hex").slice(0, 12), files }),
+      });
     },
   };
 }
@@ -180,7 +226,10 @@ function offlineCopy(): Plugin {
       const files = [
         ...PAGES.map((p) => `${p}.html`),
         "remote-files.json",
-        ...Object.keys(bundle).filter((f) => (f.startsWith("assets/") && !f.startsWith("assets/render-")) || f.startsWith("office/")),
+        ...Object.keys(bundle).filter(
+          (f) =>
+            (f.startsWith("assets/") && !f.startsWith("assets/render-")) || f.startsWith("office/"),
+        ),
         ...readdirSync(publicDir),
       ].sort();
       const hash = createHash("sha256");
@@ -188,7 +237,8 @@ function offlineCopy(): Plugin {
         const out = bundle[f]!;
         hash.update(f).update(out.type === "chunk" ? out.code : out.source);
       }
-      for (const f of readdirSync(publicDir).sort()) hash.update(f).update(readFileSync(resolve(publicDir, f)));
+      for (const f of readdirSync(publicDir).sort())
+        hash.update(f).update(readFileSync(resolve(publicDir, f)));
       const source = readFileSync(resolve(import.meta.dirname, "sw.js"), "utf8");
       this.emitFile({
         type: "asset",
@@ -202,7 +252,15 @@ function offlineCopy(): Plugin {
 // Pages: the operator console and the output and stage windows it opens.
 export default defineConfig({
   base: "./",
-  plugins: [react(), officeFiles(), listenFiles(), remoteFiles(), offlineCopy(), pageRoutes()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    officeFiles(),
+    listenFiles(),
+    remoteFiles(),
+    offlineCopy(),
+    pageRoutes(),
+  ],
   worker: { format: "es" },
   server: { proxy: api },
   preview: { proxy: api },

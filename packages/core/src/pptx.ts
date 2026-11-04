@@ -44,7 +44,12 @@ const SHOWN = /\.(png|jpe?g|gif|bmp|svg|webp)$/i;
  * usually). A picture this app wrote names its library file (pptxWrite.ts):
  * when `inLibrary` has it, the slide shows that file rather than a copy.
  */
-export function readPptx(bytes: Uint8Array, id: string, title: string, inLibrary: (path: string) => boolean = () => false): PptxImport {
+export function readPptx(
+  bytes: Uint8Array,
+  id: string,
+  title: string,
+  inLibrary: (path: string) => boolean = () => false,
+): PptxImport {
   let zip: Record<string, Uint8Array>;
   try {
     zip = unzipSync(bytes);
@@ -66,11 +71,16 @@ export function readPptx(bytes: Uint8Array, id: string, title: string, inLibrary
     const out = new Map<string, { target: string; type: string; external: boolean }>();
     for (const r of descendants(xml(file), "Relationship")) {
       const external = r.attrs.TargetMode === "External";
-      out.set(r.attrs.Id!, { target: external ? r.attrs.Target! : resolve(dir, r.attrs.Target!), type: r.attrs.Type ?? "", external });
+      out.set(r.attrs.Id!, {
+        target: external ? r.attrs.Target! : resolve(dir, r.attrs.Target!),
+        type: r.attrs.Type ?? "",
+        external,
+      });
     }
     return out;
   };
-  const relOfType = (part: string, kind: string) => [...rels(part).values()].find((r) => r.type.endsWith(`/${kind}`))?.target;
+  const relOfType = (part: string, kind: string) =>
+    [...rels(part).values()].find((r) => r.type.endsWith(`/${kind}`))?.target;
 
   // The slide, scaled into the 16:9 stage and centred: a 4:3 deck keeps its
   // shape, with its background filling the sides.
@@ -81,7 +91,12 @@ export function readPptx(bytes: Uint8Array, id: string, title: string, inLibrary
   const ox = (STAGE_W - slideW * scale) / 2;
   const oy = (STAGE_H - slideH * scale) / 2;
   const px = (emu: number) => emu * scale;
-  const rectOf = (x: number, y: number, w: number, h: number): Rect => ({ x: (ox + px(x)) / STAGE_W, y: (oy + px(y)) / STAGE_H, width: px(w) / STAGE_W, height: px(h) / STAGE_H });
+  const rectOf = (x: number, y: number, w: number, h: number): Rect => ({
+    x: (ox + px(x)) / STAGE_W,
+    y: (oy + px(y)) / STAGE_H,
+    width: px(w) / STAGE_W,
+    height: px(h) / STAGE_H,
+  });
 
   const skipped = new Map<string, number>();
   const skip = (what: string) => skipped.set(what, (skipped.get(what) ?? 0) + 1);
@@ -100,7 +115,9 @@ export function readPptx(bytes: Uint8Array, id: string, title: string, inLibrary
   };
 
   const presRels = rels("ppt/presentation.xml");
-  const slideParts = children(child(pres, "p:presentation/p:sldIdLst"), "p:sldId").map((s) => presRels.get(s.attrs["r:id"]!)?.target).filter((t): t is string => Boolean(t && zip[t]));
+  const slideParts = children(child(pres, "p:presentation/p:sldIdLst"), "p:sldId")
+    .map((s) => presRels.get(s.attrs["r:id"]!)?.target)
+    .filter((t): t is string => Boolean(t && zip[t]));
 
   const slides: PresentationSlide[] = [];
   const layoutNames: string[] = [];
@@ -129,7 +146,11 @@ export function readPptx(bytes: Uint8Array, id: string, title: string, inLibrary
     // none of its own on a slide this app wrote: the theme's shows, as before (pptxWrite.ts)
     const background =
       bgOf(slide, part) ??
-      (child(theme, "a:theme")?.attrs.name === THEME_NAME ? null : (bgOf(layout, layoutPart) ?? bgOf(master, masterPart) ?? ({ kind: "color", color: "#ffffff" } satisfies Fill)));
+      (child(theme, "a:theme")?.attrs.name === THEME_NAME
+        ? null
+        : (bgOf(layout, layoutPart) ??
+          bgOf(master, masterPart) ??
+          ({ kind: "color", color: "#ffffff" } satisfies Fill)));
 
     const out: PresentationSlide = { label: `Slide ${n + 1}`, background, texts: [], images: [] };
     /** The library file a picture's description names (pptxWrite.ts), if it is still there. */
@@ -141,7 +162,8 @@ export function readPptx(bytes: Uint8Array, id: string, title: string, inLibrary
     // shapes from the layout and master that aren't placeholders show on every slide (logos, bars)
     const layers: [XmlElement | undefined, string | undefined, boolean][] = [];
     if (child(root, "p:cSld") && root?.attrs.showMasterSp !== "0") {
-      if (child(layout, "p:sldLayout")?.attrs.showMasterSp !== "0") layers.push([master, masterPart, true]);
+      if (child(layout, "p:sldLayout")?.attrs.showMasterSp !== "0")
+        layers.push([master, masterPart, true]);
       layers.push([layout, layoutPart, true]);
     }
     layers.push([slide, part, false]);
@@ -155,14 +177,24 @@ export function readPptx(bytes: Uint8Array, id: string, title: string, inLibrary
         if (shape.name === "p:pic") {
           if (child(shape, "p:nvPicPr/p:nvPr/a:videoFile")) return void skip("video");
           if (child(shape, "p:nvPicPr/p:nvPr/a:audioFile")) return void skip("sound");
-          const file = libraryFile(shape) ?? picture(docRels.get(child(shape, "p:blipFill/a:blip")?.attrs["r:embed"] ?? "")?.target);
+          const file =
+            libraryFile(shape) ??
+            picture(docRels.get(child(shape, "p:blipFill/a:blip")?.attrs["r:embed"] ?? "")?.target);
           const xf = ctx.xfrm(shape, ph, layout, master, place);
           if (file && xf) out.images.push({ rect: rectOf(...xf), file });
           return;
         }
         if (shape.name === "p:graphicFrame") {
           const uri = child(shape, "a:graphic/a:graphicData")?.attrs.uri ?? "";
-          return void skip(uri.endsWith("/chart") ? "chart" : uri.endsWith("/table") ? "table" : uri.includes("diagram") ? "SmartArt" : "object");
+          return void skip(
+            uri.endsWith("/chart")
+              ? "chart"
+              : uri.endsWith("/table")
+                ? "table"
+                : uri.includes("diagram")
+                  ? "SmartArt"
+                  : "object",
+          );
         }
         if (shape.name !== "p:sp") return;
         // a video background this app wrote as a shape named after it
@@ -178,7 +210,11 @@ export function readPptx(bytes: Uint8Array, id: string, title: string, inLibrary
         const spPr = child(shape, "p:spPr");
         const fill = spPr && ctx.fill(spPr, (rid) => picture(docRels.get(rid)?.target));
         // a box this app named (a heading, the text, a label) is kept even emptied: a template's example
-        const role = decorOnly ? undefined : (Object.keys(BOX_NAMES) as (keyof typeof BOX_NAMES)[]).find((r) => name.startsWith(BOX_NAMES[r]));
+        const role = decorOnly
+          ? undefined
+          : (Object.keys(BOX_NAMES) as (keyof typeof BOX_NAMES)[]).find((r) =>
+              name.startsWith(BOX_NAMES[r]),
+            );
         if (!text.lines.length && !fill && !role) return;
         const box: TextBox = {
           rect: rectOf(...xf),
@@ -200,7 +236,11 @@ export function readPptx(bytes: Uint8Array, id: string, title: string, inLibrary
     }
     // PowerPoint 2010 and LibreOffice give the exact duration in a part older readers skip
     const alt = child(root, "mc:AlternateContent");
-    const t = ctx.transition(child(root, "p:transition") ?? child(alt, "mc:Choice/p:transition") ?? child(alt, "mc:Fallback/p:transition"));
+    const t = ctx.transition(
+      child(root, "p:transition") ??
+        child(alt, "mc:Choice/p:transition") ??
+        child(alt, "mc:Fallback/p:transition"),
+    );
     if (t.transition) out.transition = t.transition;
     if (t.advanceMs) out.advanceMs = t.advanceMs;
     slides.push(out);
@@ -231,22 +271,32 @@ function resolve(dir: string, target: string) {
 type Place = (x: number, y: number, w: number, h: number) => [number, number, number, number];
 const identity: Place = (x, y, w, h) => [x, y, w, h];
 
-function walkShapes(tree: XmlElement | undefined, place: Place, visit: (shape: XmlElement, place: Place) => void) {
+function walkShapes(
+  tree: XmlElement | undefined,
+  place: Place,
+  visit: (shape: XmlElement, place: Place) => void,
+) {
   for (const shape of tree?.children ?? []) {
     if (shape.name === "p:grpSp") {
       const xf = child(shape, "p:grpSpPr/a:xfrm");
-      const [off, ext, chOff, chExt] = ["a:off", "a:ext", "a:chOff", "a:chExt"].map((n) => child(xf, n)?.attrs);
+      const [off, ext, chOff, chExt] = ["a:off", "a:ext", "a:chOff", "a:chExt"].map(
+        (n) => child(xf, n)?.attrs,
+      );
       const sx = Number(ext?.cx ?? 1) / (Number(chExt?.cx ?? ext?.cx ?? 1) || 1);
       const sy = Number(ext?.cy ?? 1) / (Number(chExt?.cy ?? ext?.cy ?? 1) || 1);
       const inner: Place = (x, y, w, h) =>
-        place(Number(off?.x ?? 0) + (x - Number(chOff?.x ?? 0)) * sx, Number(off?.y ?? 0) + (y - Number(chOff?.y ?? 0)) * sy, w * sx, h * sy);
+        place(
+          Number(off?.x ?? 0) + (x - Number(chOff?.x ?? 0)) * sx,
+          Number(off?.y ?? 0) + (y - Number(chOff?.y ?? 0)) * sy,
+          w * sx,
+          h * sy,
+        );
       walkShapes(shape, inner, visit);
     } else visit(shape, place);
   }
 }
 
 // ---- styles: what a slide inherits from its layout, master and theme
-
 
 interface TextLook {
   lines: string[];
@@ -269,7 +319,11 @@ class Context {
   private fonts: { major: string; minor: string };
   private master: XmlElement | undefined;
   private px: (emu: number) => number;
-  constructor(theme: XmlElement | undefined, master: XmlElement | undefined, px: (emu: number) => number) {
+  constructor(
+    theme: XmlElement | undefined,
+    master: XmlElement | undefined,
+    px: (emu: number) => number,
+  ) {
     this.master = master;
     this.px = px;
     const elements = child(theme, "a:theme/a:themeElements");
@@ -279,19 +333,30 @@ class Context {
     }
     Object.assign(this.map, child(master, "p:sldMaster/p:clrMap")?.attrs);
     const fonts = child(elements, "a:fontScheme");
-    this.fonts = { major: child(fonts, "a:majorFont/a:latin")?.attrs.typeface ?? "Calibri Light", minor: child(fonts, "a:minorFont/a:latin")?.attrs.typeface ?? "Calibri" };
+    this.fonts = {
+      major: child(fonts, "a:majorFont/a:latin")?.attrs.typeface ?? "Calibri Light",
+      minor: child(fonts, "a:minorFont/a:latin")?.attrs.typeface ?? "Calibri",
+    };
   }
 
   /** A colour element's colour (srgbClr, schemeClr, sysClr, prstClr), with lumMod/lumOff applied. */
   color(holder: XmlElement | undefined): string | undefined {
-    const c = holder?.children.find((x) => /^a:(srgbClr|schemeClr|sysClr|prstClr|scrgbClr)$/.test(x.name));
+    const c = holder?.children.find((x) =>
+      /^a:(srgbClr|schemeClr|sysClr|prstClr|scrgbClr)$/.test(x.name),
+    );
     if (!c) return undefined;
     let hex =
-      c.name === "a:srgbClr" ? `#${c.attrs.val}`
-      : c.name === "a:schemeClr" ? this.scheme.get(this.map[c.attrs.val!] ?? c.attrs.val!)
-      : c.name === "a:sysClr" ? `#${c.attrs.lastClr ?? (c.attrs.val === "window" ? "ffffff" : "000000")}`
-      : c.name === "a:prstClr" ? (c.attrs.val === "white" ? "#ffffff" : "#000000")
-      : undefined;
+      c.name === "a:srgbClr"
+        ? `#${c.attrs.val}`
+        : c.name === "a:schemeClr"
+          ? this.scheme.get(this.map[c.attrs.val!] ?? c.attrs.val!)
+          : c.name === "a:sysClr"
+            ? `#${c.attrs.lastClr ?? (c.attrs.val === "window" ? "ffffff" : "000000")}`
+            : c.name === "a:prstClr"
+              ? c.attrs.val === "white"
+                ? "#ffffff"
+                : "#000000"
+              : undefined;
     if (!hex) return undefined;
     const mod = Number(child(c, "a:lumMod")?.attrs.val ?? 100000) / 100000;
     const off = Number(child(c, "a:lumOff")?.attrs.val ?? 0) / 100000;
@@ -325,7 +390,9 @@ class Context {
 
   /** A solid fill's alpha (0–1), or a gradient's first colour's. */
   alpha(props: XmlElement) {
-    const c = child(props, "a:solidFill")?.children[0] ?? child(child(child(props, "a:gradFill"), "a:gsLst"), "a:gs")?.children[0];
+    const c =
+      child(props, "a:solidFill")?.children[0] ??
+      child(child(child(props, "a:gradFill"), "a:gsLst"), "a:gs")?.children[0];
     return Number(child(c, "a:alpha")?.attrs.val ?? 100000) / 100000;
   }
 
@@ -334,21 +401,33 @@ class Context {
     const shapes = descendants(child(doc?.children[0], "p:cSld/p:spTree"), "p:sp");
     const phOf = (s: XmlElement) => child(s, "p:nvSpPr/p:nvPr/p:ph");
     const type = ph.attrs.type ?? "body";
-    const general = (t: string) => (t === "ctrTitle" ? "title" : t === "subTitle" || t === "obj" ? "body" : t);
+    const general = (t: string) =>
+      t === "ctrTitle" ? "title" : t === "subTitle" || t === "obj" ? "body" : t;
     return (
-      (ph.attrs.idx && shapes.find((s) => phOf(s)?.attrs.idx === ph.attrs.idx && (phOf(s)?.attrs.type ?? "body") !== "title")) ||
+      (ph.attrs.idx &&
+        shapes.find(
+          (s) => phOf(s)?.attrs.idx === ph.attrs.idx && (phOf(s)?.attrs.type ?? "body") !== "title",
+        )) ||
       shapes.find((s) => (phOf(s)?.attrs.type ?? "body") === type) ||
       shapes.find((s) => general(phOf(s)?.attrs.type ?? "body") === general(type))
     );
   }
 
   /** Where a shape is, in slide EMU: its own xfrm, else its placeholder's in the layout, else the master's. */
-  xfrm(shape: XmlElement, ph: XmlElement | undefined, layout: XmlElement | undefined, master: XmlElement | undefined, place: Place) {
+  xfrm(
+    shape: XmlElement,
+    ph: XmlElement | undefined,
+    layout: XmlElement | undefined,
+    master: XmlElement | undefined,
+    place: Place,
+  ) {
     const read = (s: XmlElement | undefined) => {
       const xf = child(s, "p:spPr/a:xfrm") ?? child(s, "p:xfrm");
       const off = child(xf, "a:off")?.attrs;
       const ext = child(xf, "a:ext")?.attrs;
-      return off && ext ? ([Number(off.x), Number(off.y), Number(ext.cx), Number(ext.cy)] as const) : undefined;
+      return off && ext
+        ? ([Number(off.x), Number(off.y), Number(ext.cx), Number(ext.cy)] as const)
+        : undefined;
     };
     const own = read(shape);
     if (own) return place(...own);
@@ -358,21 +437,41 @@ class Context {
   }
 
   /** The text of a shape, and how it looks, with what its placeholder and the master give it. */
-  text(shape: XmlElement, ph: XmlElement | undefined, layout: XmlElement | undefined, master: XmlElement | undefined): TextLook {
+  text(
+    shape: XmlElement,
+    ph: XmlElement | undefined,
+    layout: XmlElement | undefined,
+    master: XmlElement | undefined,
+  ): TextLook {
     const body = child(shape, "p:txBody");
     const type = ph?.attrs.type ?? (ph ? "body" : undefined);
     const fromLayout = ph && this.placeholder(layout, ph);
     const fromMaster = ph && this.placeholder(master, ph);
     const styles = child(this.master, "p:sldMaster/p:txStyles");
-    const masterStyle = type === "title" || type === "ctrTitle" ? child(styles, "p:titleStyle") : type ? child(styles, "p:bodyStyle") : child(styles, "p:otherStyle");
+    const masterStyle =
+      type === "title" || type === "ctrTitle"
+        ? child(styles, "p:titleStyle")
+        : type
+          ? child(styles, "p:bodyStyle")
+          : child(styles, "p:otherStyle");
 
     // level 1's properties, nearest first: the shape's list style, its layout's and master's placeholder, the master's text style
     const levels = (lvl: number) =>
-      [child(body, "a:lstStyle"), child(fromLayout, "p:txBody/a:lstStyle"), child(fromMaster, "p:txBody/a:lstStyle"), masterStyle]
+      [
+        child(body, "a:lstStyle"),
+        child(fromLayout, "p:txBody/a:lstStyle"),
+        child(fromMaster, "p:txBody/a:lstStyle"),
+        masterStyle,
+      ]
         .map((s) => child(s, `a:lvl${lvl}pPr`))
         .filter((x): x is XmlElement => Boolean(x));
-    const bodyPr = [child(body, "a:bodyPr"), child(fromLayout, "p:txBody/a:bodyPr"), child(fromMaster, "p:txBody/a:bodyPr")];
-    const bodyAttr = (name: string) => bodyPr.find((b) => b?.attrs[name] !== undefined)?.attrs[name];
+    const bodyPr = [
+      child(body, "a:bodyPr"),
+      child(fromLayout, "p:txBody/a:bodyPr"),
+      child(fromMaster, "p:txBody/a:bodyPr"),
+    ];
+    const bodyAttr = (name: string) =>
+      bodyPr.find((b) => b?.attrs[name] !== undefined)?.attrs[name];
 
     const lines: string[] = [];
     let first: XmlElement | undefined;
@@ -385,11 +484,16 @@ class Context {
       for (const r of p.children) {
         if (r.name === "a:r" || r.name === "a:fld") {
           own[own.length - 1] += child(r, "a:t")?.text ?? "";
-          if (!first && (child(r, "a:t")?.text ?? "").trim()) ((first = r), (firstLevel = lvl));
+          if (!first && (child(r, "a:t")?.text ?? "").trim()) {
+            first = r;
+            firstLevel = lvl;
+          }
         } else if (r.name === "a:br") own.push("");
       }
       // a bullet, on its first line: the paragraph's own, else its level's (none on titles); "buNone" turns it off
-      const marker = [pPr, ...levels(lvl)].find((b) => child(b, "a:buNone") || child(b, "a:buChar") || child(b, "a:buAutoNum"));
+      const marker = [pPr, ...levels(lvl)].find(
+        (b) => child(b, "a:buNone") || child(b, "a:buChar") || child(b, "a:buAutoNum"),
+      );
       if (own.join("").trim() && marker && !child(marker, "a:buNone")) own[0] = `• ${own[0]}`;
       lines.push(...own);
     }
@@ -399,12 +503,28 @@ class Context {
 
     // with no words, the empty line's own look (a template's emptied example box)
     const empty = first ? undefined : child(children(body, "a:p")[0], "a:endParaRPr");
-    const runProps = [child(first, "a:rPr"), empty, ...levels(firstLevel).map((l) => child(l, "a:defRPr"))].filter((x): x is XmlElement => Boolean(x));
+    const runProps = [
+      child(first, "a:rPr"),
+      empty,
+      ...levels(firstLevel).map((l) => child(l, "a:defRPr")),
+    ].filter((x): x is XmlElement => Boolean(x));
     const prop = (name: string) => runProps.find((r) => r.attrs[name] !== undefined)?.attrs[name];
-    const color = runProps.map((r) => this.color(child(r, "a:solidFill"))).find(Boolean) ?? this.scheme.get(this.map.tx1 ?? "dk1") ?? "#000000";
+    const color =
+      runProps.map((r) => this.color(child(r, "a:solidFill"))).find(Boolean) ??
+      this.scheme.get(this.map.tx1 ?? "dk1") ??
+      "#000000";
     const typeface = runProps.map((r) => child(r, "a:latin")?.attrs.typeface).find(Boolean);
-    const font = typeface === "+mj-lt" ? this.fonts.major : !typeface || typeface === "+mn-lt" ? (type === "title" || type === "ctrTitle" ? this.fonts.major : this.fonts.minor) : typeface;
-    const algn = [child(children(body, "a:p")[0], "a:pPr"), ...levels(firstLevel)].find((p) => p?.attrs.algn)?.attrs.algn;
+    const font =
+      typeface === "+mj-lt"
+        ? this.fonts.major
+        : !typeface || typeface === "+mn-lt"
+          ? type === "title" || type === "ctrTitle"
+            ? this.fonts.major
+            : this.fonts.minor
+          : typeface;
+    const algn = [child(children(body, "a:p")[0], "a:pPr"), ...levels(firstLevel)].find(
+      (p) => p?.attrs.algn,
+    )?.attrs.algn;
     const anchor = bodyAttr("anchor");
     const inset = (name: string, fallback: number) => this.px(Number(bodyAttr(name) ?? fallback));
     return {
@@ -419,7 +539,10 @@ class Context {
       italic: prop("i") === "1",
       // a shadow or an outline on the text itself (not the box's)
       shadow: runProps.some((r) => child(r, "a:effectLst/a:outerShdw")),
-      outline: runProps.some((r) => { const ln = child(r, "a:ln"); return Boolean(ln && !child(ln, "a:noFill")); }),
+      outline: runProps.some((r) => {
+        const ln = child(r, "a:ln");
+        return Boolean(ln && !child(ln, "a:noFill"));
+      }),
       // the default insets are 0.1" left and right, 0.05" top and bottom; as fractions of the stage
       margins: {
         left: inset("lIns", 91440) / STAGE_W,
@@ -435,21 +558,43 @@ class Context {
     if (!t) return {};
     const advanceMs = t.attrs.advTm ? Number(t.attrs.advTm) : undefined;
     const dur = t.attrs["p14:dur"] ?? t.attrs.dur;
-    const durationMs = dur ? Number(dur) : t.attrs.spd === "fast" ? 300 : t.attrs.spd === "slow" ? 1000 : 500;
-    const effect = t.children.find((c) => c.name.startsWith("p:") && c.name !== "p:sndAc" && c.name !== "p:extLst");
-    const dir = ({ l: "left", r: "right", u: "up", d: "down" } as Record<string, string>)[effect?.attrs.dir ?? ""] ?? "left";
-    const kind =
-      !effect ? undefined
-      : effect.name === "p:fade" || effect.name === "p:dissolve" ? "blend"
-      : effect.name === "p:push" ? "push"
-      : effect.name === "p:cover" ? "cover"
-      : effect.name === "p:pull" ? "reveal"
-      : effect.name === "p:wipe" ? "wipe"
-      : effect.name === "p:circle" || effect.name === "p:zoom" ? "iris"
-      : effect.name === "p:cut" ? "none"
-      : "blend";
+    const durationMs = dur
+      ? Number(dur)
+      : t.attrs.spd === "fast"
+        ? 300
+        : t.attrs.spd === "slow"
+          ? 1000
+          : 500;
+    const effect = t.children.find(
+      (c) => c.name.startsWith("p:") && c.name !== "p:sndAc" && c.name !== "p:extLst",
+    );
+    const dir =
+      ({ l: "left", r: "right", u: "up", d: "down" } as Record<string, string>)[
+        effect?.attrs.dir ?? ""
+      ] ?? "left";
+    const kind = !effect
+      ? undefined
+      : effect.name === "p:fade" || effect.name === "p:dissolve"
+        ? "blend"
+        : effect.name === "p:push"
+          ? "push"
+          : effect.name === "p:cover"
+            ? "cover"
+            : effect.name === "p:pull"
+              ? "reveal"
+              : effect.name === "p:wipe"
+                ? "wipe"
+                : effect.name === "p:circle" || effect.name === "p:zoom"
+                  ? "iris"
+                  : effect.name === "p:cut"
+                    ? "none"
+                    : "blend";
     const transition: Transition | undefined = kind
-      ? { kind, direction: kind === "iris" ? "out" : kind === "blend" || kind === "none" ? "" : dir, durationMs }
+      ? {
+          kind,
+          direction: kind === "iris" ? "out" : kind === "blend" || kind === "none" ? "" : dir,
+          durationMs,
+        }
       : undefined;
     return { ...(transition ? { transition } : {}), ...(advanceMs ? { advanceMs } : {}) };
   }
@@ -457,9 +602,15 @@ class Context {
 
 /** PowerPoint's lumMod/lumOff: scales and offsets the colour's HSL lightness. */
 function adjustLuminance(hex: string, mod: number, off: number) {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
-  const max = Math.max(r, g, b), min = Math.min(r, g, b);
-  let h = 0, s = 0;
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [
+    number,
+    number,
+    number,
+  ];
+  const max = Math.max(r, g, b),
+    min = Math.min(r, g, b);
+  let h = 0,
+    s = 0;
   const l = (max + min) / 2;
   if (max !== min) {
     const d = max - min;
@@ -470,10 +621,22 @@ function adjustLuminance(hex: string, mod: number, off: number) {
   const l2 = Math.min(1, Math.max(0, l * mod + off));
   const hue = (p: number, q: number, t: number) => {
     t = (t + 1) % 1;
-    return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p;
+    return t < 1 / 6
+      ? p + (q - p) * 6 * t
+      : t < 1 / 2
+        ? q
+        : t < 2 / 3
+          ? p + (q - p) * (2 / 3 - t) * 6
+          : p;
   };
   const q = l2 < 0.5 ? l2 * (1 + s) : l2 + s - l2 * s;
   const p = 2 * l2 - q;
   const rgb = s === 0 ? [l2, l2, l2] : [hue(p, q, h + 1 / 3), hue(p, q, h), hue(p, q, h - 1 / 3)];
-  return `#${rgb.map((x) => Math.round(x * 255).toString(16).padStart(2, "0")).join("")}`;
+  return `#${rgb
+    .map((x) =>
+      Math.round(x * 255)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
 }

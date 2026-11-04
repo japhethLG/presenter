@@ -2,19 +2,22 @@
 // the same window, the planner without Live.
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { account, isDesktop, onStatus } from "../sync.ts";
-import { SignInPage } from "./Account.tsx";
+import { account, isDesktop, onStatus } from "../shared/data/sync.ts";
+import { SignInPage } from "./settings/Account.tsx";
 import { App } from "./App.tsx";
-import { followAppearance } from "./appearance.ts";
-import { startOffline } from "../offline.ts";
-import "../slides.css";
-import "./operator.css";
+import { followAppearance } from "./state/appearance.ts";
+import { startOffline } from "../shared/platform/offline.ts";
+import "./styles.css";
 
 /** The web version needs an account (its library is on the server); the desktop app works without one. */
 function Root({ planner }: { planner: boolean }) {
   const [signedIn, setSignedIn] = useState(() => isDesktop || Boolean(account()));
   useEffect(() => onStatus((s) => s.state === "signed-out" && setSignedIn(false)), []);
-  return signedIn ? <App planner={planner} /> : <SignInPage planner={planner} onDone={() => setSignedIn(true)} />;
+  return signedIn ? (
+    <App planner={planner} />
+  ) : (
+    <SignInPage planner={planner} onDone={() => setSignedIn(true)} />
+  );
 }
 
 export function mount(planner: boolean) {

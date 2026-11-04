@@ -12,6 +12,10 @@ EasyWorship's own data.
   formats, with how each fact was established.
 
 - [docs/architecture.md](docs/architecture.md): how the code is laid out.
+- [docs/styling.md](docs/styling.md): Tailwind, the design tokens and the
+  component library, and how to check that a change leaves the UI as it was.
+- [docs/refactor-plan.md](docs/refactor-plan.md): the November 2026
+  restructuring (TypeScript everywhere, shared packages, Tailwind).
 - [docs/ui-plan.md](docs/ui-plan.md): the planned revamp of the operator
   window.
 - [docs/signing.md](docs/signing.md): the certificate the Mac apps are signed
@@ -30,7 +34,7 @@ npm run desktop      # the Electron app; output goes full screen on a second dis
 
 The web version keeps its library on the sync server, under an account, and
 a copy in the browser. To make an account for `npm run dev`, run
-`DATA_DIR=apps/server/data node apps/server/server.js add-user <name>`. It
+`DATA_DIR=apps/server/data node apps/server/src/main.ts add-user <name>`. It
 prints a password, which its user can change in **Settings → Account**.
 
 Without internet, the web version keeps working: it keeps an offline copy of
@@ -46,6 +50,24 @@ so do the output and stage windows.
 The desktop app keeps its library to itself. **Sync** in its top bar signs it
 in to an account on a server, to share the library with the web version and
 other computers.
+
+The repository is npm workspaces (docs/architecture.md):
+
+```
+apps/web         the operator console, output, stage display, phone remote, songs page (React, Vite, Tailwind)
+apps/desktop     the Electron app
+apps/companion   Presenter Companion, the background app for PowerPoint, Word, listening and the LAN remote
+apps/server      the sync server (Node, node:sqlite)
+packages/core    the data model and EasyWorship importers
+packages/protocol  what the apps say to each other (store names, the remote's messages)
+packages/listen  speech decoding and the models' catalogue, shared by the web app and the companion
+packages/electron-common  the Electron apps' housekeeping and updates
+tools/e2e        end-to-end tests; tools/release builds, signs and deploys; tools/dev fetches test files
+```
+
+Everything is TypeScript; Node and Electron run it as it is in development,
+and the release bundles it. All the packages share one version:
+`npm run set-version -- <version>` sets it.
 
 To build the installable Mac apps, run `npm run release`. It writes
 Presenter Companion (`release/PresenterCompanion-<version>-arm64.dmg`), the
@@ -90,7 +112,7 @@ Other computers:
 - `tools/e2e/windows/run.sh` builds the Windows apps and tests them with
   real PowerPoint and Word, in a Parallels VM ("Windows 11", or
   `E2E_WINDOWS_VM`) with Office installed and activated (its license accepted) and a user signed in.
-- `node tools/package-desktop.mjs darwin-x64` builds the Intel Mac apps,
+- `node tools/release/package-desktop.mjs darwin-x64` builds the Intel Mac apps,
   `release/PresenterCompanion-<version>-x64.dmg` and `release/Presenter-<version>-x64.dmg`. To test it on an Apple Silicon Mac
   (under Rosetta), run
   `E2E_APP="release/apps.noindex/Presenter-darwin-x64/Presenter.app" node tools/e2e/desktop.mjs`.
@@ -98,7 +120,7 @@ Other computers:
 Presenter Companion runs from the repository with `npm run companion`. On a
 Mac it plays PowerPoint slideshows into the output through a small helper,
 `capture-window`. A Mac build makes it; for `npm run companion`, build it once
-with `tools/build-capture.sh` (it needs Apple's Command Line Tools:
+with `tools/release/build-capture.sh` (it needs Apple's Command Line Tools:
 `xcode-select --install`). The companion asks once for permission to record
 the screen.
 
@@ -221,7 +243,7 @@ A model downloads (into Presenter Companion) the first time it's used.
 Settings → Listening shows the model chosen with its state (Not downloaded,
 Downloaded, Ready to listen: loaded in Presenter Companion, and when it was
 last tested here) and its one next step: Download and test before a service,
-Load and test, or Test again. To try one on a recorded sermon: `node tools/listen.mjs
+Load and test, or Test again. To try one on a recorded sermon: `node tools/dev/listen.mjs
 sermon.mp3 [--bible bible.xml] [--model omni-1b]`.
 
 **Settings** (the gear in the top bar, or Settings… in the main menu) has
@@ -477,27 +499,37 @@ PRESENTER_PASSWORD=… node tools/library/add-to-account.mjs https://bigclawdpro
 
 ## Checks
 
-Run `npm run check` before every commit. It runs the typecheck, the unit
-tests, and the end-to-end tests of the real built app.
+Run `npm run check` before every commit. It runs the typecheck, the linter
+and the format check, the unit tests, and the end-to-end tests of the real
+built app.
 
 ```bash
 npm run check        # all of the below
-npm run typecheck
+npm run typecheck    # every package and app (tsconfig.base.json: strict)
+npm run lint         # Biome's linter (biome.jsonc explains each exception)
+npm run format:check # Biome's formatter, 100 columns (npm run format writes it)
 npm test             # unit tests, plus tests on EasyWorship's own files if reference/extract exists
 npm run e2e          # build, then the browser and desktop end-to-end tests
 E2E_DEV=1 node tools/e2e/web.mjs   # the browser tests against the dev server instead
+node tools/e2e/web.mjs --to media  # the browser tests up to and including one group
 ```
 
 The end-to-end tests need `reference/extract` (from `tools/re/extract.sh`)
 and Google Chrome. They are muted, and the Electron windows stay hidden.
 `npm run e2e` also fetches LibreOffice for the browser once
-(`tools/office-files.mjs`, about 60 MB, kept in `.cache/office/`), which
+(`tools/dev/office-files.mjs`, about 60 MB, kept in `.cache/office/`), which
 draws Word and PowerPoint files as pages.
 
 The browser tests start their own sync server, with a throwaway data folder
 and accounts `e2e-1`, `e2e-2`…. Each browser context signs in to its own.
 
-- **`tools/e2e/web.mjs`** drives headless Chrome through these scenarios:
+- **`tools/e2e/web.mjs`** drives headless Chrome through these scenarios.
+  They are in `tools/e2e/web/`, a file per area, with the servers, Chrome and
+  the shared helpers in `web/setup.mjs`. They run in order, each building on
+  the ones before, so `--to <group>` runs a prefix, `--only` runs the groups
+  that stand alone (`library`, `accounts`, `account-rename`), and
+  `E2E_LIST=1` prints the titles without starting anything. The header of
+  `web.mjs` has the details. The scenarios cover:
   - an empty start;
   - importing the demo package and three Bibles, and rejecting other files;
   - song search;
@@ -591,14 +623,14 @@ Screenshots go to `tools/e2e/out/`.
 
 ## Deploying the web version
 
-`tools/deploy.sh` builds the web version and puts it on clawd at
+`tools/release/deploy.sh` builds the web version and puts it on clawd at
 <https://bigclawdprojects.crabdance.com/presenter/>, with the sync server
 beside it:
 
 - It deploys what is committed (pass `--allow-dirty` to override).
 - `--dry-run` only stages it.
 - It puts LibreOffice for the browser (`.cache/office/`, fetched and checked
-  by `tools/office-files.mjs`) beside the site, under `office/<version>/`.
+  by `tools/dev/office-files.mjs`) beside the site, under `office/<version>/`.
   The first deploy of a version sends about 330 MB; later ones skip it.
 - The deployed commit is in `/presenter/version.json`.
 - The accounts and libraries are in the Docker volume `presenter-data`, which

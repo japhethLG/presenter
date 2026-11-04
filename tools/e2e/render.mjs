@@ -22,7 +22,9 @@ import { expect, out, root, run } from "./lib.mjs";
 const renders = `${root}reference/renders`;
 const profile = `${root}reference/profile/Default/v6.1/Databases/Data`;
 if (!existsSync(`${renders}/manifest.json`) || !existsSync(profile)) {
-  console.log("render check: skipped (no reference/renders or reference/profile; see tools/re/ew_thumbs.py)");
+  console.log(
+    "render check: skipped (no reference/renders or reference/profile; see tools/re/ew_thumbs.py)",
+  );
   process.exit(0);
 }
 const shots = `${out}/render`;
@@ -34,11 +36,20 @@ const db = (name) => new SQL.Database(readFileSync(`${profile}/${name}`));
 const songs = readEwSongs(db("Songs.db"), db("SongWords.db"));
 // EasyWorship's renders are square; font sizes follow the slide's width, so the
 // square stage is 1920×1920. Every demo song theme has the same boxes: Song (0,0,1,1) and Copyright (y 0.92).
-const theme = readEwThemes(db("PresentationLayouts.db")).find((t) => t.kind === "song" && t.caption);
+const theme = readEwThemes(db("PresentationLayouts.db")).find(
+  (t) => t.kind === "song" && t.caption,
+);
 
 const PORT = 4318;
-const server = spawn("npx", ["vite", "preview", "--port", String(PORT), "--strictPort"], { cwd: `${root}apps/web`, stdio: "ignore" });
-const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--mute-audio"] });
+const server = spawn("npx", ["vite", "preview", "--port", String(PORT), "--strictPort"], {
+  cwd: `${root}apps/web`,
+  stdio: "ignore",
+});
+const browser = await chromium.launch({
+  channel: "chrome",
+  headless: true,
+  args: ["--mute-audio"],
+});
 const page = await browser.newPage({ viewport: { width: 800, height: 800 }, deviceScaleFactor: 1 });
 for (let i = 0; ; i++) {
   try {
@@ -71,31 +82,53 @@ const measure = (dataUrl) =>
     };
     const split = Math.round(H * 0.9); // the credit strip starts at 0.92
     const bands = [];
-    let whites = 0, darks = 0;
+    let whites = 0,
+      darks = 0;
     for (let y = 0; y < split; y++) {
-      let lo = W, hi = -1;
+      let lo = W,
+        hi = -1;
       for (let x = 0; x < W; x++) {
-        if (white(x, y)) (lo = Math.min(lo, x)), (hi = Math.max(hi, x)), whites++;
-        else if (dark(x, y)) darks++;
+        if (white(x, y)) {
+          lo = Math.min(lo, x);
+          hi = Math.max(hi, x);
+          whites++;
+        } else if (dark(x, y)) darks++;
       }
       const last = bands[bands.length - 1];
       if (hi < 0) continue;
-      if (last && y - last.bottom <= 2) Object.assign(last, { bottom: y, lo: Math.min(last.lo, lo), hi: Math.max(last.hi, hi) });
+      if (last && y - last.bottom <= 2)
+        Object.assign(last, { bottom: y, lo: Math.min(last.lo, lo), hi: Math.max(last.hi, hi) });
       else bands.push({ top: y, bottom: y, lo, hi });
     }
     // bands thinner than a few pixels are dots or accents that came apart from their line
     const lines = bands.filter((b) => b.bottom - b.top >= H * 0.015);
-    let cLo = W, cHi = -1, cTop = H, cBottom = -1;
+    let cLo = W,
+      cHi = -1,
+      cTop = H,
+      cBottom = -1;
     for (let y = split; y < H; y++)
       for (let x = 0; x < W; x++)
-        if (white(x, y)) (cLo = Math.min(cLo, x)), (cHi = Math.max(cHi, x)), (cTop = Math.min(cTop, y)), (cBottom = Math.max(cBottom, y));
+        if (white(x, y)) {
+          cLo = Math.min(cLo, x);
+          cHi = Math.max(cHi, x);
+          cTop = Math.min(cTop, y);
+          cBottom = Math.max(cBottom, y);
+        }
     return {
       lines: lines.length,
       widths: lines.map((b) => +((b.hi - b.lo + 1) / W).toFixed(3)),
       block: lines.length ? +((lines.at(-1).bottom - lines[0].top + 1) / H).toFixed(3) : 0,
       top: lines.length ? +(lines[0].top / H).toFixed(3) : 0,
       outline: darks / Math.max(1, whites),
-      credit: cHi < 0 ? null : { left: +(cLo / W).toFixed(3), right: +(cHi / W).toFixed(3), top: +(cTop / H).toFixed(3), bottom: +(cBottom / H).toFixed(3) },
+      credit:
+        cHi < 0
+          ? null
+          : {
+              left: +(cLo / W).toFixed(3),
+              right: +(cHi / W).toFixed(3),
+              top: +(cTop / H).toFixed(3),
+              bottom: +(cBottom / H).toFixed(3),
+            },
     };
   }, dataUrl);
 
@@ -107,42 +140,60 @@ async function ours(entry, font) {
   expect(song, `song "${entry.title}" is in the profile`);
   const slide = songSlides(song)[entry.slide];
   expect(slide, `${entry.title} has slide ${entry.slide + 1}`);
-  await page.evaluate((r) => window.renderSlide(r), { slide, theme, stage: { w: 1920, h: 1920 }, width: entry.size, font });
-  return page.locator(".stage-frame").screenshot({ omitBackground: true });
+  await page.evaluate((r) => window.renderSlide(r), {
+    slide,
+    theme,
+    stage: { w: 1920, h: 1920 },
+    width: entry.size,
+    font,
+  });
+  return page.locator("[data-slot=stage-frame]").screenshot({ omitBackground: true });
 }
 
 /** Writes EasyWorship | ours side by side on a checkerboard. */
 async function sideBySide(name, ew, mine) {
-  const url = await page.evaluate(async ([a, b]) => {
-    const load = async (u) => {
-      const i = new Image();
-      i.src = u;
-      await i.decode();
-      return i;
-    };
-    const [x, y] = [await load(a), await load(b)];
-    const c = new OffscreenCanvas(x.width * 2 + 8, x.height);
-    const g = c.getContext("2d");
-    for (let i = 0; i < c.width; i += 16) for (let j = 0; j < c.height; j += 16) (g.fillStyle = (i + j) % 32 ? "#777" : "#999"), g.fillRect(i, j, 16, 16);
-    g.drawImage(x, 0, 0);
-    g.drawImage(y, x.width + 8, 0);
-    const blob = await c.convertToBlob();
-    return `data:image/png;base64,${btoa(String.fromCharCode(...new Uint8Array(await blob.arrayBuffer())))}`;
-  }, [ew, mine]);
+  const url = await page.evaluate(
+    async ([a, b]) => {
+      const load = async (u) => {
+        const i = new Image();
+        i.src = u;
+        await i.decode();
+        return i;
+      };
+      const [x, y] = [await load(a), await load(b)];
+      const c = new OffscreenCanvas(x.width * 2 + 8, x.height);
+      const g = c.getContext("2d");
+      for (let i = 0; i < c.width; i += 16)
+        for (let j = 0; j < c.height; j += 16) {
+          g.fillStyle = (i + j) % 32 ? "#777" : "#999";
+          g.fillRect(i, j, 16, 16);
+        }
+      g.drawImage(x, 0, 0);
+      g.drawImage(y, x.width + 8, 0);
+      const blob = await c.convertToBlob();
+      return `data:image/png;base64,${btoa(String.fromCharCode(...new Uint8Array(await blob.arrayBuffer())))}`;
+    },
+    [ew, mine],
+  );
   writeFileSync(`${shots}/${name}`, Buffer.from(url.split(",")[1], "base64"));
 }
 
 const reference = [];
-for (const entry of manifest) reference.push({ entry, ew: await measure(png(readFileSync(`${renders}/${entry.file}`))) });
+for (const entry of manifest)
+  reference.push({ entry, ew: await measure(png(readFileSync(`${renders}/${entry.file}`))) });
 
 /** Compares our renders in one font with EasyWorship's; returns per-slide rows. */
 async function compare(font, save) {
   const rows = [];
   for (const { entry, ew } of reference) {
     const mine = await ours(entry, font);
-    if (save) await sideBySide(entry.file, png(readFileSync(`${renders}/${entry.file}`)), png(mine));
+    if (save)
+      await sideBySide(entry.file, png(readFileSync(`${renders}/${entry.file}`)), png(mine));
     const me = await measure(png(mine));
-    const widthError = ew.lines === me.lines ? ew.widths.reduce((sum, w, i) => sum + Math.abs(w - me.widths[i]), 0) / ew.lines : null;
+    const widthError =
+      ew.lines === me.lines
+        ? ew.widths.reduce((sum, w, i) => sum + Math.abs(w - me.widths[i]), 0) / ew.lines
+        : null;
     rows.push({ slide: `${entry.title} ${entry.slide + 1}`, ew, me, widthError });
   }
   return rows;
@@ -151,32 +202,72 @@ async function compare(font, save) {
 const explore = process.argv.includes("--explore");
 const ok = await run("render check", [
   ...(explore
-    ? [["rank candidate fonts by how closely lines wrap and fill", async () => {
-        for (const font of ["Verdana", "Tahoma", "Arial", "Helvetica", "Geneva", "Lucida Grande"]) {
-          const rows = await compare(font, false);
-          const sameLines = rows.filter((r) => r.widthError !== null);
-          const width = sameLines.reduce((s, r) => s + r.widthError, 0) / Math.max(1, sameLines.length);
-          const block = rows.reduce((s, r) => s + Math.abs(r.me.block - r.ew.block), 0) / rows.length;
-          if (process.argv.includes("--verbose")) for (const r of rows) console.log(`        ${r.slide}: ew ${JSON.stringify(r.ew.widths)} me ${JSON.stringify(r.me.widths)}`);
-          console.log(`      ${font.padEnd(14)} line counts match ${sameLines.length}/${rows.length}; mean line-width error ${width.toFixed(3)}; mean block-height error ${block.toFixed(3)}`);
-        }
-      }]]
+    ? [
+        [
+          "rank candidate fonts by how closely lines wrap and fill",
+          async () => {
+            for (const font of [
+              "Verdana",
+              "Tahoma",
+              "Arial",
+              "Helvetica",
+              "Geneva",
+              "Lucida Grande",
+            ]) {
+              const rows = await compare(font, false);
+              const sameLines = rows.filter((r) => r.widthError !== null);
+              const width =
+                sameLines.reduce((s, r) => s + r.widthError, 0) / Math.max(1, sameLines.length);
+              const block =
+                rows.reduce((s, r) => s + Math.abs(r.me.block - r.ew.block), 0) / rows.length;
+              if (process.argv.includes("--verbose"))
+                for (const r of rows)
+                  console.log(
+                    `        ${r.slide}: ew ${JSON.stringify(r.ew.widths)} me ${JSON.stringify(r.me.widths)}`,
+                  );
+              console.log(
+                `      ${font.padEnd(14)} line counts match ${sameLines.length}/${rows.length}; mean line-width error ${width.toFixed(3)}; mean block-height error ${block.toFixed(3)}`,
+              );
+            }
+          },
+        ],
+      ]
     : []),
 
-  ["our renders lay out like EasyWorship's (app font)", async () => {
-    const rows = await compare(undefined, true);
-    for (const r of rows) {
-      console.log(`      ${r.slide}: lines ${r.ew.lines}/${r.me.lines}  top ${r.ew.top}/${r.me.top}  block ${r.ew.block}/${r.me.block}  width error ${r.widthError?.toFixed(3) ?? "-"}  credit ${JSON.stringify(r.ew.credit)} / ${JSON.stringify(r.me.credit)}  outline ${r.ew.outline.toFixed(2)}/${r.me.outline.toFixed(2)}`);
-    }
-    for (const r of rows) {
-      expect(r.me.lines === r.ew.lines, `${r.slide}: ${r.me.lines} lines, EasyWorship has ${r.ew.lines}`);
-      expect(Math.abs(r.me.top - r.ew.top) <= 0.02, `${r.slide}: text starts at ${r.me.top} of the slide, EasyWorship at ${r.ew.top}`);
-      expect(Math.abs(r.me.block - r.ew.block) <= 0.1 * r.ew.block, `${r.slide}: text block height ${r.me.block}, EasyWorship ${r.ew.block} (more than 10% apart)`);
-      expect(r.ew.credit && r.me.credit, `${r.slide}: credit present in both`);
-      expect(r.me.credit.left < 0.1 && r.me.credit.right < 0.75, `${r.slide}: our credit is bottom-left, got ${JSON.stringify(r.me.credit)}`);
-      expect(r.me.outline > 0.1 === r.ew.outline > 0.1, `${r.slide}: outline ${r.me.outline > 0.1 ? "present" : "absent"} in ours, ${r.ew.outline > 0.1 ? "present" : "absent"} in EasyWorship's`);
-    }
-  }],
+  [
+    "our renders lay out like EasyWorship's (app font)",
+    async () => {
+      const rows = await compare(undefined, true);
+      for (const r of rows) {
+        console.log(
+          `      ${r.slide}: lines ${r.ew.lines}/${r.me.lines}  top ${r.ew.top}/${r.me.top}  block ${r.ew.block}/${r.me.block}  width error ${r.widthError?.toFixed(3) ?? "-"}  credit ${JSON.stringify(r.ew.credit)} / ${JSON.stringify(r.me.credit)}  outline ${r.ew.outline.toFixed(2)}/${r.me.outline.toFixed(2)}`,
+        );
+      }
+      for (const r of rows) {
+        expect(
+          r.me.lines === r.ew.lines,
+          `${r.slide}: ${r.me.lines} lines, EasyWorship has ${r.ew.lines}`,
+        );
+        expect(
+          Math.abs(r.me.top - r.ew.top) <= 0.02,
+          `${r.slide}: text starts at ${r.me.top} of the slide, EasyWorship at ${r.ew.top}`,
+        );
+        expect(
+          Math.abs(r.me.block - r.ew.block) <= 0.1 * r.ew.block,
+          `${r.slide}: text block height ${r.me.block}, EasyWorship ${r.ew.block} (more than 10% apart)`,
+        );
+        expect(r.ew.credit && r.me.credit, `${r.slide}: credit present in both`);
+        expect(
+          r.me.credit.left < 0.1 && r.me.credit.right < 0.75,
+          `${r.slide}: our credit is bottom-left, got ${JSON.stringify(r.me.credit)}`,
+        );
+        expect(
+          r.me.outline > 0.1 === r.ew.outline > 0.1,
+          `${r.slide}: outline ${r.me.outline > 0.1 ? "present" : "absent"} in ours, ${r.ew.outline > 0.1 ? "present" : "absent"} in EasyWorship's`,
+        );
+      }
+    },
+  ],
 ]);
 
 await browser.close();

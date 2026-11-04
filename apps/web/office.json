@@ -1,5 +1,5 @@
 {
-  "about": "LibreOffice for the browser: LibreOffice 26.8.1.1 built for WebAssembly with the lowa-build recipe (docs/libreoffice-wasm.md), which draws Word and PowerPoint files as pages and plays PowerPoint slideshows. Not in git: tools/office-files.mjs downloads these files into .cache/office/<version>/ and checks them; the build serves them at office/<version>/.",
+  "about": "LibreOffice for the browser: LibreOffice 26.8.1.1 built for WebAssembly with the lowa-build recipe (docs/libreoffice-wasm.md), which draws Word and PowerPoint files as pages and plays PowerPoint slideshows. Not in git: tools/dev/office-files.mjs downloads these files into .cache/office/<version>/ and checks them; the build serves them at office/<version>/.",
   "version": "libreoffice-26.8.1.1",
   "from": "https://bigclawdprojects.crabdance.com/presenter/office/libreoffice-26.8.1.1/",
   "files": {

@@ -6,7 +6,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 const R = fileURLToPath(new URL("../../../", import.meta.url)).replace(/\\/g, "/");
-const { _electron } = await import(new URL("../../../node_modules/playwright-core/index.mjs", import.meta.url));
+const { _electron } = await import(
+  new URL("../../../node_modules/playwright-core/index.mjs", import.meta.url)
+);
 const [exe] = process.argv.slice(2);
 const t0 = Date.now();
 const t = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
@@ -28,17 +30,26 @@ const env = {
 };
 delete env.ELECTRON_RUN_AS_NODE;
 // Chromium's own log too (a packaged Windows app has no console of its own): out/chromium.log
-const app = await _electron.launch({ executablePath: exe, args: ["--enable-logging=file", `--log-file=${out}chromium.log`], env, timeout: 120_000 });
+const app = await _electron.launch({
+  executablePath: exe,
+  args: ["--enable-logging=file", `--log-file=${out}chromium.log`],
+  env,
+  timeout: 120_000,
+});
 // what the app says (its main process, its windows), kept (in out/desktop-app.log) for when it fails
 let log = "";
-const note = (from) => (m) => (log += `${t()} ${from} ${m.type?.() ?? "error"}: ${m.text?.() ?? m.stack ?? m}\n`);
+const note = (from) => (m) =>
+  (log += `${t()} ${from} ${m.type?.() ?? "error"}: ${m.text?.() ?? m.stack ?? m}\n`);
 for (const s of [app.process().stdout, app.process().stderr]) s?.on("data", (d) => (log += d));
 app.on("console", note("main"));
 const watch = (w) => {
   const name = `window ${app.windows().indexOf(w)}`;
   w.on("console", note(name));
   w.on("pageerror", note(name));
-  w.on("requestfailed", (r) => (log += `${t()} ${name} request failed: ${r.url()} ${r.failure()?.errorText}\n`));
+  w.on(
+    "requestfailed",
+    (r) => (log += `${t()} ${name} request failed: ${r.url()} ${r.failure()?.errorText}\n`),
+  );
   w.on("crash", () => (log += `${t()} ${name} crashed\n`));
   w.on("close", () => (log += `${t()} ${name} closed\n`));
 };
@@ -49,7 +60,10 @@ let lastPid;
 setInterval(async () => {
   const pid =
     (
-      await fetch(`http://127.0.0.1:${PORT}/status`, { headers: { Origin: "app://presenter" }, signal: AbortSignal.timeout(3000) }).then(
+      await fetch(`http://127.0.0.1:${PORT}/status`, {
+        headers: { Origin: "app://presenter" },
+        signal: AbortSignal.timeout(3000),
+      }).then(
         (r) => r.json(),
         () => null,
       )
@@ -62,7 +76,7 @@ const keepLog = () => writeFileSync(`${out}desktop-app.log`, log);
 const snapAll = async (tag) => {
   const wins = app.windows();
   for (const [i, w] of wins.entries())
-    log += `--- window ${i} ${w.url()}\n${await w.evaluate(() => [...document.querySelectorAll(".slideshow")].map((e) => `${e.tagName} ${e.className}`).join(", ") + "\n" + document.body.innerText.slice(0, 1500)).catch((e) => e.message)}\n`;
+    log += `--- window ${i} ${w.url()}\n${await w.evaluate(() => `${[...document.querySelectorAll("[data-slot=slideshow]")].map((e) => `${e.tagName} ${e.className}`).join(", ")}\n${document.body.innerText.slice(0, 1500)}`).catch((e) => e.message)}\n`;
   await Promise.all(
     wins.map((w, i) =>
       w.screenshot({ timeout: 5000 }).then(
@@ -76,14 +90,20 @@ const snapAll = async (tag) => {
 // the app gone during the test: a failure now, not Playwright waiting on it for ever
 app.process().on("exit", (code, signal) => {
   if (finished) return;
-  console.log(t(), `FAIL the app quit (code ${code}, signal ${signal}); its output in .cache/win/out/desktop-app.log`);
+  console.log(
+    t(),
+    `FAIL the app quit (code ${code}, signal ${signal}); its output in .cache/win/out/desktop-app.log`,
+  );
   keepLog();
   process.exit(1);
 });
 // a stalled run (Office waiting on a dialog of its own) fails rather than waiting for ever
 setTimeout(async () => {
   const n = await snapAll("stalled");
-  console.log(t(), `FAIL stalled; still running after 10 minutes (${n} windows in .cache/win/out/fail-stalled-*.png)`);
+  console.log(
+    t(),
+    `FAIL stalled; still running after 10 minutes (${n} windows in .cache/win/out/fail-stalled-*.png)`,
+  );
   keepLog();
   app.process()?.kill();
   process.exit(1);
@@ -98,7 +118,9 @@ try {
   let s = null;
   for (let i = 0; i < 120 && !s?.slideshows; i++) {
     await page.waitForTimeout(1000);
-    s = await fetch(`http://127.0.0.1:${PORT}/status`, { headers: { Origin: "app://presenter" } }).then(
+    s = await fetch(`http://127.0.0.1:${PORT}/status`, {
+      headers: { Origin: "app://presenter" },
+    }).then(
       (r) => r.json(),
       () => null,
     );
@@ -109,26 +131,43 @@ try {
     mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     buffer: readFileSync(`${R}.cache/win/fixtures/Animated.pptx`),
   });
-  await page.getByRole("dialog", { name: "Import Animated.pptx" }).getByRole("button", { name: "Add the presentation" }).click();
+  await page
+    .getByRole("dialog", { name: "Import Animated.pptx" })
+    .getByRole("button", { name: "Add the presentation" })
+    .click();
   await page.getByText('PowerPoint drew the slides of "Animated"').waitFor({ timeout: 300_000 });
   console.log(t(), "PowerPoint drew the slides");
   await page.getByRole("tab", { name: "Presentations" }).click();
   await page.getByTestId("presentation-item").filter({ hasText: "Animated" }).click();
-  const [output] = await Promise.all([app.waitForEvent("window"), page.getByRole("button", { name: "Open output" }).click()]);
-  await output.locator("canvas.slideshow.ready").waitFor({ state: "attached", timeout: 120_000 });
+  const [output] = await Promise.all([
+    app.waitForEvent("window"),
+    page.getByRole("button", { name: "Open output" }).click(),
+  ]);
+  await output
+    .locator("canvas[data-slot=slideshow][data-ready]")
+    .waitFor({ state: "attached", timeout: 120_000 });
   console.log(t(), "opened ahead in PowerPoint");
   // the operator's and the output's messages about the slideshow, in the log (desktop-app.log)
   await page.evaluate(() => {
     const t0 = performance.now();
     new BroadcastChannel("presenter-output").onmessage = (e) => {
-      if (/^show/.test(e.data?.type)) console.log("bus", Math.round(performance.now() - t0), JSON.stringify(e.data));
+      if (/^show/.test(e.data?.type))
+        console.log("bus", Math.round(performance.now() - t0), JSON.stringify(e.data));
     };
   });
   await page.getByRole("button", { name: "Go live", exact: true }).click();
-  await page.getByRole("region", { name: "Live" }).getByRole("img", { name: "Slideshow" }).waitFor({ timeout: 60_000 });
-  await output.locator("canvas.slideshow.covering").waitFor();
+  await page
+    .getByRole("region", { name: "Live" })
+    .getByRole("img", { name: "Slideshow" })
+    .waitFor({ timeout: 60_000 });
+  await output.locator("canvas[data-slot=slideshow][data-state=covering]").waitFor();
   await page.waitForTimeout(2000);
-  const label = () => page.locator("[aria-label=Live] [data-testid=slide-thumb][aria-current=true] [data-testid=slide-label]").innerText();
+  const label = () =>
+    page
+      .locator(
+        "[aria-label=Live] [data-testid=slide-thumb][aria-current=true] [data-testid=slide-label]",
+      )
+      .innerText();
   // pictures of the output, to look at (a hidden window on Windows may not draw: then none, and no failure)
   const shot = (tag) =>
     output.screenshot({ timeout: 5000 }).then(
@@ -147,7 +186,8 @@ try {
   }
   console.log(t(), "Live after each press:", seen.join(", "));
   const want = ["Slide 1", "Slide 1", "Slide 1", "Slide 2", "Slide 2", "Slide 3", "Slide 3"];
-  if (seen.join() !== want.join()) throw new Error(`Live after each press: ${seen} (expected ${want})`);
+  if (seen.join() !== want.join())
+    throw new Error(`Live after each press: ${seen} (expected ${want})`);
   // a slide chosen in Live: gone to in the same show; back from it, the slide before
   await page.locator("[aria-label=Live] [data-testid=slide-thumb]").nth(1).click();
   await page.waitForTimeout(2500);
@@ -172,23 +212,52 @@ try {
     g.fillRect(0, 0, 64, 36);
     return c.toDataURL("image/png").split(",")[1];
   });
-  await page.setInputFiles('input[aria-label="Import files"]', { name: "Welcome.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await page.setInputFiles('input[aria-label="Import files"]', {
+    name: "Welcome.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(png, "base64"),
+  });
   await page.getByRole("tab", { name: "Media", exact: true }).click();
   await page.getByTestId("media-item").filter({ hasText: "Welcome.png" }).click();
   await page.getByRole("button", { name: "Go live", exact: true }).click();
-  await output.waitForFunction(() => !document.querySelector(".slideshow.covering"));
-  const tabs = await page.getByRole("region", { name: "Live" }).getByRole("tab").evaluateAll((ts) => ts.map((t) => t.getAttribute("aria-label")));
+  await output.waitForFunction(
+    () => !document.querySelector("[data-slot=slideshow][data-state=covering]"),
+  );
+  const tabs = await page
+    .getByRole("region", { name: "Live" })
+    .getByRole("tab")
+    .evaluateAll((ts) => ts.map((t) => t.getAttribute("aria-label")));
   await shot("tabs");
   await page.keyboard.press("Backspace");
-  await output.locator("canvas.slideshow.covering").waitFor({ timeout: 30_000 });
+  await output
+    .locator("canvas[data-slot=slideshow][data-state=covering]")
+    .waitFor({ timeout: 30_000 });
   const returned = await label();
   await page.keyboard.press("ArrowRight");
   await page.waitForTimeout(2500);
   const after = await label();
-  console.log(t(), "before the picture:", before, "; tabs:", tabs.join(" | "), "; back:", returned, "; then:", after);
-  if (before !== "Slide 2" || returned !== "Slide 2" || after !== "Slide 3" || !tabs.some((x) => /Presentations tab: Animated, 2\/3 · click 1/.test(x)))
+  console.log(
+    t(),
+    "before the picture:",
+    before,
+    "; tabs:",
+    tabs.join(" | "),
+    "; back:",
+    returned,
+    "; then:",
+    after,
+  );
+  if (
+    before !== "Slide 2" ||
+    returned !== "Slide 2" ||
+    after !== "Slide 3" ||
+    !tabs.some((x) => /Presentations tab: Animated, 2\/3 · click 1/.test(x))
+  )
     throw new Error(`Live's tabs: before ${before}, tabs ${tabs}, back ${returned}, then ${after}`);
-  await page.getByRole("region", { name: "Live" }).getByRole("button", { name: "Take off" }).click();
+  await page
+    .getByRole("region", { name: "Live" })
+    .getByRole("button", { name: "Take off" })
+    .click();
   await output.close();
 } catch (e) {
   failed = e;
@@ -198,12 +267,15 @@ try {
 }
 finished = true;
 // the companion it started stopped; the test's folders gone
-const s = await fetch(`http://127.0.0.1:${PORT}/status`, { headers: { Origin: "app://presenter" } }).then(
+const s = await fetch(`http://127.0.0.1:${PORT}/status`, {
+  headers: { Origin: "app://presenter" },
+}).then(
   (r) => r.json(),
   () => null,
 );
 // (an app already gone: Playwright would wait on it for ever)
-if (app.process().exitCode === null) await Promise.race([app.close().catch(() => {}), new Promise((r) => setTimeout(r, 15_000))]);
+if (app.process().exitCode === null)
+  await Promise.race([app.close().catch(() => {}), new Promise((r) => setTimeout(r, 15_000))]);
 app.process().kill();
 if (s?.pid)
   try {

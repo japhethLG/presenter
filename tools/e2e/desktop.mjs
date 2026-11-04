@@ -9,16 +9,27 @@
 // and starts it with the test's settings: no login item, no menu bar icon, and
 // the system's record of it let go afterwards.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { _electron, chromium } from "playwright-core";
-import { expect, expectEqual, out, outputState, ref, root, run, startApi, TEST_PASSWORD, unregisterBuilds, watchErrors } from "./lib.mjs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { _electron } from "playwright-core";
+import {
+  expect,
+  expectEqual,
+  out,
+  outputState,
+  ref,
+  root,
+  run,
+  startApi,
+  tempDir,
+  TEST_PASSWORD,
+  unregisterBuilds,
+  watchErrors,
+} from "./lib.mjs";
 import { docx, pdf } from "../../packages/core/test/documentSamples.ts";
 
-const profile = mkdtempSync(`${tmpdir()}/presenter-e2e-`);
+const profile = tempDir("profile");
 // the remote on a port the system picks, so a test never clashes with a running app
-// LibreOffice from this repository's .cache (tools/office-files.mjs), not downloaded from the website
+// LibreOffice from this repository's .cache (tools/dev/office-files.mjs), not downloaded from the website
 // the companion on a port of its own, so a test never meets one this computer runs
 const COMPANION_PORT = 47397;
 const env = {
@@ -31,7 +42,10 @@ const env = {
   PRESENTER_COMPANION_PORT: String(COMPANION_PORT),
 };
 // a test's companion left running on that port (a run stopped before its end): stopped, as the tests expect none there
-const left = await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, { headers: { Origin: "app://presenter" }, signal: AbortSignal.timeout(1500) }).then(
+const left = await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, {
+  headers: { Origin: "app://presenter" },
+  signal: AbortSignal.timeout(1500),
+}).then(
   (r) => r.json(),
   () => null,
 );
@@ -42,7 +56,9 @@ if (left?.pid) {
   for (
     let i = 0;
     i < 25 &&
-    (await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, { headers: { Origin: "app://presenter" } }).then(
+    (await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, {
+      headers: { Origin: "app://presenter" },
+    }).then(
       () => true,
       () => false,
     ));
@@ -52,16 +68,25 @@ if (left?.pid) {
 }
 const packagedApp = process.env.E2E_APP;
 /** Where a packaged app installs the companion, and the companion's own profile. */
-const companionHome = mkdtempSync(`${tmpdir()}/presenter-companion-home-`);
+const companionHome = tempDir("companion-home");
 const installedCompanion = `${companionHome}/Presenter Companion.app`;
 if (packagedApp) {
   // (the companion it installs leaves this Mac's PowerPoint and Word alone: a test never drives them)
-  Object.assign(env, { PRESENTER_COMPANION_HOME: companionHome, PRESENTER_COMPANION_USER_DATA: mkdtempSync(`${tmpdir()}/presenter-companion-`), PRESENTER_COMPANION_NO_OFFICE: "1" });
+  Object.assign(env, {
+    PRESENTER_COMPANION_HOME: companionHome,
+    PRESENTER_COMPANION_USER_DATA: tempDir("companion-data"),
+    PRESENTER_COMPANION_NO_OFFICE: "1",
+  });
   // an older companion there already: the app replaces it
   mkdirSync(`${installedCompanion}/Contents`, { recursive: true });
-  writeFileSync(`${installedCompanion}/Contents/Info.plist`, "<plist><dict><key>CFBundleShortVersionString</key><string>0.4.0</string></dict></plist>");
+  writeFileSync(
+    `${installedCompanion}/Contents/Info.plist`,
+    "<plist><dict><key>CFBundleShortVersionString</key><string>0.4.0</string></dict></plist>",
+  );
 }
-const launch = packagedApp ? { executablePath: `${packagedApp}/Contents/MacOS/Presenter`, args: [], env } : { args: [`${root}apps/desktop`], env };
+const launch = packagedApp
+  ? { executablePath: `${packagedApp}/Contents/MacOS/Presenter`, args: [], env }
+  : { args: [`${root}apps/desktop`], env };
 delete env.ELECTRON_RUN_AS_NODE; // set in shells started from VS Code; it turns Electron into plain Node
 const errors = [];
 let app, main, output;
@@ -95,18 +120,29 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
       await main.getByPlaceholder("Search titles and lyrics").fill("amazing grace");
       await main.getByTestId("song-row").first().dblclick();
 
-      [output] = await Promise.all([app.waitForEvent("window"), main.getByRole("button", { name: "Open output" }).click()]);
+      [output] = await Promise.all([
+        app.waitForEvent("window"),
+        main.getByRole("button", { name: "Open output" }).click(),
+      ]);
       watchErrors(output, errors);
       await output.waitForLoadState();
       expectEqual(output.url(), "app://presenter/output.html", "output window URL");
       // the Output button's light stays on while the window is open (window.open gave a real window)
       await main.waitForTimeout(1500);
-      expect((await main.getByRole("button", { name: "Close output" }).getAttribute("data-open")) !== null, "the Output light is on, and the button closes it");
+      expect(
+        (await main.getByRole("button", { name: "Close output" }).getAttribute("data-open")) !==
+          null,
+        "the Output light is on, and the button closes it",
+      );
       await main.getByRole("button", { name: "Go live", exact: true }).click();
       await output.getByText("Amazing grace how sweet the sound").waitFor();
       await main.locator("body").press("ArrowRight");
       await output.getByText("T'was grace that taught").waitFor();
-      expectEqual((await outputState(output)).textOnTop, true, "the text is visible, not covered by the background");
+      expectEqual(
+        (await outputState(output)).textOnTop,
+        true,
+        "the text is visible, not covered by the background",
+      );
       await output.screenshot({ path: `${out}/desktop-output.png` });
     },
   ],
@@ -121,28 +157,66 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
       let fake = null;
       if (packagedApp) {
         // the one it carries, installed over the older one and started (the test's settings passed on)
-        for (let i = 0; i < 100 && !(await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, { headers: { Origin: "app://presenter" } }).catch(() => null)); i++) await main.waitForTimeout(200);
-        const version = JSON.parse(readFileSync(`${root}apps/desktop/package.json`, "utf8")).version;
+        for (
+          let i = 0;
+          i < 100 &&
+          !(await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, {
+            headers: { Origin: "app://presenter" },
+          }).catch(() => null));
+          i++
+        )
+          await main.waitForTimeout(200);
+        const version = JSON.parse(
+          readFileSync(`${root}apps/desktop/package.json`, "utf8"),
+        ).version;
         const plist = readFileSync(`${installedCompanion}/Contents/Info.plist`, "utf8");
-        expect(plist.includes(`<string>${version}</string>`) && plist.includes("io.github.japhethlg.presenter.companion"), "the companion it carries, installed over the older one");
-        expect(!existsSync(`${packagedApp}/Contents/Resources/Presenter Companion.app`), "carried as an archive, never as an app of its own inside this one");
+        expect(
+          plist.includes(`<string>${version}</string>`) &&
+            plist.includes("io.github.japhethlg.presenter.companion"),
+          "the companion it carries, installed over the older one",
+        );
+        expect(
+          !existsSync(`${packagedApp}/Contents/Resources/Presenter Companion.app`),
+          "carried as an archive, never as an app of its own inside this one",
+        );
         // Settings looked before it was up
         await dialog.getByRole("button", { name: "Check again" }).click();
       } else {
         // from the repository it installs none: Not running, then a companion (a stand-in) found
         await status.getByText("Not running: start it", { exact: false }).waitFor();
-        const { createCompanion } = await import("../../apps/companion/companion.js");
+        const { createCompanion } = await import("../../apps/companion/companion.ts");
         fake = createCompanion({ version: "9.9.9", port: COMPANION_PORT });
         await fake.start();
         await dialog.getByRole("button", { name: "Check again" }).click();
       }
       try {
-        await status.getByText(`Running: Presenter Companion ${packagedApp ? JSON.parse(readFileSync(`${root}apps/desktop/package.json`, "utf8")).version : "9.9.9"}.`, { exact: false }).waitFor();
-        const answer = await (await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, { headers: { Origin: "app://presenter" } })).json();
-        expectEqual([answer.app, typeof answer.office.powerpoint], ["Presenter Companion", "boolean"], "its status, with the Office apps it found");
+        await status
+          .getByText(
+            `Running: Presenter Companion ${packagedApp ? JSON.parse(readFileSync(`${root}apps/desktop/package.json`, "utf8")).version : "9.9.9"}.`,
+            { exact: false },
+          )
+          .waitFor();
+        const answer = await (
+          await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, {
+            headers: { Origin: "app://presenter" },
+          })
+        ).json();
+        expectEqual(
+          [answer.app, typeof answer.office.powerpoint],
+          ["Presenter Companion", "boolean"],
+          "its status, with the Office apps it found",
+        );
         const pid = await app.evaluate(() => process.pid);
         expect(answer.pid !== pid, "a process of its own, not this app's");
-        expectEqual((await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, { headers: { Origin: "https://example.com" } })).status, 403, "another site's page gets nothing");
+        expectEqual(
+          (
+            await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, {
+              headers: { Origin: "https://example.com" },
+            })
+          ).status,
+          403,
+          "another site's page gets nothing",
+        );
         await main.screenshot({ path: `${out}/desktop-companion.png` });
       } finally {
         await fake?.stop();
@@ -162,7 +236,12 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
       }));
       expect(info.output, "an Output window exists");
       // With one display it is a 960×540 window; with two it covers the second (full screen outside tests).
-      if (info.displays === 1) expectEqual([info.output.width, info.output.height], [960, 540], "output size on one display");
+      if (info.displays === 1)
+        expectEqual(
+          [info.output.width, info.output.height],
+          [960, 540],
+          "output size on one display",
+        );
       console.log(`      ${info.displays} display(s); output at ${JSON.stringify(info.output)}`);
     },
   ],
@@ -171,16 +250,28 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
     "Settings: the screens for the output and the stage display",
     async () => {
       await main.getByRole("button", { name: "Settings" }).click();
-      await main.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Screens", exact: true }).click();
+      await main
+        .getByRole("dialog", { name: "Settings" })
+        .getByRole("button", { name: "Screens", exact: true })
+        .click();
       const output = main.getByLabel("Output (the audience screen)");
       await output.waitFor();
       // the real ones: never the unseen screen PowerPoint plays on (core/screens.ts SLIDESHOW_SCREEN)
-      const displays = await app.evaluate(({ screen }) => screen.getAllDisplays().filter((d) => d.label !== "Presenter Slideshow").length);
+      const displays = await app.evaluate(
+        ({ screen }) =>
+          screen.getAllDisplays().filter((d) => d.label !== "Presenter Slideshow").length,
+      );
       // automatic, each display, a window
       expectEqual(await output.locator("option").count(), displays + 2, "choices for the output");
       await output.selectOption("window");
       await main.getByRole("button", { name: "Close", exact: true }).click();
-      expectEqual(await main.evaluate(() => JSON.parse(localStorage.getItem("presenter.device")).outputScreen), "window", "the choice is kept");
+      expectEqual(
+        await main.evaluate(
+          () => JSON.parse(localStorage.getItem("presenter.device")).outputScreen,
+        ),
+        "window",
+        "the choice is kept",
+      );
       await main.getByRole("button", { name: "Settings" }).click();
       await main.getByLabel("Output (the audience screen)").selectOption("");
       await main.getByRole("button", { name: "Close", exact: true }).click();
@@ -198,7 +289,11 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
       await dialog.getByRole("button", { name: "Check for updates" }).click();
       await dialog
         .getByTestId("update-status")
-        .getByText(packagedApp ? "This copy doesn't update itself." : "This copy isn't an installed app (it runs from the source).")
+        .getByText(
+          packagedApp
+            ? "This copy doesn't update itself."
+            : "This copy isn't an installed app (it runs from the source).",
+        )
         .waitFor();
       await dialog.screenshot({ path: `${out}/desktop-updates.png` });
       await main.getByRole("button", { name: "Close", exact: true }).click();
@@ -209,20 +304,38 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
     "Black works through the desktop shell too",
     async () => {
       await main.locator("body").press("b");
-      await output.waitForFunction(() => !document.querySelector(".stage .layer, .stage .text-box"));
+      await output.waitForFunction(
+        () =>
+          !document.querySelector(
+            "[data-slot=stage] [data-slot=layer], [data-slot=stage] [data-slot=text-box]",
+          ),
+      );
       await main.locator("body").press("b");
-      await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
-      expect((await outputState(output)).text.startsWith("T'was grace"), "the same slide is back after Black");
+      await output
+        .locator(
+          "[data-slot=track-layer]:not([data-state=leaving]) [data-slot=text-box][data-kind=main]",
+        )
+        .waitFor();
+      expect(
+        (await outputState(output)).text.startsWith("T'was grace"),
+        "the same slide is back after Black",
+      );
     },
   ],
 
   [
     "a PDF imported page by page (pdf.js and its worker from app://)",
     async () => {
-      await main.setInputFiles('input[aria-label="Import files"]', { name: "Bulletin.pdf", mimeType: "application/pdf", buffer: Buffer.from(pdf([["Welcome"], ["Announcements"]])) });
+      await main.setInputFiles('input[aria-label="Import files"]', {
+        name: "Bulletin.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from(pdf([["Welcome"], ["Announcements"]])),
+      });
       const dialog = main.getByRole("dialog", { name: "Import Bulletin.pdf" });
       await dialog.getByRole("button", { name: "Add the presentation" }).click();
-      await main.getByText('Added the presentation "Bulletin": 2 slides').waitFor({ timeout: 30_000 });
+      await main
+        .getByText('Added the presentation "Bulletin": 2 slides')
+        .waitFor({ timeout: 30_000 });
     },
   ],
 
@@ -233,12 +346,18 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
       await main.setInputFiles('input[aria-label="Import files"]', {
         name,
         mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        buffer: Buffer.from(docx([{ text: "Grace", style: "heading" }, { text: "Saved through faith" }])),
+        buffer: Buffer.from(
+          docx([{ text: "Grace", style: "heading" }, { text: "Saved through faith" }]),
+        ),
       });
       const dialog = main.getByRole("dialog", { name: `Import ${name}` });
       await dialog.getByRole("button", { name: "Add the presentation" }).click();
       await main.getByText('Added the presentation "Notes": 1 slide').waitFor({ timeout: 120_000 });
-      expectEqual(await main.evaluate(() => crossOriginIsolated), false, "the operator window itself isn't isolated (its video players keep working)");
+      expectEqual(
+        await main.evaluate(() => crossOriginIsolated),
+        false,
+        "the operator window itself isn't isolated (its video players keep working)",
+      );
     },
   ],
 
@@ -251,12 +370,20 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
             const f = document.createElement("iframe");
             f.hidden = true;
             f.src = "listen.html";
-            addEventListener("message", (e) => e.source === f.contentWindow && e.data.type === "listen" && resolve(e.data.state));
+            addEventListener(
+              "message",
+              (e) =>
+                e.source === f.contentWindow && e.data.type === "listen" && resolve(e.data.state),
+            );
             document.body.append(f);
           }),
       );
       expectEqual(state, "ready", "the listening frame");
-      expectEqual(await main.evaluate(() => typeof window.presenterDesktop.listen), "undefined", "no listen bridge");
+      expectEqual(
+        await main.evaluate(() => typeof window.presenterDesktop.listen),
+        "undefined",
+        "no listen bridge",
+      );
     },
   ],
 
@@ -268,7 +395,8 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
         globalThis.opened = [];
         shell.openExternal = async (url) => void globalThis.opened.push(url);
       });
-      const windows = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
+      const windows = () =>
+        app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
       const before = await windows();
       await main.evaluate(() => {
         window.open("https://example.org/recording", "_blank", "noopener");
@@ -276,7 +404,11 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
         window.open("javascript:alert(1)", "_blank");
       });
       await main.waitForTimeout(300);
-      expectEqual(await app.evaluate(() => globalThis.opened), ["https://example.org/recording", "https://example.org/output.html"], "handed to the browser");
+      expectEqual(
+        await app.evaluate(() => globalThis.opened),
+        ["https://example.org/recording", "https://example.org/output.html"],
+        "handed to the browser",
+      );
       expectEqual(await windows(), before, "no new window in the app");
     },
   ],
@@ -296,19 +428,38 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
         await form.getByRole("button", { name: "Sign in" }).click();
         await main.getByRole("button", { name: "Sync: Synced" }).waitFor({ timeout: 60_000 });
         // what the server now has for the account
-        const { token } = await (await fetch(`${server}api/login`, { method: "POST", body: JSON.stringify({ name: "e2e-1", password: TEST_PASSWORD }) })).json();
+        const { token } = await (
+          await fetch(`${server}api/login`, {
+            method: "POST",
+            body: JSON.stringify({ name: "e2e-1", password: TEST_PASSWORD }),
+          })
+        ).json();
         const auth = { Authorization: `Bearer ${token}` };
         const docs = [];
         for (let since = 0, more = true; more; ) {
-          const page = await (await fetch(`${server}api/changes?since=${since}`, { headers: auth })).json();
+          const page = await (
+            await fetch(`${server}api/changes?since=${since}`, { headers: auth })
+          ).json();
           docs.push(...page.docs);
           ({ seq: since, more } = page);
         }
         const count = (store) => docs.filter((d) => d.store === store && d.data).length;
         // media: the demo's 9; the PDF imported above, its 2 pages and its original; the Word file's page and its original
-        expectEqual([count("songs"), count("bibles"), count("media")], [223, 1, 14], "songs, Bibles and media on the server");
-        const hashes = docs.filter((d) => d.store === "media" || d.store === "bibles").map((d) => d.data.hash);
-        const { missing } = await (await fetch(`${server}api/files/missing`, { method: "POST", headers: auth, body: JSON.stringify({ hashes }) })).json();
+        expectEqual(
+          [count("songs"), count("bibles"), count("media")],
+          [223, 1, 14],
+          "songs, Bibles and media on the server",
+        );
+        const hashes = docs
+          .filter((d) => d.store === "media" || d.store === "bibles")
+          .map((d) => d.data.hash);
+        const { missing } = await (
+          await fetch(`${server}api/files/missing`, {
+            method: "POST",
+            headers: auth,
+            body: JSON.stringify({ hashes }),
+          })
+        ).json();
         expectEqual(missing, [], "files the server lacks");
         // the desktop app keeps its library when it signs out
         await main.getByRole("button", { name: "Sync: Synced" }).click();
@@ -328,13 +479,18 @@ await app?.close();
 rmSync(profile, { recursive: true, force: true });
 if (packagedApp) {
   // the companion it started stopped, the system's record of the test's copy let go, and its folders gone
-  const status = await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, { headers: { Origin: "app://presenter" } }).then(
+  const status = await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, {
+    headers: { Origin: "app://presenter" },
+  }).then(
     (r) => r.json(),
     () => null,
   );
   if (status?.pid) process.kill(status.pid);
   try {
-    execFileSync("/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister", ["-u", installedCompanion]);
+    execFileSync(
+      "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister",
+      ["-u", installedCompanion],
+    );
   } catch {}
   rmSync(env.PRESENTER_COMPANION_USER_DATA, { recursive: true, force: true });
   unregisterBuilds();

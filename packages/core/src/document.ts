@@ -6,7 +6,7 @@ import { textToSections } from "./songText.ts";
 // Word and PDF documents: songs from a lyric sheet, read here because a
 // lyric sheet is laid out on purpose; and slides made by AI, which chooses
 // the document's own sentences by number (documentBlocks, slidesFromPlan).
-// The browser reads the file (apps/web/src/documents.ts) into paragraphs.
+// The browser reads the file (apps/web/src/shared/data/documents.ts) into paragraphs.
 
 /**
  * A paragraph of a document: a heading, a line all in bold (how lyric sheets
@@ -24,7 +24,10 @@ export interface DocSong {
 
 /** A label line as lyric sheets write it: "Chorus:", "CHORUS", "Koro", "Refrain 2". */
 function label(line: string): string | null {
-  const t = line.trim().replace(/[:.]$/, "").replace(/^(koro|coro)\b/i, "Chorus");
+  const t = line
+    .trim()
+    .replace(/[:.]$/, "")
+    .replace(/^(koro|coro)\b/i, "Chorus");
   return isSectionLabel(t) ? t[0]!.toUpperCase() + t.slice(1).toLowerCase() : null;
 }
 
@@ -49,7 +52,12 @@ export function songsFromDocument(paragraphs: DocParagraph[], fallbackTitle: str
   const songs: { title: string; paragraphs: string[] }[] = [];
   for (const p of paragraphs) {
     const text = p.text.trim();
-    if ((p.kind === "heading" || p.kind === "bold") && text && !text.includes("\n") && !label(text)) {
+    if (
+      (p.kind === "heading" || p.kind === "bold") &&
+      text &&
+      !text.includes("\n") &&
+      !label(text)
+    ) {
       songs.push({ title: text, paragraphs: [] });
       continue;
     }
@@ -60,7 +68,9 @@ export function songsFromDocument(paragraphs: DocParagraph[], fallbackTitle: str
     .map(({ title, paragraphs: ps }) => {
       // stanzas as paragraphs (line breaks inside): each ends a slide
       const stanzas = ps.some((p) => p.includes("\n"));
-      const lines = ps.flatMap((p) => (stanzas ? [...lyricLines(p), ""] : p.trim() ? lyricLines(p) : [""]));
+      const lines = ps.flatMap((p) =>
+        stanzas ? [...lyricLines(p), ""] : p.trim() ? lyricLines(p) : [""],
+      );
       return { title, sections: textToSections(lines.join("\n")) };
     })
     .filter((s) => s.sections.length > 0);
@@ -99,7 +109,10 @@ export function itemStarts(text: string): number[] {
       if (/\d/.test(m[1]!) !== numbers) continue;
       const n = numbers ? Number(m[1]) : m[1]!.charCodeAt(0) - 96;
       if (n === 1 && next !== 1) end();
-      if (n === next) (run.push(m.index!), next++);
+      if (n === next) {
+        run.push(m.index!);
+        next++;
+      }
     }
     end();
   }
@@ -130,10 +143,13 @@ export function documentBlocks(paragraphs: DocParagraph[]): DocBlock[] {
         const item = text.slice(cuts[i], cuts[i + 1]).trim();
         if (!item) continue;
         const parts: string[] = [];
-        for (const s of p.kind === "heading" ? [item] : [...sentences.segment(item)].map((x) => x.segment.trim()).filter(Boolean)) {
+        for (const s of p.kind === "heading"
+          ? [item]
+          : [...sentences.segment(item)].map((x) => x.segment.trim()).filter(Boolean)) {
           // "I." or "A." cut from its words joins them again, and so does what can't start a sentence:
           // a number or a small letter ("(v." then "5): He begins…")
-          if (parts.length && (LABEL.test(parts.at(-1)!) || /^[\d\p{Ll}]/u.test(s))) parts[parts.length - 1] += ` ${s}`;
+          if (parts.length && (LABEL.test(parts.at(-1)!) || /^[\d\p{Ll}]/u.test(s)))
+            parts[parts.length - 1] += ` ${s}`;
           else parts.push(s);
         }
         for (const t of parts) out.push({ id: out.length + 1, line, text: t, kind: p.kind });
@@ -149,7 +165,7 @@ export const SLIDE_KINDS: SlideKind[] = ["title", "section", "point", "text", "q
 export type LeftOutWhy = "cue" | "note" | "repeat";
 
 /**
- * What the AI chose (apps/server/server.js, `/api/ai/slides`): the document's
+ * What the AI chose (apps/server/src/ai/slides.ts, `/api/ai/slides`): the document's
  * outline as slides, by block numbers, never words.
  */
 export interface DocumentPlan {
@@ -182,7 +198,7 @@ const SLIDE_CHARS = 300;
 function byLine(blocks: DocBlock[]): DocBlock[][] {
   const out: DocBlock[][] = [];
   for (const b of blocks) {
-    if (out.at(-1)?.[0]!.line === b.line) out.at(-1)!.push(b);
+    if (out.at(-1)?.[0]?.line === b.line) out.at(-1)!.push(b);
     else out.push([b]);
   }
   return out;
@@ -197,7 +213,11 @@ function screens(blocks: DocBlock[]): string[][] {
   const out: string[][] = [];
   let size = Infinity;
   const add = (text: string, sameLine: boolean) => {
-    if (size + text.length > SLIDE_CHARS && size > 0) (out.push([]), (size = 0), (sameLine = false));
+    if (size + text.length > SLIDE_CHARS && size > 0) {
+      out.push([]);
+      size = 0;
+      sameLine = false;
+    }
     const lines = out.at(-1)!;
     if (sameLine) lines[lines.length - 1] += ` ${text}`;
     else lines.push(text);
@@ -206,7 +226,10 @@ function screens(blocks: DocBlock[]): string[][] {
   for (const line of byLine(blocks)) {
     const whole = line.map((b) => b.text).join(" ");
     if (whole.length <= SLIDE_CHARS) add(whole, false);
-    else line.forEach((b, i) => add(b.text, i > 0));
+    else
+      line.forEach((b, i) => {
+        add(b.text, i > 0);
+      });
   }
   return out;
 }
@@ -217,14 +240,27 @@ function screens(blocks: DocBlock[]): string[][] {
  * what it left out (a note inside a point). A long text goes on as many
  * screens as it needs, with the heading on each.
  */
-export function slidesFromPlan(plan: Pick<DocumentPlan, "slides"> & { left?: DocumentPlan["left"] }, blocks: DocBlock[], id: string, title: string, template: Theme = BUILT_IN_TEMPLATES[0]!): Presentation {
-  const out = new Set((plan.left ?? []).flatMap((l) => blocks.filter((b) => b.id >= l.from && b.id <= l.to).map((b) => b.id)));
+export function slidesFromPlan(
+  plan: Pick<DocumentPlan, "slides"> & { left?: DocumentPlan["left"] },
+  blocks: DocBlock[],
+  id: string,
+  title: string,
+  template: Theme = BUILT_IN_TEMPLATES[0]!,
+): Presentation {
+  const out = new Set(
+    (plan.left ?? []).flatMap((l) =>
+      blocks.filter((b) => b.id >= l.from && b.id <= l.to).map((b) => b.id),
+    ),
+  );
   const byId = new Map(blocks.filter((b) => !out.has(b.id)).map((b) => [b.id, b]));
   const slides: PresentationSlide[] = [];
   for (const s of plan.slides) {
     const heading = s.heading === null ? undefined : byId.get(s.heading)?.text;
-    const section = s.section === null || s.section === s.heading ? undefined : byId.get(s.section)?.text;
-    const body = blocks.filter((b) => b.id >= s.from && b.id <= s.to && b.id !== s.heading && !out.has(b.id));
+    const section =
+      s.section === null || s.section === s.heading ? undefined : byId.get(s.section)?.text;
+    const body = blocks.filter(
+      (b) => b.id >= s.from && b.id <= s.to && b.id !== s.heading && !out.has(b.id),
+    );
     for (const lines of body.length ? screens(body) : heading ? [[]] : [])
       slides.push(templateSlide(template, s.kind, heading ? [heading] : [], lines, section));
   }

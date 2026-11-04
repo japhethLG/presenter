@@ -1,0 +1,81 @@
+/*
+ * The app's stylesheet: Tailwind, with the design system's own theme (docs/styling.md).
+ * Every page imports it first (operator/mount.tsx, remote/main.tsx, songs/main.tsx, …).
+ *
+ * Layers, lowest first:
+ *   theme      the tokens (tokens.css) as Tailwind theme variables
+ *   base       element defaults: the page, focus rings, scrollbars, fonts
+ *   components the few styles no utility expresses (third-party DOM, keyframes in use)
+ *   utilities  Tailwind's utilities: what components are written in
+ */
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "./tokens.css" layer(theme);
+
+/*
+ * Tailwind's default theme is replaced, not extended: the root font size is 13px, so its
+ * rem-based scale would come out wrong, and the app has its own palette and type sizes.
+ * `inline` makes the utilities use the tokens' variables themselves, so the light theme and a
+ * page's palette (which redefine the tokens) apply without rebuilding anything.
+ */
+@theme inline {
+  --*: initial;
+
+  --spacing: 4px;
+  --spacing-control: var(--control);
+  --spacing-head: var(--head);
+
+  --color-surface-0: var(--surface-0);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-surface-4: var(--surface-4);
+  --color-field: var(--field);
+  --color-field-hover: var(--field-hover);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-fg: var(--text-1);
+  --color-fg-muted: var(--text-2);
+  --color-fg-subtle: var(--text-3);
+  --color-accent: var(--accent);
+  --color-accent-fill: var(--accent-fill);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-hover: var(--accent-hover);
+  --color-live: var(--live);
+  --color-live-fill: var(--live-fill);
+  --color-live-soft: var(--live-soft);
+  --color-live-hover: var(--live-hover);
+  --color-warn: var(--warn);
+  --color-ok: var(--ok);
+  --color-danger: var(--danger-text);
+  --color-hover-ring: var(--hover-ring);
+  --color-scroll-hover: var(--scroll-hover);
+  --color-dot-ring: var(--dot-ring);
+  --color-selected-fade: var(--selected-fade);
+  --color-monitor-well: var(--monitor-well);
+  --color-backdrop: var(--backdrop);
+  --color-white: #fff;
+  --color-black: #000;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --radius-sm: var(--r-1);
+  --radius-md: var(--r-2);
+  --radius-full: 9999px;
+
+  --text-xs: var(--fs-xs);
+  --text-sm: var(--fs-sm);
+  --text-md: var(--fs-md);
+  --text-lg: var(--fs-lg);
+
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --shadow-popover: var(--shadow);
+  --ease-out: ease-out;
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: ease-out;
+}

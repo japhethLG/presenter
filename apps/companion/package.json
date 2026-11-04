@@ -1,14 +1,18 @@
 {
   "name": "@ewport/companion",
   "productName": "Presenter Companion",
-  "version": "0.26.5",
+  "version": "0.27.0",
   "private": true,
   "type": "module",
-  "main": "main.js",
+  "main": "main.ts",
   "scripts": {
     "start": "env -u ELECTRON_RUN_AS_NODE electron ."
   },
   "devDependencies": {
     "electron": "^45.0.0"
+  },
+  "dependencies": {
+    "@ewport/electron-common": "*",
+    "@ewport/listen": "*"
   }
 }

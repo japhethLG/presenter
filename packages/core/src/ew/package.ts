@@ -30,7 +30,9 @@ export function readEwFiles(files: Record<string, Uint8Array>, SQL: SqlJsStatic)
     return path ? new SQL.Database(files[path]) : null;
   };
 
-  const songsDb = find("Songs.db"), wordsDb = find("SongWords.db"), layoutsDb = find("PresentationLayouts.db");
+  const songsDb = find("Songs.db"),
+    wordsDb = find("SongWords.db"),
+    layoutsDb = find("PresentationLayouts.db");
   const result: EwImport = {
     songs: songsDb && wordsDb ? readEwSongs(songsDb, wordsDb) : [],
     themes: layoutsDb ? readEwThemes(layoutsDb) : [],

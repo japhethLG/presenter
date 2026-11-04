@@ -32,7 +32,11 @@ export interface TemplateLook {
 const channel = (v: number) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 function luminance(hex: string): number {
   const c = hex.replace("#", "");
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(c.slice(i, i + 2), 16) / 255) as [number, number, number];
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(c.slice(i, i + 2), 16) / 255) as [
+    number,
+    number,
+    number,
+  ];
   return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
 }
 /** The contrast ratio of two colours, 1 to 21. */
@@ -46,7 +50,12 @@ export function readable(color: Color, on: Color, min = 4.5): Color {
   return contrast("#ffffff", on) >= contrast("#111318", on) ? "#ffffff" : "#111318";
 }
 /** The colour text sits on: the background's, or a picture's (assumed dark, with shadowed text). */
-export const groundOf = (f: Fill): Color => (f.kind === "color" ? f.color : f.kind === "gradient" ? (f.stops[0]?.color ?? "#000000") : "#000000");
+export const groundOf = (f: Fill): Color =>
+  f.kind === "color"
+    ? f.color
+    : f.kind === "gradient"
+      ? (f.stops[0]?.color ?? "#000000")
+      : "#000000";
 
 /**
  * A look whose colours read on its backgrounds: headings and labels at 3:1
@@ -66,7 +75,17 @@ export function readableLook(look: TemplateLook): TemplateLook {
 // ---- the layouts
 
 /** Type sizes, in stage pixels (1920 wide): large enough for the back of a church. */
-const SIZE = { title: 128, section: 106, closing: 100, heading: 80, body: 66, text: 74, quote: 74, label: 38, sub: 54 };
+const SIZE = {
+  title: 128,
+  section: 106,
+  closing: 100,
+  heading: 80,
+  body: 66,
+  text: 74,
+  quote: 74,
+  label: 38,
+  sub: 54,
+};
 
 /** About how tall a heading's lines are, as a fraction of the slide: so what follows sits right under it. */
 function headingHeight(lines: string[], size: number, width: number): number {
@@ -78,11 +97,34 @@ function headingHeight(lines: string[], size: number, width: number): number {
 type Part = PresentationSlide["texts"][number];
 const NO_MARGINS = { left: 0, right: 0, top: 0, bottom: 0 };
 
-function text(rect: Rect, size: number, font: string, color: Color, more: Partial<TextBox> = {}): TextBox {
-  return { rect, margins: NO_MARGINS, align: "left", valign: "top", fontSize: size, autoFit: true, shadow: false, outline: false, color, font, bold: false, italic: false, ...more };
+function text(
+  rect: Rect,
+  size: number,
+  font: string,
+  color: Color,
+  more: Partial<TextBox> = {},
+): TextBox {
+  return {
+    rect,
+    margins: NO_MARGINS,
+    align: "left",
+    valign: "top",
+    fontSize: size,
+    autoFit: true,
+    shadow: false,
+    outline: false,
+    color,
+    font,
+    bold: false,
+    italic: false,
+    ...more,
+  };
 }
 /** A bar or rule: a box filled with a colour, no text. */
-const bar = (rect: Rect, color: Color): TextBox => ({ ...text(rect, 10, "Inter", color), fill: { kind: "color", color } });
+const bar = (rect: Rect, color: Color): TextBox => ({
+  ...text(rect, 10, "Inter", color),
+  fill: { kind: "color", color },
+});
 const fixed = (box: TextBox) => ({ box, lines: [] as string[] });
 
 /**
@@ -131,39 +173,75 @@ export function designFrame(look: TemplateLook, layout: DesignLayout): DesignFra
   const align = centred ? ("center" as const) : ("left" as const);
   const X = l.design === "minimal" ? 0.1 : 0.08;
   const W = 1 - 2 * X;
-  const H = (rect: Rect, size: number, more: Partial<TextBox> = {}): TextBox => text(rect, size, l.heading.font, l.heading.color, { bold: true, shadow, align, ...more });
-  const B = (rect: Rect, size: number, more: Partial<TextBox> = {}): TextBox => text(rect, size, l.body.font, l.body.color, { shadow, align, ...more });
+  const H = (rect: Rect, size: number, more: Partial<TextBox> = {}): TextBox =>
+    text(rect, size, l.heading.font, l.heading.color, { bold: true, shadow, align, ...more });
+  const B = (rect: Rect, size: number, more: Partial<TextBox> = {}): TextBox =>
+    text(rect, size, l.body.font, l.body.color, { shadow, align, ...more });
 
   if (layout === "title" || layout === "section" || layout === "closing") {
     // in Bold, on the accent, with type that reads on it
     const bold = l.design === "bold";
     const ground = bold ? l.accent : groundOf(l.background);
     const end = l.design === "minimal" ? 0.72 : 0.66;
-    const size = layout === "title" ? SIZE.title : layout === "section" ? SIZE.section : SIZE.closing;
+    const size =
+      layout === "title" ? SIZE.title : layout === "section" ? SIZE.section : SIZE.closing;
     return {
       background: bold ? { kind: "color", color: l.accent } : l.background,
-      decorations: (l.design === "modern" ? [bar({ x: X, y: end + 0.03, width: 0.07, height: 0.008 }, l.accent)] : centred ? [bar({ x: 0.46, y: end + 0.03, width: 0.08, height: 0.004 }, l.accent)] : []).map(fixed),
+      decorations: (l.design === "modern"
+        ? [bar({ x: X, y: end + 0.03, width: 0.07, height: 0.008 }, l.accent)]
+        : centred
+          ? [bar({ x: 0.46, y: end + 0.03, width: 0.08, height: 0.004 }, l.accent)]
+          : []
+      ).map(fixed),
       images: [],
       // the heading's box ends at `end`, its lines sitting on it; room above for a long one
-      heading: H({ x: X, y: 0.1, width: W, height: end - 0.1 }, size, { valign: "bottom", color: bold ? readable("#ffffff", ground, 3) : l.heading.color }),
-      body: B({ x: X, y: end + 0.07, width: W, height: Math.min(0.16, 0.95 - (end + 0.07)) }, SIZE.sub, { color: bold ? readable("#ffffff", ground, 4.5) : l.muted }),
+      heading: H({ x: X, y: 0.1, width: W, height: end - 0.1 }, size, {
+        valign: "bottom",
+        color: bold ? readable("#ffffff", ground, 3) : l.heading.color,
+      }),
+      body: B(
+        { x: X, y: end + 0.07, width: W, height: Math.min(0.16, 0.95 - (end + 0.07)) },
+        SIZE.sub,
+        { color: bold ? readable("#ffffff", ground, 4.5) : l.muted },
+      ),
     };
   }
 
   // a page: a rule over it, a label, its heading, its text
   const decorations: TextBox[] = [];
   if (l.design === "bold") decorations.push(bar({ x: 0, y: 0, width: 0.012, height: 1 }, l.accent));
-  if (l.design === "modern") decorations.push(bar({ x: X, y: 0.075, width: 0.05, height: 0.006 }, l.accent));
+  if (l.design === "modern")
+    decorations.push(bar({ x: X, y: 0.075, width: 0.05, height: 0.006 }, l.accent));
   if (centred) decorations.push(bar({ x: 0.47, y: 0.075, width: 0.06, height: 0.003 }, l.accent));
-  const label = text({ x: X, y: 0.1, width: W, height: 0.055 }, SIZE.label, l.body.font, l.muted, { bold: true, shadow, align, valign: "bottom" });
+  const label = text({ x: X, y: 0.1, width: W, height: 0.055 }, SIZE.label, l.body.font, l.muted, {
+    bold: true,
+    shadow,
+    align,
+    valign: "bottom",
+  });
   if (layout === "quote") {
     // a quotation, set off by a rule beside it (between fine rules, centred)
     if (centred) decorations.push(bar({ x: 0.47, y: 0.86, width: 0.06, height: 0.003 }, l.accent));
     else decorations.push(bar({ x: X, y: 0.22, width: 0.006, height: 0.56 }, l.accent));
-    const rect = centred ? { x: X, y: 0.18, width: W, height: 0.64 } : { x: X + 0.04, y: 0.18, width: W - 0.04, height: 0.64 };
-    return { background: l.background, decorations: decorations.map(fixed), images: [], label, body: B(rect, SIZE.quote, { italic: true, valign: "middle" }) };
+    const rect = centred
+      ? { x: X, y: 0.18, width: W, height: 0.64 }
+      : { x: X + 0.04, y: 0.18, width: W - 0.04, height: 0.64 };
+    return {
+      background: l.background,
+      decorations: decorations.map(fixed),
+      images: [],
+      label,
+      body: B(rect, SIZE.quote, { italic: true, valign: "middle" }),
+    };
   }
-  if (layout === "text") return { background: l.background, decorations: decorations.map(fixed), images: [], label, body: B({ x: X, y: 0.18, width: W, height: 0.7 }, SIZE.text, { valign: "middle" }) };
+  if (layout === "text")
+    return {
+      background: l.background,
+      decorations: decorations.map(fixed),
+      images: [],
+      label,
+      body: B({ x: X, y: 0.18, width: W, height: 0.7 }, SIZE.text, { valign: "middle" }),
+    };
   return {
     background: l.background,
     decorations: decorations.map(fixed),
@@ -179,12 +257,19 @@ export function designFrame(look: TemplateLook, layout: DesignLayout): DesignFra
  * bars, pictures and fixed text, its section above (a point's), its heading
  * sized to its lines, its text under it.
  */
-export function frameSlide(f: DesignFrame, kind: SlideKind, heading: string[], body: string[], section?: string): Omit<PresentationSlide, "label"> {
+export function frameSlide(
+  f: DesignFrame,
+  kind: SlideKind,
+  heading: string[],
+  body: string[],
+  section?: string,
+): Omit<PresentationSlide, "label"> {
   const layout = designLayout(kind, heading.length > 0, body.length > 0);
   const parts: Part[] = f.decorations.map((d) => ({ box: d.box, lines: d.lines }));
   const images = f.images.map((i) => ({ ...i }));
   if (layout === "title" || layout === "section" || layout === "closing") {
-    if (heading.length && f.heading) parts.push({ box: f.heading, lines: heading, role: "heading" });
+    if (heading.length && f.heading)
+      parts.push({ box: f.heading, lines: heading, role: "heading" });
     if (body.length && f.body) parts.push({ box: f.body, lines: body, role: "body" });
     return { background: f.background, texts: parts, images, kind };
   }
@@ -192,22 +277,45 @@ export function frameSlide(f: DesignFrame, kind: SlideKind, heading: string[], b
   if (labelled) parts.push({ box: f.label!, lines: [section!], role: "section" });
   if (layout === "point" && f.heading) {
     const h = f.heading;
-    const size = kind === "section" || kind === "closing" ? Math.round((h.fontSize ?? SIZE.heading) * 1.15) : (h.fontSize ?? SIZE.heading);
+    const size =
+      kind === "section" || kind === "closing"
+        ? Math.round((h.fontSize ?? SIZE.heading) * 1.15)
+        : (h.fontSize ?? SIZE.heading);
     // without a label, the heading takes its place; its box is as tall as its lines
     const y = labelled || !f.label ? h.rect.y : f.label.rect.y;
     const height = headingHeight(heading, size, h.rect.width);
-    parts.push({ box: { ...h, fontSize: size, rect: { ...h.rect, y, height } }, lines: heading, role: "heading" });
+    parts.push({
+      box: { ...h, fontSize: size, rect: { ...h.rect, y, height } },
+      lines: heading,
+      role: "heading",
+    });
     const top = y + height + 0.045;
     if (body.length && f.body) {
       // the text under the heading, down to where the frame's text ends
       const bottom = f.body.rect.y + f.body.rect.height;
-      parts.push({ box: { ...f.body, rect: { ...f.body.rect, y: top, height: Math.max(0.1, bottom - top) } }, lines: body, role: "body" });
+      parts.push({
+        box: { ...f.body, rect: { ...f.body.rect, y: top, height: Math.max(0.1, bottom - top) } },
+        lines: body,
+        role: "body",
+      });
     }
   } else if (body.length && f.body) parts.push({ box: f.body, lines: body, role: "body" });
   return { background: f.background, texts: parts, images, kind };
 }
 
 /** A slide of a kind in a look, on its layout's frame (designFrame). */
-export function designSlide(look: TemplateLook, kind: SlideKind, heading: string[], body: string[], section?: string): Omit<PresentationSlide, "label"> {
-  return frameSlide(designFrame(look, designLayout(kind, heading.length > 0, body.length > 0)), kind, heading, body, section);
+export function designSlide(
+  look: TemplateLook,
+  kind: SlideKind,
+  heading: string[],
+  body: string[],
+  section?: string,
+): Omit<PresentationSlide, "label"> {
+  return frameSlide(
+    designFrame(look, designLayout(kind, heading.length > 0, body.length > 0)),
+    kind,
+    heading,
+    body,
+    section,
+  );
 }

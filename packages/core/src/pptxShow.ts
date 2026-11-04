@@ -43,7 +43,10 @@ export function liftAutomatic(xml: string): string {
   // its start: "indefinite" (a click) or the slide's begin; the group's own, the first in it
   const start = /^<p:par><p:cTn [^>]*><p:stCondLst>(.*?)<\/p:stCondLst>/.exec(group);
   if (!start || !start[1]!.includes('evt="onBegin"')) return xml;
-  const begun = group.replace(`<p:stCondLst>${start[1]}</p:stCondLst>`, '<p:stCondLst><p:cond delay="0"/></p:stCondLst>');
+  const begun = group.replace(
+    `<p:stCondLst>${start[1]}</p:stCondLst>`,
+    '<p:stCondLst><p:cond delay="0"/></p:stCondLst>',
+  );
   const without = xml.slice(0, at) + xml.slice(at + group.length);
   const end = without.indexOf("</p:seq>", at) + "</p:seq>".length;
   return without.slice(0, end) + begun + without.slice(end);
@@ -64,7 +67,8 @@ export function forSlideshow(pptx: Uint8Array): Uint8Array {
   if (!changed) return pptx;
   // the pictures as they are (stored): packing them again would only take time
   const out: Zippable = {};
-  for (const [name, bytes] of Object.entries(zip)) out[name] = /\.(xml|rels)$/.test(name) ? bytes : [bytes, { level: 0 }];
+  for (const [name, bytes] of Object.entries(zip))
+    out[name] = /\.(xml|rels)$/.test(name) ? bytes : [bytes, { level: 0 }];
   return zipSync(out);
 }
 
@@ -81,7 +85,12 @@ function clicksOf(xml: string): number {
   let clicks = 0;
   for (let at = seq.index + seq[0].length; xml.startsWith("<p:par>", at); ) {
     const group = parAt(xml, at);
-    if (/^<p:par><p:cTn [^>]*><p:stCondLst>[^]*?<\/p:stCondLst>/.exec(group)?.[0].includes('delay="indefinite"')) clicks++;
+    if (
+      /^<p:par><p:cTn [^>]*><p:stCondLst>[\s\S]*?<\/p:stCondLst>/
+        .exec(group)?.[0]
+        .includes('delay="indefinite"')
+    )
+      clicks++;
     at += group.length;
   }
   return clicks;
@@ -108,7 +117,12 @@ function transitionMsOf(xml: string): number {
 export function slideshowSteps(pptx: Uint8Array): SlideSteps[] {
   const zip = unzipSync(pptx);
   const text = (name: string) => (zip[name] ? strFromU8(zip[name]!) : "");
-  const targets = new Map([...text("ppt/_rels/presentation.xml.rels").matchAll(/<Relationship [^>]*>/g)].map(([r]) => [/\bId="([^"]+)"/.exec(r)?.[1], /\bTarget="([^"]+)"/.exec(r)?.[1]]));
+  const targets = new Map(
+    [...text("ppt/_rels/presentation.xml.rels").matchAll(/<Relationship [^>]*>/g)].map(([r]) => [
+      /\bId="([^"]+)"/.exec(r)?.[1],
+      /\bTarget="([^"]+)"/.exec(r)?.[1],
+    ]),
+  );
   const steps: SlideSteps[] = [];
   for (const [, id] of text("ppt/presentation.xml").matchAll(/<p:sldId\b[^>]*\br:id="([^"]+)"/g)) {
     const target = targets.get(id);

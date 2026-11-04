@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { MAX_ZOOM, PAGE_VIEW, pageRect, pageSlide, presentationSlides, scrollPage, wholePageZoom, zoomPage } from "../src/index.ts";
+import {
+  MAX_ZOOM,
+  PAGE_VIEW,
+  pageRect,
+  pageSlide,
+  presentationSlides,
+  scrollPage,
+  wholePageZoom,
+  zoomPage,
+} from "../src/index.ts";
 
 const A4 = { width: 2480, height: 3508 };
 const WIDE = { width: 1920, height: 1080 };
@@ -29,7 +38,12 @@ describe("pages", () => {
 
   it("shows a landscape page whole, and zooms into it", () => {
     expect(wholePageZoom(WIDE)).toBe(1);
-    expect(pageRect(WIDE, PAGE_VIEW, 1920, 1080)).toEqual({ x: 0, y: 0, width: 1920, height: 1080 });
+    expect(pageRect(WIDE, PAGE_VIEW, 1920, 1080)).toEqual({
+      x: 0,
+      y: 0,
+      width: 1920,
+      height: 1080,
+    });
     const zoomed = pageRect(WIDE, { zoom: 2, x: 0.5, y: 0.5 }, 1920, 1080);
     expect(zoomed).toEqual({ x: -960, y: -540, width: 3840, height: 2160 });
   });
@@ -39,12 +53,24 @@ describe("pages", () => {
     const [img] = s.images;
     expect(img!.rect.height).toBeCloseTo(1);
     expect(img!.rect.x + img!.rect.width / 2).toBeCloseTo(0.5);
-    expect(presentationSlides({ id: "p", title: "P", looping: false, slides: [s] })[0]!.custom!.page).toEqual({ file: "Pages/x/page-1.webp", ...A4 });
+    expect(
+      presentationSlides({ id: "p", title: "P", looping: false, slides: [s] })[0]!.custom!.page,
+    ).toEqual({ file: "Pages/x/page-1.webp", ...A4 });
   });
 
   it("gives a slide's picture, drawn by LibreOffice, to what shows it", () => {
-    const drawn = { file: "PowerPoint/p/slide-1.webp", thumb: "PowerPoint/p/slide-1-small.webp", width: 3840, height: 2160 };
-    const [shown] = presentationSlides({ id: "p", title: "P", looping: false, slides: [{ label: "", background: null, texts: [], images: [], drawn }] });
+    const drawn = {
+      file: "PowerPoint/p/slide-1.webp",
+      thumb: "PowerPoint/p/slide-1-small.webp",
+      width: 3840,
+      height: 2160,
+    };
+    const [shown] = presentationSlides({
+      id: "p",
+      title: "P",
+      looping: false,
+      slides: [{ label: "", background: null, texts: [], images: [], drawn }],
+    });
     expect(shown!.custom!.drawn).toEqual(drawn);
   });
 

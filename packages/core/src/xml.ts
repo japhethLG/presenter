@@ -16,12 +16,22 @@ const ENTITIES: Record<string, string> = { lt: "<", gt: ">", amp: "&", quot: '"'
 const decode = (s: string) =>
   s.includes("&")
     ? s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e: string) =>
-        e[0] === "#" ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : (ENTITIES[e] ?? m),
+        e[0] === "#"
+          ? String.fromCodePoint(
+              e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : Number(e.slice(1)),
+            )
+          : (ENTITIES[e] ?? m),
       )
     : s;
 
 export function parseXml(src: string): XmlElement {
-  const root: XmlElement = { name: "#document", attrs: {}, children: [], text: "", textContent: "" };
+  const root: XmlElement = {
+    name: "#document",
+    attrs: {},
+    children: [],
+    text: "",
+    textContent: "",
+  };
   const stack = [root];
   const addText = (t: string) => {
     stack.at(-1)!.text += t;
@@ -66,7 +76,8 @@ export function parseXml(src: string): XmlElement {
     const inner = selfClosing ? body.slice(0, -1) : body;
     const name = /^[^\s/>]+/.exec(inner)![0];
     const el: XmlElement = { name, attrs: {}, children: [], text: "", textContent: "" };
-    for (const m of inner.slice(name.length).matchAll(/([^\s=]+)\s*=\s*("([^"]*)"|'([^']*)')/g)) el.attrs[m[1]!] = decode(m[3] ?? m[4] ?? "");
+    for (const m of inner.slice(name.length).matchAll(/([^\s=]+)\s*=\s*("([^"]*)"|'([^']*)')/g))
+      el.attrs[m[1]!] = decode(m[3] ?? m[4] ?? "");
     stack.at(-1)!.children.push(el);
     if (!selfClosing) stack.push(el);
   }
@@ -80,7 +91,8 @@ export function child(el: XmlElement | undefined, path: string): XmlElement | un
   return at;
 }
 
-export const children = (el: XmlElement | undefined, name: string) => el?.children.filter((c) => c.name === name) ?? [];
+export const children = (el: XmlElement | undefined, name: string) =>
+  el?.children.filter((c) => c.name === name) ?? [];
 
 /** Every element with this name inside, in document order. */
 export function descendants(el: XmlElement | undefined, name: string): XmlElement[] {

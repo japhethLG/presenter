@@ -20,7 +20,8 @@ export type WindowKind = "output" | "stage";
  * corner of the real ones. Never a place for the output or the stage display.
  */
 export const SLIDESHOW_SCREEN = "Presenter Slideshow";
-export const realScreens = <S extends { label: string }>(screens: S[]) => screens.filter((s) => s.label !== SLIDESHOW_SCREEN);
+export const realScreens = <S extends { label: string }>(screens: S[]) =>
+  screens.filter((s) => s.label !== SLIDESHOW_SCREEN);
 
 /**
  * A saved choice: absent for automatic, "window" for a window on the
@@ -34,7 +35,9 @@ export const screenKey = (s: ScreenInfo) => `${s.label}|${s.left},${s.top},${s.w
 
 /** Finds a saved screen: the same name and place, else the same name (it moved), else none. */
 function find(screens: ScreenInfo[], key: string): ScreenInfo | undefined {
-  return screens.find((s) => screenKey(s) === key) ?? screens.find((s) => s.label === key.split("|")[0]);
+  return (
+    screens.find((s) => screenKey(s) === key) ?? screens.find((s) => s.label === key.split("|")[0])
+  );
 }
 
 const same = (a: ScreenInfo, b: ScreenInfo) => screenKey(a) === screenKey(b);
@@ -48,7 +51,12 @@ const same = (a: ScreenInfo, b: ScreenInfo) => screenKey(a) === screenKey(b);
  * stage display has none of its own, so it opens in a window. `operator` is
  * the screen the operator window is on; when it is unknown, the primary one.
  */
-export function placeWindow(kind: WindowKind, screens: ScreenInfo[], operator: ScreenInfo | undefined, choices: { output?: ScreenChoice; stage?: ScreenChoice }): ScreenInfo | null {
+export function placeWindow(
+  kind: WindowKind,
+  screens: ScreenInfo[],
+  operator: ScreenInfo | undefined,
+  choices: { output?: ScreenChoice; stage?: ScreenChoice },
+): ScreenInfo | null {
   const choice = choices[kind];
   if (choice === "window") return null;
   if (choice) {
@@ -56,7 +64,9 @@ export function placeWindow(kind: WindowKind, screens: ScreenInfo[], operator: S
     if (chosen) return chosen;
   }
   const mine = operator ?? screens.find((s) => s.primary);
-  const others = screens.filter((s) => !mine || !same(s, mine)).sort((a, b) => a.left - b.left || a.top - b.top);
+  const others = screens
+    .filter((s) => !mine || !same(s, mine))
+    .sort((a, b) => a.left - b.left || a.top - b.top);
   if (kind === "output") return others[0] ?? null;
   // the stage display avoids the output's screen
   const output = placeWindow("output", screens, operator, choices);
@@ -64,4 +74,5 @@ export function placeWindow(kind: WindowKind, screens: ScreenInfo[], operator: S
 }
 
 /** How a screen is named in a list: its own name, or its number and size. */
-export const screenName = (s: ScreenInfo, i: number) => `${s.label || `Screen ${i + 1}`} (${s.width}×${s.height})`;
+export const screenName = (s: ScreenInfo, i: number) =>
+  `${s.label || `Screen ${i + 1}`} (${s.width}×${s.height})`;

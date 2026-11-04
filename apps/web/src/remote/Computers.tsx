@@ -4,6 +4,10 @@
 // ends up on a laptop at home without saying. docs/remote.md.
 import { Monitor } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Button } from "./ui/Button.tsx";
+import { cn } from "./ui/cn.ts";
+import { CARD, CARD_PAGE, CARD_TITLE, TOP_BAR, TOP_EYEBROW, WORDMARK } from "./ui/page.ts";
+import { MUTED, SMALL } from "./ui/text.ts";
 
 export interface Computer {
   session: string;
@@ -27,7 +31,9 @@ const remember = (session: string) => {
 /** This browser's sign-in to the account, if any. */
 export function signInToken(): string | undefined {
   try {
-    return (JSON.parse(localStorage.getItem("presenter.account") ?? "null") as { token?: string } | null)?.token;
+    return (
+      JSON.parse(localStorage.getItem("presenter.account") ?? "null") as { token?: string } | null
+    )?.token;
   } catch {
     return undefined;
   }
@@ -35,7 +41,9 @@ export function signInToken(): string | undefined {
 
 /** The account's computers with the remote on, newest first; null when it couldn't ask. */
 export async function listComputers(token: string): Promise<Computer[] | null> {
-  const r = await fetch(new URL("api/remote/sessions", location.href), { headers: { Authorization: `Bearer ${token}` } }).catch(() => null);
+  const r = await fetch(new URL("api/remote/sessions", location.href), {
+    headers: { Authorization: `Bearer ${token}` },
+  }).catch(() => null);
   return r?.ok ? ((await r.json()) as { sessions: Computer[] }).sessions : null;
 }
 
@@ -51,7 +59,17 @@ export function pick(computers: Computer[], choosing: boolean): Computer | undef
 }
 
 /** Asks which computer (or says none has the remote on), asking the server again every few seconds. */
-export function ChooseComputer({ token, first, choosing, onChoose }: { token: string; first: Computer[]; choosing: boolean; onChoose(c: Computer): void }) {
+export function ChooseComputer({
+  token,
+  first,
+  choosing,
+  onChoose,
+}: {
+  token: string;
+  first: Computer[];
+  choosing: boolean;
+  onChoose(c: Computer): void;
+}) {
   const [computers, setComputers] = useState(first);
   useEffect(() => {
     const t = setInterval(
@@ -73,28 +91,34 @@ export function ChooseComputer({ token, first, choosing, onChoose }: { token: st
     onChoose(c);
   };
   return (
-    <div className="remote">
-      <header className="top">
-        <span className="wordmark">Presenter</span>
-        <span className="eyebrow">Remote</span>
+    <div className="min-h-full flex flex-col">
+      <header className={cn(TOP_BAR)}>
+        <span className={WORDMARK}>Presenter</span>
+        <span className={TOP_EYEBROW}>Remote</span>
       </header>
-      <main className="pair">
-        <section className="panel pair-card" aria-label="Choose a computer">
-          <h1 className="pair-title">{computers.length ? "Choose a computer" : "No computer has the remote on"}</h1>
-          <p className="muted">
+      <main className={CARD_PAGE}>
+        <section data-slot="panel" className={CARD} aria-label="Choose a computer">
+          <h1 className={CARD_TITLE}>
+            {computers.length ? "Choose a computer" : "No computer has the remote on"}
+          </h1>
+          <p className={cn(MUTED, "m-0")}>
             {computers.length
               ? "These computers of the church's account have the remote on. This device controls the one you choose."
               : "Turn it on with Remote, in Presenter's top bar, on the computer presenting. This page finds it then."}
           </p>
           {computers.length > 0 && (
-            <ul className="computers">
+            <ul className="list-none m-0 p-0 flex flex-col gap-2">
               {computers.map((c) => (
                 <li key={c.session}>
-                  <button type="button" onClick={() => choose(c)}>
+                  <Button
+                    type="button"
+                    className="w-full min-h-tap flex items-center gap-2.5 px-3.5 text-left"
+                    onClick={() => choose(c)}
+                  >
                     <Monitor size={18} strokeWidth={1.75} aria-hidden />
-                    <span className="computer-name">{c.name}</span>
-                    {c.session === before && <span className="muted small">Last used</span>}
-                  </button>
+                    <span className="flex-1 min-w-0 truncate font-semibold">{c.name}</span>
+                    {c.session === before && <span className={cn(MUTED, SMALL)}>Last used</span>}
+                  </Button>
                 </li>
               ))}
             </ul>

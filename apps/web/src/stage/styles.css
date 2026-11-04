@@ -1,0 +1,4 @@
+/* The stage display: the app's stylesheet, the slides' element defaults, then this page's own. */
+@import "../shared/styles/app.css";
+@import "../shared/slides/base.css" layer(base);
+@import "./base.css" layer(base);

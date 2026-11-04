@@ -3,7 +3,15 @@
 // latest.json naming them, with their SHA-256 and size, in .cache/win/update-site.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as asar from "@electron/asar";
@@ -13,9 +21,18 @@ const NEW = "99.0.0";
 const site = join(root, ".cache/win/update-site");
 rmSync(site, { recursive: true, force: true });
 mkdirSync(site, { recursive: true });
-const names = { companion: `PresenterCompanion-${NEW}-win32-x64.zip`, desktop: `Presenter-${NEW}-win32-x64.zip` };
+const names = {
+  companion: `PresenterCompanion-${NEW}-win32-x64.zip`,
+  desktop: `Presenter-${NEW}-win32-x64.zip`,
+};
 for (const [which, out] of Object.entries(names)) {
-  const zip = join(root, "release", which === "companion" ? `PresenterCompanion-${version}-win32-x64.zip` : `Presenter-${version}-win32-x64.zip`);
+  const zip = join(
+    root,
+    "release",
+    which === "companion"
+      ? `PresenterCompanion-${version}-win32-x64.zip`
+      : `Presenter-${version}-win32-x64.zip`,
+  );
   const dir = mkdtempSync(`${tmpdir()}/presenter-update-win-`);
   execFileSync("ditto", ["-x", "-k", zip, dir]);
   const [folder] = readdirSync(dir);
@@ -26,8 +43,17 @@ for (const [which, out] of Object.entries(names)) {
   writeFileSync(join(unpacked, "package.json"), JSON.stringify({ ...pkg, version: NEW }, null, 2));
   rmSync(archive);
   await asar.createPackage(unpacked, archive);
-  // as tools/package-desktop.mjs zips for Windows: the app's folder, without a Mac's resource forks and attributes
-  execFileSync("ditto", ["-c", "-k", "--norsrc", "--noextattr", "--noqtn", "--keepParent", join(dir, folder), join(site, out)]);
+  // as tools/release/package-desktop.mjs zips for Windows: the app's folder, without a Mac's resource forks and attributes
+  execFileSync("ditto", [
+    "-c",
+    "-k",
+    "--norsrc",
+    "--noextattr",
+    "--noqtn",
+    "--keepParent",
+    join(dir, folder),
+    join(site, out),
+  ]);
   rmSync(dir, { recursive: true, force: true });
   rmSync(unpacked, { recursive: true, force: true });
 }

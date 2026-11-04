@@ -2,9 +2,10 @@
 <meta charset="utf-8" />
 <title>Capture</title>
 <script>
-  // A window's pictures (capture.js): its slide, below its title bar, 1920×1080, as JPEGs, one at a time.
+  // A window's pictures (capture.ts): its slide, below its title bar, 1920×1080, as JPEGs, one at a time.
+  // biome-ignore lint/correctness/noUnusedVariables: capture.ts calls it with executeJavaScript
   async function startCapture() {
-    // the window capture.js chose; without the pointer (the operator's, should it pass over the window: getUserMedia would show it)
+    // the window capture.ts chose; without the pointer (the operator's, should it pass over the window: getUserMedia would show it)
     const stream = await navigator.mediaDevices.getDisplayMedia({ audio: false, video: { cursor: "never", frameRate: { max: 30 } } });
     const reader = new MediaStreamTrackProcessor({ track: stream.getVideoTracks()[0] }).readable.getReader();
     const canvas = new OffscreenCanvas(1920, 1080);

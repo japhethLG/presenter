@@ -45,7 +45,7 @@
 		}
 		header ?Cache-Control "no-cache"
 		header X-Content-Type-Options nosniff
-		# they are stored compressed (tools/office-files.mjs) and sent so
+		# they are stored compressed (tools/dev/office-files.mjs) and sent so
 		file_server {
 			precompressed br
 		}

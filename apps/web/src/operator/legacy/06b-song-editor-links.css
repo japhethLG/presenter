@@ -1,0 +1,23 @@
+/* the song editor's links */
+.links-field {
+  gap: 6px;
+}
+.link-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 24px;
+  gap: 6px;
+  align-items: center;
+}
+.link-row input {
+  min-width: 0;
+  width: 100%;
+}
+.link-row .icon-btn {
+  width: 24px;
+  height: 24px;
+}
+.link-add {
+  align-self: flex-start;
+  height: 26px;
+}
+

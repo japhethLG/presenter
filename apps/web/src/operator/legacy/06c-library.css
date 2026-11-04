@@ -1,0 +1,138 @@
+/* the media tab takes files dropped from the computer */
+.media-tab {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+.media-tab[data-dropping]::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 2px dashed var(--accent);
+  border-radius: var(--r-2);
+  background: var(--accent-soft);
+  pointer-events: none;
+}
+
+/* the songs tab: filters on the left */
+.songs-split {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.songs-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.song-filters {
+  flex: none;
+  width: 188px;
+  overflow: auto;
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-right: 1px solid var(--surface-0);
+}
+.filter-button {
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  justify-content: flex-start;
+  gap: 8px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-2);
+}
+.filter-button:hover:not(:disabled) {
+  color: var(--text-1);
+}
+.filter-button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--text-1);
+}
+.filter-button svg {
+  color: var(--text-3);
+}
+.filter-button[aria-pressed="true"] svg {
+  color: var(--accent);
+}
+.filter-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.filter-count {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+.filter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  margin-top: 8px;
+  padding: 0 2px 0 8px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.filter-head .icon-btn {
+  width: 24px;
+  height: 24px;
+}
+.filter-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.filter-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--r-1);
+}
+.filter-item[data-drop] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.filter-item .menu-root {
+  position: absolute;
+  right: 2px;
+}
+.filter-item .menu-trigger {
+  width: 24px;
+  height: 24px;
+  opacity: 0;
+  background: var(--surface-2);
+}
+.filter-item:hover .menu-trigger,
+.filter-item:focus-within .menu-trigger,
+.filter-item .menu-trigger[aria-expanded="true"] {
+  opacity: 1;
+}
+.filter-item:has(.menu-root):hover .filter-count,
+.filter-item:has(.menu-root):focus-within .filter-count {
+  visibility: hidden;
+}
+.filter-hint {
+  padding: 4px 8px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+.name-input {
+  width: 100%;
+  height: 28px;
+}

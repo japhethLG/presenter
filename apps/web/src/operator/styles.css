@@ -4,11 +4,14 @@
 @import "../shared/slides/base.css" layer(base);
 @import "./base.css" layer(base);
 @import "./legacy/01-controls.css" layer(legacy);
-@import "./legacy/02-window.css" layer(legacy);
+@import "./legacy/02a-window.css" layer(legacy);
+@import "./legacy/02b-settings-listening.css" layer(legacy);
 @import "./legacy/03-panels.css" layer(legacy);
 @import "./legacy/04-schedule.css" layer(legacy);
 @import "./legacy/05-live.css" layer(legacy);
-@import "./legacy/06-library.css" layer(legacy);
+@import "./legacy/06a-library.css" layer(legacy);
+@import "./legacy/06b-song-editor-links.css" layer(legacy);
+@import "./legacy/06c-library.css" layer(legacy);
 @import "./legacy/07-popovers.css" layer(legacy);
 @import "./legacy/08-remote-panel.css" layer(legacy);
 @import "./legacy/09-dialogs.css" layer(legacy);

@@ -3645,8 +3645,16 @@ const ok = await run("web e2e", [
         await page.getByRole("button", { name: "Remote", exact: true }).click();
         const popover = page.getByRole("dialog", { name: "Remote" });
         await popover.getByRole("button", { name: "Turn on" }).click();
-        const url = await popover.getByTestId("remote-url").first().innerText({ timeout: 15_000 });
-        expect(/^http:\/\/127\.0\.0\.1:\d+\/#pair=[\w-]+$/.test(url), `the remote's address: ${url}`);
+        // the address to open and the 6-digit code, as a person would read them off the panel
+        const address = await popover.getByTestId("remote-address").first().innerText({ timeout: 15_000 });
+        const pairCode = () =>
+          popover
+            .getByTestId("remote-code")
+            .innerText()
+            .then((t) => t.replace(/\D/g, ""));
+        expect(/^\d{6}$/.test(await pairCode()), `a 6-digit code: ${await pairCode()}`);
+        const url = `${address}/#pair=${await pairCode()}`;
+        expect(/^http:\/\/127\.0\.0\.1:\d+\/#pair=\d{6}$/.test(url), `the remote's address: ${url}`);
         await popover.getByRole("img", { name: /QR code/ }).waitFor();
         await page.screenshot({ path: `${out}/remote-panel.png` });
 
@@ -3704,11 +3712,27 @@ const ok = await run("web e2e", [
         await pad.getByRole("region", { name: "Library" }).waitFor();
         await pad.screenshot({ path: `${out}/remote-tablet.png` });
         await tablet.close();
-        // a device not paired: shut out
-        const stranger = await browser.newContext();
+        // a device not paired, the address typed: asked for the code; a wrong one said so, the right one pairs it
+        const stranger = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
         const s = await stranger.newPage();
-        await s.goto(url.replace(/#.*/, ""));
-        await s.getByText("This device isn't paired").waitFor({ timeout: 15_000 });
+        watchErrors(s, errors);
+        await s.goto(`${address}/`);
+        const pairForm = s.getByRole("form", { name: "Pair this device" });
+        await pairForm.waitFor({ timeout: 15_000 });
+        await panelOpen();
+        const right = await pairCode();
+        await pairForm.getByLabel("Pairing code").fill(right === "123456" ? "654321" : "123456");
+        await pairForm.getByRole("button", { name: "Pair" }).click();
+        await pairForm
+          .getByRole("alert")
+          .getByText(/isn't the code/)
+          .waitFor({ timeout: 15_000 });
+        await s.screenshot({ path: `${out}/remote-pair-code.png` });
+        await panelOpen();
+        await pairForm.getByLabel("Pairing code").fill(await pairCode());
+        await pairForm.getByRole("button", { name: "Pair" }).click();
+        await s.getByRole("region", { name: "Live" }).waitFor({ timeout: 15_000 });
+        expect(/#device=/.test(s.url()), "paired: its address says who it is");
         await stranger.close();
         // online (phase 3): the second way in, through the account's server, for a device that can't reach this computer
         await panelOpen();

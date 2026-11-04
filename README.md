@@ -281,9 +281,11 @@ The remote (the website and the desktop app; docs/remote.md):
   slide, the next one, the time, the countdown). It edits nothing.
 - **On the local network first.** Presenter Companion on the presenting
   computer serves it at `http://<address>:7700` (and `presenter.local:7700`
-  where devices resolve such names): scan the QR code in the Remote panel. The
-  device is paired, and stays so; the panel lists paired devices, each with
-  **Remove**.
+  where devices resolve such names): scan the QR code in the Remote panel, or
+  open that address on the device and type the 6-digit code the panel shows
+  (each good for ten minutes; five wrong ones from a device shut it out for
+  five). The device is paired, and stays so; the panel lists paired devices,
+  each with **Remove**.
 - **Online when the local network isn't possible** (Wi-Fi that keeps devices
   apart, a firewall): the panel's second QR code goes through the account's
   server. A device that came in on the local network switches online by itself

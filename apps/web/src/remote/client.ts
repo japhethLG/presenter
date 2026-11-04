@@ -56,7 +56,9 @@ export type Connection =
   | { phase: "out"; why: string; reload?: boolean }
   | { phase: "lost" }
   /** Online, the computer presenting isn't connected (yet). */
-  | { phase: "waiting" };
+  | { phase: "waiting" }
+  /** Not paired: the code shown on the presenting computer, typed here, pairs it (`why`: what went wrong, if a code was tried). */
+  | { phase: "code"; why?: string };
 
 export class RemoteClient {
   private ws: WebSocket | null = null;
@@ -118,6 +120,9 @@ export class RemoteClient {
       if (m.t === "again") return this.hello();
       if (m.t === "offline") return this.onConnection({ phase: "waiting" });
       if (m.t === "welcome") {
+        // let in: from now on by its own token
+        this.typed = undefined;
+        this.wasIn = true;
         const token = m.device.token ?? fragment().get("device") ?? stored();
         if (m.device.token) write(TOKEN, m.device.token);
         // the way online, kept by the local page for when the local network drops
@@ -130,6 +135,9 @@ export class RemoteClient {
       }
       if (m.t === "denied") {
         this.stopped = true;
+        // not paired, or a code that didn't do: the code typed here
+        // (why, once a code was tried, or this device had been in: removed, say; a new one is just asked)
+        if (m.code) return this.onConnection({ phase: "code", why: this.typed || this.wasIn ? m.why : undefined });
         return this.onConnection({ phase: "out", why: m.why, reload: m.reload });
       }
       if (m.t === "state") return this.onState(m);
@@ -178,9 +186,23 @@ export class RemoteClient {
 
   private hello() {
     const f = fragment();
-    const device = f.get("device") ?? stored();
-    const pair = f.get("pair") ?? undefined;
+    // a code typed: it pairs this device afresh (a token kept from before didn't do)
+    const device = this.typed ? undefined : (f.get("device") ?? stored());
+    const pair = this.typed ?? f.get("pair") ?? undefined;
     this.send({ t: "hello", v: PROTOCOL, device, pair, name: deviceName() });
+  }
+
+  /** The code typed on this device (as the presenting computer shows it): tried, connecting again. */
+  private typed?: string;
+  /** It had been let in, this time the page was open. */
+  private wasIn = false;
+  pairWith(code: string) {
+    this.typed = code.replace(/\D/g, "");
+    this.stopped = false;
+    const old = this.ws;
+    this.ws = null;
+    old?.close();
+    this.connect();
   }
 
   private send(m: FromRemote) {

@@ -5,8 +5,9 @@
 // in the schedule, answers what it asks (the library, a search, a picture),
 // and carries out its commands as its own buttons would.
 //
-// Who may: a device paired by the QR code (a pairing code in it, good for ten
-// minutes), which is then given a token of its own to keep. The tokens are
+// Who may: a device paired by the QR code, or by the same 6-digit code typed
+// on it (each code good for ten minutes; five wrong ones from one address
+// shut it out for five), which is then given a token of its own to keep. The tokens are
 // kept in the account's settings as hashes (remoteDevices), so every computer
 // of the account knows the same devices, and each can be removed. And a
 // device signed in to the same account, without pairing (online only: the
@@ -25,8 +26,13 @@ import { PROTOCOL, type FromRemote, type RemoteCommand, type RemoteItem, type Re
 import { device, saveDevice } from "../store.ts";
 import type { Operator } from "./useOperator.ts";
 
-/** How long a pairing code shown in the QR code lets a device in. */
+/** How long a pairing code (in the QR code, or typed) lets a device in. */
 const PAIR_MS = 10 * 60_000;
+/** Wrong codes from one address before it's shut out, and for how long. */
+const WRONG_CODES = 5;
+const SHUT_OUT_MS = 5 * 60_000;
+/** A 6-digit code, from the computer's random numbers (none starting with 0, to read and type easily). */
+const newCode = () => String(100_000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 900_000));
 
 export type RemoteHostStatus =
   | { phase: "off" }
@@ -88,7 +94,9 @@ export function useRemoteHost(op: Operator) {
   const [on, setOn] = useState(() => Boolean(device().remoteOn) && !op.planner);
   const [status, setStatus] = useState<RemoteHostStatus>({ phase: on ? "starting" : "off" });
   const [connected, setConnected] = useState<ConnectedRemote[]>([]);
-  const [code, setCode] = useState(() => randomText(9));
+  const [code, setCode] = useState(newCode);
+  /** Wrong codes, by address: how many in a row, and until when it's shut out. */
+  const wrong = useRef(new Map<string, { n: number; until: number }>());
   const codes = useRef<{ code: string; until: number }[]>([]);
   const sockets = useRef<Record<Via, WebSocket | null>>({ lan: null, online: null });
   const remotes = useRef(new Map<string, Remote>());
@@ -108,7 +116,7 @@ export function useRemoteHost(op: Operator) {
   useEffect(() => {
     if (!on) return;
     codes.current = [...codes.current.filter((c) => c.until > Date.now()), { code, until: Date.now() + PAIR_MS }];
-    const t = setTimeout(() => setCode(randomText(9)), PAIR_MS / 2);
+    const t = setTimeout(() => setCode(newCode()), PAIR_MS / 2);
     return () => clearTimeout(t);
   }, [on, code]);
 
@@ -216,14 +224,31 @@ export function useRemoteHost(op: Operator) {
         return welcome(r);
       }
     }
-    if (m.pair && codes.current.some((c) => c.code === m.pair && c.until > Date.now())) {
+    // a code: from the QR code, or typed (spaces left out); five wrong from one address shut it out a while
+    const pair = m.pair?.replace(/\D/g, "");
+    const at = r.address.replace(/^::ffff:/, "");
+    const tries = wrong.current.get(at);
+    if (pair && tries && tries.until > Date.now()) {
+      send(r, { t: "denied", why: "Too many wrong codes: try again in a few minutes.", code: true });
+      return drop(r);
+    }
+    if (pair && codes.current.some((c) => c.code === pair && c.until > Date.now())) {
+      wrong.current.delete(at);
       const token = randomText(24);
       const id = crypto.randomUUID();
       r.device = id;
       op.saveSettings({ ...op.settings, remoteDevices: [...devices, { id, name: r.name, hash: await sha256(token), paired: Date.now(), seen: Date.now() }] });
       return welcome(r, token);
     }
-    send(r, { t: "denied", why: m.pair ? "That code has run out: scan the code on the presenting computer again." : "This device isn't paired: scan the code on the presenting computer." });
+    if (pair) {
+      const n = (tries?.n ?? 0) + 1;
+      wrong.current.set(at, n >= WRONG_CODES ? { n: 0, until: Date.now() + SHUT_OUT_MS } : { n, until: 0 });
+    }
+    send(r, {
+      t: "denied",
+      why: pair ? "That isn't the code on the presenting computer now: look again (it changes every few minutes)." : "This device isn't paired yet.",
+      code: true,
+    });
     drop(r);
   }
 
@@ -498,7 +523,7 @@ export function useRemoteHost(op: Operator) {
     const ids = new Set((devices ?? []).map((d) => d.id));
     for (const r of remotes.current.values())
       if (r.welcomed && r.device && !ids.has(r.device)) {
-        send(r, { t: "denied", why: "This device was removed from the remote." });
+        send(r, { t: "denied", why: "This device was removed from the remote.", code: true });
         drop(r);
       }
   }, [devices]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -506,7 +531,7 @@ export function useRemoteHost(op: Operator) {
   const turn = (next: boolean) => {
     saveDevice({ ...device(), remoteOn: next || undefined });
     setOn(next);
-    if (next) setCode(randomText(9));
+    if (next) setCode(newCode());
   };
   const removeDevice = (id: string) => {
     const op = opRef.current;
@@ -518,7 +543,10 @@ export function useRemoteHost(op: Operator) {
   /** The second way in, online, for a device that can't reach this computer. */
   const onlinePairUrl = online.phase === "ready" ? `${online.url}&pair=${code}` : undefined;
 
-  return { on, turn, status, online, connected, pairUrls, onlinePairUrl, devices: devices ?? [], removeDevice };
+  /** The addresses to type on a device (then the code), presenter.local first where it answers. */
+  const typeUrls = status.phase === "ready" ? [...(status.local ? [status.local] : []), ...status.urls] : [];
+
+  return { on, turn, status, online, connected, code, pairUrls, typeUrls, onlinePairUrl, devices: devices ?? [], removeDevice };
 }
 
 export type RemoteHost = ReturnType<typeof useRemoteHost>;

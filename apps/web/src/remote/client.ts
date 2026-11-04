@@ -1,11 +1,40 @@
-// The remote's connection (docs/remote.md): to Presenter Companion on the
-// presenting computer, which served this page and relays to the operator page
-// there (apps/companion/remote.js). It says who it is (its device token, or the
-// pairing code from the QR code, both after # in its address), keeps the token
-// it's given, and connects again whenever the connection drops.
+// The remote's connection (docs/remote.md): to the operator page presenting,
+// through a relay. Two ways:
+// - the local network: Presenter Companion on that computer served this page
+//   (http://192.168.x.x:7700/), and relays (apps/companion/remote.js);
+// - online: the account's server (https://…/presenter/remote#session=…),
+//   for a device that can't reach that computer (apps/server/remote-relay.js).
+// A page from the companion falls back online when the local network drops,
+// and back again when it returns (a page from the website can't reach the
+// local network at all: browsers don't let it). It says who it is (its device
+// token, or the pairing code from the QR code, after # in its address; online,
+// a sign-in to the account on this browser too), keeps the token it's given,
+// and connects again whenever the connection drops.
 import { PROTOCOL, type FromRemote, type RemoteAsk, type RemoteCommand, type RemoteState, type ToRemote } from "./protocol.ts";
 
 const TOKEN = "presenter.remoteDevice";
+/** The online way to the computer presenting, as the local page was last told it. */
+const ONLINE = "presenter.remoteOnline";
+const read = (key: string) => {
+  try {
+    return localStorage.getItem(key) ?? undefined;
+  } catch {
+    return undefined;
+  }
+};
+const write = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
+};
+/** This browser's sign-in to the account, if the website signed in here (online only: the same site). */
+const signIn = () => {
+  try {
+    return (JSON.parse(read("presenter.account") ?? "null") as { token?: string } | null)?.token;
+  } catch {
+    return undefined;
+  }
+};
 
 /** "iPhone", "Android tablet", "Mac": what a device is called until renamed. */
 export function deviceName(): string {
@@ -19,15 +48,15 @@ export function deviceName(): string {
 }
 
 const fragment = () => new URLSearchParams(location.hash.slice(1));
-const stored = () => {
-  try {
-    return localStorage.getItem(TOKEN) ?? undefined;
-  } catch {
-    return undefined;
-  }
-};
+const stored = () => read(TOKEN);
 
-export type Connection = { phase: "connecting" } | { phase: "in"; device: { id: string; name: string } } | { phase: "out"; why: string; reload?: boolean } | { phase: "lost" };
+export type Connection =
+  | { phase: "connecting" }
+  | { phase: "in"; device: { id: string; name: string }; via: "lan" | "online"; lan?: string[] }
+  | { phase: "out"; why: string; reload?: boolean }
+  | { phase: "lost" }
+  /** Online, the computer presenting isn't connected (yet). */
+  | { phase: "waiting" };
 
 export class RemoteClient {
   private ws: WebSocket | null = null;
@@ -37,6 +66,12 @@ export class RemoteClient {
   private fileFor?: { id: number; type: string };
   private files = new Map<string, Promise<string | undefined>>();
   private stopped = false;
+  /** Online (the page's address says which computer: #session=…), not through the companion that served it. */
+  readonly onlinePage = Boolean(fragment().get("session"));
+  /** Which way it's connected now; and, a local page, how many times in a row the local network failed. */
+  private via: "lan" | "online" = this.onlinePage ? "online" : "lan";
+  private lanFailures = 0;
+  private probe?: ReturnType<typeof setInterval>;
   onState: (s: RemoteState) => void = () => {};
   onConnection: (c: Connection) => void = () => {};
 
@@ -45,12 +80,33 @@ export class RemoteClient {
     this.connect();
   }
 
+  /** The online relay's address for this computer, if known (the page's own, or as the local page was told). */
+  private onlineUrl(): string | undefined {
+    const f = fragment();
+    const known = this.onlinePage ? { server: new URL("./", location.href).href, session: f.get("session")! } : (JSON.parse(read(ONLINE) ?? "null") as { server: string; session: string } | null);
+    if (!known) return undefined;
+    const url = new URL("api/remote/ws", known.server);
+    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+    const params = new URLSearchParams({ session: known.session });
+    // signed in to the account on this browser (the website's own page): let in without pairing
+    const token = this.onlinePage ? signIn() : undefined;
+    if (token) params.set("token", token);
+    url.search = params.toString();
+    return url.href;
+  }
+
   private connect() {
     this.onConnection({ phase: "connecting" });
-    const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+    const online = this.via === "online" ? this.onlineUrl() : undefined;
+    const ws = new WebSocket(online ?? `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
     ws.binaryType = "arraybuffer";
     this.ws = ws;
-    ws.onopen = () => this.hello();
+    let opened = false;
+    ws.onopen = () => {
+      opened = true;
+      if (this.via === "lan") this.lanFailures = 0;
+      this.hello();
+    };
     ws.onmessage = (e: MessageEvent<string | ArrayBuffer>) => {
       if (typeof e.data !== "string") {
         const f = this.fileFor;
@@ -60,15 +116,17 @@ export class RemoteClient {
       }
       const m = JSON.parse(e.data) as ToRemote;
       if (m.t === "again") return this.hello();
+      if (m.t === "offline") return this.onConnection({ phase: "waiting" });
       if (m.t === "welcome") {
-        if (m.device.token) {
-          try {
-            localStorage.setItem(TOKEN, m.device.token);
-          } catch {}
-          // its address now says who it is, to bookmark (a new address of this computer is another page to the browser)
-          history.replaceState(null, "", `#device=${m.device.token}`);
-        }
-        return this.onConnection({ phase: "in", device: { id: m.device.id, name: m.device.name } });
+        const token = m.device.token ?? fragment().get("device") ?? stored();
+        if (m.device.token) write(TOKEN, m.device.token);
+        // the way online, kept by the local page for when the local network drops
+        if (m.via.online && !this.onlinePage) write(ONLINE, JSON.stringify(m.via.online));
+        // its address now says who it is, to bookmark (a new address of this computer is another page to the browser)
+        const session = this.onlinePage ? fragment().get("session") : undefined;
+        const keep = new URLSearchParams({ ...(session ? { session } : {}), ...(token && m.device.id !== "account" ? { device: token } : {}) }).toString();
+        history.replaceState(null, "", keep ? `#${keep}` : location.pathname);
+        return this.onConnection({ phase: "in", device: { id: m.device.id, name: m.device.name }, via: this.via, lan: m.via.lan });
       }
       if (m.t === "denied") {
         this.stopped = true;
@@ -81,10 +139,41 @@ export class RemoteClient {
     ws.onclose = () => {
       for (const [id, resolve] of this.waiting) resolve({ t: "done", id, ok: false, why: "Not connected." });
       this.waiting.clear();
-      if (this.stopped) return;
+      if (this.stopped || this.ws !== ws) return;
       this.onConnection({ phase: "lost" });
-      setTimeout(() => this.connect(), 2000);
+      // the local network gone (twice in a row): online, if it knows the way, and back when the local network returns
+      if (this.via === "lan" && !opened) this.lanFailures++;
+      if (this.via === "lan" && (this.lanFailures >= 2 || (opened && this.lanFailures >= 1)) && this.onlineUrl()) {
+        this.via = "online";
+        this.watchLan();
+      }
+      setTimeout(() => this.connect(), this.via === "online" && opened ? 2000 : 1500);
     };
+  }
+
+  /** Online for now, a local page: the local network looked at every few seconds, and gone back to once it answers. */
+  private watchLan() {
+    if (this.onlinePage || this.probe) return;
+    this.probe = setInterval(async () => {
+      const back = await fetch("/remote.html", { cache: "no-store" }).then(
+        (r) => r.ok,
+        () => false,
+      );
+      if (!back || this.via === "lan") return;
+      clearInterval(this.probe);
+      this.probe = undefined;
+      this.via = "lan";
+      this.lanFailures = 0;
+      const old = this.ws;
+      this.ws = null;
+      old?.close();
+      this.connect();
+    }, 5000);
+  }
+
+  /** Which way it's connected (for the page to say). */
+  get route() {
+    return this.via;
   }
 
   private hello() {

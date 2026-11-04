@@ -15,7 +15,8 @@ import { join } from "node:path";
 import { app, dialog, Menu, nativeImage, screen, shell, Tray } from "electron";
 import { createCapture } from "./capture.js";
 import { COMPANION_PORT, createCompanion } from "./companion.js";
-import { createRemoteRelay, REMOTE_PORT } from "./remote.js";
+import { createMdns } from "./mdns.js";
+import { createRemoteRelay, lanAddresses, REMOTE_PORT } from "./remote.js";
 import { createEditing } from "./editing.js";
 import { createListening } from "./listen.js";
 import { COMPANION_ID, COMPANION_NAME, COMPANION_SCHEME, forgetStaleCopies, oldCompanion, passing, stopProcess } from "./housekeeping.js";
@@ -56,6 +57,8 @@ const companion = createCompanion({
     port: Number(process.env.PRESENTER_REMOTE_PORT) || REMOTE_PORT,
     host: process.env.PRESENTER_REMOTE_HOST || "0.0.0.0",
     log: (m) => console.warn(m),
+    // presenter.local on the network (not in the tests, which keep to this computer)
+    mdns: process.env.PRESENTER_REMOTE_HOST ? null : createMdns({ address: () => lanAddresses()[0], log: (m) => console.warn(m) }),
   }),
 });
 

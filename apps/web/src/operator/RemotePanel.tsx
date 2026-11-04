@@ -34,14 +34,14 @@ const ago = (t?: number) => {
 };
 
 export function RemotePanel({ host, presenting }: { host: RemoteHost; presenting: boolean }) {
-  const { on, turn, status, connected, pairUrls, devices, removeDevice } = host;
+  const { on, turn, status, online, connected, pairUrls, onlinePairUrl, devices, removeDevice } = host;
   return (
     <div className="popover-body remote-panel">
       <section>
         <h3>Remote</h3>
         <p className="muted">
-          Phones, tablets and laptops on this network control the service: Live and Preview as they look, the schedule and the library. They change nothing in the library. Presenter Companion on this
-          computer serves it.
+          Phones, tablets and laptops control the service: Live and Preview as they look, the schedule and the library. They change nothing in the library. On this network, Presenter Companion on this
+          computer serves it; where that can&apos;t be reached, it goes through the account&apos;s server, online.
         </p>
         {!on ? (
           <div className="field-row end">
@@ -81,13 +81,36 @@ export function RemotePanel({ host, presenting }: { host: RemoteHost; presenting
                 </div>
               </div>
             )}
+            {/* the second way in: online, for a device that can't reach this computer (the network keeps devices apart, a firewall) */}
+            {onlinePairUrl ? (
+              <details className="remote-online" open={status.phase !== "ready" && status.phase !== "starting"}>
+                <summary>Can&apos;t reach it on this network? Online instead</summary>
+                <div className="remote-pair">
+                  <QrCode text={onlinePairUrl} label="QR code to open the remote online and pair a device" />
+                  <div className="remote-pair-text">
+                    <p>Through the account&apos;s server: needs the internet on both. A device that came in on this network switches online by itself when it loses it.</p>
+                    <code data-testid="remote-online-url">{onlinePairUrl}</code>
+                  </div>
+                </div>
+              </details>
+            ) : (
+              <p className="muted small">
+                {online.phase === "signed-out"
+                  ? "Online: sign in to the church's account to reach this computer online too."
+                  : online.phase === "connecting"
+                    ? "Online: not connected (no internet?); trying again."
+                    : null}
+              </p>
+            )}
             {connected.length > 0 && (
               <>
                 <h4 className="eyebrow">Connected now</h4>
                 <ul className="remote-devices" data-testid="remote-connected">
                   {connected.map((c) => (
-                    <li key={c.conn}>
-                      {c.name} <span className="muted">{c.address.replace(/^::ffff:/, "")}</span>
+                    <li key={c.key}>
+                      <span>
+                        {c.name} <span className="muted">{c.via === "online" ? "online" : c.address.replace(/^::ffff:/, "")}</span>
+                      </span>
                     </li>
                   ))}
                 </ul>

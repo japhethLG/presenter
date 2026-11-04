@@ -325,6 +325,8 @@ export interface DeviceSettings {
   companion?: boolean;
   /** The remote is on, on this computer (Presenter Companion relays it on the local network). */
   remoteOn?: boolean;
+  /** This computer's id with the remote's online relay (useRemoteHost.ts). */
+  remoteSession?: string;
   /** The History panel's list: in one list (absent), or under Live's tabs. */
   historyByTab?: boolean;
   /** Its tabs folded away (listed by tab). */

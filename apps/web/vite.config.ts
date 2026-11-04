@@ -8,7 +8,8 @@ import listen from "./listen.json" with { type: "json" };
 import office from "./office.json" with { type: "json" };
 
 // The sync server (apps/server) runs beside the dev and preview servers.
-const api = { "/api": `http://127.0.0.1:${process.env.PRESENTER_API_PORT ?? 8790}` };
+// (WebSockets too: the remote's online relay, apps/server/remote-relay.js)
+const api = { "/api": { target: `http://127.0.0.1:${process.env.PRESENTER_API_PORT ?? 8790}`, ws: true } };
 
 /**
  * Writes sw.js, the offline copy (sw.js beside this file), with the list of
@@ -19,9 +20,11 @@ const PAGES = ["index", "plan", "output", "stage", "songs", "office", "listen", 
 /** The pages people open by address: /plan, /songs, /songs/<song> (deploy/Caddyfile does the same on the site). */
 export function routePage(path: string): string | null {
   // the pages' files asked for one folder down (a preload scanner reads ./assets/… before the page sets its base)
-  const nested = /^\/(?:songs|plan)\/((?:assets\/|icon|manifest\.webmanifest).*)$/.exec(path);
+  const nested = /^\/(?:songs|plan|remote)\/((?:assets\/|icon|manifest\.webmanifest).*)$/.exec(path);
   if (nested) return `/${nested[1]}`;
   if (/^\/plan\/?$/.test(path)) return "/plan.html";
+  // the remote, online (docs/remote.md)
+  if (/^\/remote\/?$/.test(path)) return "/remote.html";
   if (/^\/songs(\/.*)?$/.test(path)) return "/songs.html";
   return null;
 }

@@ -271,16 +271,26 @@ opened says **Another window is presenting**, shows what that one shows, and
 has **Take over**, which carries on from what is live; closing the presenting
 window hands over to the next by itself.
 
-Phone remote (desktop app):
+The remote (the website and the desktop app; docs/remote.md):
 
-- **Remote** turns on a small server on the local network and shows a 4-digit
-  PIN and the address to open on a phone.
-- The phone gets Previous/Next, Black/Clear/Logo, Back (to Live's tab on the
-  output before, when there is one), and the live item's slides and the
-  schedule to tap.
-- It is off until turned on, the PIN changes every time, and **Turn off**
-  stops the server.
-- After five wrong PINs in a row, a device is shut out for five minutes.
+- **Remote** in the top bar turns it on for this computer. Phones, tablets and
+  laptops then control the service: Live and Preview as they look, the
+  schedule and the library (songs, scripture by reference or words, media,
+  presentations), Previous and Next, Black, Clear, Logo, Back, Live's tabs, a
+  live video's controls, alerts, and a speaker view for the stage (the live
+  slide, the next one, the time, the countdown). It edits nothing.
+- **On the local network first.** Presenter Companion on the presenting
+  computer serves it at `http://<address>:7700` (and `presenter.local:7700`
+  where devices resolve such names): scan the QR code in the Remote panel. The
+  device is paired, and stays so; the panel lists paired devices, each with
+  **Remove**.
+- **Online when the local network isn't possible** (Wi-Fi that keeps devices
+  apart, a firewall): the panel's second QR code goes through the account's
+  server. A device that came in on the local network switches online by itself
+  when it loses it, and back when it returns. Signed in to the church's
+  account on that browser, the website's `/remote` needs no pairing.
+- One window presents per browser (another says so, with **Take over**), and
+  per computer the companion relays to the one with the output window open.
 - The port is 7700; `PRESENTER_REMOTE_PORT` changes it.
 
 Themes: in the Themes tab, use **New song theme** or **New scripture

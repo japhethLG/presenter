@@ -19,10 +19,13 @@
 		# (apps/web/vite.config.ts does the same for the dev and test servers).
 		# Their files, asked for one folder down (a browser's preload scanner reads
 		# ./assets/… before the page has set its base), are the root's.
-		@nested path_regexp nested ^/(?:songs|plan)/((?:assets/|icon|manifest\.webmanifest).*)$
+		@nested path_regexp nested ^/(?:songs|plan|remote)/((?:assets/|icon|manifest\.webmanifest).*)$
 		rewrite @nested /{re.nested.1}
 		@plan path /plan /plan/
 		rewrite @plan /plan.html
+		# the remote, online (docs/remote.md)
+		@remote path /remote /remote/
+		rewrite @remote /remote.html
 		@songs path /songs /songs/*
 		rewrite @songs /songs.html
 		encode zstd gzip

@@ -39,7 +39,8 @@ export function lanAddresses() {
   return [...all.filter((i) => !virtual(i.name)), ...all.filter((i) => virtual(i.name))].map((i) => i.address);
 }
 
-export function createRemoteRelay({ port = REMOTE_PORT, host = "0.0.0.0", log = () => {} } = {}) {
+/** `mdns`: presenter.local (mdns.js), answered while it listens on the network; none in the tests. */
+export function createRemoteRelay({ port = REMOTE_PORT, host = "0.0.0.0", log = () => {}, mdns = null } = {}) {
   let server = null;
   let starting = null;
   /** The operator pages connected: their connection, what they said of themselves, when they last claimed. */
@@ -85,16 +86,28 @@ export function createRemoteRelay({ port = REMOTE_PORT, host = "0.0.0.0", log = 
       s.listen(port, host, () => {
         server = s;
         starting = null;
-        const at = s.address().port;
-        const urls = (host === "0.0.0.0" ? lanAddresses() : [host]).map((ip) => `http://${ip}:${at}/`);
-        for (const [conn] of hosts) send(conn, { t: "lan", port: at, urls });
+        // presenter.local, while it listens (mdns.js)
+        void mdns?.start().then((named) => {
+          local = named ? `http://${mdns.name}:${s.address().port}/` : undefined;
+          for (const [conn] of hosts) send(conn, lanMessage());
+        });
+        for (const [conn] of hosts) send(conn, lanMessage());
         resolve();
       });
     });
     return starting;
   }
 
+  /** Where the remote is: the addresses, and presenter.local when answered for. */
+  let local;
+  const lanMessage = () => {
+    const at = server.address().port;
+    return { t: "lan", port: at, urls: (host === "0.0.0.0" ? lanAddresses() : [host]).map((ip) => `http://${ip}:${at}/`), local };
+  };
+
   async function stopListening() {
+    mdns?.stop();
+    local = undefined;
     for (const r of remotes.values()) r.conn.close();
     remotes.clear();
     if (!server) return;
@@ -175,7 +188,7 @@ export function createRemoteRelay({ port = REMOTE_PORT, host = "0.0.0.0", log = 
         if (m.t === "host") {
           hosts.set(conn, { on: Boolean(m.on), output: Boolean(m.output), name: m.name, at: m.claim || !hosts.has(conn) ? Date.now() : hosts.get(conn).at });
           choose();
-          if (server && m.on) send(conn, { t: "lan", port: server.address().port, urls: (host === "0.0.0.0" ? lanAddresses() : [host]).map((ip) => `http://${ip}:${server.address().port}/`) });
+          if (server && m.on) send(conn, lanMessage());
         } else if (m.t === "files") {
           // the same version as served: nothing to take
           if (m.version === version && files.size) return send(conn, { t: "files", have: true });

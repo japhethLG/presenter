@@ -46,6 +46,11 @@ export interface RemoteState {
   media?: { kind: "video" | "embed"; controllable: boolean; playing: boolean; muted: boolean; at?: number; duration?: number; when?: number };
   /** The output window is open. */
   output: boolean;
+  /** For the speaker view (phase 4): the slide after the live one, the alerts on the output, the stage message, the countdown's end (ms since 1970). */
+  next?: SlideContent | null;
+  alerts: { message?: string; nursery?: string };
+  stageMessage?: string;
+  timerEndsAt?: number;
 }
 
 /** Something to preview: of the schedule, or of the library. */
@@ -60,7 +65,11 @@ export type RemoteCommand =
   | { cmd: "preview-slide"; itemId: string; index: number }
   | { cmd: "go-live"; itemId: string; index: number }
   | { cmd: "media"; action: "play" | "pause" | "start" | "mute" | "sound" }
-  | { cmd: "media"; action: "seek"; to: number };
+  | { cmd: "media"; action: "seek"; to: number }
+  /** Alerts on the output (phase 4): a message, a nursery number; absent, taken off. */
+  | { cmd: "alert"; message?: string; nursery?: string }
+  /** For the stage display: a message, a countdown of so many minutes (0: off). */
+  | { cmd: "stage"; message?: string; minutes?: number };
 
 export type RemoteAsk = { what: "library" } | { what: "song-search"; q: string } | { what: "scripture"; bible: string; text: string } | { what: "file"; path: string };
 
@@ -80,12 +89,20 @@ export type FromRemote =
 /** The operator page, to a remote. */
 export type ToRemote =
   /** Let in: its device (and, paired just now, the token to keep). */
-  | { t: "welcome"; v: number; device: { id: string; name: string; token?: string } }
+  | {
+      t: "welcome";
+      v: number;
+      device: { id: string; name: string; token?: string };
+      /** Both ways to this computer: its addresses on the local network, and the online relay (its server and session). */
+      via: { lan?: string[]; online?: { server: string; session: string } };
+    }
   | { t: "denied"; why: string; reload?: boolean }
   | RemoteState
   /** A command carried out, or why not. */
   | { t: "done"; id: number; ok: boolean; why?: string }
   /** What was asked for; a file comes as the binary message after (`size` bytes). */
   | { t: "answer"; id: number; ok: boolean; why?: string; data?: unknown; type?: string; size?: number }
-  /** The companion's (remote.js): the page presenting changed; say hello again. */
-  | { t: "again" };
+  /** The relay's (the companion's remote.js, the server's remote-relay.js): the page presenting changed, or came back; say hello again. */
+  | { t: "again" }
+  /** The server's relay: that computer isn't connected online now (it may come back). */
+  | { t: "offline" };

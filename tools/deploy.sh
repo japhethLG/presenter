@@ -27,7 +27,7 @@ LISTEN="$(node "$ROOT/tools/listen-files.mjs" all)"
 cp "$ROOT/deploy/docker-compose.yml" "$ROOT/deploy/Caddyfile" "$STAGE/"
 cp -R "$ROOT/apps/web/dist" "$STAGE/site"
 mkdir "$STAGE/server"
-cp "$ROOT/apps/server/server.js" "$ROOT/apps/server/ai-helper.mjs" "$ROOT/apps/server/package.json" "$STAGE/server/"
+cp "$ROOT/apps/server/server.js" "$ROOT/apps/server/remote-relay.js" "$ROOT/apps/server/ai-helper.mjs" "$ROOT/apps/server/package.json" "$STAGE/server/"
 cp "$ROOT/deploy/presenter-ai.service" "$STAGE/"
 # render.html is for the render check only
 rm -f "$STAGE/site/render.html"

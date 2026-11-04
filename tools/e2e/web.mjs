@@ -3632,7 +3632,8 @@ const ok = await run("web e2e", [
       const { createCompanion } = await import("../../apps/companion/companion.js");
       const { createRemoteRelay } = await import("../../apps/companion/remote.js");
       const port = 47396;
-      const relay = createRemoteRelay({ port: 0, host: "127.0.0.1" });
+      // (a port of its own: the companion started again later is at the same address, as on a real computer)
+      const relay = createRemoteRelay({ port: 47398, host: "127.0.0.1" });
       const companion = createCompanion({ version: "9.9.9", port, origins: [new globalThis.URL(page.url()).origin], remote: relay });
       await companion.start();
       await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), port);
@@ -3705,6 +3706,69 @@ const ok = await run("web e2e", [
         await s.goto(url.replace(/#.*/, ""));
         await s.getByText("This device isn't paired").waitFor({ timeout: 15_000 });
         await stranger.close();
+        // online (phase 3): the second way in, through the account's server, for a device that can't reach this computer
+        await panelOpen();
+        // (folded away while this network works: opened)
+        await popover.getByText("Can't reach it on this network? Online instead").click({ timeout: 20_000 });
+        const onlineUrl = await popover.getByTestId("remote-online-url").innerText();
+        expect(/\/remote#session=[\w-]+&pair=[\w-]+$/.test(onlineUrl), `the online address: ${onlineUrl}`);
+        const far = await browser.newContext({ viewport: { width: 390, height: 844 } });
+        const farPage = await far.newPage();
+        watchErrors(farPage, errors);
+        await farPage.goto(onlineUrl);
+        await farPage
+          .getByTestId("remote-route")
+          .getByText(/^Online/)
+          .waitFor({ timeout: 20_000 });
+        const beforeNext = await output.evaluate(() => document.body.innerText);
+        await farPage.getByRole("region", { name: "Live" }).getByRole("button", { name: "Next ›" }).click();
+        await output.waitForFunction((was) => document.body.innerText !== was, beforeNext, { timeout: 10_000 });
+        await farPage.screenshot({ path: `${out}/remote-online.png` });
+        await far.close();
+        // signed in to the account on this browser: the website's remote page lets it in without pairing
+        const mine = await context.newPage();
+        await mine.goto(`${URL}remote`);
+        await mine
+          .getByTestId("remote-route")
+          .getByText(/^Online · .*signed in/)
+          .waitFor({ timeout: 20_000 });
+        await mine.close();
+        // the local network gone (the companion stopped): the phone goes online by itself, and back when it returns
+        await companion.stop();
+        await phone
+          .getByTestId("remote-route")
+          .getByText(/^Online/)
+          .waitFor({ timeout: 30_000 });
+        await companion.start();
+        await phone
+          .getByTestId("remote-route")
+          .getByText(/^Local network/)
+          .waitFor({ timeout: 45_000 });
+        // (the phone's browser said so while the local network was gone: as meant, not an error of the app's)
+        for (let i = errors.length - 1; i >= 0; i--) if (errors[i].startsWith("http://127.0.0.1:47398/") && /ERR_CONNECTION_REFUSED/.test(errors[i])) errors.splice(i, 1);
+
+        // phase 4: an alert from the phone, on the output; the speaker view, with the time and a countdown
+        await phone.getByRole("button", { name: /^Alerts/ }).click();
+        await phone.getByLabel("Alert message").fill("The car ABC 123 has its lights on");
+        await phone.getByRole("region", { name: "Alerts" }).getByRole("button", { name: "Show" }).first().click();
+        await output.getByText("The car ABC 123 has its lights on").waitFor({ timeout: 10_000 });
+        await phone.getByRole("region", { name: "Alerts" }).getByRole("button", { name: "Start countdown" }).click();
+        await phone.getByRole("region", { name: "Alerts" }).getByRole("button", { name: "Off" }).first().click();
+        await output.getByText("The car ABC 123 has its lights on").waitFor({ state: "detached", timeout: 10_000 });
+        await phone.getByRole("button", { name: "Speaker" }).click();
+        await phone.getByTestId("speaker-clock").waitFor();
+        // its slides there though sent before it was opened (kept as they came)
+        await phone
+          .locator(".speaker-title")
+          .getByText(/, \d+ of [1-9]\d*$/)
+          .waitFor({ timeout: 5_000 });
+        await phone
+          .getByTestId("speaker-timer")
+          .getByText(/^[45]:\d\d$/)
+          .waitFor({ timeout: 10_000 });
+        await phone.screenshot({ path: `${out}/remote-speaker.png` });
+        await phone.getByRole("button", { name: "Speaker" }).click();
+
         // removed on the operator: the phone is shut out at once
         await panelOpen();
         await popover

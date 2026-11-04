@@ -3181,3 +3181,12 @@ button.primary .kbd {
 .remote-panel .small {
   font-size: var(--fs-xs);
 }
+.remote-online summary {
+  cursor: pointer;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.remote-online code {
+  font-size: var(--fs-xs);
+  word-break: break-all;
+}

@@ -8,12 +8,19 @@
 // Who may: a device paired by the QR code (a pairing code in it, good for ten
 // minutes), which is then given a token of its own to keep. The tokens are
 // kept in the account's settings as hashes (remoteDevices), so every computer
-// of the account knows the same devices, and each can be removed.
+// of the account knows the same devices, and each can be removed. And a
+// device signed in to the same account, without pairing (online only: the
+// server says so).
+//
+// Two ways in (phase 3): the local network, through the companion; and
+// online, through the account's server (apps/server/remote-relay.js), for a
+// device that can't reach this computer, or loses it. This page holds both
+// whenever it can, so a remote that falls back online finds it there.
 import { embedOf, type EwBible, formatRef, LIVE_TAB_TITLES, liveTabs, parsePassage, passageRef, type ScheduleItem, searchText, type Song, VerseSearch } from "@ewport/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { companionBase, companionStatus } from "../companion.ts";
 import { mediaUrl } from "../platform.ts";
-import { isDesktop } from "../sync.ts";
+import { account, isDesktop } from "../sync.ts";
 import { PROTOCOL, type FromRemote, type RemoteCommand, type RemoteItem, type RemoteLibrary, type RemoteSlides, type RemoteState, type ToRemote } from "../remote/protocol.ts";
 import { device, saveDevice } from "../store.ts";
 import type { Operator } from "./useOperator.ts";
@@ -29,10 +36,17 @@ export type RemoteHostStatus =
   | { phase: "old-companion" }
   /** Another operator page on this computer (the desktop app, another browser) is the one the companion relays to. */
   | { phase: "elsewhere" }
-  | { phase: "ready"; urls: string[] }
+  | { phase: "ready"; urls: string[]; local?: string }
   | { phase: "error"; why: string };
 
+/** How a remote reached this page: the local network (the companion) or online (the account's server). */
+export type Via = "lan" | "online";
+/** The online relay, as this page holds it. */
+export type OnlineStatus = { phase: "off" } | { phase: "signed-out" } | { phase: "connecting" } | { phase: "ready"; url: string };
+
 export interface ConnectedRemote {
+  key: string;
+  via: Via;
   conn: number;
   name: string;
   address: string;
@@ -64,6 +78,8 @@ const searchOf = (bible: EwBible) => {
 
 interface Remote extends ConnectedRemote {
   welcomed: boolean;
+  /** Signed in to this account (the server says so): let in without pairing. */
+  signedIn: boolean;
   /** The slides last sent it, by panel: sent again only when changed. */
   sent: { live?: string; preview?: string };
 }
@@ -74,8 +90,17 @@ export function useRemoteHost(op: Operator) {
   const [connected, setConnected] = useState<ConnectedRemote[]>([]);
   const [code, setCode] = useState(() => randomText(9));
   const codes = useRef<{ code: string; until: number }[]>([]);
-  const ws = useRef<WebSocket | null>(null);
-  const remotes = useRef(new Map<number, Remote>());
+  const sockets = useRef<Record<Via, WebSocket | null>>({ lan: null, online: null });
+  const remotes = useRef(new Map<string, Remote>());
+  const [online, setOnline] = useState<OnlineStatus>({ phase: "off" });
+  /** This computer's id with the online relay: the same each time, so a paired remote finds it again. */
+  const session = useRef(device().remoteSession ?? "");
+  if (!session.current) {
+    session.current = randomText(12);
+    saveDevice({ ...device(), remoteSession: session.current });
+  }
+  /** Both ways in, as a remote is told them (to switch). */
+  const lanUrls = useRef<string[]>([]);
   const opRef = useRef(op);
   opRef.current = op;
 
@@ -87,14 +112,20 @@ export function useRemoteHost(op: Operator) {
     return () => clearTimeout(t);
   }, [on, code]);
 
-  const send = (conn: number, msg: ToRemote) => ws.current?.readyState === WebSocket.OPEN && ws.current.send(JSON.stringify({ t: "to", conn, msg }));
-  const sendFile = (conn: number, msg: ToRemote, bytes: ArrayBuffer) => {
-    if (ws.current?.readyState !== WebSocket.OPEN) return;
-    send(conn, msg);
-    ws.current.send(JSON.stringify({ t: "bin", conn }));
-    ws.current.send(bytes);
+  const socketOf = (r: { via: Via }) => {
+    const s = sockets.current[r.via];
+    return s?.readyState === WebSocket.OPEN ? s : null;
   };
-  const listConnected = () => setConnected([...remotes.current.values()].filter((r) => r.welcomed).map(({ conn, name, address, device }) => ({ conn, name, address, device })));
+  const send = (r: { via: Via; conn: number }, msg: ToRemote) => socketOf(r)?.send(JSON.stringify({ t: "to", conn: r.conn, msg }));
+  const sendFile = (r: { via: Via; conn: number }, msg: ToRemote, bytes: ArrayBuffer) => {
+    const s = socketOf(r);
+    if (!s) return;
+    send(r, msg);
+    s.send(JSON.stringify({ t: "bin", conn: r.conn }));
+    s.send(bytes);
+  };
+  const drop = (r: { via: Via; conn: number }) => socketOf(r)?.send(JSON.stringify({ t: "drop", conn: r.conn }));
+  const listConnected = () => setConnected([...remotes.current.values()].filter((r) => r.welcomed).map(({ key, via, conn, name, address, device }) => ({ key, via, conn, name, address, device })));
 
   // ---- what's shown, for the remotes
 
@@ -131,6 +162,10 @@ export function useRemoteHost(op: Operator) {
           : null,
       media,
       output: Boolean(op.openWindows.output),
+      next: op.liveState.next ?? null,
+      alerts: op.alerts,
+      stageMessage: op.stageMessage || undefined,
+      timerEndsAt: op.timerEndsAt,
     };
     const light = JSON.stringify({ ...full, live: full.live && { ...full.live, slides: full.live.slides.key }, preview: full.preview && { ...full.preview, slides: full.preview.slides.key } });
     return { full, light };
@@ -145,12 +180,12 @@ export function useRemoteHost(op: Operator) {
       preview: full.preview && { ...full.preview, slides: strip(full.preview.slides, r.sent.preview) },
     };
     r.sent = { live: full.live?.slides.key, preview: full.preview?.slides.key };
-    send(r.conn, msg);
-  }, []);
+    send(r, msg);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const lastLight = useRef("");
   useEffect(() => {
-    if (status.phase !== "ready" || !remotes.current.size) return;
+    if (!remotes.current.size) return;
     const { full, light } = state();
     if (light === lastLight.current) return;
     lastLight.current = light;
@@ -161,8 +196,14 @@ export function useRemoteHost(op: Operator) {
 
   async function hello(r: Remote, m: Extract<FromRemote, { t: "hello" }>) {
     const op = opRef.current;
-    if (m.v !== PROTOCOL) return send(r.conn, { t: "denied", why: "This remote is another version than Presenter: reload it.", reload: true });
+    if (m.v !== PROTOCOL) return send(r, { t: "denied", why: "This remote is another version than Presenter: reload it.", reload: true });
     r.name = String(m.name || "A device").slice(0, 60);
+    // signed in to this account (online: the server checked): in, unpaired
+    if (r.signedIn) {
+      r.device = undefined;
+      r.name = `${r.name} (signed in)`;
+      return welcome(r);
+    }
     const devices = op.settings.remoteDevices ?? [];
     if (m.device) {
       const hash = await sha256(m.device);
@@ -182,14 +223,20 @@ export function useRemoteHost(op: Operator) {
       op.saveSettings({ ...op.settings, remoteDevices: [...devices, { id, name: r.name, hash: await sha256(token), paired: Date.now(), seen: Date.now() }] });
       return welcome(r, token);
     }
-    send(r.conn, { t: "denied", why: m.pair ? "That code has run out: scan the code on the presenting computer again." : "This device isn't paired: scan the code on the presenting computer." });
-    ws.current?.send(JSON.stringify({ t: "drop", conn: r.conn }));
+    send(r, { t: "denied", why: m.pair ? "That code has run out: scan the code on the presenting computer again." : "This device isn't paired: scan the code on the presenting computer." });
+    drop(r);
   }
 
   function welcome(r: Remote, token?: string) {
     r.welcomed = true;
     r.sent = {};
-    send(r.conn, { t: "welcome", v: PROTOCOL, device: { id: r.device!, name: r.name, ...(token ? { token } : {}) } });
+    const a = account();
+    send(r, {
+      t: "welcome",
+      v: PROTOCOL,
+      device: { id: r.device ?? "account", name: r.name, ...(token ? { token } : {}) },
+      via: { lan: lanUrls.current.length ? lanUrls.current : undefined, online: a && sockets.current.online ? { server: a.server, session: session.current } : undefined },
+    });
     tell(r, state().full);
     listConnected();
   }
@@ -263,12 +310,19 @@ export function useRemoteHost(op: Operator) {
         else if (c.action === "mute") op.setMediaMuted(true);
         else op.askSound();
         return;
+      case "alert":
+        op.setAlerts({ message: c.message?.trim() || undefined, nursery: c.nursery?.trim() || undefined });
+        return;
+      case "stage":
+        if (c.message !== undefined) op.setStageMessage(c.message.trim());
+        if (c.minutes !== undefined) op.setTimerEndsAt(c.minutes > 0 ? Date.now() + c.minutes * 60_000 : undefined);
+        return;
     }
   }
 
   async function answer(r: Remote, m: Extract<FromRemote, { t: "get" }>) {
     const op = opRef.current;
-    const reply = (data: unknown) => send(r.conn, { t: "answer", id: m.id, ok: true, data });
+    const reply = (data: unknown) => send(r, { t: "answer", id: m.id, ok: true, data });
     if (m.what === "library") {
       const library: RemoteLibrary = {
         songs: [...op.songs].sort((a, b) => a.title.localeCompare(b.title)).map((s) => ({ id: s.id, title: s.title, author: s.author || undefined })),
@@ -287,7 +341,7 @@ export function useRemoteHost(op: Operator) {
     }
     if (m.what === "scripture") {
       const bible = op.bibles.get(m.bible);
-      if (!bible) return send(r.conn, { t: "answer", id: m.id, ok: false, why: "That Bible isn't in the library." });
+      if (!bible) return send(r, { t: "answer", id: m.id, ok: false, why: "That Bible isn't in the library." });
       const p = parsePassage(m.text, bible.books);
       if (p) return reply({ passage: passageRef(p, bible.books) });
       if (!/\p{L}{3}/u.test(m.text)) return reply({ found: [], total: 0 });
@@ -296,24 +350,36 @@ export function useRemoteHost(op: Operator) {
     }
     if (m.what === "file") {
       const url = await mediaUrl(m.path);
-      if (!url) return send(r.conn, { t: "answer", id: m.id, ok: false, why: "Not in the library." });
+      if (!url) return send(r, { t: "answer", id: m.id, ok: false, why: "Not in the library." });
       const blob = await (await fetch(url)).blob();
-      return sendFile(r.conn, { t: "answer", id: m.id, ok: true, type: blob.type, size: blob.size }, await blob.arrayBuffer());
+      return sendFile(r, { t: "answer", id: m.id, ok: true, type: blob.type, size: blob.size }, await blob.arrayBuffer());
     }
   }
 
-  function fromRemote(conn: number, m: FromRemote) {
-    const r = remotes.current.get(conn);
+  function fromRemote(via: Via, conn: number, m: FromRemote) {
+    const r = remotes.current.get(`${via}:${conn}`);
     if (!r || !m || typeof m !== "object") return;
     if (m.t === "hello") return void hello(r, m);
     if (!r.welcomed) return;
     if (m.t === "cmd") {
       const why = command(m);
-      send(conn, { t: "done", id: m.id, ok: !why, why });
+      send(r, { t: "done", id: m.id, ok: !why, why });
       // refused: the remote is shown where things are now
       if (why) tell(r, state().full);
-    } else if (m.t === "get") void answer(r, m).catch((e) => send(conn, { t: "answer", id: m.id, ok: false, why: String((e as Error).message ?? e) }));
+    } else if (m.t === "get") void answer(r, m).catch((e) => send(r, { t: "answer", id: m.id, ok: false, why: String((e as Error).message ?? e) }));
   }
+  /** What the two relays tell this page alike: a remote connected, gone, or saying something. */
+  function relayed(via: Via, m: { t: string; [k: string]: unknown }) {
+    const conn = m.conn as number;
+    const key = `${via}:${conn}`;
+    if (m.t === "open") remotes.current.set(key, { key, via, conn, address: String(m.address ?? ""), name: "", welcomed: false, signedIn: via === "online" && Boolean(m.signedIn), sent: {} });
+    else if (m.t === "gone") remotes.current.delete(key), listConnected();
+    else if (m.t === "from") fromRemote(via, conn, m.msg as FromRemote);
+  }
+  const forget = (via: Via) => {
+    for (const [k, r] of remotes.current) if (r.via === via) remotes.current.delete(k);
+    listConnected();
+  };
 
   // ---- the companion
 
@@ -345,7 +411,7 @@ export function useRemoteHost(op: Operator) {
       if (!s.remote?.lan) return setStatus({ phase: "old-companion" });
       const socket = new WebSocket(`${(await companionBase()).replace(/^http/, "ws")}/remote-host`);
       socket.binaryType = "arraybuffer";
-      ws.current = socket;
+      sockets.current.lan = socket;
       socket.onopen = () => socket.send(JSON.stringify(hostInfo(true)));
       socket.onmessage = (e: MessageEvent<string | ArrayBuffer>) => {
         if (typeof e.data !== "string") return;
@@ -353,15 +419,14 @@ export function useRemoteHost(op: Operator) {
         if (m.t === "chosen") {
           if (m.yes) void uploadFiles(socket).catch((err) => setStatus({ phase: "error", why: `The remote page couldn't be given to the companion: ${(err as Error).message}` }));
           else setStatus({ phase: "elsewhere" });
-        } else if (m.t === "lan") setStatus(m.error ? { phase: "error", why: String(m.error) } : { phase: "ready", urls: m.urls as string[] });
-        else if (m.t === "open") remotes.current.set(m.conn as number, { conn: m.conn as number, address: String(m.address ?? ""), name: "", welcomed: false, sent: {} });
-        else if (m.t === "gone") remotes.current.delete(m.conn as number), listConnected();
-        else if (m.t === "from") fromRemote(m.conn as number, m.msg as FromRemote);
+        } else if (m.t === "lan") {
+          lanUrls.current = m.error ? [] : (m.urls as string[]);
+          setStatus(m.error ? { phase: "error", why: String(m.error) } : { phase: "ready", urls: m.urls as string[], local: (m.local as string | undefined) ?? undefined });
+        } else relayed("lan", m);
       };
       socket.onclose = () => {
-        if (ws.current === socket) ws.current = null;
-        remotes.current.clear();
-        listConnected();
+        if (sockets.current.lan === socket) sockets.current.lan = null;
+        forget("lan");
         if (!stopped) retry = setTimeout(connect, 3000);
       };
     };
@@ -369,15 +434,56 @@ export function useRemoteHost(op: Operator) {
     return () => {
       stopped = true;
       clearTimeout(retry);
-      ws.current?.close();
-      ws.current = null;
+      sockets.current.lan?.close();
+      sockets.current.lan = null;
     };
   }, [on, presenting]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // online too, signed in: the account's server relays a remote that can't reach this computer (phase 3)
+  const signedInTo = account()?.server;
+  useEffect(() => {
+    const a = account();
+    if (!on || !presenting) return void setOnline({ phase: "off" });
+    if (!a) return void setOnline({ phase: "signed-out" });
+    let stopped = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let wait = 2000;
+    const connect = () => {
+      setOnline({ phase: "connecting" });
+      const url = new URL("api/remote/host", a.server);
+      url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+      url.search = new URLSearchParams({ token: a.token, session: session.current, name: isDesktop ? "The desktop app" : "A browser" }).toString();
+      const socket = new WebSocket(url);
+      socket.binaryType = "arraybuffer";
+      sockets.current.online = socket;
+      socket.onopen = () => {
+        wait = 2000;
+        setOnline({ phase: "ready", url: `${new URL("remote", a.server).href}#session=${session.current}` });
+      };
+      socket.onmessage = (e: MessageEvent<string | ArrayBuffer>) => typeof e.data === "string" && relayed("online", JSON.parse(e.data));
+      socket.onclose = () => {
+        if (sockets.current.online === socket) sockets.current.online = null;
+        forget("online");
+        if (stopped) return;
+        setOnline({ phase: "connecting" });
+        // no internet, or the server away: tried again, less often the longer it lasts
+        retry = setTimeout(connect, wait);
+        wait = Math.min(wait * 2, 60_000);
+      };
+    };
+    connect();
+    return () => {
+      stopped = true;
+      clearTimeout(retry);
+      sockets.current.online?.close();
+      sockets.current.online = null;
+    };
+  }, [on, presenting, signedInTo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the output window opened or closed: the companion prefers the page that has it
   const output = Boolean(op.openWindows.output);
   useEffect(() => {
-    if (ws.current?.readyState === WebSocket.OPEN) ws.current.send(JSON.stringify(hostInfo()));
+    if (sockets.current.lan?.readyState === WebSocket.OPEN) sockets.current.lan.send(JSON.stringify(hostInfo()));
   }, [output]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a device removed (here or on another computer): shut out now
@@ -386,8 +492,8 @@ export function useRemoteHost(op: Operator) {
     const ids = new Set((devices ?? []).map((d) => d.id));
     for (const r of remotes.current.values())
       if (r.welcomed && r.device && !ids.has(r.device)) {
-        send(r.conn, { t: "denied", why: "This device was removed from the remote." });
-        ws.current?.send(JSON.stringify({ t: "drop", conn: r.conn }));
+        send(r, { t: "denied", why: "This device was removed from the remote." });
+        drop(r);
       }
   }, [devices]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -401,9 +507,12 @@ export function useRemoteHost(op: Operator) {
     op.saveSettings({ ...op.settings, remoteDevices: (op.settings.remoteDevices ?? []).filter((d) => d.id !== id) });
   };
   /** Where a device pairs: the remote's addresses, with the pairing code after # (never sent over the network as an address). */
-  const pairUrls = status.phase === "ready" ? status.urls.map((u) => `${u}#pair=${code}`) : [];
+  // (the QR code has the first: an address, which every device resolves; presenter.local is listed for typing)
+  const pairUrls = status.phase === "ready" ? [...status.urls, ...(status.local ? [status.local] : [])].map((u) => `${u}#pair=${code}`) : [];
+  /** The second way in, online, for a device that can't reach this computer. */
+  const onlinePairUrl = online.phase === "ready" ? `${online.url}&pair=${code}` : undefined;
 
-  return { on, turn, status, connected, pairUrls, devices: devices ?? [], removeDevice };
+  return { on, turn, status, online, connected, pairUrls, onlinePairUrl, devices: devices ?? [], removeDevice };
 }
 
 export type RemoteHost = ReturnType<typeof useRemoteHost>;

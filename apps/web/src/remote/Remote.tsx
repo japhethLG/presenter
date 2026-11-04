@@ -11,12 +11,21 @@ import { SlideView } from "../SlideView.tsx";
 import type { RemoteClient, Connection } from "./client.ts";
 import type { RemoteItem, RemoteLibrary, RemoteSlides, RemoteState } from "./protocol.ts";
 
-/** A panel's slides, kept from the last time they came (the state leaves them out when unchanged). */
-function useSlides(s: RemoteSlides | undefined) {
-  const kept = useRef<{ key: string; slides: SlideContent[]; theme: Theme | null }>({ key: "", slides: [], theme: null });
-  if (s && s.slides && s.key !== kept.current.key) kept.current = { key: s.key, slides: s.slides, theme: s.theme ?? null };
-  return s ? kept.current : { key: "", slides: [], theme: null };
+/**
+ * The panels' slides as they came, by key: the state leaves them out once sent,
+ * so they're kept here as each state arrives (before any panel shows them: one
+ * shown later, the speaker view, Preview on a phone, finds them too).
+ */
+const slidesKept = new Map<string, { slides: SlideContent[]; theme: Theme | null }>();
+function keepSlides(s: RemoteSlides | undefined) {
+  if (!s?.slides) return;
+  slidesKept.delete(s.key);
+  slidesKept.set(s.key, { slides: s.slides, theme: s.theme ?? null });
+  // the latest few: what Live and Preview showed lately
+  while (slidesKept.size > 24) slidesKept.delete(slidesKept.keys().next().value!);
 }
+const NONE = { slides: [] as SlideContent[], theme: null as Theme | null };
+const useSlides = (s: RemoteSlides | undefined) => (s && slidesKept.get(s.key)) || NONE;
 
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -330,6 +339,123 @@ function LibraryPanel({ client, run }: { client: RemoteClient; run: Run }) {
   );
 }
 
+/** "10:42" now, ticking. */
+function useClock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return now;
+}
+
+/**
+ * The speaker view (phase 4): for the stage, the pulpit or the band, as the
+ * stage display has it: the live slide large, the next one, the time, the
+ * countdown and the stage message. Nothing to press.
+ */
+function SpeakerView({ s }: { s: RemoteState }) {
+  const { slides, theme } = useSlides(s.live?.slides);
+  const now = useClock();
+  const index = s.live?.index ?? 0;
+  const left = s.timerEndsAt ? Math.max(0, Math.round((s.timerEndsAt - now.getTime()) / 1000)) : undefined;
+  return (
+    <main className="speaker" aria-label="Speaker view">
+      <section className="speaker-now">
+        <Monitor slide={slides[index] ?? null} theme={theme} mode={s.mode} logo={s.logo} live />
+        <p className="speaker-title">{s.live ? `${s.live.title}, ${index + 1} of ${slides.length}` : "Nothing live"}</p>
+      </section>
+      <aside className="speaker-side">
+        <div className="speaker-clock" data-testid="speaker-clock">
+          {now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+        </div>
+        {left !== undefined && (
+          <div className={`speaker-timer ${left === 0 ? "over" : ""}`} data-testid="speaker-timer">
+            {clock(left)}
+          </div>
+        )}
+        {s.stageMessage && <p className="speaker-message">{s.stageMessage}</p>}
+        <div className="speaker-next">
+          <span className="eyebrow">Next</span>
+          <Monitor slide={s.next ?? null} theme={theme} />
+        </div>
+      </aside>
+    </main>
+  );
+}
+
+/** Alerts on the output, and the stage display's message and countdown (as the operator's Alerts). */
+function AlertsSheet({ s, run, onClose }: { s: RemoteState; run: Run; onClose(): void }) {
+  const [message, setMessage] = useState(s.alerts.message ?? "");
+  const [nursery, setNursery] = useState(s.alerts.nursery ?? "");
+  const [stage, setStage] = useState(s.stageMessage ?? "");
+  const [minutes, setMinutes] = useState("5");
+  return (
+    <section className="panel sheet" aria-label="Alerts">
+      <header>
+        <span className="eyebrow">Alerts</span>
+        <span className="title" />
+        <button type="button" onClick={onClose}>
+          Done
+        </button>
+      </header>
+      <form
+        className="row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          run({ cmd: "alert", message, nursery: s.alerts.nursery });
+        }}
+      >
+        <input className="search" aria-label="Alert message" placeholder="The car ABC 123 has its lights on" value={message} onChange={(e) => setMessage(e.target.value)} />
+        <button type="submit">Show</button>
+        <button type="button" disabled={!s.alerts.message} onClick={() => run({ cmd: "alert", nursery: s.alerts.nursery })}>
+          Off
+        </button>
+      </form>
+      <form
+        className="row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          run({ cmd: "alert", message: s.alerts.message, nursery });
+        }}
+      >
+        <input className="search" aria-label="Nursery number" placeholder="Nursery number" inputMode="numeric" value={nursery} onChange={(e) => setNursery(e.target.value)} />
+        <button type="submit">Show</button>
+        <button type="button" disabled={!s.alerts.nursery} onClick={() => run({ cmd: "alert", message: s.alerts.message })}>
+          Off
+        </button>
+      </form>
+      <span className="eyebrow">Stage display</span>
+      <form
+        className="row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          run({ cmd: "stage", message: stage });
+        }}
+      >
+        <input className="search" aria-label="Stage message" placeholder="5 minutes left" value={stage} onChange={(e) => setStage(e.target.value)} />
+        <button type="submit">Send</button>
+        <button type="button" disabled={!s.stageMessage} onClick={() => run({ cmd: "stage", message: "" })}>
+          Clear
+        </button>
+      </form>
+      <form
+        className="row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          run({ cmd: "stage", minutes: Number(minutes) || 0 });
+        }}
+      >
+        <input className="search" aria-label="Countdown minutes" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
+        <button type="submit">Start countdown</button>
+        <button type="button" disabled={!s.timerEndsAt} onClick={() => run({ cmd: "stage", minutes: 0 })}>
+          Stop
+        </button>
+      </form>
+    </section>
+  );
+}
+
 function useWide() {
   const query = "(min-width: 900px)";
   const [wide, setWide] = useState(() => matchMedia(query).matches);
@@ -347,9 +473,16 @@ export function Remote({ client }: { client: RemoteClient }) {
   const [conn, setConn] = useState<Connection>({ phase: "connecting" });
   const [note, setNote] = useState<string>();
   const [view, setView] = useState<"slides" | "schedule" | "library" | "preview">("slides");
+  // the speaker view (for the stage), and the alerts sheet
+  const [speaker, setSpeaker] = useState(() => new URLSearchParams(location.hash.slice(1)).get("view") === "speaker");
+  const [alerts, setAlerts] = useState(false);
   const wide = useWide();
   useEffect(() => {
-    client.onState = setState;
+    client.onState = (next) => {
+      keepSlides(next.live?.slides);
+      keepSlides(next.preview?.slides);
+      setState(next);
+    };
     client.onConnection = setConn;
     client.start();
   }, [client]);
@@ -364,6 +497,7 @@ export function Remote({ client }: { client: RemoteClient }) {
   let banner: ReactNode = null;
   if (conn.phase === "connecting" && !state) banner = <p className="banner">Connecting to Presenter…</p>;
   if (conn.phase === "lost") banner = <p className="banner warn">Not connected: trying again…</p>;
+  if (conn.phase === "waiting") banner = <p className="banner warn">The presenting computer isn&apos;t online now: waiting for it…</p>;
   if (conn.phase === "out")
     banner = (
       <p className="banner warn">
@@ -383,7 +517,29 @@ export function Remote({ client }: { client: RemoteClient }) {
         <span className="eyebrow">Remote</span>
         <span className="spacer" />
         {state && !state.output && <span className="muted small">The output window is closed</span>}
-        {conn.phase === "in" && <span className="muted small">{conn.device.name}</span>}
+        {conn.phase === "in" && (
+          <span className="muted small" data-testid="remote-route">
+            {conn.via === "online" ? "Online" : "Local network"} · {conn.device.name}
+          </span>
+        )}
+        {state && (
+          <>
+            <button type="button" className="top-btn" aria-pressed={speaker} onClick={() => setSpeaker(!speaker)}>
+              Speaker
+            </button>
+            {!speaker && (
+              <button type="button" className="top-btn" aria-pressed={alerts} onClick={() => setAlerts(!alerts)}>
+                Alerts{state.alerts.message || state.alerts.nursery ? " ●" : ""}
+              </button>
+            )}
+          </>
+        )}
+        {/* online, from the website: the local network is only a link to tap (a page from the website can't reach it itself) */}
+        {conn.phase === "in" && client.onlinePage && conn.lan?.[0] && new URLSearchParams(location.hash.slice(1)).get("device") && (
+          <a className="small" href={`${conn.lan[0]}#device=${new URLSearchParams(location.hash.slice(1)).get("device")}`}>
+            Use the local network
+          </a>
+        )}
       </header>
       {banner}
       {note && (
@@ -391,7 +547,10 @@ export function Remote({ client }: { client: RemoteClient }) {
           {note}
         </p>
       )}
+      {state && alerts && !speaker && <AlertsSheet s={state} run={run} onClose={() => setAlerts(false)} />}
+      {state && speaker && <SpeakerView s={state} />}
       {state &&
+        !speaker &&
         (wide ? (
           <main className="grid">
             <PreviewPanel s={state} run={run} />

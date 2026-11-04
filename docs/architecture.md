@@ -77,9 +77,12 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     to the output windows), `companion.ts`, `screens.ts` and `offline.ts`;
   - `slides/`: drawing slides, for every page that shows them:
     `SlideView.tsx`, `TransitionStage.tsx`, `FillScreen.tsx`, `Embed.tsx`,
-    `Alerts.tsx`, `MediaPlayback.ts`, `slides.css` and `fonts.css`;
-  - `ui/`: the small shared parts (icon button, menu, popover, toast, empty
-    state, keyboard key), a file each, imported from `ui/index.ts`.
+    `Alerts.tsx`, `MediaPlayback.ts`, `base.css` and `fonts.css`;
+  - `ui/`: the operator window's component library (Button, the fields,
+    Menu, Popover, Dialog, Panel, Toast, Empty, Kbd…), in Tailwind, a file
+    each, imported from `ui/index.ts` (docs/styling.md);
+  - `styles/`: the design tokens (`tokens.css`) and the Tailwind theme built
+    on them (`app.css`).
 - **The operator console** (`src/operator/`):
   - `main.tsx` and `mount.tsx` start the operator window or the planner;
     `App.tsx` lays it out;
@@ -144,11 +147,13 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     `RemotePanel.tsx`);
   - `alerts/AlertsForm.tsx`, and `history/History.tsx`, the History section
     under the schedule;
-  - `operator.css` starts with the design tokens (colours, sizes, radii) that
-    everything else uses.
+  - `styles.css` (the page's stylesheet: the app's, then `base.css`, the
+    window's element defaults) and `base.css`.
 
-  The slides' own styles are in `shared/slides/slides.css`, which the output,
-  stage display and render-check pages load without the operator's styles.
+  Everything is styled with Tailwind utilities in the components
+  (docs/styling.md); each page's `styles.css` imports `shared/styles/app.css`
+  first. The slides are utilities too, in `shared/slides/`, so the output,
+  stage display and render-check pages need none of the operator's styles.
   Icons are Lucide (ISC licence), bundled.
 - **The phone remote** (`src/remote/`): `Remote.tsx` lays the page out, with
   a file per panel (`LivePanel.tsx`, `PreviewPanel.tsx`, `SchedulePanel.tsx`,

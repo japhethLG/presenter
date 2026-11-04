@@ -230,7 +230,7 @@ carries a protocol version; a mismatch says to reload.
 
 ## The page (0.26.2)
 
-Laid out for the screen it's on (`src/remote/Remote.tsx`, `remote.css`): a
+Laid out for the screen it's on (`src/remote/Remote.tsx`, Tailwind utilities): a
 phone has a tab bar at the bottom (Live, Schedule, Library, Preview) and,
 away from Live, a slim Live bar with Previous and Next; a tablet, or a phone
 on its side, has Live beside Preview, the schedule and the library; a laptop

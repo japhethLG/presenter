@@ -120,8 +120,12 @@ sequenceDiagram
   new local address after the router reassigns it is another origin again.
 - **Both paths check the same token.** The operator page registers each paired
   device's token (as a hash) with the companion and with the server.
-- **Every paired device is listed** in the operator window (its name, when it
-  was last seen, local or online), with **Remove**.
+- **Every paired device is listed** in the operator window, with **Remove**,
+  in one list with the devices connected now (0.26.4): a green dot on this
+  network (with its address), blue online, grey with when it was last seen.
+  The panel's header says whether the remote is on and how many are
+  connected; one address shows with a copy button (the others folded away),
+  and the code with a countdown to the next.
 - **A named address**, `presenter.local` over Bonjour, would keep the address
   steady where it works: iPhones and Macs, not reliably Android. It's a
   nice-to-have, not relied on.

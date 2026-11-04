@@ -112,9 +112,12 @@ export function useRemoteHost(op: Operator) {
   const opRef = useRef(op);
   opRef.current = op;
 
+  /** When the code showing changes for the next. */
+  const [codeChanges, setCodeChanges] = useState(() => Date.now() + PAIR_MS / 2);
   // a fresh pairing code every ten minutes; the one before still good for its ten
   useEffect(() => {
     if (!on) return;
+    setCodeChanges(Date.now() + PAIR_MS / 2);
     codes.current = [...codes.current.filter((c) => c.until > Date.now()), { code, until: Date.now() + PAIR_MS }];
     const t = setTimeout(() => setCode(newCode()), PAIR_MS / 2);
     return () => clearTimeout(t);
@@ -546,7 +549,7 @@ export function useRemoteHost(op: Operator) {
   /** The addresses to type on a device (then the code), presenter.local first where it answers. */
   const typeUrls = status.phase === "ready" ? [...(status.local ? [status.local] : []), ...status.urls] : [];
 
-  return { on, turn, status, online, connected, code, pairUrls, typeUrls, onlinePairUrl, devices: devices ?? [], removeDevice };
+  return { on, turn, status, online, connected, code, codeChanges, codeLasts: PAIR_MS / 2, pairUrls, typeUrls, onlinePairUrl, devices: devices ?? [], removeDevice };
 }
 
 export type RemoteHost = ReturnType<typeof useRemoteHost>;

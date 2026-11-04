@@ -2,5 +2,4 @@
    utilities (docs/styling.md) and sit below them meanwhile. */
 @import "../shared/styles/app.css";
 @import "../shared/slides/base.css" layer(base);
-@import "../shared/slides/slides.css" layer(legacy);
 @import "./remote.css" layer(legacy);

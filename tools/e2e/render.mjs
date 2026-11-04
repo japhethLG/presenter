@@ -147,7 +147,7 @@ async function ours(entry, font) {
     width: entry.size,
     font,
   });
-  return page.locator(".stage-frame").screenshot({ omitBackground: true });
+  return page.locator("[data-slot=stage-frame]").screenshot({ omitBackground: true });
 }
 
 /** Writes EasyWorship | ours side by side on a checkerboard. */

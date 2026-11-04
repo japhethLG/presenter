@@ -186,6 +186,10 @@ async function engine(): Promise<Engine | null> {
   return device().libreOfficeSlideshows ? "libreoffice" : null;
 }
 
+/** The slideshow's layer: over the stage, under the alerts; takes no clicks; faded in while it covers the stage. */
+const SLIDESHOW =
+  "pointer-events-none absolute inset-0 z-5 h-full w-full opacity-0 [border:0] [transition:opacity_0.4s_ease-in-out] data-[state=covering]:opacity-100";
+
 /**
  * The output's slideshow: its layer (a LibreOffice frame, or the canvas
  * PowerPoint's pictures are drawn on; kept once a presentation has asked for
@@ -363,7 +367,10 @@ export function useSlideshow(
         ref={element}
         width={1920}
         height={1080}
-        className={`slideshow${ready ? " ready" : ""}${covering ? " covering" : ""}`}
+        data-slot="slideshow"
+        data-ready={ready ? "" : undefined}
+        data-state={covering ? "covering" : undefined}
+        className={SLIDESHOW}
         data-file={ready ?? undefined}
         aria-label="PowerPoint slideshow"
         aria-hidden={!covering}
@@ -372,7 +379,10 @@ export function useSlideshow(
       <iframe
         key={layer.key}
         ref={element}
-        className={`slideshow${ready ? " ready" : ""}${covering ? " covering" : ""}`}
+        data-slot="slideshow"
+        data-ready={ready ? "" : undefined}
+        data-state={covering ? "covering" : undefined}
+        className={SLIDESHOW}
         data-file={ready ?? undefined}
         src="office.html?show"
         title="LibreOffice slideshow"

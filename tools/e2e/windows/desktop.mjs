@@ -76,7 +76,7 @@ const keepLog = () => writeFileSync(`${out}desktop-app.log`, log);
 const snapAll = async (tag) => {
   const wins = app.windows();
   for (const [i, w] of wins.entries())
-    log += `--- window ${i} ${w.url()}\n${await w.evaluate(() => `${[...document.querySelectorAll(".slideshow")].map((e) => `${e.tagName} ${e.className}`).join(", ")}\n${document.body.innerText.slice(0, 1500)}`).catch((e) => e.message)}\n`;
+    log += `--- window ${i} ${w.url()}\n${await w.evaluate(() => `${[...document.querySelectorAll("[data-slot=slideshow]")].map((e) => `${e.tagName} ${e.className}`).join(", ")}\n${document.body.innerText.slice(0, 1500)}`).catch((e) => e.message)}\n`;
   await Promise.all(
     wins.map((w, i) =>
       w.screenshot({ timeout: 5000 }).then(
@@ -143,7 +143,9 @@ try {
     app.waitForEvent("window"),
     page.getByRole("button", { name: "Open output" }).click(),
   ]);
-  await output.locator("canvas.slideshow.ready").waitFor({ state: "attached", timeout: 120_000 });
+  await output
+    .locator("canvas[data-slot=slideshow][data-ready]")
+    .waitFor({ state: "attached", timeout: 120_000 });
   console.log(t(), "opened ahead in PowerPoint");
   // the operator's and the output's messages about the slideshow, in the log (desktop-app.log)
   await page.evaluate(() => {
@@ -158,7 +160,7 @@ try {
     .getByRole("region", { name: "Live" })
     .getByRole("img", { name: "Slideshow" })
     .waitFor({ timeout: 60_000 });
-  await output.locator("canvas.slideshow.covering").waitFor();
+  await output.locator("canvas[data-slot=slideshow][data-state=covering]").waitFor();
   await page.waitForTimeout(2000);
   const label = () =>
     page
@@ -218,14 +220,18 @@ try {
   await page.getByRole("tab", { name: "Media", exact: true }).click();
   await page.getByTestId("media-item").filter({ hasText: "Welcome.png" }).click();
   await page.getByRole("button", { name: "Go live", exact: true }).click();
-  await output.waitForFunction(() => !document.querySelector(".slideshow.covering"));
+  await output.waitForFunction(
+    () => !document.querySelector("[data-slot=slideshow][data-state=covering]"),
+  );
   const tabs = await page
     .getByRole("region", { name: "Live" })
     .getByRole("tab")
     .evaluateAll((ts) => ts.map((t) => t.getAttribute("aria-label")));
   await shot("tabs");
   await page.keyboard.press("Backspace");
-  await output.locator("canvas.slideshow.covering").waitFor({ timeout: 30_000 });
+  await output
+    .locator("canvas[data-slot=slideshow][data-state=covering]")
+    .waitFor({ timeout: 30_000 });
   const returned = await label();
   await page.keyboard.press("ArrowRight");
   await page.waitForTimeout(2500);

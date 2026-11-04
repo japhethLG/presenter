@@ -28,7 +28,7 @@ window.renderSlide = async ({ slide, theme, stage, width, font }) => {
   document.documentElement.style.setProperty("--slide-font", font ?? "");
   flushSync(() =>
     root.render(
-      <Stage width={width} size={stage}>
+      <Stage width={width} size={stage} transparent>
         <SlideText slide={slide} theme={theme} />
       </Stage>,
     ),

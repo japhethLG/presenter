@@ -88,7 +88,7 @@ export const scenarios = [
         0,
         "no player in the operator window",
       );
-      await panel(page, "Live").locator(".embed-poster").first().waitFor();
+      await panel(page, "Live").locator("[data-kind=embed-poster]").first().waitFor();
       // its controls over the Live monitor (0.24): how long it is and where, as the player says; pause, seek, mute
       const live = panel(page, "Live");
       await live.getByTestId("media-duration").getByText("2:00").waitFor({ timeout: 10_000 });

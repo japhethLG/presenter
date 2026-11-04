@@ -87,7 +87,7 @@ export function watchErrors(page, errors) {
 /** Text boxes on the page whose text does not fit (the auto-fit gave up or overflowed). */
 export const overflowingText = (page) =>
   page.evaluate(() =>
-    [...document.querySelectorAll(".text-fit")]
+    [...document.querySelectorAll("[data-slot=text-fit]")]
       .filter((el) => el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2)
       .map((el) => el.innerText.slice(0, 60)),
   );
@@ -96,27 +96,36 @@ export const overflowingText = (page) =>
 export const outputState = (page) =>
   page.evaluate(() => ({
     // the incoming layer only: during a transition the outgoing one is marked .leaving
-    text: document.querySelector(".track-layer:not(.leaving) .text-box.main")?.innerText ?? null,
+    text:
+      document.querySelector(
+        "[data-slot=track-layer]:not([data-state=leaving]) [data-slot=text-box][data-kind=main]",
+      )?.innerText ?? null,
     caption:
-      document.querySelector(".track-layer:not(.leaving) .text-box.caption")?.innerText ?? null,
+      document.querySelector(
+        "[data-slot=track-layer]:not([data-state=leaving]) [data-slot=text-box][data-kind=caption]",
+      )?.innerText ?? null,
     video: Boolean(document.querySelector("video")),
     videoPlaying: (() => {
       const v = document.querySelector("video");
       return Boolean(v && !v.paused && v.readyState >= 2);
     })(),
-    image: [...document.querySelectorAll(".layer")].some((l) =>
+    image: [...document.querySelectorAll("[data-slot=layer]")].some((l) =>
       getComputedStyle(l).backgroundImage.startsWith("url("),
     ),
-    layers: document.querySelectorAll(".stage .layer, .stage .text-box").length,
+    layers: document.querySelectorAll(
+      "[data-slot=stage] [data-slot=layer], [data-slot=stage] [data-slot=text-box]",
+    ).length,
     // what is actually on top at the middle of the text box (the DOM can hold text that is covered)
     textOnTop: (() => {
       const box = document.querySelector(
-        ".track-layer:not(.leaving) .text-box.main .text-fit > div",
+        "[data-slot=track-layer]:not([data-state=leaving]) [data-slot=text-box][data-kind=main] [data-slot=text-fit] > div",
       );
       if (!box) return null;
       const r = box.getBoundingClientRect();
       return Boolean(
-        document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(".text-box"),
+        document
+          .elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+          ?.closest("[data-slot=text-box]"),
       );
     })(),
   }));

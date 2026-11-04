@@ -49,15 +49,19 @@ export const scenarios = [
       await page.getByRole("button", { name: "Go live", exact: true }).click();
       await output.getByText("Welcome & Worship").waitFor();
       const look = await output.evaluate(() => {
-        const title = [...document.querySelectorAll(".track-layer:not(.leaving) .text-fit")].find(
-          (e) => e.innerText === "Welcome & Worship",
-        );
+        const title = [
+          ...document.querySelectorAll(
+            "[data-slot=track-layer]:not([data-state=leaving]) [data-slot=text-fit]",
+          ),
+        ].find((e) => e.innerText === "Welcome & Worship");
         const s = getComputedStyle(title);
         return {
           color: s.color,
           font: s.fontFamily,
           weight: s.fontWeight,
-          pictures: document.querySelectorAll(".track-layer:not(.leaving) .slide-image").length,
+          pictures: document.querySelectorAll(
+            "[data-slot=track-layer]:not([data-state=leaving]) [data-slot=slide-image]",
+          ).length,
         };
       });
       expectEqual(
@@ -71,7 +75,9 @@ export const scenarios = [
       // what is actually on top in the middle of the title (the DOM can hold text that is covered)
       const onTop = await output.evaluate(() => {
         const title = [
-          ...document.querySelectorAll(".track-layer:not(.leaving) .text-fit > div"),
+          ...document.querySelectorAll(
+            "[data-slot=track-layer]:not([data-state=leaving]) [data-slot=text-fit] > div",
+          ),
         ].find((e) => e.innerText === "Welcome & Worship");
         const r = title.getBoundingClientRect();
         return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.innerText;
@@ -137,7 +143,10 @@ export const scenarios = [
         await tab(p, "Presentations");
         const later = p.getByTestId("presentation-item").filter({ hasText: "Later" });
         await later.click();
-        await p.locator("[aria-label=Preview] [data-testid=monitor] .text-box").first().waitFor();
+        await p
+          .locator("[aria-label=Preview] [data-testid=monitor] [data-slot=text-box]")
+          .first()
+          .waitFor();
         expectEqual(
           await p
             .locator("[aria-label=Preview] [data-testid=monitor] [data-testid=drawn-slide]")
@@ -193,10 +202,10 @@ export const scenarios = [
         await panel(page, "Live").getByRole("button", { name: "Take off" }).click();
       await page.getByTestId("presentation-item").filter({ hasText: "Animated" }).click();
       await output
-        .locator('iframe.slideshow.ready[data-file$="/Animated.pptx"]')
+        .locator('iframe[data-slot=slideshow][data-ready][data-file$="/Animated.pptx"]')
         .waitFor({ state: "attached", timeout: 120_000 });
       expectEqual(
-        await output.locator("iframe.slideshow.covering").count(),
+        await output.locator("iframe[data-slot=slideshow][data-state=covering]").count(),
         0,
         "unseen while in Preview",
       );
@@ -205,7 +214,7 @@ export const scenarios = [
         .getByRole("region", { name: "Live" })
         .getByRole("img", { name: "Slideshow" });
       await tag.waitFor({ timeout: 120_000 });
-      await output.locator("iframe.slideshow.covering").waitFor();
+      await output.locator("iframe[data-slot=slideshow][data-state=covering]").waitFor();
       await output.waitForFunction(() => !document.querySelector(".leaving"));
       expectEqual(
         await output.locator("[data-testid=drawn-slide]").count(),
@@ -229,7 +238,7 @@ export const scenarios = [
       // past its end, with nothing after it: it stays, without LibreOffice's end of the show
       await press("ArrowRight", "Slide 3", "past the end: nothing after it");
       expectEqual(
-        await output.locator("iframe.slideshow.covering").count(),
+        await output.locator("iframe[data-slot=slideshow][data-state=covering]").count(),
         1,
         "still the slideshow on the output",
       );
@@ -243,9 +252,11 @@ export const scenarios = [
       expectEqual(await currentLabel(page, "Live"), "Slide 3", "the chosen slide");
       // Black covers it, and uncovers it
       await page.keyboard.press("b");
-      await output.waitForFunction(() => !document.querySelector("iframe.slideshow.covering"));
+      await output.waitForFunction(
+        () => !document.querySelector("iframe[data-slot=slideshow][data-state=covering]"),
+      );
       await page.keyboard.press("b");
-      await output.locator("iframe.slideshow.covering").waitFor();
+      await output.locator("iframe[data-slot=slideshow][data-state=covering]").waitFor();
       // off in Settings: the pictures, a slide a press
       await page.getByRole("button", { name: "Settings" }).click();
       const settings = page.getByRole("dialog", { name: "Settings" });
@@ -253,7 +264,9 @@ export const scenarios = [
       await settings.getByLabel("Play PowerPoint animations on the output").uncheck();
       await page.keyboard.press("Escape");
       await tag.waitFor({ state: "detached" });
-      await output.waitForFunction(() => !document.querySelector("iframe.slideshow.covering"));
+      await output.waitForFunction(
+        () => !document.querySelector("iframe[data-slot=slideshow][data-state=covering]"),
+      );
       await thumbs(page, "Live").nth(0).click();
       await page.keyboard.press("ArrowRight");
       expectEqual(await currentLabel(page, "Live"), "Slide 2", "a press, a slide");
@@ -307,20 +320,24 @@ export const scenarios = [
         await page.getByTestId("presentation-item").filter({ hasText: "Animated" }).click();
         // opened ahead in PowerPoint, unseen
         await output
-          .locator('canvas.slideshow.ready[data-file$="/Animated.pptx"]')
+          .locator('canvas[data-slot=slideshow][data-ready][data-file$="/Animated.pptx"]')
           .waitFor({ state: "attached", timeout: 30_000 });
         expectEqual(
-          await output.locator(".slideshow.covering").count(),
+          await output.locator("[data-slot=slideshow][data-state=covering]").count(),
           0,
           "unseen while in Preview",
         );
-        expectEqual(await output.locator("iframe.slideshow").count(), 0, "no LibreOffice");
+        expectEqual(
+          await output.locator("iframe[data-slot=slideshow]").count(),
+          0,
+          "no LibreOffice",
+        );
         await page.getByRole("button", { name: "Go live", exact: true }).click();
         await page
           .getByRole("region", { name: "Live" })
           .getByRole("img", { name: "Slideshow" })
           .waitFor();
-        await output.locator("canvas.slideshow.covering").waitFor();
+        await output.locator("canvas[data-slot=slideshow][data-state=covering]").waitFor();
         expectEqual(await shown(), "red", "its first slide, as PowerPoint shows it");
         await output.screenshot({ path: `${out}/output-powerpoint.png` });
         await press("ArrowRight", "Slide 1", "red", "the first bullet");
@@ -349,7 +366,9 @@ export const scenarios = [
         );
         expectEqual(asked.includes("close"), false, "still open");
         await panel(page, "Live").getByRole("button", { name: "Take off" }).click();
-        await output.waitForFunction(() => !document.querySelector(".slideshow.covering"));
+        await output.waitForFunction(
+          () => !document.querySelector("[data-slot=slideshow][data-state=covering]"),
+        );
         // a deck added now: its pictures are PowerPoint's (its PDF), not LibreOffice's
         await page.setInputFiles('input[aria-label="Import files"]', {
           name: "Drawn.pptx",
@@ -373,7 +392,9 @@ export const scenarios = [
         await drawn.click();
         const picture = () =>
           page
-            .locator("[aria-label=Preview] [data-testid=monitor] [data-testid=drawn-slide] .layer")
+            .locator(
+              "[aria-label=Preview] [data-testid=monitor] [data-testid=drawn-slide] [data-slot=layer]",
+            )
             .first()
             .evaluate((l) => l.style.background);
         await page
@@ -506,10 +527,10 @@ export const scenarios = [
         await tab(page, "Presentations");
         await page.getByTestId("presentation-item").filter({ hasText: "Animated" }).click();
         await output
-          .locator('canvas.slideshow.ready[data-file$="/Animated.pptx"]')
+          .locator('canvas[data-slot=slideshow][data-ready][data-file$="/Animated.pptx"]')
           .waitFor({ state: "attached", timeout: 30_000 });
         await page.getByRole("button", { name: "Go live", exact: true }).click();
-        await output.locator("canvas.slideshow.covering").waitFor();
+        await output.locator("canvas[data-slot=slideshow][data-state=covering]").waitFor();
         await press("ArrowRight", "Slide 1", "red", "its first bullet");
         await press("ArrowRight", "Slide 1", "red", "its second");
         const before = opened();
@@ -517,14 +538,16 @@ export const scenarios = [
         // the preacher asks for a verse: it goes live in Words; the sermon waits in Presentations, its show unseen as it was
         await scheduleItem(page, "Jn 3:16-18").dblclick();
         await output.getByText("For God so loved the world", { exact: false }).first().waitFor();
-        await output.waitForFunction(() => !document.querySelector(".slideshow.covering"));
+        await output.waitForFunction(
+          () => !document.querySelector("[data-slot=slideshow][data-state=covering]"),
+        );
         expectEqual(
           await liveTabs(),
           ["*Words tab: Jn 3:16-18 (KJV), 1/3", "Presentations tab: Animated, 1/3 · click 2"],
           "two tabs: the verse on the output, the sermon where it was left",
         );
         expectEqual(
-          await output.locator('canvas.slideshow[data-file$="/Animated.pptx"]').count(),
+          await output.locator('canvas[data-slot=slideshow][data-file$="/Animated.pptx"]').count(),
           1,
           "the sermon's show kept, unseen",
         );
@@ -534,14 +557,14 @@ export const scenarios = [
         await page.getByTestId("presentation-item").filter({ hasText: "Drawn" }).click();
         await page.waitForTimeout(800);
         expectEqual(
-          await output.locator('canvas.slideshow[data-file$="/Animated.pptx"]').count(),
+          await output.locator('canvas[data-slot=slideshow][data-file$="/Animated.pptx"]').count(),
           1,
           "still the sermon's show",
         );
 
         // Back: the sermon, at its slide and click, its show as it was (not opened or started again)
         await page.keyboard.press("Backspace");
-        await output.locator("canvas.slideshow.covering").waitFor();
+        await output.locator("canvas[data-slot=slideshow][data-state=covering]").waitFor();
         expectEqual(
           [await currentLabel(page, "Live"), await shown()],
           ["Slide 1", "red"],
@@ -566,12 +589,14 @@ export const scenarios = [
         expectEqual(await currentLabel(page, "Live"), "John 3:16", "the verse again");
         // 2: Presentations; 1: Words
         await page.keyboard.press("2");
-        await output.locator("canvas.slideshow.covering").waitFor();
+        await output.locator("canvas[data-slot=slideshow][data-state=covering]").waitFor();
         expectEqual(await currentLabel(page, "Live"), "Slide 2", "2: the sermon");
 
         // a picture: Media, a tab of its own, after the others
         await scheduleItem(page, "Vivid Gradient Still.jpg").dblclick();
-        await output.waitForFunction(() => !document.querySelector(".slideshow.covering"));
+        await output.waitForFunction(
+          () => !document.querySelector("[data-slot=slideshow][data-state=covering]"),
+        );
         expectEqual(
           await liveTabs(),
           [
@@ -583,7 +608,7 @@ export const scenarios = [
         );
         // its tab closed: the one before it (the sermon) on the output again
         await live.getByRole("button", { name: "Close the Media tab" }).click();
-        await output.locator("canvas.slideshow.covering").waitFor();
+        await output.locator("canvas[data-slot=slideshow][data-state=covering]").waitFor();
         expectEqual(
           await liveTabs(),
           ["Words tab: Jn 3:16-18 (KJV), 1/3", "*Presentations tab: Animated, 2/3"],

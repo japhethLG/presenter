@@ -183,7 +183,9 @@ function LayerView<T>({
   return (
     <div
       ref={ref}
-      className={`track-layer${layer.leaving ? " leaving" : ""}`}
+      data-slot="track-layer"
+      data-state={layer.leaving ? "leaving" : undefined}
+      className="absolute inset-0"
       aria-hidden={layer.leaving || undefined}
       style={{ zIndex: layer.leaving === Boolean(f.outOnTop) ? 2 : 1 }}
     >
@@ -198,14 +200,15 @@ function Track<T>({
   transition,
   opaque,
   render,
-  className,
+  slot,
 }: {
   contentKey: string;
   data: T;
   transition: Transition;
   opaque: boolean;
   render(data: T): ReactNode;
-  className: string;
+  /** The background's track, under the text's. */
+  slot: "track-background" | "track-text";
 }) {
   const nextId = useRef(1);
   const [layers, setLayers] = useState<Layer<T>[]>(() => [
@@ -225,7 +228,11 @@ function Track<T>({
 
   const gone = (id: number) => setLayers((prev) => prev.filter((l) => l.id !== id));
   return (
-    <div className={`track ${className}`}>
+    // each track is its own stacking context: its layers' z-index orders them within it only
+    <div
+      data-slot={slot}
+      className={`absolute inset-0 isolate [perspective:2600px] ${slot === "track-text" ? "z-1" : "z-0"}`}
+    >
       {layers.map((l) => (
         <LayerView key={l.id} layer={l} animateIn={l.id !== 0} opaque={opaque} onGone={gone}>
           {render(l.data)}
@@ -276,7 +283,7 @@ export function TransitionStage({
   return (
     <Stage width={width}>
       <Track<Fill | null>
-        className="track-background"
+        slot="track-background"
         contentKey={JSON.stringify(bg)}
         data={bg}
         transition={effective}
@@ -284,7 +291,7 @@ export function TransitionStage({
         render={(fill) => <SlideBackground fill={fill} media={isMediaFill(fill, state)} />}
       />
       <Track
-        className="track-text"
+        slot="track-text"
         contentKey={textKey}
         data={text}
         transition={effective}

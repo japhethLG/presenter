@@ -175,7 +175,7 @@ export const picture = (name, colour, w, h) => ({
 export async function colourIn(locator) {
   for (let i = 0; ; i++) {
     const c = await locator.evaluate(async (el) => {
-      const layer = [...el.querySelectorAll(".layer")].find((l) =>
+      const layer = [...el.querySelectorAll("[data-slot=layer]")].find((l) =>
         getComputedStyle(l).backgroundImage.startsWith("url("),
       );
       const url = layer && /url\("(.*)"\)/.exec(getComputedStyle(layer).backgroundImage)?.[1];
@@ -446,7 +446,7 @@ export async function standInPowerPoint() {
   const shown = () =>
     output.evaluate(() => {
       const [r, g, b] = document
-        .querySelector("canvas.slideshow")
+        .querySelector("canvas[data-slot=slideshow]")
         .getContext("2d")
         .getImageData(960, 540, 1, 1).data;
       return ["red", "green", "blue"][[r, g, b].indexOf(Math.max(r, g, b))];

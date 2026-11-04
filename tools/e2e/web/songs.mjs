@@ -81,10 +81,17 @@ export const scenarios = [
       await page.evaluate(() => document.activeElement?.blur());
       await press(page, "b");
       await output.waitForFunction(
-        () => !document.querySelector(".stage .layer, .stage .text-box"),
+        () =>
+          !document.querySelector(
+            "[data-slot=stage] [data-slot=layer], [data-slot=stage] [data-slot=text-box]",
+          ),
       );
       await press(page, "b");
-      await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
+      await output
+        .locator(
+          "[data-slot=track-layer]:not([data-state=leaving]) [data-slot=text-box][data-kind=main]",
+        )
+        .waitFor();
       await page.screenshot({ path: `${out}/song-editor.png` });
       await editor.getByRole("button", { name: "Save" }).click();
       await editor.waitFor({ state: "detached" });

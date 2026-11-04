@@ -78,7 +78,7 @@ export const scenarios = [
         await phone
           .waitForFunction(
             () =>
-              [...document.querySelectorAll(".live .monitor .layer")].some((v) =>
+              [...document.querySelectorAll(".live .monitor [data-slot=layer]")].some((v) =>
                 v.style.backgroundImage.includes("blob:"),
               ),
             null,

@@ -276,9 +276,11 @@ export const scenarios = [
       await scheduleItem(p, "Vivid Gradient Still.jpg").click();
       await p.waitForFunction(
         () =>
-          [...document.querySelectorAll("[aria-label=Preview] [data-testid=monitor] .layer")].some(
-            (l) => getComputedStyle(l).backgroundImage.startsWith('url("blob:'),
-          ),
+          [
+            ...document.querySelectorAll(
+              "[aria-label=Preview] [data-testid=monitor] [data-slot=layer]",
+            ),
+          ].some((l) => getComputedStyle(l).backgroundImage.startsWith('url("blob:')),
         null,
         { timeout: 30_000 },
       );
@@ -383,9 +385,11 @@ export const scenarios = [
       await themeCard(page, "Deep Ocean").dragTo(item("Amazing Grace"));
       await item("Amazing Grace").click();
       await page.waitForFunction(() =>
-        [...document.querySelectorAll("[aria-label=Preview] [data-testid=monitor] .layer")].some(
-          (l) => l.style.background.includes("linear-gradient"),
-        ),
+        [
+          ...document.querySelectorAll(
+            "[aria-label=Preview] [data-testid=monitor] [data-slot=layer]",
+          ),
+        ].some((l) => l.style.background.includes("linear-gradient")),
       );
       const saved = (await storedSchedule(page)).items.find(
         (i) => i.title === "Amazing Grace",

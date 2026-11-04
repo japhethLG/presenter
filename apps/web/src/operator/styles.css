@@ -3,7 +3,6 @@
 @import "../shared/styles/app.css";
 @import "../shared/slides/base.css" layer(base);
 @import "./base.css" layer(base);
-@import "../shared/slides/slides.css" layer(legacy);
 @import "./legacy/01-controls.css" layer(legacy);
 @import "./legacy/02-window.css" layer(legacy);
 @import "./legacy/03-panels.css" layer(legacy);

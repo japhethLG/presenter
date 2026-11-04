@@ -305,10 +305,17 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
     async () => {
       await main.locator("body").press("b");
       await output.waitForFunction(
-        () => !document.querySelector(".stage .layer, .stage .text-box"),
+        () =>
+          !document.querySelector(
+            "[data-slot=stage] [data-slot=layer], [data-slot=stage] [data-slot=text-box]",
+          ),
       );
       await main.locator("body").press("b");
-      await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
+      await output
+        .locator(
+          "[data-slot=track-layer]:not([data-state=leaving]) [data-slot=text-box][data-kind=main]",
+        )
+        .waitFor();
       expect(
         (await outputState(output)).text.startsWith("T'was grace"),
         "the same slide is back after Black",

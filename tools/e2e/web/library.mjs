@@ -165,9 +165,11 @@ export const scenarios = [
       expectEqual(await thumbLabels(p, "Preview"), ["John 3:16"], "the Bible works");
       await scheduleItem(p, "Old.jpg").click();
       await p.waitForFunction(() =>
-        [...document.querySelectorAll("[aria-label=Preview] [data-testid=monitor] .layer")].some(
-          (l) => getComputedStyle(l).backgroundImage.startsWith('url("blob:'),
-        ),
+        [
+          ...document.querySelectorAll(
+            "[aria-label=Preview] [data-testid=monitor] [data-slot=layer]",
+          ),
+        ].some((l) => getComputedStyle(l).backgroundImage.startsWith('url("blob:')),
       );
       expectEqual(await songTitles(p), ["Old Hymn"], "the song");
       await tab(p, "Media");

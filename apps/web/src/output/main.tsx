@@ -64,8 +64,17 @@ function Output() {
   // Letterbox the 16:9 stage into the window.
   const width = Math.min(size.w, (size.h * STAGE_W) / STAGE_H);
   return (
-    <div className="output-root" title="Click to toggle full screen" onClick={fill.toggle}>
-      <div className="output-frame" style={{ width, height: (width * STAGE_H) / STAGE_W }}>
+    <div
+      className="flex h-screen w-screen cursor-none items-center justify-center"
+      title="Click to toggle full screen"
+      onClick={fill.toggle}
+    >
+      {/* a container of its size: the alerts are sized in cqh, scaling with the output's height */}
+      <div
+        data-slot="output-frame"
+        className="relative [container-type:size]"
+        style={{ width, height: (width * STAGE_H) / STAGE_W }}
+      >
         <MediaPlaybackContext.Provider
           value={{
             play: true,

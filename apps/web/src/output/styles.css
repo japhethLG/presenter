@@ -1,5 +1,11 @@
-/* The output window: the app's stylesheet, then this page's hand-written styles, which are being moved to
-   utilities (docs/styling.md) and sit below them meanwhile. */
+/* The output window: the app's stylesheet, the slides' element defaults, then this page's own. */
 @import "../shared/styles/app.css";
 @import "../shared/slides/base.css" layer(base);
-@import "../shared/slides/slides.css" layer(legacy);
+@import "./base.css" layer(base);
+
+/* an alert fades in (shared/slides/Alerts.tsx) */
+@keyframes alert-in {
+  from {
+    opacity: 0;
+  }
+}

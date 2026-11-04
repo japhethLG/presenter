@@ -44,6 +44,24 @@ export const ResumeVideoContext = createContext(false);
 /** Where each video was when it went off the output, by its file. */
 const videoTimes = new Map<string, number>();
 
+/** A layer of the stage: the whole of it (data-slot="layer"). */
+const LAYER = "absolute inset-0";
+/** A layer that is a video or picture: filling the stage, cropped to it. */
+const COVER = "absolute inset-0 h-full w-full object-cover";
+
+/*
+ * A text box's text. The outline is a ring of hard shadows, not -webkit-text-stroke: a stroke
+ * this thick leaves spikes at sharp corners (Chrome has no round line joins for it). The ring
+ * and the drop shadow are each a variable, so either can be off.
+ */
+const TEXT_FIT =
+  "relative flex flex-1 flex-col justify-center overflow-hidden text-white font-bold [overflow-wrap:break-word] [font-family:var(--slide-font,_Tahoma,_Verdana,_'DejaVu_Sans',_sans-serif)] [text-shadow:var(--outline),_var(--drop)]";
+const OUTLINE =
+  "[--outline:0.055em_0em_0_#000,_0.051em_0.021em_0_#000,_0.039em_0.039em_0_#000,_0.021em_0.051em_0_#000,_0em_0.055em_0_#000,_-0.021em_0.051em_0_#000,_-0.039em_0.039em_0_#000,_-0.051em_0.021em_0_#000,_-0.055em_0em_0_#000,_-0.051em_-0.021em_0_#000,_-0.039em_-0.039em_0_#000,_-0.021em_-0.051em_0_#000,_-0em_-0.055em_0_#000,_0.021em_-0.051em_0_#000,_0.039em_-0.039em_0_#000,_0.051em_-0.021em_0_#000]";
+const NO_OUTLINE = "[--outline:0_0_transparent]";
+const DROP = "[--drop:0.08em_0.08em_0.06em_rgba(0,_0,_0,_0.9)]";
+const NO_DROP = "[--drop:0_0_transparent]";
+
 function useMediaUrl(path: string | undefined) {
   const [url, setUrl] = useState(() => (path ? knownMediaUrl(path) : undefined));
   useEffect(() => {
@@ -123,7 +141,8 @@ function MediaVideo({ url, fill }: { url: string; fill: Extract<Fill, { kind: "v
   return (
     <video
       ref={video}
-      className="layer cover"
+      data-slot="layer"
+      className={COVER}
       src={url}
       preload="auto"
       loop={fill.loop}
@@ -163,27 +182,33 @@ function Background({
     return url ? <MediaVideo url={url} fill={fill} /> : null;
   switch (fill.kind) {
     case "color":
-      return <div className="layer" style={{ background: fill.color }} />;
+      return <div data-slot="layer" className={LAYER} style={{ background: fill.color }} />;
     case "gradient": {
       // EasyWorship's angle convention is not yet compared with its own renders (docs/formats.md).
       const stops = fill.stops.map((s) => `${s.color} ${Math.round(s.at * 100)}%`).join(", ");
       return (
         <div
-          className="layer"
+          data-slot="layer"
+          className={LAYER}
           style={{ background: `linear-gradient(${fill.angle}deg, ${stops})` }}
         />
       );
     }
     case "image":
       return url ? (
-        <div className="layer" style={{ background: `center / cover no-repeat url("${url}")` }} />
+        <div
+          data-slot="layer"
+          className={LAYER}
+          style={{ background: `center / cover no-repeat url("${url}")` }}
+        />
       ) : null;
     case "video":
       // Always muted: autoplay with sound is blocked in a window nobody has clicked.
       // Thumbnails show a still a second in (many backgrounds fade in from black) instead of playing.
       return url ? (
         <video
-          className="layer cover"
+          data-slot="layer"
+          className={COVER}
           src={url}
           autoPlay={!still}
           preload={still ? "metadata" : "auto"}
@@ -215,12 +240,16 @@ function FitText({
   box,
   lines,
   defaultSize,
-  className,
+  kind,
+  filled,
 }: {
   box: TextBox;
   lines: string[];
   defaultSize: number;
-  className: string;
+  /** The slide's text, its caption, or a presentation's other boxes: data-kind, for the tests. */
+  kind: "main" | "caption" | "secondary";
+  /** A presentation's own box: its lines filled, as PowerPoint and LibreOffice do. */
+  filled?: boolean;
 }) {
   const inner = useRef<HTMLDivElement>(null);
   const stage = useContext(StageSizeContext);
@@ -256,7 +285,9 @@ function FitText({
   const { rect, margins } = box;
   return (
     <div
-      className={`text-box ${className}`}
+      data-slot="text-box"
+      data-kind={kind}
+      className="absolute flex"
       style={{
         left: rect.x * stage.w,
         top: rect.y * stage.h,
@@ -265,13 +296,19 @@ function FitText({
       }}
     >
       {box.fill && (
-        <div className="box-fill" style={{ opacity: box.fillOpacity ?? 1 }}>
+        <div className="absolute inset-0" style={{ opacity: box.fillOpacity ?? 1 }}>
           <Background fill={box.fill} still />
         </div>
       )}
       <div
         ref={inner}
-        className={`text-fit${box.shadow ? " shadow" : ""}${box.outline ? " outlined" : ""}`}
+        data-slot="text-fit"
+        className={[
+          TEXT_FIT,
+          kind === "caption" ? "leading-[1.3]" : "leading-[1.2]",
+          box.outline ? OUTLINE : NO_OUTLINE,
+          box.shadow ? DROP : NO_DROP,
+        ].join(" ")}
         style={{
           fontSize: size,
           textAlign: box.align,
@@ -285,7 +322,10 @@ function FitText({
         }}
       >
         {lines.map((l, i) => (
-          <div key={i}>{l}</div>
+          // EasyWorship splits a line too long for the box into balanced halves rather than filling greedily
+          <div key={i} className={filled ? "text-pretty" : "text-balance"}>
+            {l}
+          </div>
         ))}
       </div>
     </div>
@@ -390,19 +430,14 @@ export function SlideText({
   return (
     <>
       {textBox && slide.lines.length > 0 && (
-        <FitText
-          box={textBox}
-          lines={slide.lines}
-          defaultSize={DEFAULT_FONT_SIZE}
-          className="main"
-        />
+        <FitText box={textBox} lines={slide.lines} defaultSize={DEFAULT_FONT_SIZE} kind="main" />
       )}
       {captionBox && slide.caption && (
         <FitText
           box={captionBox}
           lines={slide.caption.split("\n")}
           defaultSize={CAPTION_FONT_SIZE}
-          className="caption"
+          kind="caption"
         />
       )}
     </>
@@ -414,8 +449,10 @@ function PageImage({ page }: { page: NonNullable<NonNullable<SlideContent["custo
   const stage = useContext(StageSizeContext);
   const r = pageRect(page, useContext(PageViewContext), stage.w, stage.h);
   return (
+    // a page glides as the operator scrolls and zooms it
     <div
-      className="slide-image page-image"
+      data-slot="slide-image"
+      className="absolute [transition:left_0.18s_ease-out,_top_0.18s_ease-out,_width_0.18s_ease-out,_height_0.18s_ease-out] motion-reduce:[transition:none]"
       data-testid="page-image"
       style={{ left: r.x, top: r.y, width: r.width, height: r.height }}
     >
@@ -437,7 +474,8 @@ function DrawnSlide({
   const [width, height] = [drawn.width * scale, drawn.height * scale];
   return (
     <div
-      className="slide-image"
+      data-slot="slide-image"
+      className="absolute"
       data-testid="drawn-slide"
       style={{ left: (stage.w - width) / 2, top: (stage.h - height) / 2, width, height }}
     >
@@ -456,7 +494,8 @@ function CustomSlide({ parts }: { parts: NonNullable<SlideContent["custom"]> }) 
         parts.images.map((img, i) => (
           <div
             key={`i${i}`}
-            className="slide-image"
+            data-slot="slide-image"
+            className="absolute"
             style={{
               left: img.rect.x * stage.w,
               top: img.rect.y * stage.h,
@@ -473,29 +512,41 @@ function CustomSlide({ parts }: { parts: NonNullable<SlideContent["custom"]> }) 
           box={t.box}
           lines={t.lines}
           defaultSize={DEFAULT_FONT_SIZE}
-          className={`${i === 0 ? "main" : "secondary"} filled`}
+          kind={i === 0 ? "main" : "secondary"}
+          filled
         />
       ))}
     </>
   );
 }
 
-/** The stage (1920×1080 unless `size` says otherwise) scaled to `width`. */
+/**
+ * The stage (1920×1080 unless `size` says otherwise) scaled to `width`: black behind the slide,
+ * unless `transparent` (the render check, which compares the text alone).
+ */
 export function Stage({
   width,
   size = { w: STAGE_W, h: STAGE_H },
+  transparent,
   children,
 }: {
   width: number;
   size?: StageSize;
+  transparent?: boolean;
   children: ReactNode;
 }) {
   const scale = width / size.w;
   return (
     <StageSizeContext.Provider value={size}>
-      <div className="stage-frame" style={{ width, height: size.h * scale }}>
+      {/* the class "stage-frame" styles nothing here: operator/legacy/11-editors.css (.theme-preview .stage-frame) still finds it by it */}
+      <div
+        data-slot="stage-frame"
+        className={`stage-frame relative isolate flex-none overflow-hidden ${transparent ? "m-0 bg-transparent" : "bg-black"}`}
+        style={{ width, height: size.h * scale }}
+      >
         <div
-          className="stage"
+          data-slot="stage"
+          className="absolute top-0 left-0 origin-top-left"
           style={{ width: size.w, height: size.h, transform: `scale(${scale})` }}
         >
           {children}

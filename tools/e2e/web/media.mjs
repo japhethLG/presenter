@@ -138,7 +138,7 @@ export const scenarios = [
       await scheduleItem(page, "Alleluia Alleluia").dblclick();
       await output.getByText("Alleluia", { exact: false }).first().waitFor();
       expectEqual(
-        await colourIn(output.locator(".track-background")),
+        await colourIn(output.locator("[data-slot=track-background]")),
         GREEN,
         "the picture behind the song on the output",
       );
@@ -417,7 +417,11 @@ export const scenarios = [
       await mediaCard(page, "E2E Red.png").dblclick();
       await scheduleItem(page, "E2E Red.png").dblclick();
       await output.waitForFunction(() => !document.querySelector(".leaving"));
-      expectEqual(await colourIn(output.locator(".track-background")), BLUE, "and on the output");
+      expectEqual(
+        await colourIn(output.locator("[data-slot=track-background]")),
+        BLUE,
+        "and on the output",
+      );
       await scheduleItem(page, "Alleluia Alleluia").dblclick();
 
       // deleted, the server cleaned (here without its day's wait), and the same file added again in this
@@ -452,7 +456,7 @@ export const scenarios = [
         );
         // the file arrives after the record: its picture shows once it is fetched
         await mediaCard(p, "E2E Red.png")
-          .locator(".layer")
+          .locator("[data-slot=layer]")
           .and(p.locator('[style*="url("]'))
           .first()
           .waitFor({ timeout: 60_000 });

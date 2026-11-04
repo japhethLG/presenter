@@ -20,5 +20,15 @@ export function useFillScreen() {
       ? document.exitFullscreen()
       : document.documentElement.requestFullscreen()
     ).catch(() => {});
-  return { toggle, note: ask ? <div className="fill-note">Click to fill this screen</div> : null };
+  return {
+    toggle,
+    note: ask ? (
+      <div
+        data-slot="fill-note"
+        className="pointer-events-none fixed bottom-[4vh] left-1/2 z-10 cursor-default rounded-[999px] bg-[rgb(20_21_24/0.92)] px-[18px] py-2.5 text-[#ebecee] [font:500_16px/1.2_system-ui,_sans-serif] [transform:translateX(-50%)]"
+      >
+        Click to fill this screen
+      </div>
+    ) : null,
+  };
 }

@@ -27,20 +27,26 @@ export function EmbedLayer({
 /** A still: the site's picture when it has one, with the site's name and a play mark. */
 export function EmbedPoster({ embed, title }: { embed: Embed; title?: string }) {
   return (
-    <div className="layer embed-poster" data-site={embed.site}>
+    <div
+      data-slot="layer"
+      data-kind="embed-poster"
+      className="absolute inset-0 flex items-center justify-center overflow-hidden bg-[#0b0c0e]"
+      data-site={embed.site}
+    >
       {embed.thumbnail && (
         <img
+          className="absolute inset-0 h-full w-full object-cover"
           src={embed.thumbnail}
           alt=""
           referrerPolicy="no-referrer"
           onError={(e) => (e.currentTarget.style.display = "none")}
         />
       )}
-      <div className="embed-badge">
-        <svg viewBox="0 0 24 24" aria-hidden>
+      <div className="relative flex max-w-[80%] items-center gap-6 whitespace-nowrap rounded-[80px] bg-[rgb(0_0_0/0.72)] px-11 py-7 text-white [font:600_56px/1.2_system-ui,_sans-serif]">
+        <svg className="h-16 w-16 flex-none" viewBox="0 0 24 24" aria-hidden>
           <path d="M8 5v14l11-7z" fill="currentColor" />
         </svg>
-        <span>
+        <span className="overflow-hidden text-ellipsis">
           {embed.site}
           {title ? ` · ${title}` : ""}
         </span>
@@ -127,7 +133,9 @@ function EmbedPlayer({ embed }: { embed: Embed }) {
   return (
     <iframe
       ref={frame}
-      className="layer embed-frame"
+      data-slot="layer"
+      data-kind="embed-frame"
+      className="absolute inset-0 h-full w-full bg-black [border:0]"
       src={embed.src}
       title={embed.site}
       allow="autoplay; fullscreen; encrypted-media; picture-in-picture"

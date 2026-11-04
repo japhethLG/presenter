@@ -1,0 +1,7 @@
+/* The stage display's page (in the base layer): white on black, and nothing scrolls. The class is in stage.html. */
+body.stage-body {
+  background: #000;
+  color: #fff;
+  margin: 0;
+  overflow: hidden;
+}

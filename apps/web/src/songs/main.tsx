@@ -25,6 +25,18 @@ import {
   signIn,
   signOut,
 } from "../shared/data/sync.ts";
+import { ActionButton, Chip, LinkButton, PrimaryButton } from "./ui/Buttons.tsx";
+import {
+  Check,
+  ErrorText,
+  Fieldset,
+  Form,
+  FormTitle,
+  fieldClass,
+  labelClass,
+  lyricsClass,
+} from "./ui/Form.tsx";
+import { BackButton, Empty, Note, Page, TopBar } from "./ui/Page.tsx";
 import "./styles.css";
 
 interface PageSong {
@@ -136,26 +148,26 @@ function Songs() {
 
   if (state === "missing")
     return (
-      <main className="choir">
-        <p className="choir-empty">There is no songs page on this site.</p>
-      </main>
+      <Page>
+        <Empty>There is no songs page on this site.</Empty>
+      </Page>
     );
   if (!page)
     return (
-      <main className="choir">
-        <p className="choir-empty">
+      <Page>
+        <Empty>
           {state === "offline"
             ? "Can't reach the server, and the songs haven't been opened on this phone before."
             : "Loading…"}
-        </p>
-      </main>
+        </Empty>
+      </Page>
     );
 
   const offline = state === "offline" && (
-    <p className="choir-note" role="status">
+    <Note>
       Offline: the songs as of{" "}
       {new Date(kept!.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}.
-    </p>
+    </Note>
   );
 
   if (panel === "sign-in")
@@ -181,64 +193,83 @@ function Songs() {
 
   if (songId && song)
     return (
-      <main className="choir song" style={{ "--scale": scale } as React.CSSProperties}>
-        <div className="song-head">
-          <button type="button" className="back" onClick={() => go(listPath)}>
-            ‹ Songs
-          </button>
-          <span className="spacer" />
-          {editor && (
-            <button type="button" className="choir-action" onClick={() => setPanel("edit")}>
-              Edit
-            </button>
-          )}
-          <span className="size" role="group" aria-label="Text size">
-            <button type="button" aria-label="Smaller text" onClick={() => zoom(-0.1)}>
+      <Page style={{ "--scale": scale } as React.CSSProperties}>
+        <TopBar>
+          <BackButton onClick={() => go(listPath)}>‹ Songs</BackButton>
+          <span className="flex-1" />
+          {editor && <ActionButton onClick={() => setPanel("edit")}>Edit</ActionButton>}
+          <span
+            className="inline-flex overflow-hidden rounded-lg border border-line [&>button+button]:[border-left:1px_solid_var(--border)]"
+            role="group"
+            aria-label="Text size"
+          >
+            <button
+              type="button"
+              className="h-8.5 w-10 border-none bg-surface"
+              aria-label="Smaller text"
+              onClick={() => zoom(-0.1)}
+            >
               A−
             </button>
-            <button type="button" aria-label="Larger text" onClick={() => zoom(0.1)}>
+            <button
+              type="button"
+              className="h-8.5 w-10 border-none bg-surface"
+              aria-label="Larger text"
+              onClick={() => zoom(0.1)}
+            >
               A+
             </button>
           </span>
-        </div>
+        </TopBar>
         {offline}
-        <h1>{song.title}</h1>
-        <p className="credit">{[song.author, song.copyright].filter(Boolean).join(" · ")}</p>
+        <h1 className="font-title text-[24px] tracking-tight">{song.title}</h1>
+        <p className="mt-1 text-fg-subtle text-meta">
+          {[song.author, song.copyright].filter(Boolean).join(" · ")}
+        </p>
         {song.links.length > 0 && (
-          <nav className="song-links" aria-label="Links">
+          <nav className="mt-3.5 mb-1 flex flex-wrap gap-2" aria-label="Links">
             {song.links.map((l) => (
-              <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer">
+              <a
+                key={l.url}
+                className="inline-flex h-9 items-center gap-1.5 rounded-[18px] border border-line bg-surface px-3 text-fg text-meta no-underline"
+                href={l.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 {linkName(l)}
-                {l.label.trim() && <span>{linkSite(l.url)}</span>}
+                {l.label.trim() && <span className="text-fg-subtle">{linkSite(l.url)}</span>}
               </a>
             ))}
           </nav>
         )}
-        <div className="song-parts">
+        <div className="mt-4.5 flex flex-col gap-5">
           {song.sections.map((s, i) => (
-            <section key={i} className="song-part">
-              {s.label && s.label !== song.sections[i - 1]?.label && <h2>{s.label}</h2>}
-              <p>{s.lines.join("\n")}</p>
+            <section key={i}>
+              {s.label && s.label !== song.sections[i - 1]?.label && (
+                <h2 className="mb-1 font-title text-fg-subtle text-sm uppercase tracking-[0.06em]">
+                  {s.label}
+                </h2>
+              )}
+              <p className="whitespace-pre-line text-[length:calc(18px*var(--scale,1))] leading-[1.5]">
+                {s.lines.join("\n")}
+              </p>
             </section>
           ))}
         </div>
-      </main>
+      </Page>
     );
 
   return (
-    <main className="choir">
-      <header className="choir-head">
-        <div className="choir-title">
-          <h1>Songs</h1>
-          <span className="spacer" />
-          {editor && (
-            <button type="button" className="choir-action" onClick={() => setPanel("add")}>
-              + Add a song
-            </button>
-          )}
+    <Page>
+      <header className="sticky top-0 z-2 flex flex-col gap-2.5 bg-bg pt-[calc(12px+env(safe-area-inset-top))] pb-2.5">
+        <div className="flex items-baseline gap-2">
+          <h1 className="font-title text-[20px] tracking-tight">Songs</h1>
+          {/* a span in the title row is in the subtle colour and size, as the old .choir-title span was */}
+          <span className="flex-1 text-fg-subtle text-meta" />
+          {editor && <ActionButton onClick={() => setPanel("add")}>+ Add a song</ActionButton>}
         </div>
         <input
-          className="choir-search"
+          className="h-10.5 w-full rounded-xl border border-line bg-surface px-3 py-0"
           type="search"
           aria-label="Search the songs"
           placeholder="Search titles and words"
@@ -246,38 +277,36 @@ function Songs() {
           onChange={(e) => setQuery(e.target.value)}
         />
         {page.collections.some((c) => c.songIds.length) && (
-          <nav className="choir-chips" aria-label="Collections">
-            <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
+          <nav
+            className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            aria-label="Collections"
+          >
+            <Chip aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
               All
-            </button>
+            </Chip>
             {page.collections
               .filter((c) => c.songIds.length)
               .map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  aria-pressed={filter === c.id}
-                  onClick={() => setFilter(c.id)}
-                >
+                <Chip key={c.id} aria-pressed={filter === c.id} onClick={() => setFilter(c.id)}>
                   {c.title}
-                </button>
+                </Chip>
               ))}
           </nav>
         )}
       </header>
       {offline}
-      {songId && !song && (
-        <p className="choir-note" role="status">
-          That song isn't here any more.
-        </p>
-      )}
+      {songId && !song && <Note>That song isn't here any more.</Note>}
       {page.songs.length === 0 ? (
-        <p className="choir-empty">No songs yet.</p>
+        <Empty>No songs yet.</Empty>
       ) : (
-        <ul className="choir-list" aria-label="Songs">
+        <ul
+          className="m-0 list-none overflow-hidden rounded-2xl border border-line bg-surface p-0"
+          aria-label="Songs"
+        >
           {shown.map((s) => (
-            <li key={s.id}>
+            <li key={s.id} className="not-first:border-t not-first:border-t-line">
               <a
+                className="flex flex-col gap-0.5 px-3.5 py-3 text-inherit no-underline active:bg-surface-2"
                 href={songPath(s.id)}
                 data-testid="choir-song"
                 onClick={(e) => {
@@ -287,16 +316,16 @@ function Songs() {
                 }}
               >
                 <span>{s.title}</span>
-                <span className="first">{s.sections[0]?.lines[0]}</span>
+                <span className="truncate text-fg-subtle text-meta">{s.sections[0]?.lines[0]}</span>
               </a>
             </li>
           ))}
         </ul>
       )}
       {page.songs.length > 0 && !shown.length && (
-        <p className="choir-empty">No song has “{query.trim()}” in its title or words.</p>
+        <Empty>No song has “{query.trim()}” in its title or words.</Empty>
       )}
-      <p className="choir-foot">
+      <p className="mt-7 text-center text-fg-subtle text-md">
         {shown.length < page.songs.length
           ? `${shown.length} of ${page.songs.length} songs`
           : `${page.songs.length} ${page.songs.length === 1 ? "song" : "songs"}`}
@@ -304,21 +333,15 @@ function Songs() {
         {account() ? (
           <>
             signed in as {account()!.name} ·{" "}
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => void signOut().then(() => setEditor(null))}
-            >
+            <LinkButton onClick={() => void signOut().then(() => setEditor(null))}>
               Sign out
-            </button>
+            </LinkButton>
           </>
         ) : (
-          <button type="button" className="link-button" onClick={() => setPanel("sign-in")}>
-            Sign in to add songs
-          </button>
+          <LinkButton onClick={() => setPanel("sign-in")}>Sign in to add songs</LinkButton>
         )}
       </p>
-    </main>
+    </Page>
   );
 }
 
@@ -328,14 +351,11 @@ function SignInPanel({ onDone }: { onDone(ok: boolean): void }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   return (
-    <main className="choir">
-      <div className="song-head">
-        <button type="button" className="back" onClick={() => onDone(false)}>
-          ‹ Songs
-        </button>
-      </div>
-      <form
-        className="choir-form"
+    <Page>
+      <TopBar>
+        <BackButton onClick={() => onDone(false)}>‹ Songs</BackButton>
+      </TopBar>
+      <Form
         aria-label="Sign in"
         onSubmit={async (e) => {
           e.preventDefault();
@@ -346,20 +366,23 @@ function SignInPanel({ onDone }: { onDone(ok: boolean): void }) {
           onDone(true);
         }}
       >
-        <h1>Sign in</h1>
-        <p className="credit">With the church's account, to add songs.</p>
-        <label>
+        <FormTitle>Sign in</FormTitle>
+        {/* no styles of its own: the old .credit rule was the song page's alone (.song .credit) */}
+        <p>With the church's account, to add songs.</p>
+        <label className={labelClass}>
           User name
           <input
+            className={fieldClass}
             autoComplete="username"
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
         </label>
-        <label>
+        <label className={labelClass}>
           Password
           <input
+            className={fieldClass}
             type="password"
             autoComplete="current-password"
             required
@@ -367,16 +390,10 @@ function SignInPanel({ onDone }: { onDone(ok: boolean): void }) {
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
-        {error && (
-          <p className="choir-error" role="alert">
-            {error}
-          </p>
-        )}
-        <button type="submit" className="choir-primary" disabled={busy}>
-          {busy ? "Signing in…" : "Sign in"}
-        </button>
-      </form>
-    </main>
+        {error && <ErrorText>{error}</ErrorText>}
+        <PrimaryButton disabled={busy}>{busy ? "Signing in…" : "Sign in"}</PrimaryButton>
+      </Form>
+    </Page>
   );
 }
 
@@ -433,30 +450,19 @@ function SongForm({
   // an edit waits for the whole song, so nothing typed meanwhile is overwritten by it
   if (songId && !whole)
     return (
-      <main className="choir">
-        <div className="song-head">
-          <button type="button" className="back" onClick={() => onDone(null)}>
-            ‹ Back
-          </button>
-        </div>
-        {error ? (
-          <p className="choir-error" role="alert">
-            {error}
-          </p>
-        ) : (
-          <p className="choir-empty">Opening the song…</p>
-        )}
-      </main>
+      <Page>
+        <TopBar>
+          <BackButton onClick={() => onDone(null)}>‹ Back</BackButton>
+        </TopBar>
+        {error ? <ErrorText>{error}</ErrorText> : <Empty>Opening the song…</Empty>}
+      </Page>
     );
   return (
-    <main className="choir">
-      <div className="song-head">
-        <button type="button" className="back" onClick={() => onDone(null)}>
-          ‹ {songId ? "Back" : "Songs"}
-        </button>
-      </div>
-      <form
-        className="choir-form"
+    <Page>
+      <TopBar>
+        <BackButton onClick={() => onDone(null)}>‹ {songId ? "Back" : "Songs"}</BackButton>
+      </TopBar>
+      <Form
         aria-label={songId ? "Edit the song" : "Add a song"}
         onSubmit={async (e) => {
           e.preventDefault();
@@ -504,42 +510,44 @@ function SongForm({
           }
         }}
       >
-        <h1>{songId ? "Edit the song" : "Add a song"}</h1>
-        <label>
+        <FormTitle>{songId ? "Edit the song" : "Add a song"}</FormTitle>
+        <label className={labelClass}>
           Title
-          <input required value={form.title} onChange={set("title")} />
+          <input className={fieldClass} required value={form.title} onChange={set("title")} />
         </label>
-        <label>
+        <label className={labelClass}>
           Author
-          <input value={form.author} onChange={set("author")} />
+          <input className={fieldClass} value={form.author} onChange={set("author")} />
         </label>
-        <label>
+        <label className={labelClass}>
           Copyright
-          <input value={form.copyright} onChange={set("copyright")} />
+          <input className={fieldClass} value={form.copyright} onChange={set("copyright")} />
         </label>
-        <label>
+        <label className={labelClass}>
           Lyrics
-          <span className="choir-hint">
+          <span className="text-fg-subtle text-md">
             A label line (Verse 1, Chorus…), then its lines; a blank line starts the next slide.
           </span>
           <textarea
+            className={lyricsClass}
             rows={12}
             value={form.lyrics}
             onChange={set("lyrics")}
             placeholder={"Verse 1\nFirst line\nSecond line\n\nChorus\n…"}
           />
         </label>
-        <fieldset className="choir-fieldset">
-          <legend>Links</legend>
+        <Fieldset legend="Links">
           {links.map((l, i) => (
-            <div key={i} className="choir-link-row">
+            <div key={i} className="grid grid-cols-[34%_minmax(0,1fr)_42px] gap-1.5">
               <input
+                className={fieldClass}
                 aria-label={`Link ${i + 1} label`}
                 placeholder="Label"
                 value={l.label}
                 onChange={(e) => setLink(i, { label: e.target.value })}
               />
               <input
+                className={fieldClass}
                 aria-label={`Link ${i + 1} address`}
                 placeholder="youtube.com/…"
                 value={l.url}
@@ -547,6 +555,7 @@ function SongForm({
               />
               <button
                 type="button"
+                className="min-h-10.5 rounded-xl border border-line bg-surface text-[20px] text-fg-muted"
                 aria-label={`Remove link ${i + 1}`}
                 onClick={() => setLinks(links.filter((_, j) => j !== i))}
               >
@@ -554,39 +563,28 @@ function SongForm({
               </button>
             </div>
           ))}
-          <button
-            type="button"
-            className="link-button"
+          <LinkButton
+            className="self-start text-lg"
             onClick={() => setLinks([...links, { label: "", url: "" }])}
           >
             + Add a link
-          </button>
-        </fieldset>
+          </LinkButton>
+        </Fieldset>
         {collections.length > 0 && (
-          <fieldset className="choir-fieldset">
-            <legend>Collections</legend>
+          <Fieldset legend="Collections">
             {collections.map((c) => (
-              <label key={c.id} className="choir-check">
-                <input
-                  type="checkbox"
-                  checked={inCollections.has(c.id)}
-                  onChange={() => toggle(c.id)}
-                />{" "}
+              <Check key={c.id} checked={inCollections.has(c.id)} onChange={() => toggle(c.id)}>
                 {c.title}
-              </label>
+              </Check>
             ))}
-          </fieldset>
+          </Fieldset>
         )}
-        {error && (
-          <p className="choir-error" role="alert">
-            {error}
-          </p>
-        )}
-        <button type="submit" className="choir-primary" disabled={busy}>
+        {error && <ErrorText>{error}</ErrorText>}
+        <PrimaryButton disabled={busy}>
           {busy ? (whole || !songId ? "Saving…" : "Opening…") : songId ? "Save" : "Add the song"}
-        </button>
-      </form>
-    </main>
+        </PrimaryButton>
+      </Form>
+    </Page>
   );
 }
 

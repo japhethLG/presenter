@@ -365,7 +365,8 @@ const ok = await run("layout", [
       const themeEditor = page.getByRole("form", { name: "Theme editor" });
       expectEqual(await chromeProblems(page), [], "chrome problems with the theme editor open");
       expect(
-        (await themeEditor.locator(".theme-preview .stage-frame").boundingBox()).width >= 240,
+        (await themeEditor.locator(".theme-preview [data-slot=stage-frame]").boundingBox()).width >=
+          240,
         "the theme preview is a usable size",
       );
       await page.screenshot({ path: `${out}/layout-theme-editor.png` });

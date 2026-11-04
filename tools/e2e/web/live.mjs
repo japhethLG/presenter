@@ -39,7 +39,11 @@ export const scenarios = [
       ]);
       watchErrors(output, errors);
       await output.setViewportSize({ width: 960, height: 540 });
-      await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
+      await output
+        .locator(
+          "[data-slot=track-layer]:not([data-state=leaving]) [data-slot=text-box][data-kind=main]",
+        )
+        .waitFor();
       expectEqual(
         await leaveAsks(page),
         true,
@@ -106,38 +110,56 @@ export const scenarios = [
     "Black, Clear and Logo toggle, and survive slide changes; Take off empties Live",
     async () => {
       await press(page, "c");
-      await output.waitForFunction(() => !document.querySelector(".text-box"));
+      await output.waitForFunction(() => !document.querySelector("[data-slot=text-box]"));
       expect((await outputState(output)).video, "Clear keeps the background");
       await press(page, "ArrowLeft");
       expectEqual((await outputState(output)).text, null, "Clear stays on when the slide changes");
       await press(page, "c");
-      await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
+      await output
+        .locator(
+          "[data-slot=track-layer]:not([data-state=leaving]) [data-slot=text-box][data-kind=main]",
+        )
+        .waitFor();
 
       await press(page, "b");
       await output.waitForFunction(
-        () => !document.querySelector(".stage .layer, .stage .text-box"),
+        () =>
+          !document.querySelector(
+            "[data-slot=stage] [data-slot=layer], [data-slot=stage] [data-slot=text-box]",
+          ),
       );
       await output.screenshot({ path: `${out}/output-black.png` });
       await press(page, "b");
-      await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
+      await output
+        .locator(
+          "[data-slot=track-layer]:not([data-state=leaving]) [data-slot=text-box][data-kind=main]",
+        )
+        .waitFor();
 
       await tab(page, "Media");
       await mediaAction(page, "Echo Morph Still.jpg", "Set as logo");
       await press(page, "l");
       await output.waitForFunction(() =>
-        [...document.querySelectorAll(".layer")].some((l) =>
+        [...document.querySelectorAll("[data-slot=layer]")].some((l) =>
           getComputedStyle(l).backgroundImage.startsWith("url("),
         ),
       );
       expectEqual((await outputState(output)).text, null, "Logo hides the text");
       await output.screenshot({ path: `${out}/output-logo.png` });
       await press(page, "l");
-      await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
+      await output
+        .locator(
+          "[data-slot=track-layer]:not([data-state=leaving]) [data-slot=text-box][data-kind=main]",
+        )
+        .waitFor();
 
       // Take off: Live is empty and the output shows nothing, without showing something else first
       await panel(page, "Live").getByRole("button", { name: "Take off" }).click();
       await output.waitForFunction(
-        () => !document.querySelector(".track-layer:not(.leaving) .text-box"),
+        () =>
+          !document.querySelector(
+            "[data-slot=track-layer]:not([data-state=leaving]) [data-slot=text-box]",
+          ),
       );
       expectEqual(await thumbs(page, "Live").count(), 0, "Live is empty");
       expect(
@@ -218,13 +240,16 @@ export const scenarios = [
       await output.waitForTimeout(1600);
       // mark the background video: it must be the same element after the slide changes
       await output.evaluate(() => (document.querySelector("video").dataset.mark = "kept"));
-      const textLayers = () => output.locator(".track-text .track-layer").count();
+      const textLayers = () =>
+        output.locator("[data-slot=track-text] [data-slot=track-layer]").count();
 
       await press(page, "ArrowRight");
-      await output.locator(".track-text .track-layer.leaving").waitFor();
+      await output
+        .locator("[data-slot=track-text] [data-slot=track-layer][data-state=leaving]")
+        .waitFor();
       expectEqual(await textLayers(), 2, "text layers mid-transition");
       expectEqual(
-        await output.locator(".track-background .track-layer").count(),
+        await output.locator("[data-slot=track-background] [data-slot=track-layer]").count(),
         1,
         "background layers (same theme: not animated)",
       );
@@ -233,8 +258,16 @@ export const scenarios = [
       const shift = await output.evaluate(() => {
         const x = (el) => new DOMMatrix(getComputedStyle(el).transform).m41;
         return {
-          leaving: x(document.querySelector(".track-text .track-layer.leaving")),
-          incoming: x(document.querySelector(".track-text .track-layer:not(.leaving)")),
+          leaving: x(
+            document.querySelector(
+              "[data-slot=track-text] [data-slot=track-layer][data-state=leaving]",
+            ),
+          ),
+          incoming: x(
+            document.querySelector(
+              "[data-slot=track-text] [data-slot=track-layer]:not([data-state=leaving])",
+            ),
+          ),
         };
       });
       expect(
@@ -243,7 +276,8 @@ export const scenarios = [
       );
       await output.screenshot({ path: `${out}/output-transition.png` });
       await output.waitForFunction(
-        () => document.querySelectorAll(".track-text .track-layer").length === 1,
+        () =>
+          document.querySelectorAll("[data-slot=track-text] [data-slot=track-layer]").length === 1,
         null,
         { timeout: 5000 },
       );
@@ -263,21 +297,31 @@ export const scenarios = [
       }
       expect(most <= 2, `at most two text layers, saw ${most}`);
       await output.waitForFunction(
-        () => document.querySelectorAll(".track-text .track-layer").length === 1,
+        () =>
+          document.querySelectorAll("[data-slot=track-text] [data-slot=track-layer]").length === 1,
         null,
         { timeout: 5000 },
       );
 
       // Black fades the background out too, then nothing is left
       await press(page, "b");
-      await output.locator(".track-background .track-layer.leaving").waitFor();
+      await output
+        .locator("[data-slot=track-background] [data-slot=track-layer][data-state=leaving]")
+        .waitFor();
       await output.waitForFunction(
-        () => !document.querySelector(".stage .layer, .stage .text-box"),
+        () =>
+          !document.querySelector(
+            "[data-slot=stage] [data-slot=layer], [data-slot=stage] [data-slot=text-box]",
+          ),
         null,
         { timeout: 5000 },
       );
       await press(page, "b");
-      await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
+      await output
+        .locator(
+          "[data-slot=track-layer]:not([data-state=leaving]) [data-slot=text-box][data-kind=main]",
+        )
+        .waitFor();
       await page.getByLabel("Transition", { exact: true }).selectOption("none:");
     },
   ],
@@ -304,11 +348,31 @@ export const scenarios = [
       ];
       // the 3D and clip-path effects, checked partway through: the layer that moves and what moves it
       const midway = {
-        "cube:left": [".track-text .track-layer:not(.leaving)", "transform", /^matrix3d/],
-        "cube:up": [".track-text .track-layer:not(.leaving)", "transform", /^matrix3d/],
-        "hextile:": [".track-text .track-layer:not(.leaving)", "clipPath", /^path\("M/],
-        "pageflip:left": [".track-text .track-layer.leaving", "transform", /^matrix3d/],
-        "pageflip:right": [".track-text .track-layer.leaving", "transform", /^matrix3d/],
+        "cube:left": [
+          "[data-slot=track-text] [data-slot=track-layer]:not([data-state=leaving])",
+          "transform",
+          /^matrix3d/,
+        ],
+        "cube:up": [
+          "[data-slot=track-text] [data-slot=track-layer]:not([data-state=leaving])",
+          "transform",
+          /^matrix3d/,
+        ],
+        "hextile:": [
+          "[data-slot=track-text] [data-slot=track-layer]:not([data-state=leaving])",
+          "clipPath",
+          /^path\("M/,
+        ],
+        "pageflip:left": [
+          "[data-slot=track-text] [data-slot=track-layer][data-state=leaving]",
+          "transform",
+          /^matrix3d/,
+        ],
+        "pageflip:right": [
+          "[data-slot=track-text] [data-slot=track-layer][data-state=leaving]",
+          "transform",
+          /^matrix3d/,
+        ],
       };
       // long enough that a busy machine still samples them mid-way
       await page.getByLabel("Transition duration (ms)").fill("1200");
@@ -319,7 +383,9 @@ export const scenarios = [
         await page.getByLabel("Transition", { exact: true }).selectOption(kind);
         await scheduleItem(page, "A Heart Like Thine").dblclick();
         try {
-          await output.locator(".track-background .track-layer.leaving").waitFor({ timeout: 300 });
+          await output
+            .locator("[data-slot=track-background] [data-slot=track-layer][data-state=leaving]")
+            .waitFor({ timeout: 300 });
         } catch {
           throw new Failure(
             `${kind}: the old background vanished at once instead of staying during the transition`,
@@ -339,7 +405,7 @@ export const scenarios = [
             ? ""
             : await output.evaluate(
                 (_sel) =>
-                  [...document.querySelectorAll(".track-text .track-layer")]
+                  [...document.querySelectorAll("[data-slot=track-text] [data-slot=track-layer]")]
                     .map(
                       (el) =>
                         `${el.className}: ${el
@@ -362,8 +428,12 @@ export const scenarios = [
             // (a face turning toward the viewer, as a sign error once made them, does)
             const sideways = kind === "cube:left";
             const faces = await output.evaluate((horizontal) => {
-              const stage = document.querySelector(".stage-frame").getBoundingClientRect();
-              return [...document.querySelectorAll(".track-text .track-layer")].map((el) => {
+              const stage = document
+                .querySelector("[data-slot=stage-frame]")
+                .getBoundingClientRect();
+              return [
+                ...document.querySelectorAll("[data-slot=track-text] [data-slot=track-layer]"),
+              ].map((el) => {
                 const r = el.getBoundingClientRect();
                 return horizontal
                   ? r.top >= stage.top - 2 && r.bottom <= stage.bottom + 2
@@ -382,8 +452,9 @@ export const scenarios = [
         }
         await output.waitForFunction(
           () =>
-            document.querySelectorAll(".track-background .track-layer, .track-text .track-layer")
-              .length === 2,
+            document.querySelectorAll(
+              "[data-slot=track-background] [data-slot=track-layer], [data-slot=track-text] [data-slot=track-layer]",
+            ).length === 2,
           null,
           { timeout: 3000 },
         );
@@ -408,8 +479,8 @@ export const scenarios = [
       await scheduleItem(page, "Vivid Gradient Still.jpg").dblclick();
       await output.waitForFunction(
         () =>
-          !document.querySelector(".text-box") &&
-          [...document.querySelectorAll(".layer")].some((l) =>
+          !document.querySelector("[data-slot=text-box]") &&
+          [...document.querySelectorAll("[data-slot=layer]")].some((l) =>
             getComputedStyle(l).backgroundImage.startsWith("url("),
           ),
       );

@@ -172,7 +172,9 @@ export const scenarios = [
       const outputPage = () =>
         output.evaluate(() => {
           const r = document
-            .querySelector(".track-layer:not(.leaving) [data-testid=page-image]")
+            .querySelector(
+              "[data-slot=track-layer]:not([data-state=leaving]) [data-testid=page-image]",
+            )
             .getBoundingClientRect();
           return {
             top: Math.round(r.top),
@@ -183,7 +185,9 @@ export const scenarios = [
         });
       await output.waitForFunction(() =>
         document
-          .querySelector(".track-layer:not(.leaving) [data-testid=page-image] .layer")
+          .querySelector(
+            "[data-slot=track-layer]:not([data-state=leaving]) [data-testid=page-image] [data-slot=layer]",
+          )
           ?.style.background.includes("url("),
       );
       const shown = await outputPage();
@@ -197,7 +201,9 @@ export const scenarios = [
       await output.waitForFunction(
         () =>
           document
-            .querySelector(".track-layer:not(.leaving) [data-testid=page-image]")
+            .querySelector(
+              "[data-slot=track-layer]:not([data-state=leaving]) [data-testid=page-image]",
+            )
             .getBoundingClientRect().top < -10,
       );
       await live.getByTestId("monitor").hover();
@@ -208,7 +214,9 @@ export const scenarios = [
       await live.getByRole("button", { name: "Whole page" }).click();
       await output.waitForFunction(() => {
         const r = document
-          .querySelector(".track-layer:not(.leaving) [data-testid=page-image]")
+          .querySelector(
+            "[data-slot=track-layer]:not([data-state=leaving]) [data-testid=page-image]",
+          )
           .getBoundingClientRect();
         return Math.abs(r.height - innerHeight) < 2 && r.width < innerWidth / 2;
       });
@@ -221,7 +229,9 @@ export const scenarios = [
       await output.waitForFunction(
         () =>
           document
-            .querySelector(".track-layer:not(.leaving) [data-testid=page-image]")
+            .querySelector(
+              "[data-slot=track-layer]:not([data-state=leaving]) [data-testid=page-image]",
+            )
             .getBoundingClientRect().width >=
           innerWidth - 1,
       );
@@ -297,7 +307,7 @@ export const scenarios = [
         "with the sentence it came from",
       );
       // the template's rules and bars are boxes with no words
-      const words = (await ai.locator(".document-slides .text-fit").allInnerTexts())
+      const words = (await ai.locator(".document-slides [data-slot=text-fit]").allInnerTexts())
         .flatMap((w) => w.split("\n"))
         .filter(Boolean);
       const sentences = [
@@ -369,13 +379,18 @@ export const scenarios = [
       await page.getByTestId("presentation-item").filter({ hasText: "Bulletin" }).click();
       await page.waitForFunction(() =>
         getComputedStyle(
-          document.querySelector("[aria-label=Preview] .slide-image .layer") ?? document.body,
+          document.querySelector(
+            "[aria-label=Preview] [data-slot=slide-image] [data-slot=layer]",
+          ) ?? document.body,
         ).backgroundImage.startsWith("url("),
       );
       const drawn = await page.evaluate(async () => {
         const url = /url\("(.*)"\)/.exec(
-          getComputedStyle(document.querySelector("[aria-label=Preview] .slide-image .layer"))
-            .backgroundImage,
+          getComputedStyle(
+            document.querySelector(
+              "[aria-label=Preview] [data-slot=slide-image] [data-slot=layer]",
+            ),
+          ).backgroundImage,
         )[1];
         const img = new Image();
         img.src = url;
@@ -396,7 +411,7 @@ export const scenarios = [
         () =>
           [
             ...document.querySelectorAll(
-              "[aria-label=Preview] [data-testid=slide-thumb] .slide-image .layer",
+              "[aria-label=Preview] [data-testid=slide-thumb] [data-slot=slide-image] [data-slot=layer]",
             ),
           ].filter((l) => getComputedStyle(l).backgroundImage.startsWith("url(")).length === 2,
       );

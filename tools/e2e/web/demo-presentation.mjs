@@ -120,7 +120,9 @@ export const scenarios = [
 
       await page.getByRole("button", { name: "Go live", exact: true }).click();
       // the slide's own transition (Cover, 750 ms) runs although the chosen one is None
-      await output.locator(".track-text .track-layer.leaving").waitFor({ timeout: 1000 });
+      await output
+        .locator("[data-slot=track-text] [data-slot=track-layer][data-state=leaving]")
+        .waitFor({ timeout: 1000 });
       // as LibreOffice drew it (the scenario before edited it there)
       await output.locator("[data-testid=drawn-slide]").first().waitFor();
       await output.waitForTimeout(800);

@@ -24,15 +24,18 @@ export const scenarios = [
       await scheduleItem(page, "Alleluia Alleluia").dblclick();
       await output.getByText("Alleluia", { exact: false }).first().waitFor();
       const look = await output.evaluate(() => {
-        const text = document.querySelector(".track-layer:not(.leaving) .text-box.main");
-        const fit = text.querySelector(".text-fit");
-        const stage = document.querySelector(".stage").getBoundingClientRect();
+        const text = document.querySelector(
+          "[data-slot=track-layer]:not([data-state=leaving]) [data-slot=text-box][data-kind=main]",
+        );
+        const fit = text.querySelector("[data-slot=text-fit]");
+        const stage = document.querySelector("[data-slot=stage]").getBoundingClientRect();
         const box = text.getBoundingClientRect();
         return {
           color: getComputedStyle(fit).color,
           align: getComputedStyle(fit).textAlign,
-          background: getComputedStyle(document.querySelector(".track-background .layer"))
-            .backgroundColor,
+          background: getComputedStyle(
+            document.querySelector("[data-slot=track-background] [data-slot=layer]"),
+          ).backgroundColor,
           top: +((box.top - stage.top) / stage.height).toFixed(2),
         };
       });
@@ -51,7 +54,10 @@ export const scenarios = [
       await editor.getByRole("button", { name: "Save" }).click();
       await editor.waitFor({ state: "detached" });
       await output.waitForFunction(
-        () => !document.querySelector(".track-layer:not(.leaving) .text-box.caption"),
+        () =>
+          !document.querySelector(
+            "[data-slot=track-layer]:not([data-state=leaving]) [data-slot=text-box][data-kind=caption]",
+          ),
       );
       expectEqual((await outputState(output)).textOnTop, true, "text visible without the credit");
     },
@@ -84,8 +90,8 @@ export const scenarios = [
       // the live song had it as the default: it falls back to the built-in black theme
       await output.waitForFunction(
         () =>
-          getComputedStyle(document.querySelector(".track-background .layer")).backgroundColor ===
-          "rgb(0, 0, 0)",
+          getComputedStyle(document.querySelector("[data-slot=track-background] [data-slot=layer]"))
+            .backgroundColor === "rgb(0, 0, 0)",
       );
 
       // the built-in Default can be edited too (live at once), and reset to how it came
@@ -101,16 +107,16 @@ export const scenarios = [
       await builtIn.waitFor({ state: "detached" });
       await output.waitForFunction(
         () =>
-          getComputedStyle(document.querySelector(".track-background .layer")).backgroundColor ===
-          "rgb(51, 85, 34)",
+          getComputedStyle(document.querySelector("[data-slot=track-background] [data-slot=layer]"))
+            .backgroundColor === "rgb(51, 85, 34)",
       );
       page.once("dialog", (d) => d.accept());
       await themeAction(page, "Default", "Reset to original");
       await page.getByText('Reset "Default" to the original').waitFor();
       await output.waitForFunction(
         () =>
-          getComputedStyle(document.querySelector(".track-background .layer")).backgroundColor ===
-          "rgb(0, 0, 0)",
+          getComputedStyle(document.querySelector("[data-slot=track-background] [data-slot=layer]"))
+            .backgroundColor === "rgb(0, 0, 0)",
       );
     },
   ],

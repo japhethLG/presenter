@@ -165,7 +165,7 @@ export const scenarios = [
         await rows.nth(i).click();
         await page.waitForTimeout(30);
         // not vacuous: the preview and each slide's thumbnail render text boxes
-        const boxes = await panel(page, "Preview").locator(".text-fit").count();
+        const boxes = await panel(page, "Preview").locator("[data-slot=text-fit]").count();
         const shown = await thumbs(page, "Preview").count();
         expect(shown > 0 && boxes > shown, `song ${i}: ${shown} thumbnails, ${boxes} text boxes`);
         const over = await overflowingText(page);

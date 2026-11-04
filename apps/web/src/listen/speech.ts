@@ -136,7 +136,8 @@ export class EarlyReading {
    * in full is acted on without waiting for the next reading to agree).
    */
   take(now: Piece, from: number, words: Word[]): { settled: string; shown: string; sure: string } {
-    if (this.s?.piece !== now.start) this.s = { piece: now.start, settled: [], until: 0, tentative: [] };
+    if (this.s?.piece !== now.start)
+      this.s = { piece: now.start, settled: [], until: 0, tentative: [] };
     const s = this.s;
     // compared over the sound both readings read (a word cut at this window's start may read differently)
     const edge = from === 0 ? -Infinity : from + 0.2;
@@ -148,7 +149,9 @@ export class EarlyReading {
       s.until = passed[passed.length - 1]!.end;
     }
     // the words after those settled (the second of context before them is read again, and left out)
-    const fresh = words.map((w) => ({ ...w, start: w.start + from, end: w.end + from })).filter((w) => (w.start + w.end) / 2 > s.until);
+    const fresh = words
+      .map((w) => ({ ...w, start: w.start + from, end: w.end + from }))
+      .filter((w) => (w.start + w.end) / 2 > s.until);
     const before = s.tentative.filter((w) => w.start >= edge).map((w) => w.word);
     const now2 = fresh.filter((w) => w.start >= edge);
     const n = agreed(
@@ -161,7 +164,11 @@ export class EarlyReading {
     }
     s.tentative = fresh.filter((w) => (w.start + w.end) / 2 > s.until);
     const rest = s.tentative.map((w) => w.word);
-    return { settled: s.settled.join(" "), shown: [...s.settled, ...rest].join(" "), sure: [...s.settled, ...rest.slice(0, -1)].join(" ") };
+    return {
+      settled: s.settled.join(" "),
+      shown: [...s.settled, ...rest].join(" "),
+      sure: [...s.settled, ...rest.slice(0, -1)].join(" "),
+    };
   }
 
   /** The piece read whole (it ended): early readings start over with the next. */
@@ -217,7 +224,9 @@ export class Pieces {
 
   /** The piece being heard, so far, once a second of it is: to read early, before the speaker pauses. */
   current(): Piece | undefined {
-    return this.piece.length >= RATE ? { start: this.pieceStart, sound: Float32Array.from(this.piece) } : undefined;
+    return this.piece.length >= RATE
+      ? { start: this.pieceStart, sound: Float32Array.from(this.piece) }
+      : undefined;
   }
 
   private frame(samples: number[]): void {
@@ -246,7 +255,8 @@ export class Pieces {
     this.piece.push(...samples);
     this.quietFor = speech ? 0 : this.quietFor + samples.length / RATE;
     const seconds = this.piece.length / RATE;
-    if (this.quietFor >= this.options.pause && seconds >= this.options.least) this.cut(this.piece.length);
+    if (this.quietFor >= this.options.pause && seconds >= this.options.least)
+      this.cut(this.piece.length);
     else if (this.quietFor >= 1.5)
       this.cut(this.piece.length); // a short phrase, then silence
     else if (seconds >= this.options.most) this.cut(this.quietest());

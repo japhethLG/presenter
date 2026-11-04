@@ -14,32 +14,59 @@ export interface PageView {
 export const PAGE_VIEW: PageView = { zoom: 1, x: 0.5, y: 0 };
 export const MAX_ZOOM = 4;
 
-const fits = (w: number, h: number, stageW: number, stageH: number) => Math.min(stageW / w, stageH / h);
+const fits = (w: number, h: number, stageW: number, stageH: number) =>
+  Math.min(stageW / w, stageH / h);
 
 /** The zoom that shows all of the page: 1 for a landscape page, less for a portrait one. */
-export function wholePageZoom(page: { width: number; height: number }, stageW = 16, stageH = 9): number {
+export function wholePageZoom(
+  page: { width: number; height: number },
+  stageW = 16,
+  stageH = 9,
+): number {
   if (page.width >= page.height) return 1;
   return (fits(page.width, page.height, stageW, stageH) * page.width) / stageW;
 }
 
 /** Where the page's picture goes on the stage, in the stage's units. */
-export function pageRect(page: { width: number; height: number }, view: PageView, stageW: number, stageH: number): Rect {
+export function pageRect(
+  page: { width: number; height: number },
+  view: PageView,
+  stageW: number,
+  stageH: number,
+): Rect {
   // usual size: a portrait page the stage's width, a landscape one as large as fits whole
-  const base = page.width >= page.height ? fits(page.width, page.height, stageW, stageH) * page.width : stageW;
+  const base =
+    page.width >= page.height ? fits(page.width, page.height, stageW, stageH) * page.width : stageW;
   const width = base * Math.min(MAX_ZOOM, Math.max(wholePageZoom(page, stageW, stageH), view.zoom));
   const height = (width * page.height) / page.width;
-  const place = (size: number, room: number, at: number) => (size > room ? (room - size) * Math.min(1, Math.max(0, at)) + 0 : (room - size) / 2);
+  const place = (size: number, room: number, at: number) =>
+    size > room ? (room - size) * Math.min(1, Math.max(0, at)) + 0 : (room - size) / 2;
   return { x: place(width, stageW, view.x), y: place(height, stageH, view.y), width, height };
 }
 
 /** A slide showing one page; the whole page is also kept as an ordinary picture for versions without pages. */
-export function pageSlide(file: string, width: number, height: number, label: string): PresentationSlide {
+export function pageSlide(
+  file: string,
+  width: number,
+  height: number,
+  label: string,
+): PresentationSlide {
   const whole = pageRect({ width, height }, { ...PAGE_VIEW, zoom: 0 }, 1, 9 / 16);
   return {
     label,
     background: { kind: "color", color: "#000000" },
     texts: [],
-    images: [{ rect: { x: whole.x, y: whole.y / (9 / 16), width: whole.width, height: whole.height / (9 / 16) }, file }],
+    images: [
+      {
+        rect: {
+          x: whole.x,
+          y: whole.y / (9 / 16),
+          width: whole.width,
+          height: whole.height / (9 / 16),
+        },
+        file,
+      },
+    ],
     page: { file, width, height },
   };
 }
@@ -47,7 +74,14 @@ export function pageSlide(file: string, width: number, height: number, label: st
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 /** The view moved by dx, dy stage units (a scroll or a drag), within the page. */
-export function scrollPage(page: { width: number; height: number }, view: PageView, dx: number, dy: number, stageW = 1920, stageH = 1080): PageView {
+export function scrollPage(
+  page: { width: number; height: number },
+  view: PageView,
+  dx: number,
+  dy: number,
+  stageW = 1920,
+  stageH = 1080,
+): PageView {
   const r = pageRect(page, view, stageW, stageH);
   return {
     ...view,
@@ -57,6 +91,10 @@ export function scrollPage(page: { width: number; height: number }, view: PageVi
 }
 
 /** The view zoomed by a factor, between the whole page and MAX_ZOOM. */
-export function zoomPage(page: { width: number; height: number }, view: PageView, factor: number): PageView {
+export function zoomPage(
+  page: { width: number; height: number },
+  view: PageView,
+  factor: number,
+): PageView {
   return { ...view, zoom: Math.min(MAX_ZOOM, Math.max(wholePageZoom(page), view.zoom * factor)) };
 }

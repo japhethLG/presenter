@@ -29,16 +29,22 @@ import { webSocket } from "./companion.js";
 /** Where it listens unless told otherwise (PRESENTER_REMOTE_PORT). */
 export const REMOTE_PORT = 7700;
 
-const accept = (key) => createHash("sha1").update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
+const accept = (key) =>
+  createHash("sha1").update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
 const handshake = (req, socket) =>
-  socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept(req.headers["sec-websocket-key"])}\r\n\r\n`);
+  socket.write(
+    `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept(req.headers["sec-websocket-key"])}\r\n\r\n`,
+  );
 
 /** The addresses other devices on the network can reach: real networks first, then the rest (VPNs, virtual machines). */
 /** What the computer is called, for a remote choosing between the account's computers: "Booth PC", "Japheth's MacBook Pro". */
 export function computerName() {
   if (process.platform === "darwin")
     try {
-      const name = execFileSync("scutil", ["--get", "ComputerName"], { encoding: "utf8", timeout: 2000 }).trim();
+      const name = execFileSync("scutil", ["--get", "ComputerName"], {
+        encoding: "utf8",
+        timeout: 2000,
+      }).trim();
       if (name) return name.slice(0, 60);
     } catch {}
   return (
@@ -51,13 +57,27 @@ export function computerName() {
 }
 
 export function lanAddresses() {
-  const all = Object.entries(networkInterfaces()).flatMap(([name, list]) => (list ?? []).filter((i) => i.family === "IPv4" && !i.internal).map((i) => ({ name, address: i.address })));
-  const virtual = (n) => /^(utun|tun|tap|vbox|vmnet|veth|docker|br-|bridge|zt|tailscale|wg|vEthernet|VirtualBox|VMware|Hyper-V)/i.test(n);
-  return [...all.filter((i) => !virtual(i.name)), ...all.filter((i) => virtual(i.name))].map((i) => i.address);
+  const all = Object.entries(networkInterfaces()).flatMap(([name, list]) =>
+    (list ?? [])
+      .filter((i) => i.family === "IPv4" && !i.internal)
+      .map((i) => ({ name, address: i.address })),
+  );
+  const virtual = (n) =>
+    /^(utun|tun|tap|vbox|vmnet|veth|docker|br-|bridge|zt|tailscale|wg|vEthernet|VirtualBox|VMware|Hyper-V)/i.test(
+      n,
+    );
+  return [...all.filter((i) => !virtual(i.name)), ...all.filter((i) => virtual(i.name))].map(
+    (i) => i.address,
+  );
 }
 
 /** `mdns`: presenter.local (mdns.js), answered while it listens on the network; none in the tests. */
-export function createRemoteRelay({ port = REMOTE_PORT, host = "0.0.0.0", log = () => {}, mdns = null } = {}) {
+export function createRemoteRelay({
+  port = REMOTE_PORT,
+  host = "0.0.0.0",
+  log = () => {},
+  mdns = null,
+} = {}) {
   let server = null;
   let starting = null;
   /** The operator pages connected: their connection, what they said of themselves, when they last claimed. */
@@ -75,14 +95,17 @@ export function createRemoteRelay({ port = REMOTE_PORT, host = "0.0.0.0", log = 
   /** The page presenting for this computer: one with its output window open, else the last to say it presents. */
   function choose() {
     const on = [...hosts.entries()].filter(([, h]) => h.on);
-    const pick = (on.filter(([, h]) => h.output).sort((a, b) => b[1].at - a[1].at)[0] ?? on.sort((a, b) => b[1].at - a[1].at)[0])?.[0] ?? null;
+    const pick =
+      (on.filter(([, h]) => h.output).sort((a, b) => b[1].at - a[1].at)[0] ??
+        on.sort((a, b) => b[1].at - a[1].at)[0])?.[0] ?? null;
     if (pick !== chosen) {
       chosen = pick;
       for (const [conn] of hosts) send(conn, { t: "chosen", yes: conn === chosen });
       // the remotes start again with the page now presenting: they say hello to it again
       for (const [id, r] of remotes) {
         if (!chosen) r.conn.close();
-        else send(chosen, { t: "open", conn: id, address: r.address }), send(r.conn, { t: "again" });
+        else
+          send(chosen, { t: "open", conn: id, address: r.address }), send(r.conn, { t: "again" });
       }
     }
     if (chosen) void listen();
@@ -97,7 +120,12 @@ export function createRemoteRelay({ port = REMOTE_PORT, host = "0.0.0.0", log = 
       s.once("error", (e) => {
         starting = null;
         log(`remote: can't listen on ${port}: ${e.message}`);
-        for (const [conn] of hosts) send(conn, { t: "lan", error: e.code === "EADDRINUSE" ? `Port ${port} is taken by another program.` : e.message });
+        for (const [conn] of hosts)
+          send(conn, {
+            t: "lan",
+            error:
+              e.code === "EADDRINUSE" ? `Port ${port} is taken by another program.` : e.message,
+          });
         resolve();
       });
       s.listen(port, host, () => {
@@ -120,7 +148,13 @@ export function createRemoteRelay({ port = REMOTE_PORT, host = "0.0.0.0", log = 
   const computer = computerName();
   const lanMessage = () => {
     const at = server.address().port;
-    return { t: "lan", port: at, urls: (host === "0.0.0.0" ? lanAddresses() : [host]).map((ip) => `http://${ip}:${at}/`), local, computer };
+    return {
+      t: "lan",
+      port: at,
+      urls: (host === "0.0.0.0" ? lanAddresses() : [host]).map((ip) => `http://${ip}:${at}/`),
+      local,
+      computer,
+    };
   };
 
   async function stopListening() {
@@ -140,16 +174,32 @@ export function createRemoteRelay({ port = REMOTE_PORT, host = "0.0.0.0", log = 
     const file = files.get(path === "/" ? "/remote.html" : path);
     if (req.method !== "GET" || !file) {
       res.writeHead(file ? 405 : 404, { "Content-Type": "text/plain; charset=utf-8" });
-      return res.end(files.size ? "Not here." : "The remote isn't ready: open Presenter on the presenting computer.");
+      return res.end(
+        files.size
+          ? "Not here."
+          : "The remote isn't ready: open Presenter on the presenting computer.",
+      );
     }
-    res.writeHead(200, { "Content-Type": file.type, "Content-Length": file.bytes.length, "Cache-Control": path === "/" || path.endsWith(".html") ? "no-store" : "max-age=31536000, immutable" });
+    res.writeHead(200, {
+      "Content-Type": file.type,
+      "Content-Length": file.bytes.length,
+      "Cache-Control":
+        path === "/" || path.endsWith(".html") ? "no-store" : "max-age=31536000, immutable",
+    });
     res.end(file.bytes);
   }
 
   /** A remote's connection: only from the remote page this serves (its address the one it asked for), relayed to the page presenting. */
   function upgradeRemote(req, socket) {
     const origin = req.headers.origin;
-    if (req.url !== "/ws" || !req.headers["sec-websocket-key"] || !origin || origin !== `http://${req.headers.host}` || !chosen) return socket.destroy();
+    if (
+      req.url !== "/ws" ||
+      !req.headers["sec-websocket-key"] ||
+      !origin ||
+      origin !== `http://${req.headers.host}` ||
+      !chosen
+    )
+      return socket.destroy();
     handshake(req, socket);
     const id = ++nextRemote;
     const address = socket.remoteAddress;
@@ -188,7 +238,8 @@ export function createRemoteRelay({ port = REMOTE_PORT, host = "0.0.0.0", log = 
             const f = awaiting.list.shift();
             if (f) awaiting.next.set(f.path, { type: f.type, bytes: data });
             if (!awaiting.list.length) {
-              if (conn === chosen || !files.size) (files = awaiting.next), (version = awaiting.version);
+              if (conn === chosen || !files.size)
+                (files = awaiting.next), (version = awaiting.version);
               awaiting = null;
             }
           } else if (awaiting?.kind === "bin") {
@@ -204,7 +255,12 @@ export function createRemoteRelay({ port = REMOTE_PORT, host = "0.0.0.0", log = 
           return;
         }
         if (m.t === "host") {
-          hosts.set(conn, { on: Boolean(m.on), output: Boolean(m.output), name: m.name, at: m.claim || !hosts.has(conn) ? Date.now() : hosts.get(conn).at });
+          hosts.set(conn, {
+            on: Boolean(m.on),
+            output: Boolean(m.output),
+            name: m.name,
+            at: m.claim || !hosts.has(conn) ? Date.now() : hosts.get(conn).at,
+          });
           choose();
           if (server && m.on) send(conn, lanMessage());
         } else if (m.t === "files") {

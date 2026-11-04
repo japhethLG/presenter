@@ -26,7 +26,8 @@ else {
   if (!token || !computers)
     root.render(
       <p className="banner" style={{ margin: 16 }}>
-        Open the remote from the code on the presenting computer (its Remote button), or sign in to the church&apos;s account on this browser first.
+        Open the remote from the code on the presenting computer (its Remote button), or sign in to
+        the church&apos;s account on this browser first.
       </p>,
     );
   else {
@@ -38,6 +39,14 @@ else {
     const choosing = fragment().has("choose");
     const sure = pick(computers, choosing);
     if (sure) go(sure.session);
-    else root.render(<ChooseComputer token={token} first={computers} choosing={choosing} onChoose={(c) => go(c.session)} />);
+    else
+      root.render(
+        <ChooseComputer
+          token={token}
+          first={computers}
+          choosing={choosing}
+          onChoose={(c) => go(c.session)}
+        />,
+      );
   }
 }

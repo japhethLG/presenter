@@ -20,7 +20,11 @@ const SITE = "https://bigclawdprojects.crabdance.com";
 async function installed(app) {
   if (process.platform === "darwin") return existsSync(`/Applications/Microsoft ${app}.app`);
   if (process.platform !== "win32") return false;
-  return new Promise((resolve) => execFile("reg", ["query", `HKCR\\${app}.Application\\CurVer`], { windowsHide: true }, (error) => resolve(!error)));
+  return new Promise((resolve) =>
+    execFile("reg", ["query", `HKCR\\${app}.Application\\CurVer`], { windowsHide: true }, (error) =>
+      resolve(!error),
+    ),
+  );
 }
 
 // ---- a WebSocket, by hand (Node has no server of its own, and the app carries no packages)
@@ -76,7 +80,8 @@ export function webSocket(socket, onMessage, onClose) {
       if (opcode === 1 || opcode === 2 || opcode === 0) {
         if (opcode !== 0) (parts = []), (partsText = opcode === 1);
         parts.push(payload);
-        if (fin) onMessage(partsText ? Buffer.concat(parts).toString("utf8") : Buffer.concat(parts));
+        if (fin)
+          onMessage(partsText ? Buffer.concat(parts).toString("utf8") : Buffer.concat(parts));
       }
     }
   });
@@ -99,7 +104,16 @@ export function webSocket(socket, onMessage, onClose) {
   };
 }
 
-export function createCompanion({ version, port = COMPANION_PORT, origins = [], powerpoint: powerpointDriver = null, capture = null, editing = null, listening = null, remote = null }) {
+export function createCompanion({
+  version,
+  port = COMPANION_PORT,
+  origins = [],
+  powerpoint: powerpointDriver = null,
+  capture = null,
+  editing = null,
+  listening = null,
+  remote = null,
+}) {
   const powerpoint = powerpointDriver;
   const allowed = new Set([SITE, "app://presenter", ...origins]);
   let server = null;
@@ -135,10 +149,19 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
       res.writeHead(403, { "Content-Type": "text/plain" });
       return res.end("not for this page");
     }
-    const headers = { "Access-Control-Allow-Origin": origin, Vary: "Origin", "Content-Type": "application/json" };
+    const headers = {
+      "Access-Control-Allow-Origin": origin,
+      Vary: "Origin",
+      "Content-Type": "application/json",
+    };
     if (req.method === "OPTIONS") {
       // Chrome's preflight for a public site reaching this computer
-      res.writeHead(204, { ...headers, "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Private-Network": "true" });
+      res.writeHead(204, {
+        ...headers,
+        "Access-Control-Allow-Methods": "GET, POST",
+        "Access-Control-Allow-Headers": "Content-Type",
+        "Access-Control-Allow-Private-Network": "true",
+      });
       return res.end();
     }
     if (req.method === "GET" && req.url === "/status") {
@@ -167,7 +190,13 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
     switch (m.cmd) {
       case "listen-load":
         // from the page's own site, else (the desktop app's pages) this one's: the files are checked against the catalog either way
-        return await listening.load(m.model, m.base ?? `${SITE}/presenter/listen/`, (loaded, total) => conn?.text(JSON.stringify({ event: "listen-progress", model: m.model, loaded, total })), conn);
+        return await listening.load(
+          m.model,
+          m.base ?? `${SITE}/presenter/listen/`,
+          (loaded, total) =>
+            conn?.text(JSON.stringify({ event: "listen-progress", model: m.model, loaded, total })),
+          conn,
+        );
       case "listen-read":
         return await listening.read(m.model, sound());
       case "listen-stream":
@@ -195,7 +224,10 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
       conn.text(JSON.stringify({ id, ok: true, result, file: file ? file.length : undefined }));
       if (file) conn.binary(Buffer.concat([Buffer.from([2]), file]));
     };
-    const fail = (id, e) => (trace(`page ${page} failed: ${e?.message ?? e}`), conn.text(JSON.stringify({ id, ok: false, error: String(e?.message ?? e) })));
+    const fail = (id, e) => (
+      trace(`page ${page} failed: ${e?.message ?? e}`),
+      conn.text(JSON.stringify({ id, ok: false, error: String(e?.message ?? e) }))
+    );
     const page = ++pages;
     const run = async (m, bytes) => {
       if (m.cmd?.startsWith("listen-")) return reply(m.id, await listen(m, bytes, conn));
@@ -244,10 +276,20 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
           // its window's pictures, to this page (the same window, on Windows, where a slide is gone to in the same show: watched still)
           if (watching?.title !== title) {
             await watching?.stop();
-            watching = capture ? { title, ...(await capture.watch(title, (jpeg) => conn.picture(Buffer.concat([Buffer.from([1]), jpeg])))) } : null;
+            watching = capture
+              ? {
+                  title,
+                  ...(await capture.watch(title, (jpeg) =>
+                    conn.picture(Buffer.concat([Buffer.from([1]), jpeg])),
+                  )),
+                }
+              : null;
           }
           // `seek`: a slide can be gone to in this show (Windows), not only by starting it again there (a Mac)
-          return reply(m.id, { ...(await powerpoint.state(m.doc)), seek: Boolean(powerpoint.seeks) });
+          return reply(m.id, {
+            ...(await powerpoint.state(m.doc)),
+            seek: Boolean(powerpoint.seeks),
+          });
         }
         case "step":
           return reply(m.id, await powerpoint.step(m.doc, m.action));
@@ -277,7 +319,14 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
             return;
           }
           // a file follows its command (sound, to listen)
-          if (m.cmd === "open" || m.cmd === "edit" || m.cmd === "convert" || m.cmd === "listen-read" || m.cmd === "listen-stream") return void (incoming = m);
+          if (
+            m.cmd === "open" ||
+            m.cmd === "edit" ||
+            m.cmd === "convert" ||
+            m.cmd === "listen-read" ||
+            m.cmd === "listen-stream"
+          )
+            return void (incoming = m);
           return void run(m).catch((e) => fail(m.id, e));
         }
         const m = incoming;
@@ -299,14 +348,25 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
   function upgrade(req, socket) {
     const origin = req.headers.origin;
     // the operator page presenting, for the remote on the local network (remote.js)
-    if (remote && origin && allowed.has(origin) && req.url === "/remote-host" && req.headers["sec-websocket-key"]) {
+    if (
+      remote &&
+      origin &&
+      allowed.has(origin) &&
+      req.url === "/remote-host" &&
+      req.headers["sec-websocket-key"]
+    ) {
       sockets.add(socket);
       socket.on("close", () => sockets.delete(socket));
       return remote.hostConnected(req, socket);
     }
-    if (!origin || !allowed.has(origin) || req.url !== "/ws" || !req.headers["sec-websocket-key"]) return socket.destroy();
-    const accept = createHash("sha1").update(`${req.headers["sec-websocket-key"]}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
-    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    if (!origin || !allowed.has(origin) || req.url !== "/ws" || !req.headers["sec-websocket-key"])
+      return socket.destroy();
+    const accept = createHash("sha1")
+      .update(`${req.headers["sec-websocket-key"]}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+      .digest("base64");
+    socket.write(
+      `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
+    );
     sockets.add(socket);
     socket.on("close", () => sockets.delete(socket));
     let page;
@@ -325,7 +385,10 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
     start: () =>
       new Promise((resolve, reject) => {
         if (server) return resolve(server.address().port);
-        const s = createServer((req, res) => void handle(req, res).catch((e) => (res.writeHead(500), res.end(String(e)))));
+        const s = createServer(
+          (req, res) =>
+            void handle(req, res).catch((e) => (res.writeHead(500), res.end(String(e)))),
+        );
         s.on("upgrade", upgrade);
         s.once("error", reject);
         s.listen(port, "127.0.0.1", () => {

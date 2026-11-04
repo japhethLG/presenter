@@ -84,7 +84,12 @@ function useWidth<T extends HTMLElement>() {
 /** phone: under 640 px wide; tablet: under 1100; desktop: wider. */
 type Layout = "phone" | "tablet" | "desktop";
 function useLayout(): Layout {
-  const of = (): Layout => (matchMedia("(min-width: 1100px)").matches ? "desktop" : matchMedia("(min-width: 640px)").matches ? "tablet" : "phone");
+  const of = (): Layout =>
+    matchMedia("(min-width: 1100px)").matches
+      ? "desktop"
+      : matchMedia("(min-width: 640px)").matches
+        ? "tablet"
+        : "phone";
   const [layout, setLayout] = useState(of);
   useEffect(() => {
     const on = () => setLayout(of());
@@ -104,7 +109,21 @@ function useClock() {
 }
 
 /** A slide as it looks; `empty` says what nothing means there. */
-function Monitor({ slide, theme, mode, logo, live, empty }: { slide: SlideContent | null; theme: Theme | null; mode?: RemoteState["mode"]; logo?: string; live?: boolean; empty?: string }) {
+function Monitor({
+  slide,
+  theme,
+  mode,
+  logo,
+  live,
+  empty,
+}: {
+  slide: SlideContent | null;
+  theme: Theme | null;
+  mode?: RemoteState["mode"];
+  logo?: string;
+  live?: boolean;
+  empty?: string;
+}) {
   const [ref, w] = useWidth<HTMLDivElement>();
   return (
     <div className={`monitor${live ? " on-air" : ""}`} ref={ref}>
@@ -125,13 +144,33 @@ function ThumbFrame({ slide, theme }: { slide: SlideContent; theme: Theme | null
 }
 
 /** A panel's slides, a picture each, in rows: the one shown marked; a tap picks one. */
-function SlideGrid({ slides, theme, index, onPick, label, live }: { slides: SlideContent[]; theme: Theme | null; index: number; onPick(i: number): void; label: string; live?: boolean }) {
+function SlideGrid({
+  slides,
+  theme,
+  index,
+  onPick,
+  label,
+  live,
+}: {
+  slides: SlideContent[];
+  theme: Theme | null;
+  index: number;
+  onPick(i: number): void;
+  label: string;
+  live?: boolean;
+}) {
   const list = useRef<HTMLOListElement>(null);
   // the one shown kept in sight in its panel, where the panel scrolls (a laptop's column); never the page itself
   useEffect(() => {
     const el = list.current?.children[index] as HTMLElement | undefined;
     const box = el?.closest(".panel") as HTMLElement | null;
-    if (!el || !box || box.scrollHeight <= box.clientHeight || getComputedStyle(box).overflowY === "visible") return;
+    if (
+      !el ||
+      !box ||
+      box.scrollHeight <= box.clientHeight ||
+      getComputedStyle(box).overflowY === "visible"
+    )
+      return;
     const a = el.getBoundingClientRect();
     const b = box.getBoundingClientRect();
     if (a.top < b.top) box.scrollTop -= b.top - a.top + 8;
@@ -142,7 +181,13 @@ function SlideGrid({ slides, theme, index, onPick, label, live }: { slides: Slid
     <ol className={`slide-grid${live ? " live" : ""}`} ref={list} aria-label={label}>
       {slides.map((s, i) => (
         <li key={i}>
-          <button type="button" className="thumb" aria-current={i === index} aria-label={`${s.label || `Slide ${i + 1}`}, ${i + 1} of ${slides.length}`} onClick={() => onPick(i)}>
+          <button
+            type="button"
+            className="thumb"
+            aria-current={i === index}
+            aria-label={`${s.label || `Slide ${i + 1}`}, ${i + 1} of ${slides.length}`}
+            onClick={() => onPick(i)}
+          >
             <ThumbFrame slide={s} theme={theme} />
             <span className="thumb-meta">
               <span className="thumb-label">{s.label || `Slide ${i + 1}`}</span>
@@ -165,14 +210,39 @@ function MediaControls({ media, run }: { media: NonNullable<RemoteState["media"]
     return () => clearInterval(t);
   }, [media.playing, media.when]);
   const known = media.at !== undefined && (media.duration ?? 0) > 0;
-  const at = known ? followedAt({ at: media.at!, duration: media.duration!, playing: media.playing, muted: media.muted, when: media.when! }) : 0;
+  const at = known
+    ? followedAt({
+        at: media.at!,
+        duration: media.duration!,
+        playing: media.playing,
+        muted: media.muted,
+        when: media.when!,
+      })
+    : 0;
   const off = !media.controllable;
   return (
-    <div className="media" role="toolbar" aria-label="Video" title={off ? "This site's player can't be told what to do from here" : undefined}>
-      <button type="button" className="icon" disabled={off} aria-label={media.playing ? "Pause" : "Play"} onClick={() => run({ cmd: "media", action: media.playing ? "pause" : "play" })}>
+    <div
+      className="media"
+      role="toolbar"
+      aria-label="Video"
+      title={off ? "This site's player can't be told what to do from here" : undefined}
+    >
+      <button
+        type="button"
+        className="icon"
+        disabled={off}
+        aria-label={media.playing ? "Pause" : "Play"}
+        onClick={() => run({ cmd: "media", action: media.playing ? "pause" : "play" })}
+      >
         {media.playing ? <Pause {...ICON} /> : <Play {...ICON} />}
       </button>
-      <button type="button" className="icon" disabled={off} aria-label="Back to the start" onClick={() => run({ cmd: "media", action: "start" })}>
+      <button
+        type="button"
+        className="icon"
+        disabled={off}
+        aria-label="Back to the start"
+        onClick={() => run({ cmd: "media", action: "start" })}
+      >
         <RotateCcw {...ICON} />
       </button>
       <span className="time">{known ? clock(at) : "–:––"}</span>
@@ -187,7 +257,13 @@ function MediaControls({ media, run }: { media: NonNullable<RemoteState["media"]
         onChange={(e) => run({ cmd: "media", action: "seek", to: Number(e.target.value) })}
       />
       <span className="time">{known ? clock(media.duration!) : "–:––"}</span>
-      <button type="button" className="icon" disabled={off} aria-label={media.muted ? "Turn the sound on" : "Mute"} onClick={() => run({ cmd: "media", action: media.muted ? "sound" : "mute" })}>
+      <button
+        type="button"
+        className="icon"
+        disabled={off}
+        aria-label={media.muted ? "Turn the sound on" : "Mute"}
+        onClick={() => run({ cmd: "media", action: media.muted ? "sound" : "mute" })}
+      >
         {media.muted ? <VolumeX {...ICON} /> : <Volume2 {...ICON} />}
       </button>
     </div>
@@ -197,7 +273,15 @@ function MediaControls({ media, run }: { media: NonNullable<RemoteState["media"]
 // ---- Live
 
 /** Live: what's on the output, as it looks, with the operator's controls (`slides`: its slides under it too). */
-function LivePanel({ s, run, slides: withSlides = true }: { s: RemoteState; run: Run; slides?: boolean }) {
+function LivePanel({
+  s,
+  run,
+  slides: withSlides = true,
+}: {
+  s: RemoteState;
+  run: Run;
+  slides?: boolean;
+}) {
   const { slides, theme } = useSlides(s.live?.slides);
   const index = s.live?.index ?? 0;
   const at = s.live ? { itemId: s.live.itemId, index } : undefined;
@@ -207,24 +291,52 @@ function LivePanel({ s, run, slides: withSlides = true }: { s: RemoteState; run:
       <header className="panel-head">
         <span className="badge live-badge">Live</span>
         <span className="title">{s.live?.title ?? "Nothing live"}</span>
-        {s.live && slides.length > 0 && <span className="count">{`${index + 1} / ${slides.length}`}</span>}
+        {s.live && slides.length > 0 && (
+          <span className="count">{`${index + 1} / ${slides.length}`}</span>
+        )}
       </header>
       {shownTabs.length > 1 && (
         <div className="segmented" role="tablist" aria-label="Live's tabs">
           {shownTabs.map((t) => (
-            <button key={t.tab} type="button" role="tab" aria-selected={t.active} onClick={() => run({ cmd: "tab", tab: t.tab as LiveTab })} title={t.item}>
+            <button
+              key={t.tab}
+              type="button"
+              role="tab"
+              aria-selected={t.active}
+              onClick={() => run({ cmd: "tab", tab: t.tab as LiveTab })}
+              title={t.item}
+            >
               {t.title}
             </button>
           ))}
         </div>
       )}
-      <Monitor slide={slides[index] ?? null} theme={theme} mode={s.mode} logo={s.logo} live empty={s.live ? undefined : "Nothing on the output"} />
+      <Monitor
+        slide={slides[index] ?? null}
+        theme={theme}
+        mode={s.mode}
+        logo={s.logo}
+        live
+        empty={s.live ? undefined : "Nothing on the output"}
+      />
       <div className="step">
-        <button type="button" className="prev" disabled={!s.live} aria-label="Previous slide" onClick={() => run({ cmd: "prev", at })}>
+        <button
+          type="button"
+          className="prev"
+          disabled={!s.live}
+          aria-label="Previous slide"
+          onClick={() => run({ cmd: "prev", at })}
+        >
           <ChevronLeft {...ICON} size={22} />
           <span>Previous</span>
         </button>
-        <button type="button" className="next" disabled={!s.live} aria-label="Next slide" onClick={() => run({ cmd: "next", at })}>
+        <button
+          type="button"
+          className="next"
+          disabled={!s.live}
+          aria-label="Next slide"
+          onClick={() => run({ cmd: "next", at })}
+        >
           <span>Next</span>
           <ChevronRight {...ICON} size={22} />
         </button>
@@ -248,7 +360,16 @@ function LivePanel({ s, run, slides: withSlides = true }: { s: RemoteState; run:
         </button>
       </div>
       {s.media && <MediaControls media={s.media} run={run} />}
-      {withSlides && <SlideGrid slides={slides} theme={theme} index={index} label="Live's slides" live onPick={(i) => s.live && run({ cmd: "live-slide", itemId: s.live.itemId, index: i })} />}
+      {withSlides && (
+        <SlideGrid
+          slides={slides}
+          theme={theme}
+          index={index}
+          label="Live's slides"
+          live
+          onPick={(i) => s.live && run({ cmd: "live-slide", itemId: s.live.itemId, index: i })}
+        />
+      )}
     </section>
   );
 }
@@ -263,12 +384,26 @@ function LiveBar({ s, run, onOpen }: { s: RemoteState; run: Run; onOpen(): void 
       <button type="button" className="live-bar-text" onClick={onOpen}>
         <span className="badge live-badge">Live</span>
         <span className="title">{s.live?.title ?? "Nothing live"}</span>
-        {s.live && slides.length > 0 && <span className="count">{`${index + 1}/${slides.length}`}</span>}
+        {s.live && slides.length > 0 && (
+          <span className="count">{`${index + 1}/${slides.length}`}</span>
+        )}
       </button>
-      <button type="button" className="icon" disabled={!s.live} aria-label="Previous slide" onClick={() => run({ cmd: "prev", at })}>
+      <button
+        type="button"
+        className="icon"
+        disabled={!s.live}
+        aria-label="Previous slide"
+        onClick={() => run({ cmd: "prev", at })}
+      >
         <ChevronLeft {...ICON} />
       </button>
-      <button type="button" className="icon next" disabled={!s.live} aria-label="Next slide" onClick={() => run({ cmd: "next", at })}>
+      <button
+        type="button"
+        className="icon next"
+        disabled={!s.live}
+        aria-label="Next slide"
+        onClick={() => run({ cmd: "next", at })}
+      >
         <ChevronRight {...ICON} />
       </button>
     </div>
@@ -287,20 +422,45 @@ function PreviewPanel({ s, run }: { s: RemoteState; run: Run }) {
         <span className="title">{p?.title ?? "Nothing in Preview"}</span>
         {p && <span className="muted small">{p.inSchedule ? "Schedule" : "Library"}</span>}
       </header>
-      <Monitor slide={p ? (slides[p.index] ?? null) : null} theme={theme} empty={p ? undefined : "Pick something in the schedule or the library"} />
-      <button type="button" className="primary go-live" disabled={!p} onClick={() => p && run({ cmd: "go-live", itemId: p.itemId, index: p.index })}>
+      <Monitor
+        slide={p ? (slides[p.index] ?? null) : null}
+        theme={theme}
+        empty={p ? undefined : "Pick something in the schedule or the library"}
+      />
+      <button
+        type="button"
+        className="primary go-live"
+        disabled={!p}
+        onClick={() => p && run({ cmd: "go-live", itemId: p.itemId, index: p.index })}
+      >
         <Play {...ICON} size={16} />
         Go live
       </button>
-      <SlideGrid slides={slides} theme={theme} index={p?.index ?? 0} label="Preview's slides" onPick={(i) => p && run({ cmd: "preview-slide", itemId: p.itemId, index: i })} />
+      <SlideGrid
+        slides={slides}
+        theme={theme}
+        index={p?.index ?? 0}
+        label="Preview's slides"
+        onPick={(i) => p && run({ cmd: "preview-slide", itemId: p.itemId, index: i })}
+      />
     </section>
   );
 }
 
 // ---- the schedule and the library
 
-const TYPE_ICON: Record<string, LucideIcon> = { song: Music, scripture: BookOpen, presentation: Presentation, embed: MonitorPlay };
-const typeIcon = (type: string, path?: string): LucideIcon => (type === "media" ? (/\.(mp4|mov|webm|m4v)$/i.test(path ?? "") ? Film : ImageIcon) : (TYPE_ICON[type] ?? Layers));
+const TYPE_ICON: Record<string, LucideIcon> = {
+  song: Music,
+  scripture: BookOpen,
+  presentation: Presentation,
+  embed: MonitorPlay,
+};
+const typeIcon = (type: string, path?: string): LucideIcon =>
+  type === "media"
+    ? /\.(mp4|mov|webm|m4v)$/i.test(path ?? "")
+      ? Film
+      : ImageIcon
+    : (TYPE_ICON[type] ?? Layers);
 
 /** A row of the schedule or the library: a tap previews it; its play button takes it live. */
 function ItemRow({
@@ -322,7 +482,12 @@ function ItemRow({
 }) {
   return (
     <li className={`item${live ? " is-live" : ""}${previewing ? " is-preview" : ""}`}>
-      <button type="button" className="item-main" aria-current={previewing || undefined} onClick={onPreview}>
+      <button
+        type="button"
+        className="item-main"
+        aria-current={previewing || undefined}
+        onClick={onPreview}
+      >
         <Icon {...ICON} size={16} className="item-icon" />
         <span className="item-text">
           <span className="item-title">{title}</span>
@@ -330,14 +495,28 @@ function ItemRow({
         </span>
         {live && <span className="badge live-badge">Live</span>}
       </button>
-      <button type="button" className="icon item-live" aria-label={`Take ${title} live`} title="Take it live" onClick={onLive}>
+      <button
+        type="button"
+        className="icon item-live"
+        aria-label={`Take ${title} live`}
+        title="Take it live"
+        onClick={onLive}
+      >
         <Play {...ICON} size={16} />
       </button>
     </li>
   );
 }
 
-function SchedulePanel({ s, run, takeLive }: { s: RemoteState; run: Run; takeLive(item: RemoteItem): void }) {
+function SchedulePanel({
+  s,
+  run,
+  takeLive,
+}: {
+  s: RemoteState;
+  run: Run;
+  takeLive(item: RemoteItem): void;
+}) {
   return (
     <section className="panel schedule" aria-label="Schedule">
       <header className="panel-head">
@@ -374,7 +553,15 @@ const LIBRARY_TABS: [LibraryTab, string][] = [
   ["presentations", "Presentations"],
 ];
 
-function LibraryPanel({ client, run, takeLive }: { client: RemoteClient; run: Run; takeLive(item: RemoteItem): void }) {
+function LibraryPanel({
+  client,
+  run,
+  takeLive,
+}: {
+  client: RemoteClient;
+  run: Run;
+  takeLive(item: RemoteItem): void;
+}) {
   const [lib, setLib] = useState<RemoteLibrary>();
   const [tab, setTab] = useState<LibraryTab>("songs");
   const [q, setQ] = useState("");
@@ -411,12 +598,25 @@ function LibraryPanel({ client, run, takeLive }: { client: RemoteClient; run: Ru
     const ids = new Set(lyrics ?? []);
     return lib.songs.filter((x) => x.title.toLowerCase().includes(needle) || ids.has(x.id));
   }, [lib, needle, lyrics]);
-  const media = useMemo(() => (lib?.media ?? []).filter((p) => !needle || p.toLowerCase().includes(needle)), [lib, needle]);
-  const presentations = useMemo(() => (lib?.presentations ?? []).filter((p) => !needle || p.title.toLowerCase().includes(needle)), [lib, needle]);
+  const media = useMemo(
+    () => (lib?.media ?? []).filter((p) => !needle || p.toLowerCase().includes(needle)),
+    [lib, needle],
+  );
+  const presentations = useMemo(
+    () =>
+      (lib?.presentations ?? []).filter((p) => !needle || p.title.toLowerCase().includes(needle)),
+    [lib, needle],
+  );
   const findScripture = async (text: string) => {
     if (!bible || !text.trim()) return;
     setNote(undefined);
-    const a = await client.ask<{ passage?: string; found?: { ref: string; text: string }[]; total?: number }>({ what: "scripture", bible, text }).catch((e: Error) => (setNote(e.message), undefined));
+    const a = await client
+      .ask<{ passage?: string; found?: { ref: string; text: string }[]; total?: number }>({
+        what: "scripture",
+        bible,
+        text,
+      })
+      .catch((e: Error) => (setNote(e.message), undefined));
     if (!a) return;
     if (a.passage) {
       setVerses(undefined);
@@ -430,7 +630,13 @@ function LibraryPanel({ client, run, takeLive }: { client: RemoteClient; run: Ru
     <section className="panel library" aria-label="Library">
       <div className="segmented" role="tablist" aria-label="Library">
         {LIBRARY_TABS.map(([t, label]) => (
-          <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            aria-selected={tab === t}
+            onClick={() => setTab(t)}
+          >
             {label}
           </button>
         ))}
@@ -451,10 +657,23 @@ function LibraryPanel({ client, run, takeLive }: { client: RemoteClient; run: Ru
       {lib && tab === "songs" && (
         <ul className="list">
           {songs.slice(0, LIMIT).map((x) => (
-            <ItemRow key={x.id} icon={Music} title={x.title} detail={x.author} onPreview={() => run({ cmd: "preview", item: { song: x.id } })} onLive={() => takeLive({ song: x.id })} />
+            <ItemRow
+              key={x.id}
+              icon={Music}
+              title={x.title}
+              detail={x.author}
+              onPreview={() => run({ cmd: "preview", item: { song: x.id } })}
+              onLive={() => takeLive({ song: x.id })}
+            />
           ))}
-          {!songs.length && <li className="empty">{needle ? "No song has that in its title or words." : "No songs in the library."}</li>}
-          {songs.length > LIMIT && <li className="empty">{`${songs.length - LIMIT} more: search to narrow it.`}</li>}
+          {!songs.length && (
+            <li className="empty">
+              {needle ? "No song has that in its title or words." : "No songs in the library."}
+            </li>
+          )}
+          {songs.length > LIMIT && (
+            <li className="empty">{`${songs.length - LIMIT} more: search to narrow it.`}</li>
+          )}
         </ul>
       )}
       {lib && tab === "scripture" && (
@@ -466,7 +685,11 @@ function LibraryPanel({ client, run, takeLive }: { client: RemoteClient; run: Ru
               void findScripture(ref);
             }}
           >
-            <select aria-label="Bible" value={bible ?? ""} onChange={(e) => setBible(e.target.value)}>
+            <select
+              aria-label="Bible"
+              value={bible ?? ""}
+              onChange={(e) => setBible(e.target.value)}
+            >
               {lib.bibles.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
@@ -475,7 +698,13 @@ function LibraryPanel({ client, run, takeLive }: { client: RemoteClient; run: Ru
             </select>
             <label className="search">
               <Search {...ICON} size={16} />
-              <input type="search" aria-label="Reference" placeholder="Jn 3:16, or words of a verse" value={ref} onChange={(e) => setRef(e.target.value)} />
+              <input
+                type="search"
+                aria-label="Reference"
+                placeholder="Jn 3:16, or words of a verse"
+                value={ref}
+                onChange={(e) => setRef(e.target.value)}
+              />
             </label>
             <button type="submit" className="primary">
               Find
@@ -490,21 +719,35 @@ function LibraryPanel({ client, run, takeLive }: { client: RemoteClient; run: Ru
                   icon={BookOpen}
                   title={v.ref}
                   detail={v.text}
-                  onPreview={() => bible && run({ cmd: "preview", item: { scripture: { bible, passage: v.ref } } })}
+                  onPreview={() =>
+                    bible && run({ cmd: "preview", item: { scripture: { bible, passage: v.ref } } })
+                  }
                   onLive={() => bible && takeLive({ scripture: { bible, passage: v.ref } })}
                 />
               ))}
-              {!verses.found.length && <li className="empty">No verse in this Bible has these words.</li>}
-              {verses.total > verses.found.length && <li className="empty">{`${verses.total - verses.found.length} more: add a word to narrow it.`}</li>}
+              {!verses.found.length && (
+                <li className="empty">No verse in this Bible has these words.</li>
+              )}
+              {verses.total > verses.found.length && (
+                <li className="empty">{`${verses.total - verses.found.length} more: add a word to narrow it.`}</li>
+              )}
             </ul>
           )}
-          {!verses && !note && <p className="empty">Type a reference to preview it, or words of a verse to find it.</p>}
+          {!verses && !note && (
+            <p className="empty">Type a reference to preview it, or words of a verse to find it.</p>
+          )}
         </>
       )}
       {lib && tab === "media" && (
         <ul className="list">
           {media.map((p) => (
-            <ItemRow key={p} icon={typeIcon("media", p)} title={name(p)} onPreview={() => run({ cmd: "preview", item: { media: p } })} onLive={() => takeLive({ media: p })} />
+            <ItemRow
+              key={p}
+              icon={typeIcon("media", p)}
+              title={name(p)}
+              onPreview={() => run({ cmd: "preview", item: { media: p } })}
+              onLive={() => takeLive({ media: p })}
+            />
           ))}
           {!media.length && <li className="empty">No pictures or videos.</li>}
         </ul>
@@ -512,7 +755,13 @@ function LibraryPanel({ client, run, takeLive }: { client: RemoteClient; run: Ru
       {lib && tab === "presentations" && (
         <ul className="list">
           {presentations.map((p) => (
-            <ItemRow key={p.id} icon={Presentation} title={p.title} onPreview={() => run({ cmd: "preview", item: { presentation: p.id } })} onLive={() => takeLive({ presentation: p.id })} />
+            <ItemRow
+              key={p.id}
+              icon={Presentation}
+              title={p.title}
+              onPreview={() => run({ cmd: "preview", item: { presentation: p.id } })}
+              onLive={() => takeLive({ presentation: p.id })}
+            />
           ))}
           {!presentations.length && <li className="empty">No presentations.</li>}
         </ul>
@@ -532,12 +781,23 @@ function SpeakerView({ s }: { s: RemoteState }) {
   const { slides, theme } = useSlides(s.live?.slides);
   const now = useClock();
   const index = s.live?.index ?? 0;
-  const left = s.timerEndsAt ? Math.max(0, Math.round((s.timerEndsAt - now.getTime()) / 1000)) : undefined;
+  const left = s.timerEndsAt
+    ? Math.max(0, Math.round((s.timerEndsAt - now.getTime()) / 1000))
+    : undefined;
   return (
     <main className="speaker" aria-label="Speaker view">
       <section className="speaker-now">
-        <Monitor slide={slides[index] ?? null} theme={theme} mode={s.mode} logo={s.logo} live empty={s.live ? undefined : "Nothing on the output"} />
-        <p className="speaker-title">{s.live ? `${s.live.title}, ${index + 1} of ${slides.length}` : "Nothing live"}</p>
+        <Monitor
+          slide={slides[index] ?? null}
+          theme={theme}
+          mode={s.mode}
+          logo={s.logo}
+          live
+          empty={s.live ? undefined : "Nothing on the output"}
+        />
+        <p className="speaker-title">
+          {s.live ? `${s.live.title}, ${index + 1} of ${slides.length}` : "Nothing live"}
+        </p>
       </section>
       <aside className="speaker-side">
         <div className="speaker-clock" data-testid="speaker-clock">
@@ -569,7 +829,15 @@ function AlertsSheet({ s, run, onClose }: { s: RemoteState; run: Run; onClose():
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, [onClose]);
-  const field = (label: string, input: ReactNode, action: string, on: boolean, submit: () => void, off: () => void, offLabel = "Off") => (
+  const field = (
+    label: string,
+    input: ReactNode,
+    action: string,
+    on: boolean,
+    submit: () => void,
+    off: () => void,
+    offLabel = "Off",
+  ) => (
     <form
       className="field"
       onSubmit={(e) => {
@@ -604,7 +872,12 @@ function AlertsSheet({ s, run, onClose }: { s: RemoteState; run: Run; onClose():
         <p className="sheet-section">On the output</p>
         {field(
           "Message",
-          <input aria-label="Alert message" placeholder="The car ABC 123 has its lights on" value={message} onChange={(e) => setMessage(e.target.value)} />,
+          <input
+            aria-label="Alert message"
+            placeholder="The car ABC 123 has its lights on"
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+          />,
           "Show",
           Boolean(s.alerts.message),
           () => run({ cmd: "alert", message, nursery: s.alerts.nursery }),
@@ -612,7 +885,13 @@ function AlertsSheet({ s, run, onClose }: { s: RemoteState; run: Run; onClose():
         )}
         {field(
           "Nursery number",
-          <input aria-label="Nursery number" placeholder="123" inputMode="numeric" value={nursery} onChange={(e) => setNursery(e.target.value)} />,
+          <input
+            aria-label="Nursery number"
+            placeholder="123"
+            inputMode="numeric"
+            value={nursery}
+            onChange={(e) => setNursery(e.target.value)}
+          />,
           "Show",
           Boolean(s.alerts.nursery),
           () => run({ cmd: "alert", message: s.alerts.message, nursery }),
@@ -621,7 +900,12 @@ function AlertsSheet({ s, run, onClose }: { s: RemoteState; run: Run; onClose():
         <p className="sheet-section">On the stage display</p>
         {field(
           "Message",
-          <input aria-label="Stage message" placeholder="5 minutes left" value={stage} onChange={(e) => setStage(e.target.value)} />,
+          <input
+            aria-label="Stage message"
+            placeholder="5 minutes left"
+            value={stage}
+            onChange={(e) => setStage(e.target.value)}
+          />,
           "Send",
           Boolean(s.stageMessage),
           () => run({ cmd: "stage", message: stage }),
@@ -630,7 +914,12 @@ function AlertsSheet({ s, run, onClose }: { s: RemoteState; run: Run; onClose():
         )}
         {field(
           "Countdown, in minutes",
-          <input aria-label="Countdown minutes" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} />,
+          <input
+            aria-label="Countdown minutes"
+            inputMode="numeric"
+            value={minutes}
+            onChange={(e) => setMinutes(e.target.value)}
+          />,
           "Start countdown",
           Boolean(s.timerEndsAt),
           () => run({ cmd: "stage", minutes: Number(minutes) || 0 }),
@@ -664,7 +953,8 @@ function PairScreen({ client, why }: { client: RemoteClient; why?: string }) {
       >
         <h1 className="pair-title">Pair this device</h1>
         <p className="muted">
-          Enter the code shown on the presenting computer: <strong>Remote</strong>, in Presenter&apos;s top bar. This device stays paired after.
+          Enter the code shown on the presenting computer: <strong>Remote</strong>, in
+          Presenter&apos;s top bar. This device stays paired after.
         </p>
         <input
           className="pair-code"
@@ -729,10 +1019,16 @@ function TopBar({
       <span
         className={`pill ${tone}`}
         data-testid="remote-route"
-        title={conn.phase === "in" ? `${label} · controlling ${conn.computer ?? "the presenting computer"} · this device: ${conn.device.name}` : label}
+        title={
+          conn.phase === "in"
+            ? `${label} · controlling ${conn.computer ?? "the presenting computer"} · this device: ${conn.device.name}`
+            : label
+        }
       >
         <Icon {...ICON} size={14} />
-        <span className="pill-text">{conn.phase === "in" ? `${label} · ${conn.computer ?? conn.device.name}` : label}</span>
+        <span className="pill-text">
+          {conn.phase === "in" ? `${label} · ${conn.computer ?? conn.device.name}` : label}
+        </span>
       </span>
       {/* the website's page, the account having more than one computer with the remote on: another of them */}
       {client.onlinePage && found.computers.length > 1 && (
@@ -756,11 +1052,23 @@ function TopBar({
       <span className="spacer" />
       {state && (
         <>
-          <button type="button" className="top-btn" aria-pressed={alertsOn} aria-label={alertsOn ? "Alerts (on)" : "Alerts"} onClick={onAlerts}>
+          <button
+            type="button"
+            className="top-btn"
+            aria-pressed={alertsOn}
+            aria-label={alertsOn ? "Alerts (on)" : "Alerts"}
+            onClick={onAlerts}
+          >
             <Megaphone {...ICON} size={16} />
             <span className="top-btn-text">Alerts</span>
           </button>
-          <button type="button" className="top-btn" aria-pressed={speaker} aria-label="Speaker" onClick={() => setSpeaker(!speaker)}>
+          <button
+            type="button"
+            className="top-btn"
+            aria-pressed={speaker}
+            aria-label="Speaker"
+            onClick={() => setSpeaker(!speaker)}
+          >
             <Presentation {...ICON} size={16} />
             <span className="top-btn-text">Speaker</span>
           </button>
@@ -787,7 +1095,9 @@ export function Remote({ client }: { client: RemoteClient }) {
   const [side, setSide] = useState<SideView>("preview");
   const [sidebar, setSidebar] = useState<"schedule" | "library">("schedule");
   // the speaker view (for the stage), and the alerts sheet
-  const [speaker, setSpeaker] = useState(() => new URLSearchParams(location.hash.slice(1)).get("view") === "speaker");
+  const [speaker, setSpeaker] = useState(
+    () => new URLSearchParams(location.hash.slice(1)).get("view") === "speaker",
+  );
   const [alerts, setAlerts] = useState(false);
   const layout = useLayout();
   /** Asked for a code last: the pairing screen stays while one is tried. */
@@ -813,9 +1123,13 @@ export function Remote({ client }: { client: RemoteClient }) {
   const takeLive = (item: RemoteItem) => run({ cmd: "live-item", item });
 
   let banner: ReactNode = null;
-  if (conn.phase === "connecting" && !state && !pairing.current) banner = <p className="banner">Connecting to Presenter…</p>;
+  if (conn.phase === "connecting" && !state && !pairing.current)
+    banner = <p className="banner">Connecting to Presenter…</p>;
   if (conn.phase === "lost") banner = <p className="banner warn">Not connected: trying again…</p>;
-  if (conn.phase === "waiting") banner = <p className="banner warn">The presenting computer isn&apos;t online now: waiting for it…</p>;
+  if (conn.phase === "waiting")
+    banner = (
+      <p className="banner warn">The presenting computer isn&apos;t online now: waiting for it…</p>
+    );
   if (conn.phase === "out")
     banner = (
       <p className="banner bad">
@@ -830,21 +1144,36 @@ export function Remote({ client }: { client: RemoteClient }) {
 
   let main: ReactNode = null;
   // (kept while a code typed is tried: connecting again, it isn't gone)
-  if (conn.phase === "code" || (pairing.current && conn.phase === "connecting")) main = <PairScreen client={client} why={conn.phase === "code" ? conn.why : undefined} />;
+  if (conn.phase === "code" || (pairing.current && conn.phase === "connecting"))
+    main = <PairScreen client={client} why={conn.phase === "code" ? conn.why : undefined} />;
   else if (state && speaker) main = <SpeakerView s={state} />;
   else if (state && layout === "desktop")
     main = (
       <main className="desktop">
         <div className="sidebar">
           <div className="segmented" role="tablist" aria-label="Show">
-            <button type="button" role="tab" aria-selected={sidebar === "schedule"} onClick={() => setSidebar("schedule")}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sidebar === "schedule"}
+              onClick={() => setSidebar("schedule")}
+            >
               Schedule
             </button>
-            <button type="button" role="tab" aria-selected={sidebar === "library"} onClick={() => setSidebar("library")}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sidebar === "library"}
+              onClick={() => setSidebar("library")}
+            >
               Library
             </button>
           </div>
-          {sidebar === "schedule" ? <SchedulePanel s={state} run={run} takeLive={takeLive} /> : <LibraryPanel client={client} run={run} takeLive={takeLive} />}
+          {sidebar === "schedule" ? (
+            <SchedulePanel s={state} run={run} takeLive={takeLive} />
+          ) : (
+            <LibraryPanel client={client} run={run} takeLive={takeLive} />
+          )}
         </div>
         <PreviewPanel s={state} run={run} />
         <LivePanel s={state} run={run} />
@@ -857,7 +1186,13 @@ export function Remote({ client }: { client: RemoteClient }) {
         <div className="side">
           <div className="segmented" role="tablist" aria-label="Show">
             {(["preview", "schedule", "library"] as const).map((v) => (
-              <button key={v} type="button" role="tab" aria-selected={side === v} onClick={() => setSide(v)}>
+              <button
+                key={v}
+                type="button"
+                role="tab"
+                aria-selected={side === v}
+                onClick={() => setSide(v)}
+              >
                 {v[0]!.toUpperCase() + v.slice(1)}
               </button>
             ))}
@@ -881,13 +1216,26 @@ export function Remote({ client }: { client: RemoteClient }) {
 
   return (
     <div className={`remote ${layout}${speaker ? " speaking" : ""}`}>
-      <TopBar conn={conn} state={state} client={client} speaker={speaker} setSpeaker={setSpeaker} onAlerts={() => setAlerts(true)} />
+      <TopBar
+        conn={conn}
+        state={state}
+        client={client}
+        speaker={speaker}
+        setSpeaker={setSpeaker}
+        onAlerts={() => setAlerts(true)}
+      />
       {banner}
       {main}
       {state && layout === "phone" && !speaker && conn.phase !== "code" && (
         <nav className="tabbar" role="tablist" aria-label="Show">
           {PHONE_TABS.map(([v, label, Icon]) => (
-            <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)}>
+            <button
+              key={v}
+              type="button"
+              role="tab"
+              aria-selected={view === v}
+              onClick={() => setView(v)}
+            >
               <Icon {...ICON} size={20} />
               <span>{label}</span>
             </button>

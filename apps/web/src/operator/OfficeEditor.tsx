@@ -13,9 +13,19 @@ import type { EditingFile } from "./useOperator.ts";
 /** How long LibreOffice takes to draw a document it has opened (about a second here, on a laptop), with room to spare. */
 const OPENING_MS = 1500;
 
-export function OfficeEditor({ title, name, bytes, isNew, pdf = false, save: keep, onClose }: EditingFile & { onClose(): void }) {
+export function OfficeEditor({
+  title,
+  name,
+  bytes,
+  isNew,
+  pdf = false,
+  save: keep,
+  onClose,
+}: EditingFile & { onClose(): void }) {
   const frame = useRef<HTMLIFrameElement>(null);
-  const [state, setState] = useState<"starting" | "opening" | "open" | "saving" | { error: string }>("starting");
+  const [state, setState] = useState<
+    "starting" | "opening" | "open" | "saving" | { error: string }
+  >("starting");
   const id = useRef(Date.now());
   // what LibreOffice asks for can come twice before the state shows it saving
   const ready = useRef(false);
@@ -24,7 +34,10 @@ export function OfficeEditor({ title, name, bytes, isNew, pdf = false, save: kee
     if (!ready.current) return;
     ready.current = false;
     setState("saving");
-    frame.current?.contentWindow?.postMessage({ type: "save", id: id.current, pdf } satisfies OfficeRequest, location.origin);
+    frame.current?.contentWindow?.postMessage(
+      { type: "save", id: id.current, pdf } satisfies OfficeRequest,
+      location.origin,
+    );
   };
   const saveAsked = useRef(save);
   saveAsked.current = save;
@@ -36,10 +49,15 @@ export function OfficeEditor({ title, name, bytes, isNew, pdf = false, save: kee
     const listen = (e: MessageEvent<OfficeReply>) => {
       if (e.source !== frame.current?.contentWindow || e.origin !== location.origin) return;
       const m = e.data;
-      if (m.type === "office" && m.state === "unsupported") setState({ error: "This browser can't run LibreOffice: use Chrome or Edge." });
+      if (m.type === "office" && m.state === "unsupported")
+        setState({ error: "This browser can't run LibreOffice: use Chrome or Edge." });
       else if (m.type === "office" && m.state === "ready") {
         const file = bytes.slice(0);
-        frame.current.contentWindow!.postMessage({ type: "open", id: id.current, name, bytes: file } satisfies OfficeRequest, location.origin, [file]);
+        frame.current.contentWindow!.postMessage(
+          { type: "open", id: id.current, name, bytes: file } satisfies OfficeRequest,
+          location.origin,
+          [file],
+        );
       } else if (m.type === "opened") {
         // LibreOffice draws the document's window a moment after it has it open: till then, its Start Center
         setState("opening");
@@ -56,7 +74,12 @@ export function OfficeEditor({ title, name, bytes, isNew, pdf = false, save: kee
     return () => removeEventListener("message", listen);
   }, [keep, name, bytes, onClose]);
 
-  const close = () => (state !== "open" || confirm(isNew ? `Close without keeping "${title}"?` : `Close ${name} without saving the changes?`)) && onClose();
+  const close = () =>
+    (state !== "open" ||
+      confirm(
+        isNew ? `Close without keeping "${title}"?` : `Close ${name} without saving the changes?`,
+      )) &&
+    onClose();
   const busy = state === "starting" || state === "opening" || state === "saving";
 
   return (
@@ -66,15 +89,34 @@ export function OfficeEditor({ title, name, bytes, isNew, pdf = false, save: kee
           <h2>{title}</h2>
           <span className="muted">{name}, in LibreOffice</span>
           <span className="spacer" />
-          {state === "starting" && <span className="muted">Starting LibreOffice… (the first time, it downloads about 50 MB)</span>}
+          {state === "starting" && (
+            <span className="muted">
+              Starting LibreOffice… (the first time, it downloads about 50 MB)
+            </span>
+          )}
           {state === "opening" && <span className="muted">Opening {name}…</span>}
-          {state === "saving" && <span className="muted">{pdf ? "Saving, and drawing it again…" : "Saving…"}</span>}
-          {typeof state === "object" && <span className="form-error" role="alert">{state.error}</span>}
-          <button type="button" onClick={close} disabled={state === "saving"}>Cancel</button>
-          <button type="button" className="primary" onClick={save} disabled={state !== "open"}>Save</button>
+          {state === "saving" && (
+            <span className="muted">{pdf ? "Saving, and drawing it again…" : "Saving…"}</span>
+          )}
+          {typeof state === "object" && (
+            <span className="form-error" role="alert">
+              {state.error}
+            </span>
+          )}
+          <button type="button" onClick={close} disabled={state === "saving"}>
+            Cancel
+          </button>
+          <button type="button" className="primary" onClick={save} disabled={state !== "open"}>
+            Save
+          </button>
           <IconButton icon={X} label="Close" onClick={close} disabled={state === "saving"} />
         </header>
-        <iframe ref={frame} className={busy ? "loading" : undefined} title="LibreOffice" src={new URL("office.html?edit", document.baseURI).href} />
+        <iframe
+          ref={frame}
+          className={busy ? "loading" : undefined}
+          title="LibreOffice"
+          src={new URL("office.html?edit", document.baseURI).href}
+        />
       </div>
     </div>
   );

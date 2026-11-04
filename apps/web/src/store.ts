@@ -9,7 +9,15 @@
 // a reload" caught this).
 //
 // Every change also goes into an outbox, which the sync empties.
-import type { HistoryEntry, LiveTabGrouping, Presentation, Schedule, Song, Theme, Transition } from "@ewport/core";
+import type {
+  HistoryEntry,
+  LiveTabGrouping,
+  Presentation,
+  Schedule,
+  Song,
+  Theme,
+  Transition,
+} from "@ewport/core";
 
 export interface StoredBible {
   id: string;
@@ -106,7 +114,14 @@ export interface Change {
   data: unknown;
 }
 
-const KEYS: Record<BigStore, string> = { songs: "id", themes: "id", presentations: "id", bibles: "id", media: "path", history: "id" };
+const KEYS: Record<BigStore, string> = {
+  songs: "id",
+  themes: "id",
+  presentations: "id",
+  bibles: "id",
+  media: "path",
+  history: "id",
+};
 const keyOf = (store: BigStore, value: object) => (value as Record<string, string>)[KEYS[store]]!;
 const outboxKey = (store: Store, id: string) => `${store}\n${id}`;
 
@@ -125,7 +140,9 @@ function db(): Promise<IDBDatabase> {
     const req = indexedDB.open("presenter", 4);
     req.onupgradeneeded = () => {
       const d = req.result;
-      for (const store of BIG) if (!d.objectStoreNames.contains(store)) d.createObjectStore(store, { keyPath: KEYS[store] });
+      for (const store of BIG)
+        if (!d.objectStoreNames.contains(store))
+          d.createObjectStore(store, { keyPath: KEYS[store] });
       if (!d.objectStoreNames.contains("files")) d.createObjectStore("files", { keyPath: "hash" });
       if (!d.objectStoreNames.contains("outbox")) d.createObjectStore("outbox");
       if (d.objectStoreNames.contains("kv")) d.deleteObjectStore("kv");
@@ -133,7 +150,8 @@ function db(): Promise<IDBDatabase> {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
     // another window still has the old version open: it closes it when asked (below)
-    req.onblocked = () => console.warn("waiting for another Presenter window to close the old database");
+    req.onblocked = () =>
+      console.warn("waiting for another Presenter window to close the old database");
   }).then((d) => {
     // another window upgrades or deletes the database: let it, and open it afresh next time
     d.onversionchange = () => {
@@ -159,7 +177,10 @@ export async function getAll<S extends BigStore>(store: S): Promise<BigStores[S]
   return done((await db()).transaction(store).objectStore(store).getAll());
 }
 
-export async function get<S extends BigStore>(store: S, key: string): Promise<BigStores[S] | undefined> {
+export async function get<S extends BigStore>(
+  store: S,
+  key: string,
+): Promise<BigStores[S] | undefined> {
   return done((await db()).transaction(store).objectStore(store).get(key));
 }
 
@@ -167,7 +188,8 @@ export async function get<S extends BigStore>(store: S, key: string): Promise<Bi
 // Media records replaced (a document drawn again, its pages under the same
 // paths): told to every window of this app, whose pictures are looked up again
 // (SlideView useMediaUrl). A path alone doesn't say its file changed.
-const mediaChannel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("presenter-media");
+const mediaChannel =
+  typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("presenter-media");
 const mediaListeners = new Set<() => void>();
 if (mediaChannel) mediaChannel.onmessage = () => mediaListeners.forEach((f) => f());
 function mediaChanged() {
@@ -187,7 +209,10 @@ export async function putAll<S extends BigStore>(store: S, values: BigStores[S][
   const updated = Date.now();
   for (const v of values) {
     tx.objectStore(store).put(v);
-    tx.objectStore("outbox").put({ store, id: keyOf(store, v), updated, data: v } satisfies Change, outboxKey(store, keyOf(store, v)));
+    tx.objectStore("outbox").put(
+      { store, id: keyOf(store, v), updated, data: v } satisfies Change,
+      outboxKey(store, keyOf(store, v)),
+    );
   }
   await committed(tx);
   await dropUnusedFiles(replaced);
@@ -206,7 +231,10 @@ export async function removeAll(store: BigStore, keys: string[]): Promise<void> 
   const updated = Date.now();
   for (const key of keys) {
     tx.objectStore(store).delete(key);
-    tx.objectStore("outbox").put({ store, id: key, updated, data: null } satisfies Change, outboxKey(store, key));
+    tx.objectStore("outbox").put(
+      { store, id: key, updated, data: null } satisfies Change,
+      outboxKey(store, key),
+    );
   }
   await committed(tx);
   onChange();
@@ -215,7 +243,9 @@ export async function removeAll(store: BigStore, keys: string[]): Promise<void> 
 // ---- files (media and Bibles), named by their SHA-256
 
 export async function sha256(bytes: BufferSource): Promise<string> {
-  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 }
 
 /** Keeps a file here; returns its hash. `at` is when, so a file whose record is still to be written is never swept (sweepFiles). */
@@ -231,11 +261,20 @@ export async function putFile(bytes: Uint8Array, type: string): Promise<string> 
 }
 
 export async function localFile(hash: string): Promise<Blob | undefined> {
-  return ((await done((await db()).transaction("files").objectStore("files").get(hash))) as { blob: Blob } | undefined)?.blob;
+  return (
+    (await done((await db()).transaction("files").objectStore("files").get(hash))) as
+      | { blob: Blob }
+      | undefined
+  )?.blob;
 }
 
 export async function keepFile(hash: string, blob: Blob): Promise<void> {
-  await done((await db()).transaction("files", "readwrite").objectStore("files").put({ hash, blob, at: Date.now() }));
+  await done(
+    (await db())
+      .transaction("files", "readwrite")
+      .objectStore("files")
+      .put({ hash, blob, at: Date.now() }),
+  );
 }
 
 /** The files of media and Bible records about to be written that replace other content under the same name (an edited presentation's file). */
@@ -256,7 +295,9 @@ async function replacedFiles(store: string, values: unknown[]): Promise<string[]
  * import in another tab), is left alone.
  */
 export async function sweepFiles(): Promise<number> {
-  const named = new Set([...(await getAll("media")), ...(await getAll("bibles"))].map((r) => r.hash));
+  const named = new Set(
+    [...(await getAll("media")), ...(await getAll("bibles"))].map((r) => r.hash),
+  );
   const before = Date.now() - 60 * 60 * 1000;
   // looked through without holding the files up (the library is reading them), then only those taken
   const read = (await db()).transaction("files");
@@ -279,7 +320,9 @@ export async function sweepFiles(): Promise<number> {
 /** Frees the space of files no media or Bible here names any more (after a delete or an edit). The server cleans its own later (apps/server cleanFiles). */
 export async function dropUnusedFiles(hashes: string[]): Promise<void> {
   if (!hashes.length) return;
-  const named = new Set([...(await getAll("media")), ...(await getAll("bibles"))].map((r) => r.hash));
+  const named = new Set(
+    [...(await getAll("media")), ...(await getAll("bibles"))].map((r) => r.hash),
+  );
   const tx = (await db()).transaction("files", "readwrite");
   for (const hash of new Set(hashes)) if (!named.has(hash)) tx.objectStore("files").delete(hash);
   await committed(tx);
@@ -295,18 +338,26 @@ function read<T>(key: string, fallback: T): T {
     return fallback;
   }
 }
-const write = (key: string, value: unknown) => localStorage.setItem(`presenter.${key}`, JSON.stringify(value));
+const write = (key: string, value: unknown) =>
+  localStorage.setItem(`presenter.${key}`, JSON.stringify(value));
 
 type Small<S extends SmallStore> = Record<string, { updated: number; data: SmallStores[S] }>;
 const smallAll = <S extends SmallStore>(store: S) => read<Small<S>>(`docs.${store}`, {});
 
-export const docs = <S extends SmallStore>(store: S): SmallStores[S][] => Object.values(smallAll(store)).map((x) => x.data);
-export const doc = <S extends SmallStore>(store: S, id: string): SmallStores[S] | undefined => smallAll(store)[id]?.data;
+export const docs = <S extends SmallStore>(store: S): SmallStores[S][] =>
+  Object.values(smallAll(store)).map((x) => x.data);
+export const doc = <S extends SmallStore>(store: S, id: string): SmallStores[S] | undefined =>
+  smallAll(store)[id]?.data;
 
 /** Pending small changes, by outbox key: their data is read from the store when they are sent. */
 const pending = () => read<Record<string, number>>("pending", {});
 
-export function putDoc<S extends SmallStore>(store: S, id: string, data: SmallStores[S] | null, updated = Date.now()) {
+export function putDoc<S extends SmallStore>(
+  store: S,
+  id: string,
+  data: SmallStores[S] | null,
+  updated = Date.now(),
+) {
   const all = smallAll(store);
   if (data === null) delete all[id];
   else all[id] = { updated, data };
@@ -367,7 +418,9 @@ export const saveDevice = (d: DeviceSettings) => write("device", d);
 
 /** Everything waiting to go to the server. */
 export async function outbox(): Promise<Change[]> {
-  const big = (await done((await db()).transaction("outbox").objectStore("outbox").getAll())) as Change[];
+  const big = (await done(
+    (await db()).transaction("outbox").objectStore("outbox").getAll(),
+  )) as Change[];
   return [...smallOutbox(), ...big];
 }
 
@@ -377,7 +430,12 @@ export function smallOutbox(): Change[] {
     const [store, id] = key.split("\n") as [SmallStore, string];
     const entry = smallAll(store)[id];
     // the same time means it is unchanged since; otherwise a delete
-    return { store, id, updated, data: entry && entry.updated === updated ? entry.data : null } satisfies Change;
+    return {
+      store,
+      id,
+      updated,
+      data: entry && entry.updated === updated ? entry.data : null,
+    } satisfies Change;
   });
 }
 
@@ -392,7 +450,8 @@ export async function sent(changes: Change[]): Promise<void> {
       if (p[key] === c.updated) delete p[key];
     } else {
       const req = box.get(key);
-      req.onsuccess = () => (req.result as Change | undefined)?.updated === c.updated && box.delete(key);
+      req.onsuccess = () =>
+        (req.result as Change | undefined)?.updated === c.updated && box.delete(key);
     }
   }
   write("pending", p);
@@ -403,18 +462,22 @@ export async function sent(changes: Change[]): Promise<void> {
 export async function receive(changes: Change[]): Promise<void> {
   const waiting = new Set((await outbox()).map((c) => outboxKey(c.store, c.id)));
   const fresh = changes.filter((c) => !waiting.has(outboxKey(c.store, c.id)));
-  const big = fresh.filter((c): c is Change & { store: BigStore } => (BIG as Store[]).includes(c.store));
+  const big = fresh.filter((c): c is Change & { store: BigStore } =>
+    (BIG as Store[]).includes(c.store),
+  );
   if (big.length) {
     // the files of media and Bibles deleted or replaced elsewhere, to free here too
     const gone: string[] = [];
     for (const c of big)
       if (c.store === "media" || c.store === "bibles") {
         const old = await get(c.store, c.id);
-        if (old && (c.data === null || (c.data as { hash?: string }).hash !== old.hash)) gone.push(old.hash);
+        if (old && (c.data === null || (c.data as { hash?: string }).hash !== old.hash))
+          gone.push(old.hash);
       }
     const stores = [...new Set(big.map((c) => c.store))];
     const tx = (await db()).transaction(stores, "readwrite");
-    for (const c of big) c.data === null ? tx.objectStore(c.store).delete(c.id) : tx.objectStore(c.store).put(c.data);
+    for (const c of big)
+      c.data === null ? tx.objectStore(c.store).delete(c.id) : tx.objectStore(c.store).put(c.data);
     await committed(tx);
     await dropUnusedFiles(gone);
     if (stores.includes("media")) mediaChanged();
@@ -423,7 +486,10 @@ export async function receive(changes: Change[]): Promise<void> {
     const mine = fresh.filter((c) => c.store === store);
     if (!mine.length) continue;
     const all = smallAll(store);
-    for (const c of mine) c.data === null ? delete all[c.id] : (all[c.id] = { updated: c.updated, data: c.data as never });
+    for (const c of mine)
+      c.data === null
+        ? delete all[c.id]
+        : (all[c.id] = { updated: c.updated, data: c.data as never });
     write(`docs.${store}`, all);
   }
 }
@@ -441,13 +507,18 @@ export async function queueEverything(): Promise<void> {
     req.onsuccess = () => {
       for (const v of req.result as { edited?: boolean }[]) {
         const id = keyOf(store, v);
-        tx.objectStore("outbox").put({ store, id, updated: v.edited ? Date.now() : 0, data: v } satisfies Change, outboxKey(store, id));
+        tx.objectStore("outbox").put(
+          { store, id, updated: v.edited ? Date.now() : 0, data: v } satisfies Change,
+          outboxKey(store, id),
+        );
       }
     };
   }
   await committed(tx);
   const p = pending();
-  for (const store of SMALL) for (const [id, entry] of Object.entries(smallAll(store))) p[outboxKey(store, id)] = entry.updated;
+  for (const store of SMALL)
+    for (const [id, entry] of Object.entries(smallAll(store)))
+      p[outboxKey(store, id)] = entry.updated;
   write("pending", p);
   onChange();
 }
@@ -458,7 +529,8 @@ export async function forgetLibrary(): Promise<void> {
   for (const store of [...BIG, "files", "outbox"]) tx.objectStore(store).clear();
   await committed(tx);
   for (const store of SMALL) localStorage.removeItem(`presenter.docs.${store}`);
-  for (const key of ["pending", "cursor", "cursorStores"]) localStorage.removeItem(`presenter.${key}`);
+  for (const key of ["pending", "cursor", "cursorStores"])
+    localStorage.removeItem(`presenter.${key}`);
   saveDevice({ ...device(), scheduleId: undefined });
 }
 
@@ -469,7 +541,8 @@ export async function forgetLibrary(): Promise<void> {
  * that knows more starts again from the beginning to get them.
  */
 const STORES_KEY = [...BIG, ...SMALL].join(",");
-export const cursor = () => (read<string>("cursorStores", "") === STORES_KEY ? read<number>("cursor", 0) : 0);
+export const cursor = () =>
+  read<string>("cursorStores", "") === STORES_KEY ? read<number>("cursor", 0) : 0;
 export function setCursor(seq: number) {
   write("cursor", seq);
   write("cursorStores", STORES_KEY);
@@ -503,13 +576,26 @@ export async function upgradeOldData(): Promise<void> {
   const newMedia: StoredMedia[] = [];
   for (const m of oldMedia) {
     const bytes = new Uint8Array(await m.blob!.arrayBuffer());
-    newMedia.push({ path: m.path, hash: await putFile(bytes, m.blob!.type), type: m.blob!.type, size: bytes.length });
+    newMedia.push({
+      path: m.path,
+      hash: await putFile(bytes, m.blob!.type),
+      type: m.blob!.type,
+      size: bytes.length,
+    });
   }
   const newBibles: StoredBible[] = [];
-  for (const b of oldBibles) newBibles.push({ id: b.id, name: b.name, abbrev: b.abbrev, hash: await putFile(b.bytes!, "application/octet-stream") });
+  for (const b of oldBibles)
+    newBibles.push({
+      id: b.id,
+      name: b.name,
+      abbrev: b.abbrev,
+      hash: await putFile(b.bytes!, "application/octet-stream"),
+    });
   await putAll("media", newMedia);
   await putAll("bibles", newBibles);
 }
 
 /** Done once the data from earlier versions is moved (in whichever window loads first). */
-export const upgraded = upgradeOldData().catch((e) => console.error("upgrading the stored data:", e));
+export const upgraded = upgradeOldData().catch((e) =>
+  console.error("upgrading the stored data:", e),
+);

@@ -14,7 +14,11 @@ export const COMPANION_SCHEME = "presenter-companion";
 export const COMPANION_NAME = "Presenter Companion";
 
 const run = (cmd, args, timeout = 15_000) =>
-  new Promise((resolve) => execFile(cmd, args, { timeout, maxBuffer: 8 << 20, windowsHide: true }, (error, stdout) => resolve(error ? null : stdout.toString())));
+  new Promise((resolve) =>
+    execFile(cmd, args, { timeout, maxBuffer: 8 << 20, windowsHide: true }, (error, stdout) =>
+      resolve(error ? null : stdout.toString()),
+    ),
+  );
 
 /** -1, 0 or 1: "0.10.0" is after "0.9.2" (numbers, not text). */
 export function compareVersions(a, b) {
@@ -34,13 +38,18 @@ export function companionPlan(installed, bundled) {
 }
 
 /** A copy that is no place to run from for good: on a disk image, or moved aside by Gatekeeper ("App Translocation"). */
-export const passing = (path) => path.startsWith("/Volumes/") || path.includes("/AppTranslocation/");
+export const passing = (path) =>
+  path.startsWith("/Volumes/") || path.includes("/AppTranslocation/");
 
 /** An app bundle's version (a Mac's Info.plist); null if it isn't there. */
 export function bundleVersion(app) {
   const plist = join(app, "Contents", "Info.plist");
   if (!existsSync(plist)) return null;
-  return /<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/.exec(readFileSync(plist, "utf8"))?.[1] ?? null;
+  return (
+    /<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/.exec(
+      readFileSync(plist, "utf8"),
+    )?.[1] ?? null
+  );
 }
 
 /** The copies of an app a Mac knows of, by bundle id (LaunchServices). */
@@ -58,7 +67,8 @@ export async function knownCopies(bundleId) {
   }
 }
 
-const LSREGISTER = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
+const LSREGISTER =
+  "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
 const real = (p) => {
   try {
     return realpathSync(p);
@@ -96,7 +106,10 @@ export async function forgetStaleCopies(bundleId, current, version) {
  */
 export async function oldCompanion(port) {
   try {
-    const res = await fetch(`http://127.0.0.1:${port}/status`, { headers: { Origin: "app://presenter" }, signal: AbortSignal.timeout(1500) });
+    const res = await fetch(`http://127.0.0.1:${port}/status`, {
+      headers: { Origin: "app://presenter" },
+      signal: AbortSignal.timeout(1500),
+    });
     const status = await res.json();
     if (status.app !== "Presenter") return null;
   } catch {
@@ -109,7 +122,9 @@ export async function oldCompanion(port) {
 async function listening(port) {
   if (process.platform === "win32") {
     const out = await run("netstat", ["-ano", "-p", "tcp"]);
-    const line = out?.split(/\r?\n/).find((l) => new RegExp(`127\\.0\\.0\\.1:${port}\\s.*LISTENING`).test(l));
+    const line = out
+      ?.split(/\r?\n/)
+      .find((l) => new RegExp(`127\\.0\\.0\\.1:${port}\\s.*LISTENING`).test(l));
     return line ? Number(line.trim().split(/\s+/).pop()) || null : null;
   }
   const out = await run("lsof", ["-nP", "-t", `-iTCP:${port}`, "-sTCP:LISTEN"]);

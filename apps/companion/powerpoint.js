@@ -18,13 +18,23 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createPowerPointWindows } from "./windows.js";
 
-export const CONTAINER = join(homedir(), "Library", "Group Containers", "UBF8T346G9.Office", "Presenter");
+export const CONTAINER = join(
+  homedir(),
+  "Library",
+  "Group Containers",
+  "UBF8T346G9.Office",
+  "Presenter",
+);
 
 /** Runs an AppleScript; its result as text. */
 export function osascript(script, timeoutMs = 120_000) {
   return new Promise((resolve, reject) => {
-    const child = execFile("osascript", ["-"], { timeout: timeoutMs, maxBuffer: 1 << 20 }, (error, stdout, stderr) =>
-      error ? reject(new Error((stderr || error.message).trim())) : resolve(stdout.trim()),
+    const child = execFile(
+      "osascript",
+      ["-"],
+      { timeout: timeoutMs, maxBuffer: 1 << 20 },
+      (error, stdout, stderr) =>
+        error ? reject(new Error((stderr || error.message).trim())) : resolve(stdout.trim()),
     );
     child.stdin.end(script);
   });
@@ -55,7 +65,10 @@ const onStage = (file, area) => `try
   end try`;
 
 /** Whether PowerPoint is running now (without asking System Events, which would need the user's leave). */
-const pptRunning = () => new Promise((resolve) => execFile("pgrep", ["-x", "Microsoft PowerPoint"], (error) => resolve(!error)));
+const pptRunning = () =>
+  new Promise((resolve) =>
+    execFile("pgrep", ["-x", "Microsoft PowerPoint"], (error) => resolve(!error)),
+  );
 
 /**
  * PowerPoint shown, not brought to the front (the operator's keys stay where
@@ -96,7 +109,10 @@ export function createPowerPoint({ screenWidth = () => 1920, stage = null } = {}
 
   // the unseen screen made again (a real screen came or went): macOS moved its windows to the real ones, put back
   stage?.onMove?.((area) => {
-    for (const file of open.values()) void osascript(`tell application "Microsoft PowerPoint"\n${onStage(file, area)}\nend tell`).catch(() => {});
+    for (const file of open.values())
+      void osascript(
+        `tell application "Microsoft PowerPoint"\n${onStage(file, area)}\nend tell`,
+      ).catch(() => {});
   });
 
   const path = (id) => {
@@ -137,7 +153,10 @@ end tell`);
     async pdf(id) {
       const file = path(id);
       const pdf = file.replace(/\.\w+$/, ".pdf");
-      await osascript(`tell application "Microsoft PowerPoint" to save ${deck(file)} in (POSIX file ${q(pdf)}) as save as PDF`, 300_000);
+      await osascript(
+        `tell application "Microsoft PowerPoint" to save ${deck(file)} in (POSIX file ${q(pdf)}) as save as PDF`,
+        300_000,
+      );
       try {
         return readFileSync(pdf);
       } finally {
@@ -202,7 +221,9 @@ end tell`);
     async step(id, action) {
       const file = path(id);
       const command = action === "prev" ? "go to previous slide" : "go to next slide";
-      await osascript(`tell application "Microsoft PowerPoint" to ${command} (slideshow view of slide show window of ${deck(file)})`);
+      await osascript(
+        `tell application "Microsoft PowerPoint" to ${command} (slideshow view of slide show window of ${deck(file)})`,
+      );
       return this.state(id);
     },
 
@@ -219,7 +240,8 @@ end tell`);
   return ((current show position of v) as string) & "," & ((slide state of v) as string)
 end tell`)
         ).split(",");
-        if (Number(position) > 0 || tries >= 10) return { slide: Number(position) + (from.get(id) ?? 1) - 1, done: /done/.test(state) };
+        if (Number(position) > 0 || tries >= 10)
+          return { slide: Number(position) + (from.get(id) ?? 1) - 1, done: /done/.test(state) };
         await new Promise((r) => setTimeout(r, 100));
       }
     },
@@ -252,7 +274,9 @@ end tell`);
       if (!wasRunning && !open.size) {
         await new Promise((r) => setTimeout(r, 1000));
         if (open.size || opening) return;
-        await osascript(`tell application "Microsoft PowerPoint" to if (count of presentations) is 0 then quit saving no`);
+        await osascript(
+          `tell application "Microsoft PowerPoint" to if (count of presentations) is 0 then quit saving no`,
+        );
       }
     },
   };

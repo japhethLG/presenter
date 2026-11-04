@@ -37,7 +37,10 @@ function chapterSizes(index: Uint8Array): number[] {
 
 export function readEwb(db: Database): EwBible {
   const header = rows(db, "select name, abbrev_name, lang_code, copyright from header")[0] ?? {};
-  const bookRows = rows(db, "select rowid, name, abbrev_name, verse_info from books order by rowid");
+  const bookRows = rows(
+    db,
+    "select rowid, name, abbrev_name, verse_info from books order by rowid",
+  );
   const books: BibleBook[] = bookRows.map((b) => ({
     number: num(b.rowid),
     name: str(b.name),
@@ -49,7 +52,11 @@ export function readEwb(db: Database): EwBible {
   const bookVerses = (book: number): Verse[] => {
     let verses = cache.get(book);
     if (verses) return verses;
-    const r = rows(db, "select b.verse_info, s.stream from books b join streams s on s.rowid = b.rowid where b.rowid = ?", [book])[0];
+    const r = rows(
+      db,
+      "select b.verse_info, s.stream from books b join streams s on s.rowid = b.rowid where b.rowid = ?",
+      [book],
+    )[0];
     verses = [];
     if (r) {
       // UTF-8 on disk; offsets count UTF-16 code units, which is what JS strings index by.
@@ -59,7 +66,10 @@ export function readEwb(db: Database): EwBible {
       for (let i = 0; i + 8 <= index.byteLength; i += 8) {
         const packed = view.getUint32(i, true);
         const start = 2 + (packed >>> 10);
-        verses.push({ ...decodeRef(view.getUint32(i + 4, true)), text: text.slice(start, start + (packed & 0x3ff)).trim() });
+        verses.push({
+          ...decodeRef(view.getUint32(i + 4, true)),
+          text: text.slice(start, start + (packed & 0x3ff)).trim(),
+        });
       }
     }
     cache.set(book, verses);
@@ -73,6 +83,7 @@ export function readEwb(db: Database): EwBible {
     copyright: str(header.copyright),
     books,
     bookVerses,
-    verse: (ref) => bookVerses(ref.book).find((v) => v.chapter === ref.chapter && v.verse === ref.verse),
+    verse: (ref) =>
+      bookVerses(ref.book).find((v) => v.chapter === ref.chapter && v.verse === ref.verse),
   };
 }

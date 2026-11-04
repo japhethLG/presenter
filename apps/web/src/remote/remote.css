@@ -186,7 +186,8 @@ input::placeholder {
   align-items: center;
   gap: 8px;
   min-height: var(--top);
-  padding: env(safe-area-inset-top, 0px) max(var(--gutter), env(safe-area-inset-right, 0px)) 0 max(var(--gutter), env(safe-area-inset-left, 0px));
+  padding: env(safe-area-inset-top, 0px) max(var(--gutter), env(safe-area-inset-right, 0px)) 0
+    max(var(--gutter), env(safe-area-inset-left, 0px));
   background: color-mix(in srgb, var(--surface-1) 92%, transparent);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
@@ -256,7 +257,8 @@ button.link {
   background: var(--accent-soft);
 }
 .banner {
-  margin: var(--gutter) max(var(--gutter), env(safe-area-inset-right, 0px)) 0 max(var(--gutter), env(safe-area-inset-left, 0px));
+  margin: var(--gutter) max(var(--gutter), env(safe-area-inset-right, 0px)) 0
+    max(var(--gutter), env(safe-area-inset-left, 0px));
   padding: 10px 12px;
   border-radius: var(--r);
   background: var(--surface-1);
@@ -645,7 +647,9 @@ button.link {
   display: flex;
   flex-direction: column;
   gap: var(--gutter);
-  padding: var(--gutter) max(var(--gutter), env(safe-area-inset-right, 0px)) calc(var(--tabbar) + var(--gutter) + env(safe-area-inset-bottom, 0px)) max(var(--gutter), env(safe-area-inset-left, 0px));
+  padding: var(--gutter) max(var(--gutter), env(safe-area-inset-right, 0px))
+    calc(var(--tabbar) + var(--gutter) + env(safe-area-inset-bottom, 0px))
+    max(var(--gutter), env(safe-area-inset-left, 0px));
 }
 .remote.phone .panel {
   padding: 10px;
@@ -705,7 +709,8 @@ button.link {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   min-height: calc(var(--tabbar) + env(safe-area-inset-bottom, 0px));
-  padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+    env(safe-area-inset-left, 0px);
   background: color-mix(in srgb, var(--surface-1) 94%, transparent);
   backdrop-filter: blur(12px);
   border-top: 1px solid var(--border);
@@ -769,7 +774,9 @@ button.link {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--gutter);
-  padding: var(--gutter) max(var(--gutter), env(safe-area-inset-right, 0px)) max(var(--gutter), env(safe-area-inset-bottom, 0px)) max(var(--gutter), env(safe-area-inset-left, 0px));
+  padding: var(--gutter) max(var(--gutter), env(safe-area-inset-right, 0px))
+    max(var(--gutter), env(safe-area-inset-bottom, 0px))
+    max(var(--gutter), env(safe-area-inset-left, 0px));
 }
 .remote.tablet .side {
   display: flex;
@@ -838,7 +845,9 @@ button.link {
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: calc(var(--gutter) * 1.5);
   align-items: start;
-  padding: var(--gutter) max(var(--gutter), env(safe-area-inset-right, 0px)) max(var(--gutter), env(safe-area-inset-bottom, 0px)) max(var(--gutter), env(safe-area-inset-left, 0px));
+  padding: var(--gutter) max(var(--gutter), env(safe-area-inset-right, 0px))
+    max(var(--gutter), env(safe-area-inset-bottom, 0px))
+    max(var(--gutter), env(safe-area-inset-left, 0px));
 }
 .remote.phone .speaker {
   grid-template-columns: minmax(0, 1fr);
@@ -981,7 +990,9 @@ button.link {
   flex: 1;
   display: grid;
   place-items: center;
-  padding: var(--gutter) max(var(--gutter), env(safe-area-inset-right, 0px)) max(var(--gutter), env(safe-area-inset-bottom, 0px)) max(var(--gutter), env(safe-area-inset-left, 0px));
+  padding: var(--gutter) max(var(--gutter), env(safe-area-inset-right, 0px))
+    max(var(--gutter), env(safe-area-inset-bottom, 0px))
+    max(var(--gutter), env(safe-area-inset-left, 0px));
 }
 .pair-card {
   width: min(400px, 100%);

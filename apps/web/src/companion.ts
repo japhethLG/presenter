@@ -24,7 +24,14 @@ export interface CompanionStatus {
   /** The kinds of file it can open in Office to edit (0.4 and later, on a Mac for now). */
   editing?: { pptx?: boolean; docx?: boolean };
   /** Listening for verses natively (0.16 and later): whether it can here (not on an Intel Mac), the models it runs, and the computer; `downloaded`: the models whose files it has already (0.20 and later; before, not said). */
-  listening?: { native: boolean; models: string[]; memoryGB: number; cpus: number; downloaded?: string[]; loaded?: string[] };
+  listening?: {
+    native: boolean;
+    models: string[];
+    memoryGB: number;
+    cpus: number;
+    downloaded?: string[];
+    loaded?: string[];
+  };
   /** The remote on the local network, relayed (0.26 and later). */
   remote?: { lan: boolean };
 }
@@ -92,7 +99,8 @@ export class CompanionConnection {
           | Reply
           | { event: CompanionEvent["event"]; doc: string; file?: number; pdf?: number }
           | { event: "listen-progress"; model: string; loaded: number; total: number };
-        if ("event" in m && m.event === "listen-progress") return this.onListenProgress(m.model, m.loaded, m.total);
+        if ("event" in m && m.event === "listen-progress")
+          return this.onListenProgress(m.model, m.loaded, m.total);
         if ("event" in m) {
           const files = (m.file !== undefined ? 1 : 0) + (m.pdf !== undefined ? 1 : 0);
           const event: CompanionEvent = { event: m.event, doc: m.doc };
@@ -190,7 +198,10 @@ async function wordPdf(name: string, bytes: Uint8Array): Promise<ArrayBuffer | n
  * has found it on this computer. A website looking for it makes Chrome ask
  * the user about "local network access", which nobody without it should see.
  */
-export const companionKnown = () => Boolean(desktop?.companion) || Boolean(localStorage.getItem("presenter.companionPort")) || device().companion === true;
+export const companionKnown = () =>
+  Boolean(desktop?.companion) ||
+  Boolean(localStorage.getItem("presenter.companionPort")) ||
+  device().companion === true;
 
 /**
  * What it says of itself; null when it doesn't answer (not installed, not
@@ -198,7 +209,10 @@ export const companionKnown = () => Boolean(desktop?.companion) || Boolean(local
  * user's own check, in Settings), when it isn't known here. Found when asked,
  * it is known from then on.
  */
-export async function companionStatus(timeoutMs = 1500, { asked = false } = {}): Promise<CompanionStatus | null> {
+export async function companionStatus(
+  timeoutMs = 1500,
+  { asked = false } = {},
+): Promise<CompanionStatus | null> {
   if (!asked && !companionKnown()) return null;
   try {
     const res = await fetch(`${await base()}/status`, { signal: AbortSignal.timeout(timeoutMs) });
@@ -232,7 +246,11 @@ export async function startCompanion(waitMs = 15_000): Promise<CompanionStatus |
     link.href = "presenter-companion://start";
     link.click();
   }
-  for (const end = Date.now() + waitMs; Date.now() < end; await new Promise((r) => setTimeout(r, 1000))) {
+  for (
+    const end = Date.now() + waitMs;
+    Date.now() < end;
+    await new Promise((r) => setTimeout(r, 1000))
+  ) {
     const s = await companionStatus(1500, { asked: true });
     if (s) return s;
   }
@@ -260,6 +278,9 @@ export async function companionDownloads(): Promise<CompanionDownloads | null> {
 
 /** This computer's system, to offer its download first: a browser can't tell an Intel Mac from one with Apple's chip. */
 export function thisSystem(): "mac" | "windows" | "other" {
-  const p = ((navigator as { userAgentData?: { platform?: string } }).userAgentData?.platform ?? navigator.platform).toLowerCase();
+  const p = (
+    (navigator as { userAgentData?: { platform?: string } }).userAgentData?.platform ??
+    navigator.platform
+  ).toLowerCase();
   return p.includes("mac") ? "mac" : p.includes("win") ? "windows" : "other";
 }

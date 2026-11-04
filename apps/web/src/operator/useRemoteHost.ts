@@ -18,12 +18,33 @@
 // online, through the account's server (apps/server/remote-relay.js), for a
 // device that can't reach this computer, or loses it. This page holds both
 // whenever it can, so a remote that falls back online finds it there.
-import { embedOf, type EwBible, formatRef, LIVE_TAB_TITLES, liveTabs, parsePassage, passageRef, type ScheduleItem, searchText, type Song, VerseSearch } from "@ewport/core";
+import {
+  embedOf,
+  type EwBible,
+  formatRef,
+  LIVE_TAB_TITLES,
+  liveTabs,
+  parsePassage,
+  passageRef,
+  type ScheduleItem,
+  searchText,
+  type Song,
+  VerseSearch,
+} from "@ewport/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { companionBase, companionStatus } from "../companion.ts";
 import { mediaUrl } from "../platform.ts";
 import { account, isDesktop, onRemoteChange } from "../sync.ts";
-import { PROTOCOL, type FromRemote, type RemoteCommand, type RemoteItem, type RemoteLibrary, type RemoteSlides, type RemoteState, type ToRemote } from "../remote/protocol.ts";
+import {
+  PROTOCOL,
+  type FromRemote,
+  type RemoteCommand,
+  type RemoteItem,
+  type RemoteLibrary,
+  type RemoteSlides,
+  type RemoteState,
+  type ToRemote,
+} from "../remote/protocol.ts";
 import { device, doc, docs, putDoc, type RemoteDevice, saveDevice } from "../store.ts";
 import type { Operator } from "./useOperator.ts";
 
@@ -49,7 +70,11 @@ export type RemoteHostStatus =
 /** How a remote reached this page: the local network (the companion) or online (the account's server). */
 export type Via = "lan" | "online";
 /** The online relay, as this page holds it. */
-export type OnlineStatus = { phase: "off" } | { phase: "signed-out" } | { phase: "connecting" } | { phase: "ready"; url: string };
+export type OnlineStatus =
+  | { phase: "off" }
+  | { phase: "signed-out" }
+  | { phase: "connecting" }
+  | { phase: "ready"; url: string };
 
 export interface ConnectedRemote {
   key: string;
@@ -63,7 +88,13 @@ export interface ConnectedRemote {
 /** What a computer is called before the companion says or it's renamed: "Mac (desktop app)", "Windows computer (browser)". */
 function guessComputer() {
   const ua = navigator.userAgent;
-  const kind = /Macintosh/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows computer" : /Linux/.test(ua) ? "Linux computer" : "Computer";
+  const kind = /Macintosh/.test(ua)
+    ? "Mac"
+    : /Windows/.test(ua)
+      ? "Windows computer"
+      : /Linux/.test(ua)
+        ? "Linux computer"
+        : "Computer";
   return `${kind} (${isDesktop ? "desktop app" : "browser"})`;
 }
 
@@ -75,7 +106,10 @@ const randomText = (bytes: number) =>
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=+$/, "");
-const sha256 = async (text: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+const sha256 = async (text: string) =>
+  [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 /** A short, sure-to-differ key for a panel's slides: sent again only when it changes. */
 function keyOf(...parts: unknown[]): string {
   const s = JSON.stringify(parts);
@@ -89,7 +123,11 @@ const plain = (s: string) => searchText(s).trim();
 const searches = new WeakMap<EwBible, VerseSearch>();
 const searchOf = (bible: EwBible) => {
   let s = searches.get(bible);
-  if (!s) searches.set(bible, (s = new VerseSearch(bible.books.flatMap((b) => bible.bookVerses(b.number)))));
+  if (!s)
+    searches.set(
+      bible,
+      (s = new VerseSearch(bible.books.flatMap((b) => bible.bookVerses(b.number)))),
+    );
   return s;
 };
 
@@ -140,7 +178,11 @@ export function useRemoteHost(op: Operator) {
     putDoc("remoteDevices", d.id, d);
     setDevices(pairedDevices());
   };
-  useEffect(() => onRemoteChange((stores) => void (stores.has("remoteDevices") && setDevices(pairedDevices()))), []);
+  useEffect(
+    () =>
+      onRemoteChange((stores) => void (stores.has("remoteDevices") && setDevices(pairedDevices()))),
+    [],
+  );
   // before 0.26.5 they were one list in the settings: moved, once, by the first computer to see it (a device's newer "last seen" kept)
   useEffect(() => {
     const old = op.settings.remoteDevices;
@@ -159,7 +201,10 @@ export function useRemoteHost(op: Operator) {
   useEffect(() => {
     if (!on) return;
     setCodeChanges(Date.now() + PAIR_MS / 2);
-    codes.current = [...codes.current.filter((c) => c.until > Date.now()), { code, until: Date.now() + PAIR_MS }];
+    codes.current = [
+      ...codes.current.filter((c) => c.until > Date.now()),
+      { code, until: Date.now() + PAIR_MS },
+    ];
     const t = setTimeout(() => setCode(newCode()), PAIR_MS / 2);
     return () => clearTimeout(t);
   }, [on, code]);
@@ -168,7 +213,8 @@ export function useRemoteHost(op: Operator) {
     const s = sockets.current[r.via];
     return s?.readyState === WebSocket.OPEN ? s : null;
   };
-  const send = (r: { via: Via; conn: number }, msg: ToRemote) => socketOf(r)?.send(JSON.stringify({ t: "to", conn: r.conn, msg }));
+  const send = (r: { via: Via; conn: number }, msg: ToRemote) =>
+    socketOf(r)?.send(JSON.stringify({ t: "to", conn: r.conn, msg }));
   const sendFile = (r: { via: Via; conn: number }, msg: ToRemote, bytes: ArrayBuffer) => {
     const s = socketOf(r);
     if (!s) return;
@@ -176,8 +222,21 @@ export function useRemoteHost(op: Operator) {
     s.send(JSON.stringify({ t: "bin", conn: r.conn }));
     s.send(bytes);
   };
-  const drop = (r: { via: Via; conn: number }) => socketOf(r)?.send(JSON.stringify({ t: "drop", conn: r.conn }));
-  const listConnected = () => setConnected([...remotes.current.values()].filter((r) => r.welcomed).map(({ key, via, conn, name, address, device }) => ({ key, via, conn, name, address, device })));
+  const drop = (r: { via: Via; conn: number }) =>
+    socketOf(r)?.send(JSON.stringify({ t: "drop", conn: r.conn }));
+  const listConnected = () =>
+    setConnected(
+      [...remotes.current.values()]
+        .filter((r) => r.welcomed)
+        .map(({ key, via, conn, name, address, device }) => ({
+          key,
+          via,
+          conn,
+          name,
+          address,
+          device,
+        })),
+    );
 
   // ---- what's shown, for the remotes
 
@@ -186,31 +245,71 @@ export function useRemoteHost(op: Operator) {
     const op = opRef.current;
     const live = op.live;
     const preview = op.preview;
-    const liveSlides: RemoteSlides | undefined = live ? { key: keyOf(live.item.id, op.liveSlides, op.liveState.theme), slides: op.liveSlides, theme: op.liveState.theme } : undefined;
+    const liveSlides: RemoteSlides | undefined = live
+      ? {
+          key: keyOf(live.item.id, op.liveSlides, op.liveState.theme),
+          slides: op.liveSlides,
+          theme: op.liveState.theme,
+        }
+      : undefined;
     const previewTheme = preview ? op.themeOf(preview.item) : null;
     const previewSlides: RemoteSlides | undefined = preview
-      ? { key: keyOf(preview.item.id, preview.item.title, op.previewSlides, previewTheme), slides: op.previewSlides, theme: previewTheme }
+      ? {
+          key: keyOf(preview.item.id, preview.item.title, op.previewSlides, previewTheme),
+          slides: op.previewSlides,
+          theme: previewTheme,
+        }
       : undefined;
     const media = op.liveMedia
       ? {
           kind: op.liveMedia.kind,
-          controllable: op.liveMedia.kind === "video" || Boolean(embedOf(op.liveMedia.key)?.control),
+          controllable:
+            op.liveMedia.kind === "video" || Boolean(embedOf(op.liveMedia.key)?.control),
           playing: op.mediaPlaying,
           muted: op.mediaReport?.muted ?? op.mediaMuted,
-          ...(op.mediaReport ? { at: op.mediaReport.at, duration: op.mediaReport.duration, when: op.mediaReport.when } : {}),
+          ...(op.mediaReport
+            ? {
+                at: op.mediaReport.at,
+                duration: op.mediaReport.duration,
+                when: op.mediaReport.when,
+              }
+            : {}),
         }
       : undefined;
     const full: RemoteState = {
       t: "state",
-      schedule: { title: op.schedule.title, items: op.schedule.items.map((x) => ({ id: x.id, title: x.title, type: x.type })) },
-      live: live && liveSlides ? { itemId: live.item.id, title: live.item.title, index: live.index, tab: op.tabs.active ?? undefined, slides: liveSlides } : null,
-      tabs: liveTabs(op.grouping).map((tab) => ({ tab, title: LIVE_TAB_TITLES[tab], item: op.tabs.shown[tab]?.item.title, active: op.tabs.active === tab })),
+      schedule: {
+        title: op.schedule.title,
+        items: op.schedule.items.map((x) => ({ id: x.id, title: x.title, type: x.type })),
+      },
+      live:
+        live && liveSlides
+          ? {
+              itemId: live.item.id,
+              title: live.item.title,
+              index: live.index,
+              tab: op.tabs.active ?? undefined,
+              slides: liveSlides,
+            }
+          : null,
+      tabs: liveTabs(op.grouping).map((tab) => ({
+        tab,
+        title: LIVE_TAB_TITLES[tab],
+        item: op.tabs.shown[tab]?.item.title,
+        active: op.tabs.active === tab,
+      })),
       back: op.backTo?.item.title,
       mode: op.mode,
       logo: op.settings.logo,
       preview:
         preview && previewSlides
-          ? { itemId: preview.item.id, title: preview.item.title, index: preview.index, inSchedule: op.schedule.items.some((x) => x.id === preview.item.id), slides: previewSlides }
+          ? {
+              itemId: preview.item.id,
+              title: preview.item.title,
+              index: preview.index,
+              inSchedule: op.schedule.items.some((x) => x.id === preview.item.id),
+              slides: previewSlides,
+            }
           : null,
       media,
       output: Boolean(op.openWindows.output),
@@ -219,17 +318,25 @@ export function useRemoteHost(op: Operator) {
       stageMessage: op.stageMessage || undefined,
       timerEndsAt: op.timerEndsAt,
     };
-    const light = JSON.stringify({ ...full, live: full.live && { ...full.live, slides: full.live.slides.key }, preview: full.preview && { ...full.preview, slides: full.preview.slides.key } });
+    const light = JSON.stringify({
+      ...full,
+      live: full.live && { ...full.live, slides: full.live.slides.key },
+      preview: full.preview && { ...full.preview, slides: full.preview.slides.key },
+    });
     return { full, light };
   }, []);
 
   /** The state to one remote: the panels' slides left out where it has them already. */
   const tell = useCallback((r: Remote, full: RemoteState) => {
-    const strip = (s: RemoteSlides, was: string | undefined): RemoteSlides => (s.key === was ? { key: s.key } : s);
+    const strip = (s: RemoteSlides, was: string | undefined): RemoteSlides =>
+      s.key === was ? { key: s.key } : s;
     const msg: RemoteState = {
       ...full,
       live: full.live && { ...full.live, slides: strip(full.live.slides, r.sent.live) },
-      preview: full.preview && { ...full.preview, slides: strip(full.preview.slides, r.sent.preview) },
+      preview: full.preview && {
+        ...full.preview,
+        slides: strip(full.preview.slides, r.sent.preview),
+      },
     };
     r.sent = { live: full.live?.slides.key, preview: full.preview?.slides.key };
     send(r, msg);
@@ -248,7 +355,12 @@ export function useRemoteHost(op: Operator) {
 
   async function hello(r: Remote, m: Extract<FromRemote, { t: "hello" }>) {
     const op = opRef.current;
-    if (m.v !== PROTOCOL) return send(r, { t: "denied", why: "This remote is another version than Presenter: reload it.", reload: true });
+    if (m.v !== PROTOCOL)
+      return send(r, {
+        t: "denied",
+        why: "This remote is another version than Presenter: reload it.",
+        reload: true,
+      });
     r.name = String(m.name || "A device").slice(0, 60);
     // signed in to this account (online: the server checked): in, unpaired
     if (r.signedIn) {
@@ -264,7 +376,8 @@ export function useRemoteHost(op: Operator) {
         r.device = known.id;
         r.name = known.name;
         // when it was last seen, once a day at most (each change syncs)
-        if (!known.seen || Date.now() - known.seen > 86_400_000) saveRemoteDevice({ ...known, seen: Date.now() });
+        if (!known.seen || Date.now() - known.seen > 86_400_000)
+          saveRemoteDevice({ ...known, seen: Date.now() });
         return welcome(r);
       }
     }
@@ -273,7 +386,11 @@ export function useRemoteHost(op: Operator) {
     const at = r.address.replace(/^::ffff:/, "");
     const tries = wrong.current.get(at);
     if (pair && tries && tries.until > Date.now()) {
-      send(r, { t: "denied", why: "Too many wrong codes: try again in a few minutes.", code: true });
+      send(r, {
+        t: "denied",
+        why: "Too many wrong codes: try again in a few minutes.",
+        code: true,
+      });
       return drop(r);
     }
     if (pair && codes.current.some((c) => c.code === pair && c.until > Date.now())) {
@@ -281,16 +398,27 @@ export function useRemoteHost(op: Operator) {
       const token = randomText(24);
       const id = crypto.randomUUID();
       r.device = id;
-      saveRemoteDevice({ id, name: r.name, hash: await sha256(token), paired: Date.now(), seen: Date.now() });
+      saveRemoteDevice({
+        id,
+        name: r.name,
+        hash: await sha256(token),
+        paired: Date.now(),
+        seen: Date.now(),
+      });
       return welcome(r, token);
     }
     if (pair) {
       const n = (tries?.n ?? 0) + 1;
-      wrong.current.set(at, n >= WRONG_CODES ? { n: 0, until: Date.now() + SHUT_OUT_MS } : { n, until: 0 });
+      wrong.current.set(
+        at,
+        n >= WRONG_CODES ? { n: 0, until: Date.now() + SHUT_OUT_MS } : { n, until: 0 },
+      );
     }
     send(r, {
       t: "denied",
-      why: pair ? "That isn't the code on the presenting computer now: look again (it changes every few minutes)." : "This device isn't paired yet.",
+      why: pair
+        ? "That isn't the code on the presenting computer now: look again (it changes every few minutes)."
+        : "This device isn't paired yet.",
       code: true,
     });
     drop(r);
@@ -305,7 +433,11 @@ export function useRemoteHost(op: Operator) {
       v: PROTOCOL,
       device: { id: r.device ?? "account", name: r.name, ...(token ? { token } : {}) },
       computer: computerRef.current,
-      via: { lan: lanUrls.current.length ? lanUrls.current : undefined, online: a && sockets.current.online ? { server: a.server, session: session.current } : undefined },
+      via: {
+        lan: lanUrls.current.length ? lanUrls.current : undefined,
+        online:
+          a && sockets.current.online ? { server: a.server, session: session.current } : undefined,
+      },
     });
     tell(r, state().full);
     listConnected();
@@ -323,11 +455,27 @@ export function useRemoteHost(op: Operator) {
       const p = bible && parsePassage(item.scripture.passage, bible.books);
       if (!bible || !p) return undefined;
       const ref = passageRef(p, bible.books);
-      return { id: "library", type: "scripture" as const, bibleId: bible.abbrev, passage: ref, title: `${ref} (${bible.abbrev})` };
+      return {
+        id: "library",
+        type: "scripture" as const,
+        bibleId: bible.abbrev,
+        passage: ref,
+        title: `${ref} (${bible.abbrev})`,
+      };
     }
-    if ("media" in item) return op.media.includes(item.media) ? { id: "library", type: "media" as const, path: item.media, title: item.media.split("/").pop() ?? item.media } : undefined;
+    if ("media" in item)
+      return op.media.includes(item.media)
+        ? {
+            id: "library",
+            type: "media" as const,
+            path: item.media,
+            title: item.media.split("/").pop() ?? item.media,
+          }
+        : undefined;
     const p = op.presentations.find((x) => x.id === item.presentation);
-    return p && { id: "library", type: "presentation" as const, presentationId: p.id, title: p.title };
+    return (
+      p && { id: "library", type: "presentation" as const, presentationId: p.id, title: p.title }
+    );
   }
 
   /** A command, as the operator's own buttons would carry it out; refused if what it was based on has changed. */
@@ -338,7 +486,8 @@ export function useRemoteHost(op: Operator) {
       case "next":
       case "prev":
         if (!live) return "Nothing is live.";
-        if (c.at && (c.at.itemId !== live.item.id || c.at.index !== live.index)) return "Live had moved on: shown as it is now.";
+        if (c.at && (c.at.itemId !== live.item.id || c.at.index !== live.index))
+          return "Live had moved on: shown as it is now.";
         op.step(c.cmd === "next" ? 1 : -1);
         return;
       case "black":
@@ -371,11 +520,13 @@ export function useRemoteHost(op: Operator) {
         return;
       }
       case "preview-slide":
-        if (!op.preview || op.preview.item.id !== c.itemId) return "Preview had changed: shown as it is now.";
+        if (!op.preview || op.preview.item.id !== c.itemId)
+          return "Preview had changed: shown as it is now.";
         op.setPreview({ ...op.preview, index: c.index });
         return;
       case "go-live":
-        if (!op.preview || op.preview.item.id !== c.itemId) return "Preview had changed: shown as it is now.";
+        if (!op.preview || op.preview.item.id !== c.itemId)
+          return "Preview had changed: shown as it is now.";
         op.goLive(op.preview.item, Math.max(0, Math.min(c.index, op.previewSlides.length - 1)));
         return;
       case "media":
@@ -387,11 +538,15 @@ export function useRemoteHost(op: Operator) {
         else op.askSound();
         return;
       case "alert":
-        op.setAlerts({ message: c.message?.trim() || undefined, nursery: c.nursery?.trim() || undefined });
+        op.setAlerts({
+          message: c.message?.trim() || undefined,
+          nursery: c.nursery?.trim() || undefined,
+        });
         return;
       case "stage":
         if (c.message !== undefined) op.setStageMessage(c.message.trim());
-        if (c.minutes !== undefined) op.setTimerEndsAt(c.minutes > 0 ? Date.now() + c.minutes * 60_000 : undefined);
+        if (c.minutes !== undefined)
+          op.setTimerEndsAt(c.minutes > 0 ? Date.now() + c.minutes * 60_000 : undefined);
         return;
     }
   }
@@ -401,7 +556,9 @@ export function useRemoteHost(op: Operator) {
     const reply = (data: unknown) => send(r, { t: "answer", id: m.id, ok: true, data });
     if (m.what === "library") {
       const library: RemoteLibrary = {
-        songs: [...op.songs].sort((a, b) => a.title.localeCompare(b.title)).map((s) => ({ id: s.id, title: s.title, author: s.author || undefined })),
+        songs: [...op.songs]
+          .sort((a, b) => a.title.localeCompare(b.title))
+          .map((s) => ({ id: s.id, title: s.title, author: s.author || undefined })),
         bibles: [...op.bibles.values()].map((b) => ({ id: b.abbrev, name: b.name })),
         defaultBible: op.defaultBible,
         presentations: op.presentations.map((p) => ({ id: p.id, title: p.title })),
@@ -417,18 +574,31 @@ export function useRemoteHost(op: Operator) {
     }
     if (m.what === "scripture") {
       const bible = op.bibles.get(m.bible);
-      if (!bible) return send(r, { t: "answer", id: m.id, ok: false, why: "That Bible isn't in the library." });
+      if (!bible)
+        return send(r, {
+          t: "answer",
+          id: m.id,
+          ok: false,
+          why: "That Bible isn't in the library.",
+        });
       const p = parsePassage(m.text, bible.books);
       if (p) return reply({ passage: passageRef(p, bible.books) });
       if (!/\p{L}{3}/u.test(m.text)) return reply({ found: [], total: 0 });
       const { found, total } = searchOf(bible).find(m.text, 30);
-      return reply({ found: found.map(({ verse: v }) => ({ ref: formatRef(v, bible.books), text: v.text })), total });
+      return reply({
+        found: found.map(({ verse: v }) => ({ ref: formatRef(v, bible.books), text: v.text })),
+        total,
+      });
     }
     if (m.what === "file") {
       const url = await mediaUrl(m.path);
       if (!url) return send(r, { t: "answer", id: m.id, ok: false, why: "Not in the library." });
       const blob = await (await fetch(url)).blob();
-      return sendFile(r, { t: "answer", id: m.id, ok: true, type: blob.type, size: blob.size }, await blob.arrayBuffer());
+      return sendFile(
+        r,
+        { t: "answer", id: m.id, ok: true, type: blob.type, size: blob.size },
+        await blob.arrayBuffer(),
+      );
     }
   }
 
@@ -442,13 +612,26 @@ export function useRemoteHost(op: Operator) {
       send(r, { t: "done", id: m.id, ok: !why, why });
       // refused: the remote is shown where things are now
       if (why) tell(r, state().full);
-    } else if (m.t === "get") void answer(r, m).catch((e) => send(r, { t: "answer", id: m.id, ok: false, why: String((e as Error).message ?? e) }));
+    } else if (m.t === "get")
+      void answer(r, m).catch((e) =>
+        send(r, { t: "answer", id: m.id, ok: false, why: String((e as Error).message ?? e) }),
+      );
   }
   /** What the two relays tell this page alike: a remote connected, gone, or saying something. */
   function relayed(via: Via, m: { t: string; [k: string]: unknown }) {
     const conn = m.conn as number;
     const key = `${via}:${conn}`;
-    if (m.t === "open") remotes.current.set(key, { key, via, conn, address: String(m.address ?? ""), name: "", welcomed: false, signedIn: via === "online" && Boolean(m.signedIn), sent: {} });
+    if (m.t === "open")
+      remotes.current.set(key, {
+        key,
+        via,
+        conn,
+        address: String(m.address ?? ""),
+        name: "",
+        welcomed: false,
+        signedIn: via === "online" && Boolean(m.signedIn),
+        sent: {},
+      });
     else if (m.t === "gone") remotes.current.delete(key), listConnected();
     else if (m.t === "from") fromRemote(via, conn, m.msg as FromRemote);
   }
@@ -461,14 +644,25 @@ export function useRemoteHost(op: Operator) {
 
   /** The remote page's files, for the companion to serve: this build's (remote-files.json), fetched from where this page came from. */
   async function uploadFiles(socket: WebSocket) {
-    const list = (await (await fetch("./remote-files.json")).json()) as { version: string; files: { path: string; type: string }[] };
-    const bodies = await Promise.all(list.files.map(async (f) => (await fetch(`.${f.path}`)).arrayBuffer()));
+    const list = (await (await fetch("./remote-files.json")).json()) as {
+      version: string;
+      files: { path: string; type: string }[];
+    };
+    const bodies = await Promise.all(
+      list.files.map(async (f) => (await fetch(`.${f.path}`)).arrayBuffer()),
+    );
     if (socket.readyState !== WebSocket.OPEN) return;
     socket.send(JSON.stringify({ t: "files", version: list.version, files: list.files }));
     for (const b of bodies) socket.send(b);
   }
 
-  const hostInfo = (claim = false) => ({ t: "host", on: true, output: Boolean(opRef.current.openWindows.output), name: isDesktop ? "The desktop app" : "A browser", claim });
+  const hostInfo = (claim = false) => ({
+    t: "host",
+    on: true,
+    output: Boolean(opRef.current.openWindows.output),
+    name: isDesktop ? "The desktop app" : "A browser",
+    claim,
+  });
 
   // connected while on and presenting (another window of this browser presents: it is the one)
   const presenting = op.presenting && !op.planner;
@@ -483,7 +677,8 @@ export function useRemoteHost(op: Operator) {
       setStatus({ phase: "starting" });
       const s = await companionStatus(1500);
       if (stopped) return;
-      if (!s) return (setStatus({ phase: "no-companion" }), void (retry = setTimeout(connect, 5000)));
+      if (!s)
+        return (setStatus({ phase: "no-companion" }), void (retry = setTimeout(connect, 5000)));
       if (!s.remote?.lan) return setStatus({ phase: "old-companion" });
       const socket = new WebSocket(`${(await companionBase()).replace(/^http/, "ws")}/remote-host`);
       socket.binaryType = "arraybuffer";
@@ -493,12 +688,26 @@ export function useRemoteHost(op: Operator) {
         if (typeof e.data !== "string") return;
         const m = JSON.parse(e.data) as { t: string; [k: string]: unknown };
         if (m.t === "chosen") {
-          if (m.yes) void uploadFiles(socket).catch((err) => setStatus({ phase: "error", why: `The remote page couldn't be given to the companion: ${(err as Error).message}` }));
+          if (m.yes)
+            void uploadFiles(socket).catch((err) =>
+              setStatus({
+                phase: "error",
+                why: `The remote page couldn't be given to the companion: ${(err as Error).message}`,
+              }),
+            );
           else setStatus({ phase: "elsewhere" });
         } else if (m.t === "lan") {
           lanUrls.current = m.error ? [] : (m.urls as string[]);
           if (typeof m.computer === "string") setCompanionName(m.computer);
-          setStatus(m.error ? { phase: "error", why: String(m.error) } : { phase: "ready", urls: m.urls as string[], local: (m.local as string | undefined) ?? undefined });
+          setStatus(
+            m.error
+              ? { phase: "error", why: String(m.error) }
+              : {
+                  phase: "ready",
+                  urls: m.urls as string[],
+                  local: (m.local as string | undefined) ?? undefined,
+                },
+          );
         } else relayed("lan", m);
       };
       socket.onclose = () => {
@@ -529,15 +738,23 @@ export function useRemoteHost(op: Operator) {
       setOnline({ phase: "connecting" });
       const url = new URL("api/remote/host", a.server);
       url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-      url.search = new URLSearchParams({ token: a.token, session: session.current, name: computerRef.current }).toString();
+      url.search = new URLSearchParams({
+        token: a.token,
+        session: session.current,
+        name: computerRef.current,
+      }).toString();
       const socket = new WebSocket(url);
       socket.binaryType = "arraybuffer";
       sockets.current.online = socket;
       socket.onopen = () => {
         wait = 2000;
-        setOnline({ phase: "ready", url: `${new URL("remote", a.server).href}#session=${session.current}` });
+        setOnline({
+          phase: "ready",
+          url: `${new URL("remote", a.server).href}#session=${session.current}`,
+        });
       };
-      socket.onmessage = (e: MessageEvent<string | ArrayBuffer>) => typeof e.data === "string" && relayed("online", JSON.parse(e.data));
+      socket.onmessage = (e: MessageEvent<string | ArrayBuffer>) =>
+        typeof e.data === "string" && relayed("online", JSON.parse(e.data));
       socket.onclose = () => {
         if (sockets.current.online === socket) sockets.current.online = null;
         forget("online");
@@ -560,7 +777,8 @@ export function useRemoteHost(op: Operator) {
   // the output window opened or closed: the companion prefers the page that has it
   const output = Boolean(op.openWindows.output);
   useEffect(() => {
-    if (sockets.current.lan?.readyState === WebSocket.OPEN) sockets.current.lan.send(JSON.stringify(hostInfo()));
+    if (sockets.current.lan?.readyState === WebSocket.OPEN)
+      sockets.current.lan.send(JSON.stringify(hostInfo()));
   }, [output]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a device removed (here or on another computer): shut out now
@@ -584,7 +802,10 @@ export function useRemoteHost(op: Operator) {
   };
   /** Where a device pairs: the remote's addresses, with the pairing code after # (never sent over the network as an address). */
   // (the QR code has the first: an address, which every device resolves; presenter.local is listed for typing)
-  const pairUrls = status.phase === "ready" ? [...status.urls, ...(status.local ? [status.local] : [])].map((u) => `${u}#pair=${code}`) : [];
+  const pairUrls =
+    status.phase === "ready"
+      ? [...status.urls, ...(status.local ? [status.local] : [])].map((u) => `${u}#pair=${code}`)
+      : [];
   // the name known later (the companion said it) or changed: the account's server lists this computer by it
   useEffect(() => {
     const s = sockets.current.online;
@@ -595,9 +816,26 @@ export function useRemoteHost(op: Operator) {
   const onlinePairUrl = online.phase === "ready" ? `${online.url}&pair=${code}` : undefined;
 
   /** The addresses to type on a device (then the code), presenter.local first where it answers. */
-  const typeUrls = status.phase === "ready" ? [...(status.local ? [status.local] : []), ...status.urls] : [];
+  const typeUrls =
+    status.phase === "ready" ? [...(status.local ? [status.local] : []), ...status.urls] : [];
 
-  return { on, turn, status, online, connected, code, codeChanges, codeLasts: PAIR_MS / 2, pairUrls, typeUrls, onlinePairUrl, devices, removeDevice, computer, renameComputer };
+  return {
+    on,
+    turn,
+    status,
+    online,
+    connected,
+    code,
+    codeChanges,
+    codeLasts: PAIR_MS / 2,
+    pairUrls,
+    typeUrls,
+    onlinePairUrl,
+    devices,
+    removeDevice,
+    computer,
+    renameComputer,
+  };
 }
 
 export type RemoteHost = ReturnType<typeof useRemoteHost>;

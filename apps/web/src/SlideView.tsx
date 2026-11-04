@@ -1,5 +1,22 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { DEFAULT_FONT_SIZE, PAGE_VIEW, pageRect, type Fill, type PageView, type SlideContent, type TextBox, type Theme } from "@ewport/core";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  DEFAULT_FONT_SIZE,
+  PAGE_VIEW,
+  pageRect,
+  type Fill,
+  type PageView,
+  type SlideContent,
+  type TextBox,
+  type Theme,
+} from "@ewport/core";
 import { knownMediaUrl, mediaUrl, type OutputMode } from "./platform.ts";
 import { onMediaChange } from "./store.ts";
 import { EmbedLayer } from "./Embed.tsx";
@@ -62,7 +79,12 @@ function MediaVideo({ url, fill }: { url: string; fill: Extract<Fill, { kind: "v
     const v = video.current;
     if (!v || !ctx.report || (!force && performance.now() - lastReport.current < 250)) return;
     lastReport.current = performance.now();
-    ctx.report({ at: v.currentTime, duration: Number.isFinite(v.duration) ? v.duration : 0, playing: !v.paused, muted: v.muted });
+    ctx.report({
+      at: v.currentTime,
+      duration: Number.isFinite(v.duration) ? v.duration : 0,
+      playing: !v.paused,
+      muted: v.muted,
+    });
   };
   // play or pause, with sound when allowed
   useEffect(() => {
@@ -116,21 +138,39 @@ function MediaVideo({ url, fill }: { url: string; fill: Extract<Fill, { kind: "v
   );
 }
 
-function Background({ fill, still, media }: { fill: Fill | null | undefined; still?: boolean; media?: boolean }) {
-  const url = useMediaUrl(fill && (fill.kind === "image" || fill.kind === "video") ? fill.file : undefined);
+function Background({
+  fill,
+  still,
+  media,
+}: {
+  fill: Fill | null | undefined;
+  still?: boolean;
+  media?: boolean;
+}) {
+  const url = useMediaUrl(
+    fill && (fill.kind === "image" || fill.kind === "video") ? fill.file : undefined,
+  );
   const resume = useContext(ResumeVideoContext);
   if (!fill) return null;
-  if (fill.kind === "video" && media && !still) return url ? <MediaVideo url={url} fill={fill} /> : null;
+  if (fill.kind === "video" && media && !still)
+    return url ? <MediaVideo url={url} fill={fill} /> : null;
   switch (fill.kind) {
     case "color":
       return <div className="layer" style={{ background: fill.color }} />;
     case "gradient": {
       // EasyWorship's angle convention is not yet compared with its own renders (docs/formats.md).
       const stops = fill.stops.map((s) => `${s.color} ${Math.round(s.at * 100)}%`).join(", ");
-      return <div className="layer" style={{ background: `linear-gradient(${fill.angle}deg, ${stops})` }} />;
+      return (
+        <div
+          className="layer"
+          style={{ background: `linear-gradient(${fill.angle}deg, ${stops})` }}
+        />
+      );
     }
     case "image":
-      return url ? <div className="layer" style={{ background: `center / cover no-repeat url("${url}")` }} /> : null;
+      return url ? (
+        <div className="layer" style={{ background: `center / cover no-repeat url("${url}")` }} />
+      ) : null;
     case "video":
       // Always muted: autoplay with sound is blocked in a window nobody has clicked.
       // Thumbnails show a still a second in (many backgrounds fade in from black) instead of playing.
@@ -151,7 +191,9 @@ function Background({ fill, still, media }: { fill: Fill | null | undefined; sti
                   if (at) e.currentTarget.currentTime = at;
                 }
           }
-          onTimeUpdate={still ? undefined : (e) => videoTimes.set(fill.file, e.currentTarget.currentTime)}
+          onTimeUpdate={
+            still ? undefined : (e) => videoTimes.set(fill.file, e.currentTarget.currentTime)
+          }
         />
       ) : null;
   }
@@ -162,7 +204,17 @@ function Background({ fill, still, media }: { fill: Fill | null | undefined; sti
  * none), shrunk until they fit when the box auto-fits, as EasyWorship does: it
  * never grows text to fill the box. Sizes are pixels of a 1920-wide slide.
  */
-function FitText({ box, lines, defaultSize, className }: { box: TextBox; lines: string[]; defaultSize: number; className: string }) {
+function FitText({
+  box,
+  lines,
+  defaultSize,
+  className,
+}: {
+  box: TextBox;
+  lines: string[];
+  defaultSize: number;
+  className: string;
+}) {
   const inner = useRef<HTMLDivElement>(null);
   const stage = useContext(StageSizeContext);
   const maxSize = ((box.fontSize ?? defaultSize) * stage.w) / STAGE_W;
@@ -196,7 +248,15 @@ function FitText({ box, lines, defaultSize, className }: { box: TextBox; lines: 
 
   const { rect, margins } = box;
   return (
-    <div className={`text-box ${className}`} style={{ left: rect.x * stage.w, top: rect.y * stage.h, width: rect.width * stage.w, height: rect.height * stage.h }}>
+    <div
+      className={`text-box ${className}`}
+      style={{
+        left: rect.x * stage.w,
+        top: rect.y * stage.h,
+        width: rect.width * stage.w,
+        height: rect.height * stage.h,
+      }}
+    >
       {box.fill && (
         <div className="box-fill" style={{ opacity: box.fillOpacity ?? 1 }}>
           <Background fill={box.fill} still />
@@ -208,7 +268,8 @@ function FitText({ box, lines, defaultSize, className }: { box: TextBox; lines: 
         style={{
           fontSize: size,
           textAlign: box.align,
-          justifyContent: box.valign === "top" ? "flex-start" : box.valign === "bottom" ? "flex-end" : undefined,
+          justifyContent:
+            box.valign === "top" ? "flex-start" : box.valign === "bottom" ? "flex-end" : undefined,
           fontWeight: box.bold === false ? 400 : undefined,
           fontStyle: box.italic ? "italic" : undefined,
           color: box.color,
@@ -250,20 +311,38 @@ function textLayout(theme: Theme | null, caption: boolean): [TextBox | null, Tex
     // renders show (the lyrics centre at 0.46, the middle of 0–0.92, not 0.5).
     const { rect } = text,
       top = theme.caption.rect.y;
-    if (rect.y < top && rect.y + rect.height > top) return [{ ...text, rect: { ...rect, height: top - rect.y } }, theme.caption];
+    if (rect.y < top && rect.y + rect.height > top)
+      return [{ ...text, rect: { ...rect, height: top - rect.y } }, theme.caption];
   }
-  if (!text || theme?.caption || !caption || theme?.kind === "song") return [text, theme?.caption ?? null];
+  if (!text || theme?.caption || !caption || theme?.kind === "song")
+    return [text, theme?.caption ?? null];
   const { rect } = text;
   return [
     { ...text, rect: { ...rect, height: rect.height * 0.86 } },
-    { ...text, rect: { ...rect, y: rect.y + rect.height * 0.86, height: rect.height * 0.14 }, margins: { ...text.margins, top: 0 } },
+    {
+      ...text,
+      rect: { ...rect, y: rect.y + rect.height * 0.86, height: rect.height * 0.14 },
+      margins: { ...text.margins, top: 0 },
+    },
   ];
 }
 
 /** The fill behind the text for a given mode: the slide's media, the theme's background, the logo, or nothing (Black). */
-export function backgroundOf({ slide, theme, mode = "normal", logo }: Pick<SlideViewProps, "slide" | "theme" | "mode" | "logo">): Fill | null {
+export function backgroundOf({
+  slide,
+  theme,
+  mode = "normal",
+  logo,
+}: Pick<SlideViewProps, "slide" | "theme" | "mode" | "logo">): Fill | null {
   if (mode === "black") return null;
-  if (mode === "logo") return logo ? ({ kind: /\.(mp4|mov|webm|m4v)$/i.test(logo) ? "video" : "image", file: logo, loop: true } as Fill) : null;
+  if (mode === "logo")
+    return logo
+      ? ({
+          kind: /\.(mp4|mov|webm|m4v)$/i.test(logo) ? "video" : "image",
+          file: logo,
+          loop: true,
+        } as Fill)
+      : null;
   // a video from another site plays over black
   if (slide?.embed) return { kind: "color", color: "#000000" };
   // a slide LibreOffice drew is its picture, over black where it isn't 16:9
@@ -273,22 +352,52 @@ export function backgroundOf({ slide, theme, mode = "normal", logo }: Pick<Slide
 }
 
 /** `media`: the slide's own video (Media), played as the operator says; not a theme's background. */
-export function SlideBackground({ fill, still, media }: { fill: Fill | null; still?: boolean; media?: boolean }) {
+export function SlideBackground({
+  fill,
+  still,
+  media,
+}: {
+  fill: Fill | null;
+  still?: boolean;
+  media?: boolean;
+}) {
   return <Background fill={fill} still={still} media={media} />;
 }
 
 /** The text and caption of a slide, positioned on the stage (nothing in Black, Clear or Logo). */
-export function SlideText({ slide, theme, mode = "normal", still }: Pick<SlideViewProps, "slide" | "theme" | "mode" | "still">) {
+export function SlideText({
+  slide,
+  theme,
+  mode = "normal",
+  still,
+}: Pick<SlideViewProps, "slide" | "theme" | "mode" | "still">) {
   // like a picture, a video from another site stays through Clear
-  if (slide?.embed && (mode === "normal" || mode === "clear")) return <EmbedLayer url={slide.embed.url} title={slide.label} thumbnail={slide.embed.thumbnail} />;
+  if (slide?.embed && (mode === "normal" || mode === "clear"))
+    return (
+      <EmbedLayer url={slide.embed.url} title={slide.label} thumbnail={slide.embed.thumbnail} />
+    );
   if (mode !== "normal" || !slide || slide.media) return null;
   if (slide.custom?.drawn) return <DrawnSlide drawn={slide.custom.drawn} still={still} />;
   if (slide.custom) return <CustomSlide parts={slide.custom} />;
   const [textBox, captionBox] = textLayout(theme, Boolean(slide.caption));
   return (
     <>
-      {textBox && slide.lines.length > 0 && <FitText box={textBox} lines={slide.lines} defaultSize={DEFAULT_FONT_SIZE} className="main" />}
-      {captionBox && slide.caption && <FitText box={captionBox} lines={slide.caption.split("\n")} defaultSize={CAPTION_FONT_SIZE} className="caption" />}
+      {textBox && slide.lines.length > 0 && (
+        <FitText
+          box={textBox}
+          lines={slide.lines}
+          defaultSize={DEFAULT_FONT_SIZE}
+          className="main"
+        />
+      )}
+      {captionBox && slide.caption && (
+        <FitText
+          box={captionBox}
+          lines={slide.caption.split("\n")}
+          defaultSize={CAPTION_FONT_SIZE}
+          className="caption"
+        />
+      )}
     </>
   );
 }
@@ -298,19 +407,33 @@ function PageImage({ page }: { page: NonNullable<NonNullable<SlideContent["custo
   const stage = useContext(StageSizeContext);
   const r = pageRect(page, useContext(PageViewContext), stage.w, stage.h);
   return (
-    <div className="slide-image page-image" data-testid="page-image" style={{ left: r.x, top: r.y, width: r.width, height: r.height }}>
+    <div
+      className="slide-image page-image"
+      data-testid="page-image"
+      style={{ left: r.x, top: r.y, width: r.width, height: r.height }}
+    >
       <Background fill={{ kind: "image", file: page.file }} />
     </div>
   );
 }
 
 /** A slide as LibreOffice drew it, whole on the stage; a thumbnail shows its small picture. */
-function DrawnSlide({ drawn, still }: { drawn: NonNullable<NonNullable<SlideContent["custom"]>["drawn"]>; still?: boolean }) {
+function DrawnSlide({
+  drawn,
+  still,
+}: {
+  drawn: NonNullable<NonNullable<SlideContent["custom"]>["drawn"]>;
+  still?: boolean;
+}) {
   const stage = useContext(StageSizeContext);
   const scale = Math.min(stage.w / drawn.width, stage.h / drawn.height);
   const [width, height] = [drawn.width * scale, drawn.height * scale];
   return (
-    <div className="slide-image" data-testid="drawn-slide" style={{ left: (stage.w - width) / 2, top: (stage.h - height) / 2, width, height }}>
+    <div
+      className="slide-image"
+      data-testid="drawn-slide"
+      style={{ left: (stage.w - width) / 2, top: (stage.h - height) / 2, width, height }}
+    >
       <Background fill={{ kind: "image", file: still ? drawn.thumb : drawn.file }} />
     </div>
   );
@@ -324,24 +447,50 @@ function CustomSlide({ parts }: { parts: NonNullable<SlideContent["custom"]> }) 
       {parts.page && <PageImage page={parts.page} />}
       {!parts.page &&
         parts.images.map((img, i) => (
-          <div key={`i${i}`} className="slide-image" style={{ left: img.rect.x * stage.w, top: img.rect.y * stage.h, width: img.rect.width * stage.w, height: img.rect.height * stage.h }}>
+          <div
+            key={`i${i}`}
+            className="slide-image"
+            style={{
+              left: img.rect.x * stage.w,
+              top: img.rect.y * stage.h,
+              width: img.rect.width * stage.w,
+              height: img.rect.height * stage.h,
+            }}
+          >
             <Background fill={{ kind: "image", file: img.file }} />
           </div>
         ))}
       {parts.texts.map((t, i) => (
-        <FitText key={`t${i}`} box={t.box} lines={t.lines} defaultSize={DEFAULT_FONT_SIZE} className={`${i === 0 ? "main" : "secondary"} filled`} />
+        <FitText
+          key={`t${i}`}
+          box={t.box}
+          lines={t.lines}
+          defaultSize={DEFAULT_FONT_SIZE}
+          className={`${i === 0 ? "main" : "secondary"} filled`}
+        />
       ))}
     </>
   );
 }
 
 /** The stage (1920×1080 unless `size` says otherwise) scaled to `width`. */
-export function Stage({ width, size = { w: STAGE_W, h: STAGE_H }, children }: { width: number; size?: StageSize; children: ReactNode }) {
+export function Stage({
+  width,
+  size = { w: STAGE_W, h: STAGE_H },
+  children,
+}: {
+  width: number;
+  size?: StageSize;
+  children: ReactNode;
+}) {
   const scale = width / size.w;
   return (
     <StageSizeContext.Provider value={size}>
       <div className="stage-frame" style={{ width, height: size.h * scale }}>
-        <div className="stage" style={{ width: size.w, height: size.h, transform: `scale(${scale})` }}>
+        <div
+          className="stage"
+          style={{ width: size.w, height: size.h, transform: `scale(${scale})` }}
+        >
           {children}
         </div>
       </div>
@@ -352,7 +501,11 @@ export function Stage({ width, size = { w: STAGE_W, h: STAGE_H }, children }: { 
 export function SlideView({ slide, theme, mode = "normal", logo, width, still }: SlideViewProps) {
   return (
     <Stage width={width}>
-      <SlideBackground fill={backgroundOf({ slide, theme, mode, logo })} still={still} media={Boolean(slide?.media) && (mode === "normal" || mode === "clear")} />
+      <SlideBackground
+        fill={backgroundOf({ slide, theme, mode, logo })}
+        still={still}
+        media={Boolean(slide?.media) && (mode === "normal" || mode === "clear")}
+      />
       <SlideText slide={slide} theme={theme} mode={mode} still={still} />
     </Stage>
   );

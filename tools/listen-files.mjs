@@ -5,7 +5,14 @@
 //
 // usage: node tools/listen-files.mjs [<model id>… | all]   (prints each folder; omni-300m when none is named)
 import { createHash } from "node:crypto";
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
+import {
+  createReadStream,
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -16,7 +23,10 @@ export const catalog = JSON.parse(readFileSync(join(root, "apps/web/listen.json"
 export const DEFAULT_MODEL = "omni-300m";
 export const modelOf = (id) => {
   const model = catalog.models.find((m) => m.id === id);
-  if (!model) throw new Error(`no model "${id}" in apps/web/listen.json (${catalog.models.map((m) => m.id).join(", ")})`);
+  if (!model)
+    throw new Error(
+      `no model "${id}" in apps/web/listen.json (${catalog.models.map((m) => m.id).join(", ")})`,
+    );
   return model;
 };
 export const folderOf = (model) => join(root, ".cache/listen", model.folder);
@@ -42,7 +52,10 @@ export async function listenFiles(id = DEFAULT_MODEL) {
     const res = await fetch(model.source + name);
     if (!res.ok) throw new Error(`${model.id} ${name}: ${res.status} from ${model.source}`);
     await pipeline(Readable.fromWeb(res.body), createWriteStream(`${file}.part`));
-    if ((await sha(`${file}.part`)) !== want.sha256) throw new Error(`${model.id} ${name}: not the pinned file (its SHA-256 differs); see apps/web/listen.json`);
+    if ((await sha(`${file}.part`)) !== want.sha256)
+      throw new Error(
+        `${model.id} ${name}: not the pinned file (its SHA-256 differs); see apps/web/listen.json`,
+      );
     renameSync(`${file}.part`, file);
   }
   return dir;
@@ -50,6 +63,10 @@ export async function listenFiles(id = DEFAULT_MODEL) {
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const asked = process.argv.slice(2);
-  const ids = asked.includes("all") ? catalog.models.map((m) => m.id) : asked.length ? asked : [DEFAULT_MODEL];
+  const ids = asked.includes("all")
+    ? catalog.models.map((m) => m.id)
+    : asked.length
+      ? asked
+      : [DEFAULT_MODEL];
   for (const id of ids) console.log(await listenFiles(id));
 }

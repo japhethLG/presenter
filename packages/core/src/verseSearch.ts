@@ -47,7 +47,10 @@ export class VerseSearch {
     for (let i = 0; i < this.texts.length; i++) {
       const t = this.texts[i]!;
       if (!t.includes(last) || !whole.every((w) => t.includes(w))) continue;
-      (t.includes(phrase) ? first : rest).push({ verse: this.verses[i]!, phrase: t.includes(phrase) });
+      (t.includes(phrase) ? first : rest).push({
+        verse: this.verses[i]!,
+        phrase: t.includes(phrase),
+      });
     }
     const all = [...first, ...rest];
     return { found: all.slice(0, limit), total: all.length };

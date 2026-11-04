@@ -17,12 +17,19 @@ if (!a || !b) {
   process.exit(2);
 }
 const dirOf = (n) => `${root}.cache/look/${n}`;
-const load = (n, f) => (existsSync(`${dirOf(n)}/${f}`) ? JSON.parse(gunzipSync(readFileSync(`${dirOf(n)}/${f}`))) : null);
+const load = (n, f) =>
+  existsSync(`${dirOf(n)}/${f}`) ? JSON.parse(gunzipSync(readFileSync(`${dirOf(n)}/${f}`))) : null;
 
 /** A pass's elements as [path, {prop: value}] for the element, ::before, ::after. */
 function expand(pass) {
-  const style = (i) => (i < 0 ? null : Object.fromEntries(pass.props.map((p, k) => [p, pass.styles[i][k]])));
-  return pass.els.map(([path, s, before, after]) => ({ path, el: style(s), before: style(before), after: style(after) }));
+  const style = (i) =>
+    i < 0 ? null : Object.fromEntries(pass.props.map((p, k) => [p, pass.styles[i][k]]));
+  return pass.els.map(([path, s, before, after]) => ({
+    path,
+    el: style(s),
+    before: style(before),
+    after: style(after),
+  }));
 }
 
 function diffPass(x, y) {
@@ -31,7 +38,11 @@ function diffPass(x, y) {
   const ey = expand(y);
   if (ex.length !== ey.length || ex.some((e, i) => e.path !== ey[i].path)) {
     const i = ex.findIndex((e, k) => e.path !== ey[k]?.path);
-    out.push({ structure: true, at: ex[i]?.path ?? ey[i]?.path ?? "(end)", counts: [ex.length, ey.length] });
+    out.push({
+      structure: true,
+      at: ex[i]?.path ?? ey[i]?.path ?? "(end)",
+      counts: [ex.length, ey.length],
+    });
     return out;
   }
   for (let i = 0; i < ex.length; i++)
@@ -40,17 +51,26 @@ function diffPass(x, y) {
       const t = ey[i][part];
       if (!s && !t) continue;
       if (!s || !t) {
-        out.push({ path: ex[i].path, part, prop: "(exists)", from: String(Boolean(s)), to: String(Boolean(t)) });
+        out.push({
+          path: ex[i].path,
+          part,
+          prop: "(exists)",
+          from: String(Boolean(s)),
+          to: String(Boolean(t)),
+        });
         continue;
       }
-      for (const p of new Set([...Object.keys(s), ...Object.keys(t)])) if (s[p] !== t[p]) out.push({ path: ex[i].path, part, prop: p, from: s[p], to: t[p] });
+      for (const p of new Set([...Object.keys(s), ...Object.keys(t)]))
+        if (s[p] !== t[p]) out.push({ path: ex[i].path, part, prop: p, from: s[p], to: t[p] });
     }
   return out;
 }
 
 const files = readdirSync(dirOf(a)).filter((f) => f.endsWith(".json.gz"));
 const missing = files.filter((f) => !existsSync(`${dirOf(b)}/${f}`));
-const extra = readdirSync(dirOf(b)).filter((f) => f.endsWith(".json.gz") && !existsSync(`${dirOf(a)}/${f}`));
+const extra = readdirSync(dirOf(b)).filter(
+  (f) => f.endsWith(".json.gz") && !existsSync(`${dirOf(a)}/${f}`),
+);
 const found = new Map();
 let compared = 0;
 let noisy = 0;
@@ -78,18 +98,27 @@ for (const f of files) {
     }
     for (const d of diffPass(x.passes[pass], y.passes[pass])) {
       if (!d.structure && noise.has(`${d.path}|${d.part}|${d.prop}`)) continue;
-      const key = d.structure ? `structure at ${d.at}` : `${d.part === "el" ? "" : `::${d.part} `}${d.prop}: ${d.from} → ${d.to}`;
+      const key = d.structure
+        ? `structure at ${d.at}`
+        : `${d.part === "el" ? "" : `::${d.part} `}${d.prop}: ${d.from} → ${d.to}`;
       const seen = found.get(key) ?? { n: 0, where: new Set() };
       seen.n++;
-      if (seen.where.size < 4) seen.where.add(`${f.replace(/\.json\.gz$/, "")} [${pass}] ${d.path ?? d.counts.join(" vs ")}`);
+      if (seen.where.size < 4)
+        seen.where.add(
+          `${f.replace(/\.json\.gz$/, "")} [${pass}] ${d.path ?? d.counts.join(" vs ")}`,
+        );
       found.set(key, seen);
     }
   }
 }
 
-console.log(`compared ${compared} snapshots (${files.length} files; ${noisy} left out as they differ between runs of the same code)`);
-if (missing.length) console.log(`missing from ${b}: ${missing.length} (e.g. ${missing.slice(0, 5).join(", ")})`);
-if (extra.length) console.log(`only in ${b}: ${extra.length} (e.g. ${extra.slice(0, 5).join(", ")})`);
+console.log(
+  `compared ${compared} snapshots (${files.length} files; ${noisy} left out as they differ between runs of the same code)`,
+);
+if (missing.length)
+  console.log(`missing from ${b}: ${missing.length} (e.g. ${missing.slice(0, 5).join(", ")})`);
+if (extra.length)
+  console.log(`only in ${b}: ${extra.length} (e.g. ${extra.slice(0, 5).join(", ")})`);
 const list = [...found].sort((p, q) => q[1].n - p[1].n);
 for (const [key, { n, where }] of list.slice(0, Number(process.env.LOOK_LIMIT ?? 200))) {
   console.log(`\n${key}  (×${n})`);

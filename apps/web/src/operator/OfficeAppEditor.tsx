@@ -29,7 +29,9 @@ export function FileEditor(props: Props) {
 
 function OfficeAppEditor({ title, name, bytes, isNew, pdf = false, save: keep, onClose }: Props) {
   const app = appOf(name);
-  const [state, setState] = useState<"opening" | "open" | "saving" | "closing" | { error: string }>("opening");
+  const [state, setState] = useState<"opening" | "open" | "saving" | "closing" | { error: string }>(
+    "opening",
+  );
   const [saved, setSaved] = useState<Date | null>(null);
   const companion = useRef<CompanionConnection | null>(null);
   const doc = useRef<string | undefined>(undefined);
@@ -48,7 +50,10 @@ function OfficeAppEditor({ title, name, bytes, isNew, pdf = false, save: keep, o
         if (e.doc !== doc.current) return;
         if (e.event === "closed") return done.current();
         if (!e.file) return;
-        const [file, made] = [e.file.slice().buffer, e.pdf ? e.pdf.slice().buffer : new ArrayBuffer(0)];
+        const [file, made] = [
+          e.file.slice().buffer,
+          e.pdf ? e.pdf.slice().buffer : new ArrayBuffer(0),
+        ];
         setState("saving");
         keeping.current = keeping.current.then(() =>
           keep(file, made, app).then(
@@ -70,7 +75,9 @@ function OfficeAppEditor({ title, name, bytes, isNew, pdf = false, save: keep, o
   const finish = () => {
     if (!companion.current || !doc.current) return onClose();
     setState("closing");
-    void companion.current.send({ cmd: "done", doc: doc.current }).then(done.current, (e: Error) => setState({ error: e.message }));
+    void companion.current
+      .send({ cmd: "done", doc: doc.current })
+      .then(done.current, (e: Error) => setState({ error: e.message }));
   };
 
   return (
@@ -83,13 +90,19 @@ function OfficeAppEditor({ title, name, bytes, isNew, pdf = false, save: keep, o
         </header>
         <div className="office-app-body">
           <p>
-            <strong>{name}</strong> is open in {app}. Save it there ({navigator.platform.toLowerCase().includes("mac") ? "⌘S" : "Ctrl+S"}) and the changes come here
+            <strong>{name}</strong> is open in {app}. Save it there (
+            {navigator.platform.toLowerCase().includes("mac") ? "⌘S" : "Ctrl+S"}) and the changes
+            come here
             {isNew ? `: it is added to the library when first saved` : ""}.
           </p>
           <p className="muted" role="status" data-testid="office-app-state">
             {state === "opening" && `Opening it in ${app}…`}
-            {state === "open" && (saved ? `Saved at ${saved.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}.` : `Not saved yet.`)}
-            {state === "saving" && (pdf ? "Saved there: keeping it, and drawing it again…" : "Saved there: keeping it…")}
+            {state === "open" &&
+              (saved
+                ? `Saved at ${saved.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}.`
+                : `Not saved yet.`)}
+            {state === "saving" &&
+              (pdf ? "Saved there: keeping it, and drawing it again…" : "Saved there: keeping it…")}
             {state === "closing" && `Closing it in ${app}…`}
           </p>
           {typeof state === "object" && (
@@ -100,7 +113,12 @@ function OfficeAppEditor({ title, name, bytes, isNew, pdf = false, save: keep, o
         </div>
         <footer>
           <span className="spacer" />
-          <button type="button" className="primary" onClick={finish} disabled={state === "closing" || state === "saving"}>
+          <button
+            type="button"
+            className="primary"
+            onClick={finish}
+            disabled={state === "closing" || state === "saving"}
+          >
             Done
           </button>
         </footer>

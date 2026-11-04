@@ -10,7 +10,16 @@ import { RATE } from "../apps/web/src/listen/speech.ts";
 export function sound(file) {
   const dir = mkdtempSync(join(tmpdir(), "presenter-listen-"));
   try {
-    execFileSync("afconvert", ["-f", "WAVE", "-d", `LEI16@${RATE}`, "-c", "1", file, join(dir, "x.wav")]);
+    execFileSync("afconvert", [
+      "-f",
+      "WAVE",
+      "-d",
+      `LEI16@${RATE}`,
+      "-c",
+      "1",
+      file,
+      join(dir, "x.wav"),
+    ]);
     const b = readFileSync(join(dir, "x.wav"));
     let o = 12;
     while (o < b.length) {
@@ -44,6 +53,7 @@ export function wav(samples) {
   b.writeUInt16LE(16, 34);
   b.write("data", 36, "ascii");
   b.writeUInt32LE(samples.length * 2, 40);
-  for (let i = 0; i < samples.length; i++) b.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(samples[i] * 32768))), 44 + i * 2);
+  for (let i = 0; i < samples.length; i++)
+    b.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(samples[i] * 32768))), 44 + i * 2);
   return b;
 }

@@ -1,6 +1,16 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { clampRect, defaultTheme, isBuiltIn, presetOf, TEXT_PRESETS, type Fill, type SlideContent, type TextBox, type Theme } from "@ewport/core";
+import {
+  clampRect,
+  defaultTheme,
+  isBuiltIn,
+  presetOf,
+  TEXT_PRESETS,
+  type Fill,
+  type SlideContent,
+  type TextBox,
+  type Theme,
+} from "@ewport/core";
 import { SlideView } from "../SlideView.tsx";
 import { MediaPicker } from "./MediaPicker.tsx";
 import { IconButton, Kbd, MOD } from "./ui.tsx";
@@ -17,31 +27,83 @@ interface Props {
   onClose(): void;
 }
 
-const FONTS = ["", "Arial", "Verdana", "Georgia", "Times New Roman", "Helvetica", "Trebuchet MS", "Gill Sans", "Impact"];
+const FONTS = [
+  "",
+  "Arial",
+  "Verdana",
+  "Georgia",
+  "Times New Roman",
+  "Helvetica",
+  "Trebuchet MS",
+  "Gill Sans",
+  "Impact",
+];
 
 const SAMPLES: Record<string, SlideContent> = {
-  song: { label: "", lines: ["Amazing grace, how sweet the sound", "That saved a wretch like me", "I once was lost, but now am found", "Was blind, but now I see"], caption: "Amazing Grace - John Newton\nPublic Domain" },
-  scripture: { label: "", lines: ["16 For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life."], caption: "John 3:16 (KJV)" },
+  song: {
+    label: "",
+    lines: [
+      "Amazing grace, how sweet the sound",
+      "That saved a wretch like me",
+      "I once was lost, but now am found",
+      "Was blind, but now I see",
+    ],
+    caption: "Amazing Grace - John Newton\nPublic Domain",
+  },
+  scripture: {
+    label: "",
+    lines: [
+      "16 For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.",
+    ],
+    caption: "John 3:16 (KJV)",
+  },
 };
 
 type BackgroundKind = "none" | Fill["kind"];
 
 /** Hex colour for <input type=color> from any CSS colour we store. */
-const hex = (c: string | undefined, fallback: string) => (c && /^#[0-9a-f]{6}$/i.test(c) ? c : fallback);
+const hex = (c: string | undefined, fallback: string) =>
+  c && /^#[0-9a-f]{6}$/i.test(c) ? c : fallback;
 
 /** A percentage field over a 0–1 fraction. */
-function Percent({ label, value, onChange }: { label: string; value: number; onChange(v: number): void }) {
+function Percent({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  onChange(v: number): void;
+}) {
   return (
     <label className="field small">
       <span>{label}</span>
-      <input type="number" min={0} max={100} step="any" value={Math.round(value * 1000) / 10} onChange={(e) => onChange(Number(e.target.value) / 100)} />
+      <input
+        type="number"
+        min={0}
+        max={100}
+        step="any"
+        value={Math.round(value * 1000) / 10}
+        onChange={(e) => onChange(Number(e.target.value) / 100)}
+      />
     </label>
   );
 }
 
-function TextControls({ box, onChange, withPosition, name = withPosition ? "Text" : "Credit" }: { box: TextBox; onChange(b: TextBox): void; withPosition: boolean; name?: string }) {
+function TextControls({
+  box,
+  onChange,
+  withPosition,
+  name = withPosition ? "Text" : "Credit",
+}: {
+  box: TextBox;
+  onChange(b: TextBox): void;
+  withPosition: boolean;
+  name?: string;
+}) {
   const set = (patch: Partial<TextBox>) => onChange({ ...box, ...patch });
-  const setRect = (patch: Partial<TextBox["rect"]>) => set({ rect: clampRect({ ...box.rect, ...patch }) });
+  const setRect = (patch: Partial<TextBox["rect"]>) =>
+    set({ rect: clampRect({ ...box.rect, ...patch }) });
   const preset = presetOf(box.rect) ?? "custom";
   return (
     <>
@@ -49,9 +111,18 @@ function TextControls({ box, onChange, withPosition, name = withPosition ? "Text
         <>
           <label className="field">
             <span>Position</span>
-            <select aria-label={`${name} position`} value={preset} onChange={(e) => e.target.value !== "custom" && set({ rect: { ...TEXT_PRESETS[e.target.value]!.rect } })}>
+            <select
+              aria-label={`${name} position`}
+              value={preset}
+              onChange={(e) =>
+                e.target.value !== "custom" &&
+                set({ rect: { ...TEXT_PRESETS[e.target.value]!.rect } })
+              }
+            >
               {Object.entries(TEXT_PRESETS).map(([k, p]) => (
-                <option key={k} value={k}>{p.title}</option>
+                <option key={k} value={k}>
+                  {p.title}
+                </option>
               ))}
               <option value="custom">Custom</option>
             </select>
@@ -59,15 +130,27 @@ function TextControls({ box, onChange, withPosition, name = withPosition ? "Text
           <div className="row">
             <Percent label="Left %" value={box.rect.x} onChange={(x) => setRect({ x })} />
             <Percent label="Top %" value={box.rect.y} onChange={(y) => setRect({ y })} />
-            <Percent label="Width %" value={box.rect.width} onChange={(width) => setRect({ width })} />
-            <Percent label="Height %" value={box.rect.height} onChange={(height) => setRect({ height })} />
+            <Percent
+              label="Width %"
+              value={box.rect.width}
+              onChange={(width) => setRect({ width })}
+            />
+            <Percent
+              label="Height %"
+              value={box.rect.height}
+              onChange={(height) => setRect({ height })}
+            />
           </div>
         </>
       )}
       <div className="row">
         <label className="field">
           <span>Align</span>
-          <select aria-label={`${name} align`} value={box.align} onChange={(e) => set({ align: e.target.value as TextBox["align"] })}>
+          <select
+            aria-label={`${name} align`}
+            value={box.align}
+            onChange={(e) => set({ align: e.target.value as TextBox["align"] })}
+          >
             <option value="left">Left</option>
             <option value="center">Centre</option>
             <option value="right">Right</option>
@@ -75,15 +158,26 @@ function TextControls({ box, onChange, withPosition, name = withPosition ? "Text
         </label>
         <label className="field">
           <span>Font</span>
-          <select aria-label={`${name} font`} value={box.font ?? ""} onChange={(e) => set({ font: e.target.value || undefined })}>
+          <select
+            aria-label={`${name} font`}
+            value={box.font ?? ""}
+            onChange={(e) => set({ font: e.target.value || undefined })}
+          >
             {[...FONTS, ...(box.font && !FONTS.includes(box.font) ? [box.font] : [])].map((f) => (
-              <option key={f} value={f}>{f || "Default (Tahoma)"}</option>
+              <option key={f} value={f}>
+                {f || "Default (Tahoma)"}
+              </option>
             ))}
           </select>
         </label>
         <label className="field small">
           <span>Colour</span>
-          <input aria-label={`${name} colour`} type="color" value={hex(box.color, "#ffffff")} onChange={(e) => set({ color: e.target.value })} />
+          <input
+            aria-label={`${name} colour`}
+            type="color"
+            value={hex(box.color, "#ffffff")}
+            onChange={(e) => set({ color: e.target.value })}
+          />
         </label>
       </div>
       <div className="row">
@@ -99,9 +193,30 @@ function TextControls({ box, onChange, withPosition, name = withPosition ? "Text
             onChange={(e) => set({ fontSize: e.target.value ? Number(e.target.value) : null })}
           />
         </label>
-        <label className="check"><input type="checkbox" checked={box.autoFit} onChange={(e) => set({ autoFit: e.target.checked })} /> Shrink to fit</label>
-        <label className="check"><input type="checkbox" checked={box.outline} onChange={(e) => set({ outline: e.target.checked })} /> Outline</label>
-        <label className="check"><input type="checkbox" checked={box.shadow} onChange={(e) => set({ shadow: e.target.checked })} /> Shadow</label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={box.autoFit}
+            onChange={(e) => set({ autoFit: e.target.checked })}
+          />{" "}
+          Shrink to fit
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={box.outline}
+            onChange={(e) => set({ outline: e.target.checked })}
+          />{" "}
+          Outline
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={box.shadow}
+            onChange={(e) => set({ shadow: e.target.checked })}
+          />{" "}
+          Shadow
+        </label>
       </div>
     </>
   );
@@ -110,12 +225,36 @@ function TextControls({ box, onChange, withPosition, name = withPosition ? "Text
 type MediaFill = Extract<Fill, { kind: "image" | "video" }>;
 
 /** A picture or video background: the file, and for a video whether it loops. */
-function BackgroundFile({ fill, media, onChange, onUpload }: { fill: MediaFill; media: string[]; onChange(fill: MediaFill): void; onUpload(files: File[]): Promise<string[]> }) {
+function BackgroundFile({
+  fill,
+  media,
+  onChange,
+  onUpload,
+}: {
+  fill: MediaFill;
+  media: string[];
+  onChange(fill: MediaFill): void;
+  onUpload(files: File[]): Promise<string[]>;
+}) {
   return (
     <>
-      <MediaPicker kind={fill.kind} value={fill.file} media={media} label={`a background ${fill.kind === "image" ? "picture" : "video"}`} onUpload={onUpload} onChange={(file) => onChange({ ...fill, file })} />
+      <MediaPicker
+        kind={fill.kind}
+        value={fill.file}
+        media={media}
+        label={`a background ${fill.kind === "image" ? "picture" : "video"}`}
+        onUpload={onUpload}
+        onChange={(file) => onChange({ ...fill, file })}
+      />
       {fill.kind === "video" && (
-        <label className="check"><input type="checkbox" checked={fill.loop} onChange={(e) => onChange({ ...fill, loop: e.target.checked })} /> Loop the video</label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={fill.loop}
+            onChange={(e) => onChange({ ...fill, loop: e.target.checked })}
+          />{" "}
+          Loop the video
+        </label>
       )}
     </>
   );
@@ -128,7 +267,9 @@ function usePreviewWidth() {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(Math.floor(Math.min(el.clientWidth, ((el.clientHeight - 24) * 16) / 9, 720))));
+    const ro = new ResizeObserver(() =>
+      setWidth(Math.floor(Math.min(el.clientWidth, ((el.clientHeight - 24) * 16) / 9, 720))),
+    );
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -155,7 +296,17 @@ export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, o
     const next: Record<BackgroundKind, Fill | null> = {
       none: null,
       color: { kind: "color", color: bg?.kind === "color" ? bg.color : "#1b2a4a" },
-      gradient: bg?.kind === "gradient" ? bg : { kind: "gradient", angle: 135, stops: [{ color: "#1b2a4a", at: 0 }, { color: "#000000", at: 1 }] },
+      gradient:
+        bg?.kind === "gradient"
+          ? bg
+          : {
+              kind: "gradient",
+              angle: 135,
+              stops: [
+                { color: "#1b2a4a", at: 0 },
+                { color: "#000000", at: 1 },
+              ],
+            },
       // none chosen yet: the picker opens on the library's
       image: { kind: "image", file: bg?.kind === "image" ? bg.file : "" },
       video: { kind: "video", file: bg?.kind === "video" ? bg.file : "", loop: true },
@@ -172,32 +323,51 @@ export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, o
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        if (draft.title.trim() && !unchosen) onSave({ ...draft, title: draft.title.trim(), edited: true });
+        if (draft.title.trim() && !unchosen)
+          onSave({ ...draft, title: draft.title.trim(), edited: true });
       }}
       onKeyDown={(e) => {
         if (e.key === "Escape") close();
-        if (e.key === "s" && (e.metaKey || e.ctrlKey)) (e.preventDefault(), e.currentTarget.requestSubmit());
+        if (e.key === "s" && (e.metaKey || e.ctrlKey))
+          e.preventDefault(), e.currentTarget.requestSubmit();
       }}
     >
       <header className="panel-head">
-        <span className="eyebrow">{isNew ? `New ${draft.kind} theme` : `Edit ${draft.kind} theme`}</span>
+        <span className="eyebrow">
+          {isNew ? `New ${draft.kind} theme` : `Edit ${draft.kind} theme`}
+        </span>
         <span className="panel-title">{draft.title || "Untitled"}</span>
         <IconButton icon={X} label="Close the editor" onClick={close} />
       </header>
       <div className="editor-body theme-editor-body">
         <div className="theme-preview" ref={previewRef}>
-          {previewWidth > 0 && <SlideView slide={SAMPLES[draft.kind] ?? SAMPLES.song!} theme={draft} width={previewWidth} />}
+          {previewWidth > 0 && (
+            <SlideView
+              slide={SAMPLES[draft.kind] ?? SAMPLES.song!}
+              theme={draft}
+              width={previewWidth}
+            />
+          )}
         </div>
         <div className="theme-controls">
           <label className="field">
             <span>Name</span>
-            <input aria-label="Theme name" value={draft.title} autoFocus={isNew} onChange={(e) => update({ title: e.target.value })} />
+            <input
+              aria-label="Theme name"
+              value={draft.title}
+              autoFocus={isNew}
+              onChange={(e) => update({ title: e.target.value })}
+            />
           </label>
 
           <fieldset>
             <legend>Background</legend>
             <div className="row">
-              <select aria-label="Background" value={bgKind} onChange={(e) => setBackgroundKind(e.target.value as BackgroundKind)}>
+              <select
+                aria-label="Background"
+                value={bgKind}
+                onChange={(e) => setBackgroundKind(e.target.value as BackgroundKind)}
+              >
                 <option value="none">None (transparent)</option>
                 <option value="color">Colour</option>
                 <option value="gradient">Gradient</option>
@@ -205,51 +375,130 @@ export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, o
                 <option value="video">Video</option>
               </select>
               {bg?.kind === "color" && (
-                <input aria-label="Background colour" type="color" value={hex(bg.color, "#000000")} onChange={(e) => update({ background: { kind: "color", color: e.target.value } })} />
+                <input
+                  aria-label="Background colour"
+                  type="color"
+                  value={hex(bg.color, "#000000")}
+                  onChange={(e) => update({ background: { kind: "color", color: e.target.value } })}
+                />
               )}
               {bg?.kind === "gradient" && (
                 <>
-                  <input aria-label="Gradient from" type="color" value={hex(bg.stops[0]?.color, "#000000")} onChange={(e) => update({ background: { ...bg, stops: [{ color: e.target.value, at: 0 }, { color: bg.stops.at(-1)?.color ?? "#000000", at: 1 }] } })} />
-                  <input aria-label="Gradient to" type="color" value={hex(bg.stops.at(-1)?.color, "#000000")} onChange={(e) => update({ background: { ...bg, stops: [{ color: bg.stops[0]?.color ?? "#000000", at: 0 }, { color: e.target.value, at: 1 }] } })} />
+                  <input
+                    aria-label="Gradient from"
+                    type="color"
+                    value={hex(bg.stops[0]?.color, "#000000")}
+                    onChange={(e) =>
+                      update({
+                        background: {
+                          ...bg,
+                          stops: [
+                            { color: e.target.value, at: 0 },
+                            { color: bg.stops.at(-1)?.color ?? "#000000", at: 1 },
+                          ],
+                        },
+                      })
+                    }
+                  />
+                  <input
+                    aria-label="Gradient to"
+                    type="color"
+                    value={hex(bg.stops.at(-1)?.color, "#000000")}
+                    onChange={(e) =>
+                      update({
+                        background: {
+                          ...bg,
+                          stops: [
+                            { color: bg.stops[0]?.color ?? "#000000", at: 0 },
+                            { color: e.target.value, at: 1 },
+                          ],
+                        },
+                      })
+                    }
+                  />
                   <label className="field small">
                     <span>Angle</span>
-                    <input aria-label="Gradient angle" type="number" step={15} value={bg.angle} onChange={(e) => update({ background: { ...bg, angle: Number(e.target.value) } })} />
+                    <input
+                      aria-label="Gradient angle"
+                      type="number"
+                      step={15}
+                      value={bg.angle}
+                      onChange={(e) =>
+                        update({ background: { ...bg, angle: Number(e.target.value) } })
+                      }
+                    />
                   </label>
                 </>
               )}
             </div>
             {(bg?.kind === "image" || bg?.kind === "video") && (
-              <BackgroundFile key={bg.kind} fill={bg} media={media} onUpload={onUpload} onChange={(background) => update({ background })} />
+              <BackgroundFile
+                key={bg.kind}
+                fill={bg}
+                media={media}
+                onUpload={onUpload}
+                onChange={(background) => update({ background })}
+              />
             )}
           </fieldset>
 
           <fieldset>
             <legend>{draft.kind === "scripture" ? "Verse text" : "Lyrics"}</legend>
-            <TextControls box={draft.text ?? fallback.text!} withPosition onChange={(text) => update({ text })} />
+            <TextControls
+              box={draft.text ?? fallback.text!}
+              withPosition
+              onChange={(text) => update({ text })}
+            />
           </fieldset>
 
           {draft.kind === "song" && (
             <fieldset>
               <legend>
                 <label className="check">
-                  <input type="checkbox" aria-label="Show credit" checked={Boolean(draft.caption)} onChange={(e) => update({ caption: e.target.checked ? fallback.caption : null })} /> Credit (title, author, copyright)
+                  <input
+                    type="checkbox"
+                    aria-label="Show credit"
+                    checked={Boolean(draft.caption)}
+                    onChange={(e) =>
+                      update({ caption: e.target.checked ? fallback.caption : null })
+                    }
+                  />{" "}
+                  Credit (title, author, copyright)
                 </label>
               </legend>
-              {draft.caption && <TextControls box={draft.caption} withPosition={false} onChange={(caption) => update({ caption })} />}
+              {draft.caption && (
+                <TextControls
+                  box={draft.caption}
+                  withPosition={false}
+                  onChange={(caption) => update({ caption })}
+                />
+              )}
             </fieldset>
           )}
         </div>
       </div>
       <footer className="editor-foot">
         {!isNew && !isBuiltIn(theme) && (
-          <button type="button" className="danger" onClick={() => confirm(`Delete the theme "${theme.title}"?`) && onDelete(theme)}>
+          <button
+            type="button"
+            className="danger"
+            onClick={() => confirm(`Delete the theme "${theme.title}"?`) && onDelete(theme)}
+          >
             Delete theme
           </button>
         )}
         <span className="spacer" />
-        <button type="button" onClick={close}>Cancel</button>
-        {unchosen && <span className="muted">Choose the background {bg?.kind === "video" ? "video" : "picture"} first.</span>}
-        <button type="submit" className="primary" disabled={!draft.title.trim() || unchosen}>Save <Kbd>{MOD}S</Kbd></button>
+        <button type="button" onClick={close}>
+          Cancel
+        </button>
+        {unchosen && (
+          <span className="muted">
+            Choose the background {bg?.kind === "video" ? "video" : "picture"} first.
+          </span>
+        )}
+        <button type="submit" className="primary" disabled={!draft.title.trim() || unchosen}>
+          Save <Kbd>{MOD}S</Kbd>
+        </button>
       </footer>
     </form>
   );

@@ -7,17 +7,43 @@
 // this window holds a connection to it a model, and passes on what the
 // frame's workers ask. Without the companion (not running, too old, or on a
 // computer it can't run them on), there's no listening: Listen says why.
-import { Hearing, parsePassage, type Passage, type Suggestion, VerseIndex, type EwBible, type HeardContext } from "@ewport/core";
+import {
+  Hearing,
+  parsePassage,
+  type Passage,
+  type Suggestion,
+  VerseIndex,
+  type EwBible,
+  type HeardContext,
+} from "@ewport/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CompanionConnection, type CompanionStatus, companionKnown, companionStatus, startCompanion } from "../companion.ts";
+import {
+  CompanionConnection,
+  type CompanionStatus,
+  companionKnown,
+  companionStatus,
+  startCompanion,
+} from "../companion.ts";
 import { companionLacks, type Machine, YARDSTICK } from "../listen/check.ts";
-import { CHOICES, type CompanionAsk, DEFAULT_MODEL, type ListenModel, type ListenReply, type ListenRequest, MODELS, partsOf } from "../listen/protocol.ts";
+import {
+  CHOICES,
+  type CompanionAsk,
+  DEFAULT_MODEL,
+  type ListenModel,
+  type ListenReply,
+  type ListenRequest,
+  MODELS,
+  partsOf,
+} from "../listen/protocol.ts";
 import { desktop } from "../platform.ts";
 import { device, saveDevice } from "../store.ts";
 
 /** The model this computer listens with (Settings, Listening): a catalog model, or "both". */
 export function listenChoice(): ListenModel {
-  return CHOICES.find((m) => m.id === device().listenModel) ?? MODELS.find((m) => m.id === DEFAULT_MODEL)!;
+  return (
+    CHOICES.find((m) => m.id === device().listenModel) ??
+    MODELS.find((m) => m.id === DEFAULT_MODEL)!
+  );
 }
 
 /** Speed seen while listening, kept per model: seconds of work per second of speech. */
@@ -28,7 +54,13 @@ function measure(model: string, took: number, seconds: number) {
   const d = device();
   const pace = took / Math.max(seconds, 0.5);
   const old = d.listenMeasured?.[model];
-  saveDevice({ ...d, listenMeasured: { ...d.listenMeasured, [model]: old === undefined ? pace : old * 0.8 + pace * 0.2 } });
+  saveDevice({
+    ...d,
+    listenMeasured: {
+      ...d.listenMeasured,
+      [model]: old === undefined ? pace : old * 0.8 + pace * 0.2,
+    },
+  });
 }
 
 export interface Heard extends Suggestion {
@@ -86,9 +118,11 @@ function listenFrame(): Promise<HTMLIFrameElement> {
     f.allow = "microphone";
     f.src = new URL("listen.html", document.baseURI).href;
     const ready = (e: MessageEvent<ListenReply>) => {
-      if (e.source !== f.contentWindow || e.origin !== location.origin || e.data.type !== "listen") return;
+      if (e.source !== f.contentWindow || e.origin !== location.origin || e.data.type !== "listen")
+        return;
       removeEventListener("message", ready);
-      if (e.data.state === "unsupported") reject(new Error("This browser can't listen: use Chrome or Edge, or the desktop app."));
+      if (e.data.state === "unsupported")
+        reject(new Error("This browser can't listen: use Chrome or Edge, or the desktop app."));
       else resolve(f);
     };
     addEventListener("message", ready);
@@ -100,7 +134,8 @@ function listenFrame(): Promise<HTMLIFrameElement> {
   return frame;
 }
 
-const send = (f: HTMLIFrameElement, m: ListenRequest, transfer: Transferable[] = []) => f.contentWindow?.postMessage(m, location.origin, transfer);
+const send = (f: HTMLIFrameElement, m: ListenRequest, transfer: Transferable[] = []) =>
+  f.contentWindow?.postMessage(m, location.origin, transfer);
 
 /** A connection to the companion a model: a 1B reading a piece doesn't keep Nemotron's tenths of a second waiting. */
 const links = new Map<string, Promise<CompanionConnection>>();
@@ -115,7 +150,10 @@ function link(model: string): Promise<CompanionConnection> {
       c.onListenProgress = (id, loaded, total) => {
         downloading.set(id, { loaded, total });
         const all = [...downloading.values()];
-        onDownload({ loaded: all.reduce((n, x) => n + x.loaded, 0), total: all.reduce((n, x) => n + x.total, 0) });
+        onDownload({
+          loaded: all.reduce((n, x) => n + x.loaded, 0),
+          total: all.reduce((n, x) => n + x.total, 0),
+        });
       };
       c.onClose = () => links.delete(model);
       return c;
@@ -135,17 +173,24 @@ function closeLinks() {
 /** Asks the companion what a worker asked; the sound, if any, as the binary message after. */
 async function askCompanion(ask: CompanionAsk): Promise<Record<string, unknown>> {
   // reading follows loading on the same connection: with it gone, so is the model (a companion started again has none loaded)
-  if (!links.has(ask.model) && ask.cmd !== "listen-load" && ask.cmd !== "listen-time") throw new Error("the companion went away");
+  if (!links.has(ask.model) && ask.cmd !== "listen-load" && ask.cmd !== "listen-time")
+    throw new Error("the companion went away");
   const c = await link(ask.model);
   if ("sound" in ask) {
     const { sound, ...rest } = ask;
-    return (await c.send(rest, new Uint8Array(sound.buffer, sound.byteOffset, sound.byteLength))) as Record<string, unknown>;
+    return (await c.send(
+      rest,
+      new Uint8Array(sound.buffer, sound.byteOffset, sound.byteLength),
+    )) as Record<string, unknown>;
   }
   return (await c.send(ask)) as Record<string, unknown>;
 }
 
 /** The companion as the check sees it: running or not, and what it runs. An older one runs none. */
-const companionOf = (status: CompanionStatus | null): Machine["companion"] => (status ? { models: status.listening?.models ?? [], native: status.listening?.native ?? true } : undefined);
+const companionOf = (status: CompanionStatus | null): Machine["companion"] =>
+  status
+    ? { models: status.listening?.models ?? [], native: status.listening?.native ?? true }
+    : undefined;
 
 /** The companion, running (the desktop app starts it; a website can't unasked), or null. */
 async function companionHere(): Promise<CompanionStatus | null> {
@@ -210,14 +255,20 @@ export function useListening({
   }, []);
 
   // the Bible suggestions are in: the one chosen for listening, else the default one
-  const bibleId = device().listenBible && bibles.has(device().listenBible!) ? device().listenBible! : defaultBible;
+  const bibleId =
+    device().listenBible && bibles.has(device().listenBible!)
+      ? device().listenBible!
+      : defaultBible;
   const bible = bibleId ? bibles.get(bibleId) : undefined;
 
   const books = bible?.books;
   // quotes are found in every Bible there is (a KJV quote in a Cebuano Bible's operator), built when listening starts
   const indexFor = useMemo(() => {
     let built: VerseIndex | undefined;
-    return () => (built ??= new VerseIndex([...bibles.values()].flatMap((b) => b.books.flatMap((x) => b.bookVerses(x.number)))));
+    return () =>
+      (built ??= new VerseIndex(
+        [...bibles.values()].flatMap((b) => b.books.flatMap((x) => b.bookVerses(x.number))),
+      ));
   }, [bibles]);
 
   // the passage shown live: a verse of it may be said alone next
@@ -259,7 +310,11 @@ export function useListening({
       for (const listener of wordsListeners.current) listener(model, shown);
       // two together: Nemotron's words are shown (word by word), the 1B's only make suggestions
       const parts = partsOf(using.current);
-      if (parts.length < 2 || (parts.find((m) => m.family === "transducer") ?? parts[0])!.id === model) setWords(shown);
+      if (
+        parts.length < 2 ||
+        (parts.find((m) => m.family === "transducer") ?? parts[0])!.id === model
+      )
+        setWords(shown);
       const found = hearingOf(model)?.add(text, at, final) ?? [];
       if (!found.length) return;
       setSuggestions((old) => {
@@ -267,12 +322,27 @@ export function useListening({
         for (const s of found) {
           const now = Date.now();
           // the other model suggested it already: the first to is the one shown
-          if (list.some((x) => x.by !== model && now - x.when < 30_000 && same(x.passage, s.passage))) continue;
+          if (
+            list.some((x) => x.by !== model && now - x.when < 30_000 && same(x.passage, s.passage))
+          )
+            continue;
           // only the chapter of a verse suggested lately (by either: a sentence cut after "chapter three"): nothing more
-          if (s.kind === "chapter" && list.some((x) => x.kind !== "chapter" && now - x.when < 120_000 && within(x.passage, s.passage))) continue;
+          if (
+            s.kind === "chapter" &&
+            list.some(
+              (x) => x.kind !== "chapter" && now - x.when < 120_000 && within(x.passage, s.passage),
+            )
+          )
+            continue;
           // "John chapter three" then, a moment later, "verse sixteen": one chip, the verse
           const top = list[0];
-          if (top && top.kind === "chapter" && now - top.when < 15_000 && within(top.passage, s.passage)) list = list.slice(1);
+          if (
+            top &&
+            top.kind === "chapter" &&
+            now - top.when < 15_000 &&
+            within(top.passage, s.passage)
+          )
+            list = list.slice(1);
           list = [{ ...s, id: nextId.current++, when: now, by: model }, ...list].slice(0, 30);
         }
         return list;
@@ -295,8 +365,20 @@ export function useListening({
         // what a worker asks of the companion goes to it, the answer back to the frame
         const f = frameWindow;
         askCompanion(m.ask).then(
-          (result) => f?.postMessage({ type: "companion-answer", id: m.id, result } satisfies ListenRequest, location.origin),
-          (err: unknown) => f?.postMessage({ type: "companion-answer", id: m.id, error: err instanceof Error ? err.message : String(err) } satisfies ListenRequest, location.origin),
+          (result) =>
+            f?.postMessage(
+              { type: "companion-answer", id: m.id, result } satisfies ListenRequest,
+              location.origin,
+            ),
+          (err: unknown) =>
+            f?.postMessage(
+              {
+                type: "companion-answer",
+                id: m.id,
+                error: err instanceof Error ? err.message : String(err),
+              } satisfies ListenRequest,
+              location.origin,
+            ),
         );
       } else if (m.type === "listening") {
         setState("listening");
@@ -428,16 +510,49 @@ export function useListening({
     const speed = YARDSTICK / ((await time(8)) / 8);
     // the model chosen is loaded again when listening starts
     using.current = listenChoice();
-    const machine: Machine = { memoryGB: status?.listening?.memoryGB, cpus: status?.listening?.cpus ?? navigator.hardwareConcurrency ?? 2, companion, speed };
+    const machine: Machine = {
+      memoryGB: status?.listening?.memoryGB,
+      cpus: status?.listening?.cpus ?? navigator.hardwareConcurrency ?? 2,
+      companion,
+      speed,
+    };
     saveDevice({ ...device(), listenCheck: machine });
     return machine;
   }, [loaded, time]);
 
-  const listDevices = useCallback(() => void listenFrame().then((f) => send(f, { type: "devices" })), []);
-  const hear = useCallback((sound: Float32Array) => void listenFrame().then((f) => send(f, { type: "hear", sound }, [sound.buffer])), []);
+  const listDevices = useCallback(
+    () => void listenFrame().then((f) => send(f, { type: "devices" })),
+    [],
+  );
+  const hear = useCallback(
+    (sound: Float32Array) =>
+      void listenFrame().then((f) => send(f, { type: "hear", sound }, [sound.buffer])),
+    [],
+  );
   const clear = useCallback(() => setSuggestions([]), []);
 
-  return { state, unavailable, progress, message, level, words, suggestions, behind, microphone, devices, start, stop, prepare, listDevices, clear, hear, bible, model, check, onWords };
+  return {
+    state,
+    unavailable,
+    progress,
+    message,
+    level,
+    words,
+    suggestions,
+    behind,
+    microphone,
+    devices,
+    start,
+    stop,
+    prepare,
+    listDevices,
+    clear,
+    hear,
+    bible,
+    model,
+    check,
+    onWords,
+  };
 }
 
 /** The microphone and Bible chosen for listening, on this device. */

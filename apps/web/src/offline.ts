@@ -25,7 +25,8 @@ export function startOffline() {
       // a newer build is ready once it is installed while this one is in charge
       const watch = (w: ServiceWorker | null) => {
         if (!w) return;
-        const check = () => w.state === "installed" && navigator.serviceWorker.controller && announce(w);
+        const check = () =>
+          w.state === "installed" && navigator.serviceWorker.controller && announce(w);
         check();
         w.addEventListener("statechange", check);
       };

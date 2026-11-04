@@ -11,7 +11,19 @@
 // to, is only told of (the site's downloads, by hand).
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { accessSync, constants, createWriteStream, existsSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  accessSync,
+  constants,
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { Readable } from "node:stream";
@@ -19,10 +31,15 @@ import { pipeline } from "node:stream/promises";
 import { compareVersions, passing } from "./housekeeping.js";
 
 /** Where the site's downloads are (PRESENTER_UPDATE_URL: the tests' own). */
-export const UPDATE_URL = process.env.PRESENTER_UPDATE_URL ?? "https://bigclawdprojects.crabdance.com/presenter/download/";
+export const UPDATE_URL =
+  process.env.PRESENTER_UPDATE_URL ?? "https://bigclawdprojects.crabdance.com/presenter/download/";
 
 const run = (cmd, args) =>
-  new Promise((resolve, reject) => execFile(cmd, args, { windowsHide: true }, (error, stdout, stderr) => (error ? reject(new Error((stderr || error.message).trim())) : resolve(stdout))));
+  new Promise((resolve, reject) =>
+    execFile(cmd, args, { windowsHide: true }, (error, stdout, stderr) =>
+      error ? reject(new Error((stderr || error.message).trim())) : resolve(stdout),
+    ),
+  );
 
 /**
  * The file for this app on this computer, as latest.json names it: `which` is
@@ -31,7 +48,14 @@ const run = (cmd, args) =>
  */
 export function updateFor(latest, which, platform = process.platform, arch = process.arch) {
   const names = which === "desktop" ? latest?.desktop : latest;
-  const key = platform === "darwin" ? (arch === "arm64" ? "mac" : "macIntel") : platform === "win32" && arch === "x64" ? "windows" : null;
+  const key =
+    platform === "darwin"
+      ? arch === "arm64"
+        ? "mac"
+        : "macIntel"
+      : platform === "win32" && arch === "x64"
+        ? "windows"
+        : null;
   const file = key && names?.[key];
   const about = file && latest.files?.[file];
   if (!file || !about?.sha256) return null;
@@ -44,7 +68,11 @@ export const updatingMarker = (location) => `${location}.updating`;
 /** Till the update being put in place at `location` (if any) is done: at most `ms`; a marker older than 2 minutes is a stale one. */
 export async function updateSettled(location, ms = 60_000) {
   const marker = updatingMarker(location);
-  for (const end = Date.now() + ms; existsSync(marker) && Date.now() < end; await new Promise((r) => setTimeout(r, 250)))
+  for (
+    const end = Date.now() + ms;
+    existsSync(marker) && Date.now() < end;
+    await new Promise((r) => setTimeout(r, 250))
+  )
     try {
       if (Date.now() - statSync(marker).mtimeMs > 120_000) rmSync(marker, { force: true });
     } catch {}
@@ -70,11 +98,21 @@ const writable = (path) => {
  * downloaded by hand ({ version, manual: true }). `log`: what it did, and why it
  * didn't. `url`: where the site's downloads are (the tests': their own).
  */
-export function createUpdater({ which, version, onReady = () => {}, log = () => {}, location = appLocation(), url = UPDATE_URL }) {
+export function createUpdater({
+  which,
+  version,
+  onReady = () => {},
+  log = () => {},
+  location = appLocation(),
+  url = UPDATE_URL,
+}) {
   const mac = process.platform === "darwin";
   const name = basename(location);
   // beside the app, so it is moved in place, not copied across disks
-  const staging = join(dirname(location), mac ? `.${name.replace(/\.app$/, "")}-update.app` : `.${name}-update`);
+  const staging = join(
+    dirname(location),
+    mac ? `.${name.replace(/\.app$/, "")}-update.app` : `.${name}-update`,
+  );
   let ready = null;
   let checking = null;
   let relaunch = false;
@@ -83,12 +121,16 @@ export function createUpdater({ which, version, onReady = () => {}, log = () => 
   const swapLog = () => openSync(join(tmpdir(), `presenter-update-${which}.log`), "w");
   // what an earlier update left beside it (an old copy a quit couldn't remove, an update unpacked but never put in): gone
   try {
-    for (const f of readdirSync(dirname(location))) if (f.startsWith(`${name}.old-`) || f === basename(staging)) rmSync(join(dirname(location), f), { recursive: true, force: true });
+    for (const f of readdirSync(dirname(location)))
+      if (f.startsWith(`${name}.old-`) || f === basename(staging))
+        rmSync(join(dirname(location), f), { recursive: true, force: true });
   } catch {}
   const replaceable = () => !passing(location) && writable(dirname(location)) && writable(location);
 
   async function download(update, to) {
-    const res = await fetch(new URL(update.file, url), { signal: AbortSignal.timeout(30 * 60_000) });
+    const res = await fetch(new URL(update.file, url), {
+      signal: AbortSignal.timeout(30 * 60_000),
+    });
     if (!res.ok || !res.body) throw new Error(`${update.file}: ${res.status}`);
     const hash = createHash("sha256");
     let size = 0;
@@ -98,7 +140,10 @@ export function createUpdater({ which, version, onReady = () => {}, log = () => 
     });
     await pipeline(counted, createWriteStream(to));
     const sha256 = hash.digest("hex");
-    if (sha256 !== update.sha256 || (update.size && size !== update.size)) throw new Error(`${update.file}: not the file the site describes (SHA-256 ${sha256.slice(0, 12)}…, ${size} bytes)`);
+    if (sha256 !== update.sha256 || (update.size && size !== update.size))
+      throw new Error(
+        `${update.file}: not the file the site describes (SHA-256 ${sha256.slice(0, 12)}…, ${size} bytes)`,
+      );
   }
 
   /** The downloaded file unpacked as the app (of `version`), at `staging`. */
@@ -107,7 +152,15 @@ export function createUpdater({ which, version, onReady = () => {}, log = () => 
     if (mac) {
       const mount = join(tmpdir(), `presenter-update-${process.pid}`);
       mkdirSync(mount, { recursive: true });
-      await run("hdiutil", ["attach", file, "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount]);
+      await run("hdiutil", [
+        "attach",
+        file,
+        "-nobrowse",
+        "-readonly",
+        "-noautoopen",
+        "-mountpoint",
+        mount,
+      ]);
       try {
         const app = readdirSync(mount).find((f) => f.endsWith(".app"));
         if (!app) throw new Error("no app in the disk image");
@@ -122,8 +175,12 @@ export function createUpdater({ which, version, onReady = () => {}, log = () => 
       await run("tar", ["-xf", file, "-C", unpacked]);
       // the zip holds the app's folder (Presenter-win32-x64): that folder is the app
       const entries = readdirSync(unpacked);
-      const inner = entries.length === 1 && statSync(join(unpacked, entries[0])).isDirectory() ? join(unpacked, entries[0]) : unpacked;
-      if (!existsSync(join(inner, basename(process.execPath)))) throw new Error(`no ${basename(process.execPath)} in the zip`);
+      const inner =
+        entries.length === 1 && statSync(join(unpacked, entries[0])).isDirectory()
+          ? join(unpacked, entries[0])
+          : unpacked;
+      if (!existsSync(join(inner, basename(process.execPath))))
+        throw new Error(`no ${basename(process.execPath)} in the zip`);
       renameSync(inner, staging);
       rmSync(unpacked, { recursive: true, force: true });
       // the version, for the desktop app to know which companion is installed (companion-install.js)
@@ -157,20 +214,28 @@ export function createUpdater({ which, version, onReady = () => {}, log = () => 
         try {
           let latest;
           try {
-            const res = await fetch(new URL("latest.json", url), { cache: "no-store", signal: AbortSignal.timeout(20_000) });
+            const res = await fetch(new URL("latest.json", url), {
+              cache: "no-store",
+              signal: AbortSignal.timeout(20_000),
+            });
             if (!res.ok) throw new Error(`it answered ${res.status}`);
             latest = await res.json();
           } catch (e) {
-            throw new Error(`Couldn't reach the website (${e.name === "SyntaxError" ? "it didn't say which version is newest" : e.message}).`);
+            throw new Error(
+              `Couldn't reach the website (${e.name === "SyntaxError" ? "it didn't say which version is newest" : e.message}).`,
+            );
           }
           const update = updateFor(latest, which);
           if (!update || compareVersions(version, update.version) >= 0) {
             log(`up to date (${version}${update ? `; the site has ${update.version}` : ""})`);
             return answer({ state: "current", latest: update?.version });
           }
-          if (ready?.version === update.version) return answer({ state: "ready", version: update.version });
+          if (ready?.version === update.version)
+            return answer({ state: "ready", version: update.version });
           if (!replaceable()) {
-            log(`${update.version} is out, but ${location} can't be replaced: by hand, from the site`);
+            log(
+              `${update.version} is out, but ${location} can't be replaced: by hand, from the site`,
+            );
             onReady({ version: update.version, manual: true });
             return answer({ state: "manual", version: update.version });
           }
@@ -214,7 +279,9 @@ export function createUpdater({ which, version, onReady = () => {}, log = () => 
      */
     swapOnExit({ always = false, args = [], background = false } = {}) {
       if (!ready || !existsSync(staging)) return false;
-      log(`${ready.version}: put in place as this quits${relaunch || always ? ", then started" : ""}`);
+      log(
+        `${ready.version}: put in place as this quits${relaunch || always ? ", then started" : ""}`,
+      );
       const again = relaunch || always;
       const env = Object.entries(process.env).filter(([k]) => k.startsWith("PRESENTER_"));
       // what the script runs in: without ELECTRON_RUN_AS_NODE (set for processes Electron starts, and passed on by open), which
@@ -233,10 +300,16 @@ export function createUpdater({ which, version, onReady = () => {}, log = () => 
           `mv ${q(location)} ${q(old)} && mv ${q(staging)} ${q(location)} && rm -rf ${q(old)} || { [ -e ${q(location)} ] || mv ${q(old)} ${q(location)}; }`,
           // (its own settings, PRESENTER_*, carried on: open starts it afresh, without this process's environment)
           `rm -f ${q(marker)}`,
-          again ? `open ${background ? "-g " : ""}${env.map(([k, v]) => `--env ${q(`${k}=${v}`)} `).join("")}-a ${q(location)}${args.length ? ` --args ${args.map(q).join(" ")}` : ""}` : ":",
+          again
+            ? `open ${background ? "-g " : ""}${env.map(([k, v]) => `--env ${q(`${k}=${v}`)} `).join("")}-a ${q(location)}${args.length ? ` --args ${args.map(q).join(" ")}` : ""}`
+            : ":",
         ].join("\n");
         const logFd = swapLog();
-        spawn("/bin/sh", ["-c", `set -x\n${script}`], { detached: true, stdio: ["ignore", logFd, logFd], env: scriptEnv }).unref();
+        spawn("/bin/sh", ["-c", `set -x\n${script}`], {
+          detached: true,
+          stdio: ["ignore", logFd, logFd],
+          env: scriptEnv,
+        }).unref();
       } else {
         const q = (s) => `'${s.replaceAll("'", "''")}'`;
         const exe = join(location, basename(process.execPath));
@@ -264,7 +337,12 @@ export function createUpdater({ which, version, onReady = () => {}, log = () => 
         try {
           execFileSync(
             "powershell.exe",
-            ["-NoProfile", "-NonInteractive", "-Command", `$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = ${q(line)} }; exit $r.ReturnValue`],
+            [
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              `$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = ${q(line)} }; exit $r.ReturnValue`,
+            ],
             { windowsHide: true, timeout: 30_000 },
           );
         } catch (e) {

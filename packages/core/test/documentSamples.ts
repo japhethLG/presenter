@@ -8,9 +8,18 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 /** A .docx: headings (style Heading 1), lines all in bold, and text; "\n" inside a paragraph is a line break. */
 export function docx(paragraphs: Para[]): Uint8Array {
   const run = (text: string, bold: boolean) =>
-    text.split("\n").map((part, i) => `<w:r>${bold ? "<w:rPr><w:b/></w:rPr>" : ""}${i ? "<w:br/>" : ""}<w:t xml:space="preserve">${esc(part)}</w:t></w:r>`).join("");
+    text
+      .split("\n")
+      .map(
+        (part, i) =>
+          `<w:r>${bold ? "<w:rPr><w:b/></w:rPr>" : ""}${i ? "<w:br/>" : ""}<w:t xml:space="preserve">${esc(part)}</w:t></w:r>`,
+      )
+      .join("");
   const body = paragraphs
-    .map((p) => `<w:p>${p.style === "heading" ? '<w:pPr><w:pStyle w:val="Heading1"/></w:pPr>' : ""}${p.text ? run(p.text, p.style === "bold") : ""}</w:p>`)
+    .map(
+      (p) =>
+        `<w:p>${p.style === "heading" ? '<w:pPr><w:pStyle w:val="Heading1"/></w:pPr>' : ""}${p.text ? run(p.text, p.style === "bold") : ""}</w:p>`,
+    )
     .join("");
   const ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
   return zipSync({
@@ -23,8 +32,12 @@ export function docx(paragraphs: Para[]): Uint8Array {
     "word/_rels/document.xml.rels": strToU8(
       '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
     ),
-    "word/styles.xml": strToU8(`<?xml version="1.0" encoding="UTF-8"?><w:styles ${ns}><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/></w:style></w:styles>`),
-    "word/document.xml": strToU8(`<?xml version="1.0" encoding="UTF-8"?><w:document ${ns}><w:body>${body}</w:body></w:document>`),
+    "word/styles.xml": strToU8(
+      `<?xml version="1.0" encoding="UTF-8"?><w:styles ${ns}><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/></w:style></w:styles>`,
+    ),
+    "word/document.xml": strToU8(
+      `<?xml version="1.0" encoding="UTF-8"?><w:document ${ns}><w:body>${body}</w:body></w:document>`,
+    ),
   });
 }
 
@@ -36,12 +49,17 @@ export function pdf(pages: string[][]): Uint8Array {
   const tree = add("");
   const font = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
   const kids = pages.map((lines) => {
-    const text = lines.map((l, i) => `BT /F1 28 Tf 60 ${470 - i * 40} Td (${l.replace(/[\\()]/g, "\\$&")}) Tj ET`).join("\n");
+    const text = lines
+      .map((l, i) => `BT /F1 28 Tf 60 ${470 - i * 40} Td (${l.replace(/[\\()]/g, "\\$&")}) Tj ET`)
+      .join("\n");
     const content = add(`<< /Length ${text.length} >>\nstream\n${text}\nendstream`);
-    return add(`<< /Type /Page /Parent ${tree} 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 ${font} 0 R >> >> /Contents ${content} 0 R >>`);
+    return add(
+      `<< /Type /Page /Parent ${tree} 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 ${font} 0 R >> >> /Contents ${content} 0 R >>`,
+    );
   });
   objects[catalog - 1] = `<< /Type /Catalog /Pages ${tree} 0 R >>`;
-  objects[tree - 1] = `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(" ")}] /Count ${kids.length} >>`;
+  objects[tree - 1] =
+    `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(" ")}] /Count ${kids.length} >>`;
   let out = "%PDF-1.4\n";
   const offsets = objects.map((body, i) => {
     const at = out.length;

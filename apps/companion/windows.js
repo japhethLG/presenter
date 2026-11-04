@@ -18,20 +18,40 @@ import { fileURLToPath } from "node:url";
 import { trace } from "./companion.js";
 
 /** Where the companion keeps the files it opens in Office: its own folder. */
-export const WINDOWS_FOLDER = join(process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local"), "Presenter Companion", "Office");
+export const WINDOWS_FOLDER = join(
+  process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local"),
+  "Presenter Companion",
+  "Office",
+);
 
 /** A PowerShell script of the companion's: in the app's Resources when packaged (outside its archive, to be run), else here. */
 export function windowsScript(name) {
   const packaged = process.resourcesPath && join(process.resourcesPath, "windows", name);
-  return packaged && existsSync(packaged) ? packaged : fileURLToPath(new URL(`./windows/${name}`, import.meta.url));
+  return packaged && existsSync(packaged)
+    ? packaged
+    : fileURLToPath(new URL(`./windows/${name}`, import.meta.url));
 }
 
 /** PowerShell running a script of the companion's, hidden, stopping when the companion does. */
 export function powershell(name, args = []) {
-  return spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", windowsScript(name), ...args, "-Parent", String(process.pid)], {
-    windowsHide: true,
-    stdio: ["pipe", "pipe", "pipe"],
-  });
+  return spawn(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-File",
+      windowsScript(name),
+      ...args,
+      "-Parent",
+      String(process.pid),
+    ],
+    {
+      windowsHide: true,
+      stdio: ["pipe", "pipe", "pipe"],
+    },
+  );
 }
 
 let shared = null;
@@ -71,7 +91,8 @@ export function officeHost() {
       child.on("exit", () => {
         child = null;
         reject(new Error(errors.trim() || "Office's helper stopped"));
-        for (const [id, answer] of waiting) answer({ id, ok: false, error: errors.trim() || "Office's helper stopped" });
+        for (const [id, answer] of waiting)
+          answer({ id, ok: false, error: errors.trim() || "Office's helper stopped" });
       });
     });
     ready.catch(() => {});
@@ -84,9 +105,14 @@ export function officeHost() {
       const id = ++next;
       const answer = new Promise((resolve) => waiting.set(id, resolve));
       child.stdin.write(`${JSON.stringify({ id, op, ...args })}\n`);
-      const timer = setTimeout(() => waiting.get(id)?.({ id, ok: false, error: `Office took too long (${op})` }), timeoutMs);
+      const timer = setTimeout(
+        () => waiting.get(id)?.({ id, ok: false, error: `Office took too long (${op})` }),
+        timeoutMs,
+      );
       const m = await answer;
-      trace(`  office ${op} ${args.path ? args.path.split(/[\\/]/).pop() : ""} ${m.ok ? "ok" : `failed: ${m.error}`}`);
+      trace(
+        `  office ${op} ${args.path ? args.path.split(/[\\/]/).pop() : ""} ${m.ok ? "ok" : `failed: ${m.error}`}`,
+      );
       clearTimeout(timer);
       waiting.delete(id);
       if (!m.ok) throw new Error(m.error ?? `Office couldn't do that (${op})`);
@@ -114,13 +140,19 @@ export function createPowerPointWindows() {
     return p;
   };
   /** Where its show is: its slide (1, the first), whether it has ended, its clicks. */
-  const where = (s) => ({ slide: s.slide, done: Boolean(s.done), click: s.click, clicks: s.clicks });
+  const where = (s) => ({
+    slide: s.slide,
+    done: Boolean(s.done),
+    click: s.click,
+    clicks: s.clicks,
+  });
 
   return {
     /** It goes to a slide during a show (a Mac starts its show again there). */
     seeks: true,
     /** Whether PowerPoint is installed. */
-    available: async () => (installed ??= Boolean((await host.call("installed").catch(() => ({}))).pptx)),
+    available: async () =>
+      (installed ??= Boolean((await host.call("installed").catch(() => ({}))).pptx)),
 
     /** Opens a presentation from its bytes (the same file again: the same one); its id. */
     async open(bytes, name) {

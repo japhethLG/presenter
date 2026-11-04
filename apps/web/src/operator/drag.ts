@@ -2,7 +2,10 @@ import type { NewScheduleItem } from "@ewport/core";
 
 // What can be dragged onto the schedule: one of its own items (to reorder),
 // a library item (to add), or a theme (to apply to the item it is dropped on).
-export type Dragged = { kind: "schedule"; id: string } | { kind: "new"; item: NewScheduleItem } | { kind: "theme"; id: string };
+export type Dragged =
+  | { kind: "schedule"; id: string }
+  | { kind: "new"; item: NewScheduleItem }
+  | { kind: "theme"; id: string };
 
 const TYPE = "application/x-presenter";
 

@@ -1,6 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BookOpen, Laptop, Layers, Mic, Monitor, RefreshCw, Star, SunMoon, UserRound, X, type LucideIcon } from "lucide-react";
-import { placeWindow, screenKey, screenName, type LiveTabGrouping, type ScreenInfo, type WindowKind } from "@ewport/core";
+import {
+  BookOpen,
+  Laptop,
+  Layers,
+  Mic,
+  Monitor,
+  RefreshCw,
+  Star,
+  SunMoon,
+  UserRound,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import {
+  placeWindow,
+  screenKey,
+  screenName,
+  type LiveTabGrouping,
+  type ScreenInfo,
+  type WindowKind,
+} from "@ewport/core";
 import { desktop } from "../platform.ts";
 import { canPlace, getScreens, type Screens } from "../screens.ts";
 import { device, saveDevice, type DeviceSettings } from "../store.ts";
@@ -16,7 +35,16 @@ import { CHOICES, type ListenModel, modelBytes, partsOf } from "../listen/protoc
 import { companionStatus } from "../companion.ts";
 import { type Listening, listenChoice, measuredPace } from "./useListening.ts";
 
-export type SettingsSection = "account" | "logo" | "live" | "bible" | "listening" | "appearance" | "screens" | "companion" | "updates";
+export type SettingsSection =
+  | "account"
+  | "logo"
+  | "live"
+  | "bible"
+  | "listening"
+  | "appearance"
+  | "screens"
+  | "companion"
+  | "updates";
 const SECTIONS: { id: SettingsSection; label: string; icon: LucideIcon }[] = [
   { id: "account", label: "Account", icon: UserRound },
   { id: "logo", label: "Logo", icon: Star },
@@ -73,8 +101,11 @@ export function Settings({
   onClose(): void;
 }) {
   const sections = planner ? SECTIONS.filter((s) => PLANNER_SECTIONS.has(s.id)) : SECTIONS;
-  const has = (s: SettingsSection | undefined) => s !== undefined && sections.some((x) => x.id === s);
-  const [section, setSection] = useState<SettingsSection>(has(asked) ? asked! : has(lastSection) ? lastSection : "account");
+  const has = (s: SettingsSection | undefined) =>
+    s !== undefined && sections.some((x) => x.id === s);
+  const [section, setSection] = useState<SettingsSection>(
+    has(asked) ? asked! : has(lastSection) ? lastSection : "account",
+  );
   const [d, setD] = useState(device);
   const change = (next: DeviceSettings) => {
     saveDevice(next);
@@ -100,7 +131,12 @@ export function Settings({
         <div className="settings-split">
           <nav className="settings-nav" aria-label="Settings sections">
             {sections.map(({ id, label, icon: Icon }) => (
-              <button key={id} type="button" aria-current={section === id || undefined} onClick={() => show(id)}>
+              <button
+                key={id}
+                type="button"
+                aria-current={section === id || undefined}
+                onClick={() => show(id)}
+              >
                 <Icon {...ICON} aria-hidden /> {label}
               </button>
             ))}
@@ -112,7 +148,10 @@ export function Settings({
                 <h3>
                   Logo <span className="scope">Every computer on the account</span>
                 </h3>
-                <p className="muted">What the Logo button (L) shows on the output in place of the slides: your church's logo, or a welcome picture.</p>
+                <p className="muted">
+                  What the Logo button (L) shows on the output in place of the slides: your church's
+                  logo, or a welcome picture.
+                </p>
                 <MediaPicker
                   kind="image"
                   value={logo ?? ""}
@@ -136,8 +175,10 @@ export function Settings({
                   Live&apos;s tabs <span className="scope">Every computer on the account</span>
                 </h3>
                 <p className="muted">
-                  Each kind of thing that goes live has a tab in Live, which keeps what it showed last and where: a verse shown in the middle of the sermon leaves the sermon&apos;s slides where they
-                  were. Back (Backspace) returns to the tab on the output before; 1, 2, 3 pick a tab.
+                  Each kind of thing that goes live has a tab in Live, which keeps what it showed
+                  last and where: a verse shown in the middle of the sermon leaves the sermon&apos;s
+                  slides where they were. Back (Backspace) returns to the tab on the output before;
+                  1, 2, 3 pick a tab.
                 </p>
                 <div className="segmented" role="radiogroup" aria-label="Songs and verses">
                   {(
@@ -146,12 +187,21 @@ export function Settings({
                       ["apart", "Songs and verses apart (Songs, Bible)"],
                     ] as const
                   ).map(([g, label]) => (
-                    <button key={g} type="button" role="radio" aria-checked={liveTabs === g} onClick={() => onLiveTabs(g)}>
+                    <button
+                      key={g}
+                      type="button"
+                      role="radio"
+                      aria-checked={liveTabs === g}
+                      onClick={() => onLiveTabs(g)}
+                    >
                       {label}
                     </button>
                   ))}
                 </div>
-                <p className="muted">Presentations (PowerPoint, PDFs and documents) and Media (pictures and videos) each have their own tab.</p>
+                <p className="muted">
+                  Presentations (PowerPoint, PDFs and documents) and Media (pictures and videos)
+                  each have their own tab.
+                </p>
               </section>
             )}
             {section === "appearance" && (
@@ -161,12 +211,21 @@ export function Settings({
                 </h3>
                 <div className="segmented" role="radiogroup" aria-label="Appearance">
                   {(["dark", "light", "system"] as const).map((a) => (
-                    <button key={a} type="button" role="radio" aria-checked={(d.appearance ?? "dark") === a} onClick={() => (change({ ...d, appearance: a }), applyAppearance(a))}>
+                    <button
+                      key={a}
+                      type="button"
+                      role="radio"
+                      aria-checked={(d.appearance ?? "dark") === a}
+                      onClick={() => (change({ ...d, appearance: a }), applyAppearance(a))}
+                    >
                       {a === "system" ? "Match the computer" : a[0]!.toUpperCase() + a.slice(1)}
                     </button>
                   ))}
                 </div>
-                <p className="muted">For the operator window. The output and stage display always show the slides as they are.</p>
+                <p className="muted">
+                  For the operator window. The output and stage display always show the slides as
+                  they are.
+                </p>
               </section>
             )}
             {section === "bible" && (
@@ -177,7 +236,11 @@ export function Settings({
                 {bibles.length ? (
                   <label className="field">
                     <span>Default Bible</span>
-                    <select aria-label="Default Bible" value={defaultBible ?? ""} onChange={(e) => onDefaultBible(e.target.value)}>
+                    <select
+                      aria-label="Default Bible"
+                      value={defaultBible ?? ""}
+                      onChange={(e) => onDefaultBible(e.target.value)}
+                    >
                       {[...bibles]
                         .sort((a, b) => a.id.localeCompare(b.id))
                         .map((b) => (
@@ -191,12 +254,21 @@ export function Settings({
                   <p className="muted">No Bibles yet: import one in the Scripture tab.</p>
                 )}
                 <p className="muted">
-                  The Scripture tab opens on it, verses found in a document are put in it, and listening suggests verses in it unless a computer chose another (Listening). Another Bible can still be
-                  picked for any passage.
+                  The Scripture tab opens on it, verses found in a document are put in it, and
+                  listening suggests verses in it unless a computer chose another (Listening).
+                  Another Bible can still be picked for any passage.
                 </p>
               </section>
             )}
-            {section === "listening" && <ListeningSettings d={d} change={change} listening={listening} bibles={bibles} defaultBible={defaultBible} />}
+            {section === "listening" && (
+              <ListeningSettings
+                d={d}
+                change={change}
+                listening={listening}
+                bibles={bibles}
+                defaultBible={defaultBible}
+              />
+            )}
             {section === "screens" && <ScreenSettings d={d} change={change} />}
             {section === "companion" && <CompanionSettings />}
             {section === "updates" && <UpdatesSettings live={live} />}
@@ -208,20 +280,53 @@ export function Settings({
 }
 
 /** The speech models, by kind: Omnilingual (in pieces, many languages), Nemotron (streaming, English, by how much it reads at a time), lighter streaming ones, and two together. */
-const MODEL_GROUPS: { group: NonNullable<ListenModel["group"]> | ListenModel["family"]; label: string; about: string }[] = [
-  { group: "omnilingual", label: "Omnilingual", about: "Cebuano, English, Tagalog and more, mixed; each piece read as the speaker pauses" },
-  { group: "transducer", label: "Nemotron", about: "English only, word by word as it's said; the less it reads at a time, the sooner each word, and the more work" },
-  { group: "light", label: "Light", about: "English only, word by word: smaller streaming models for slower computers, mishearing more than Nemotron" },
-  { group: "both", label: "Together", about: "Two models listening at once: the first to suggest a verse shows it" },
+const MODEL_GROUPS: {
+  group: NonNullable<ListenModel["group"]> | ListenModel["family"];
+  label: string;
+  about: string;
+}[] = [
+  {
+    group: "omnilingual",
+    label: "Omnilingual",
+    about: "Cebuano, English, Tagalog and more, mixed; each piece read as the speaker pauses",
+  },
+  {
+    group: "transducer",
+    label: "Nemotron",
+    about:
+      "English only, word by word as it's said; the less it reads at a time, the sooner each word, and the more work",
+  },
+  {
+    group: "light",
+    label: "Light",
+    about:
+      "English only, word by word: smaller streaming models for slower computers, mishearing more than Nemotron",
+  },
+  {
+    group: "both",
+    label: "Together",
+    about: "Two models listening at once: the first to suggest a verse shows it",
+  },
 ];
-const STATUS_LABEL: Record<Status, string> = { recommended: "Recommended", works: "Works", slow: "Too slow", memory: "Not enough memory", unavailable: "Not here" };
+const STATUS_LABEL: Record<Status, string> = {
+  recommended: "Recommended",
+  works: "Works",
+  slow: "Too slow",
+  memory: "Not enough memory",
+  unavailable: "Not here",
+};
 /** "today", "yesterday", else the date: when a model was tested here. */
 const whenTested = (t: number) => {
   const day = (x: number) => new Date(new Date(x).toDateString()).getTime();
   const ago = Math.round((day(Date.now()) - day(t)) / 86_400_000);
-  return ago === 0 ? "today" : ago === 1 ? "yesterday" : `on ${new Date(t).toLocaleDateString([], { month: "short", day: "numeric" })}`;
+  return ago === 0
+    ? "today"
+    : ago === 1
+      ? "yesterday"
+      : `on ${new Date(t).toLocaleDateString([], { month: "short", day: "numeric" })}`;
 };
-const megabytes = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`);
+const megabytes = (bytes: number) =>
+  bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`;
 
 function ListeningSettings({
   d,
@@ -243,13 +348,20 @@ function ListeningSettings({
   useEffect(() => listDevices(), [listDevices]);
   // what Presenter Companion has: the models downloaded (0.20 and later) and loaded now (0.22), looked at while this is open
   const [had, setHad] = useState<{ downloaded?: string[]; loaded?: string[] }>({});
-  const look = useCallback(() => void companionStatus(1500).then((s) => setHad({ downloaded: s?.listening?.downloaded, loaded: s?.listening?.loaded })), []);
+  const look = useCallback(
+    () =>
+      void companionStatus(1500).then((s) =>
+        setHad({ downloaded: s?.listening?.downloaded, loaded: s?.listening?.loaded }),
+      ),
+    [],
+  );
   useEffect(() => {
     look();
     const timer = setInterval(look, 5000);
     return () => clearInterval(timer);
   }, [look]);
-  const all_ = (list: string[] | undefined, m: ListenModel) => Boolean(list && partsOf(m).every((p) => list.includes(p.id)));
+  const all_ = (list: string[] | undefined, m: ListenModel) =>
+    Boolean(list && partsOf(m).every((p) => list.includes(p.id)));
   const isDownloaded = (m: ListenModel) => all_(had.downloaded, m);
   const isLoaded = (m: ListenModel) => all_(had.loaded, m);
   const { progress } = listening;
@@ -296,8 +408,19 @@ function ListeningSettings({
   };
   const tested = d.listenTested?.[chosen.id];
   const verdict = verdictOf(chosen.id);
-  const state: "getting" | "ready" | "downloaded" | "none" = getting ? "getting" : isLoaded(chosen) ? "ready" : isDownloaded(chosen) ? "downloaded" : "none";
-  const STATE = { getting: "Getting ready", ready: "Ready to listen", downloaded: "Downloaded", none: "Not downloaded" } as const;
+  const state: "getting" | "ready" | "downloaded" | "none" = getting
+    ? "getting"
+    : isLoaded(chosen)
+      ? "ready"
+      : isDownloaded(chosen)
+        ? "downloaded"
+        : "none";
+  const STATE = {
+    getting: "Getting ready",
+    ready: "Ready to listen",
+    downloaded: "Downloaded",
+    none: "Not downloaded",
+  } as const;
 
   return (
     <section className="settings-section" aria-label="Listening">
@@ -305,8 +428,10 @@ function ListeningSettings({
         Listening for verses <span className="scope">This computer</span>
       </h3>
       <p className="muted">
-        Listen (in the top bar) hears the preacher and suggests the verses said (&ldquo;John three sixteen&rdquo;, &ldquo;Juan tres disisais&rdquo;) or quoted, above Preview. A click previews one;
-        nothing goes live by itself unless autopilot (below) is on. The sound never leaves this computer: Presenter Companion hears it, running the speech model natively.
+        Listen (in the top bar) hears the preacher and suggests the verses said (&ldquo;John three
+        sixteen&rdquo;, &ldquo;Juan tres disisais&rdquo;) or quoted, above Preview. A click previews
+        one; nothing goes live by itself unless autopilot (below) is on. The sound never leaves this
+        computer: Presenter Companion hears it, running the speech model natively.
       </p>
       {listening.unavailable && (
         <p className="warn-text" data-testid="listen-unavailable">
@@ -315,7 +440,11 @@ function ListeningSettings({
       )}
       <label className="field">
         <span>Microphone</span>
-        <select aria-label="Microphone" value={d.listenDevice ?? ""} onChange={(e) => change({ ...d, listenDevice: e.target.value || undefined })}>
+        <select
+          aria-label="Microphone"
+          value={d.listenDevice ?? ""}
+          onChange={(e) => change({ ...d, listenDevice: e.target.value || undefined })}
+        >
           <option value="">The computer&apos;s default</option>
           {listening.devices.map((m) => (
             <option key={m.id} value={m.id}>
@@ -324,11 +453,21 @@ function ListeningSettings({
           ))}
         </select>
       </label>
-      <p className="muted">The sound board&apos;s feed (a line in or USB interface) hears the preacher best.</p>
+      <p className="muted">
+        The sound board&apos;s feed (a line in or USB interface) hears the preacher best.
+      </p>
       <label className="field">
         <span>Verses from</span>
-        <select aria-label="Bible for suggestions" value={d.listenBible ?? ""} onChange={(e) => change({ ...d, listenBible: e.target.value || undefined })}>
-          <option value="">{bibles.length ? `The default Bible (${bibles.find((b) => b.id === defaultBible)?.name ?? defaultBible})` : "No Bible yet: import one"}</option>
+        <select
+          aria-label="Bible for suggestions"
+          value={d.listenBible ?? ""}
+          onChange={(e) => change({ ...d, listenBible: e.target.value || undefined })}
+        >
+          <option value="">
+            {bibles.length
+              ? `The default Bible (${bibles.find((b) => b.id === defaultBible)?.name ?? defaultBible})`
+              : "No Bible yet: import one"}
+          </option>
           {bibles.map((b) => (
             <option key={b.id} value={b.id}>
               {b.name}
@@ -358,17 +497,37 @@ function ListeningSettings({
             </span>
           </div>
           {state === "getting" && share !== undefined && share < 100 && (
-            <div className="model-progress" role="progressbar" aria-label="Downloading the speech model" aria-valuenow={share} aria-valuemin={0} aria-valuemax={100}>
+            <div
+              className="model-progress"
+              role="progressbar"
+              aria-label="Downloading the speech model"
+              aria-valuenow={share}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
               <span style={{ width: `${share}%` }} />
             </div>
           )}
           {!getting && listening.message && <p className="warn-text">{listening.message}</p>}
         </div>
-        <button type="button" className={state === "ready" ? "" : "primary"} disabled={getting || Boolean(listening.unavailable)} onClick={getReady}>
-          {state === "getting" ? "Getting ready…" : state === "ready" ? "Test again" : state === "downloaded" ? "Load and test" : "Download and test"}
+        <button
+          type="button"
+          className={state === "ready" ? "" : "primary"}
+          disabled={getting || Boolean(listening.unavailable)}
+          onClick={getReady}
+        >
+          {state === "getting"
+            ? "Getting ready…"
+            : state === "ready"
+              ? "Test again"
+              : state === "downloaded"
+                ? "Load and test"
+                : "Download and test"}
         </button>
       </div>
-      {verdict && verdict.status !== "recommended" && verdict.status !== "works" && <p className="warn-text">{verdict.why}</p>}
+      {verdict && verdict.status !== "recommended" && verdict.status !== "works" && (
+        <p className="warn-text">{verdict.why}</p>
+      )}
 
       <div className="model-machine">
         <span className="muted" data-testid="machine">
@@ -382,8 +541,16 @@ function ListeningSettings({
                 .join(" · ")}`
             : "Check this computer to see which models keep up here. Presenter Companion downloads the smallest one (330 MB) to time it."}
         </span>
-        <button type="button" disabled={checking || Boolean(listening.unavailable)} onClick={runCheck}>
-          {checking ? `Checking…${share !== undefined ? ` ${share}%` : ""}` : machine ? "Check again" : "Check this computer"}
+        <button
+          type="button"
+          disabled={checking || Boolean(listening.unavailable)}
+          onClick={runCheck}
+        >
+          {checking
+            ? `Checking…${share !== undefined ? ` ${share}%` : ""}`
+            : machine
+              ? "Check again"
+              : "Check this computer"}
         </button>
       </div>
       {checkError && <p className="warn-text">{checkError}</p>}
@@ -398,12 +565,26 @@ function ListeningSettings({
               const on = chosen.id === m.id;
               const off = v && (v.status === "unavailable" || v.status === "memory");
               return (
-                <button key={m.id} type="button" role="radio" aria-checked={on} className="model-row" disabled={Boolean(off) && !on} onClick={() => choose(m.id)}>
+                <button
+                  key={m.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  className="model-row"
+                  disabled={Boolean(off) && !on}
+                  onClick={() => choose(m.id)}
+                >
                   <span className="model-name">
                     {m.name} <span className="muted">{megabytes(modelBytes(m))}</span>
-                    {isLoaded(m) ? <span className="model-downloaded loaded">Loaded</span> : isDownloaded(m) && <span className="model-downloaded">Downloaded</span>}
+                    {isLoaded(m) ? (
+                      <span className="model-downloaded loaded">Loaded</span>
+                    ) : (
+                      isDownloaded(m) && <span className="model-downloaded">Downloaded</span>
+                    )}
                   </span>
-                  {v && <span className={`model-status ${v.status}`}>{STATUS_LABEL[v.status]}</span>}
+                  {v && (
+                    <span className={`model-status ${v.status}`}>{STATUS_LABEL[v.status]}</span>
+                  )}
                   <span className="model-about muted">
                     {m.languages}
                     {v ? `. ${v.why}` : ""}
@@ -423,30 +604,64 @@ function ListeningSettings({
 function AutopilotSettings({ d, change }: { d: DeviceSettings; change(d: DeviceSettings): void }) {
   const o = autopilotOf(d.listenAutopilot);
   const set = (next: Partial<Autopilot>) => change({ ...d, listenAutopilot: { ...o, ...next } });
-  const seconds = (n: string, max: number) => Math.max(0, Math.min(max, Math.round((Number(n) || 0) * 2) / 2));
+  const seconds = (n: string, max: number) =>
+    Math.max(0, Math.min(max, Math.round((Number(n) || 0) * 2) / 2));
   return (
     <>
       <h4 className="eyebrow">Autopilot</h4>
       <label className="check">
-        <input type="checkbox" aria-label="Autopilot" checked={o.on} onChange={(e) => set({ on: e.target.checked })} /> Show the verses heard without a click
+        <input
+          type="checkbox"
+          aria-label="Autopilot"
+          checked={o.on}
+          onChange={(e) => set({ on: e.target.checked })}
+        />{" "}
+        Show the verses heard without a click
       </label>
       <label className="field">
         <span>Verses heard go to</span>
-        <select aria-label="Autopilot shows verses in" disabled={!o.on} value={o.to} onChange={(e) => set({ to: e.target.value as Autopilot["to"] })}>
+        <select
+          aria-label="Autopilot shows verses in"
+          disabled={!o.on}
+          value={o.to}
+          onChange={(e) => set({ to: e.target.value as Autopilot["to"] })}
+        >
           <option value="live">The output</option>
           <option value="preview">Preview</option>
         </select>
       </label>
       <label className="check">
-        <input type="checkbox" disabled={!o.on} checked={o.quotes} onChange={(e) => set({ quotes: e.target.checked })} /> Verses quoted too, not only references said
+        <input
+          type="checkbox"
+          disabled={!o.on}
+          checked={o.quotes}
+          onChange={(e) => set({ quotes: e.target.checked })}
+        />{" "}
+        Verses quoted too, not only references said
       </label>
       <label className="check">
-        <input type="checkbox" disabled={!o.on} checked={o.ahead} onChange={(e) => set({ ahead: e.target.checked })} /> In a passage being read, the next verse as one ends
+        <input
+          type="checkbox"
+          disabled={!o.on}
+          checked={o.ahead}
+          onChange={(e) => set({ ahead: e.target.checked })}
+        />{" "}
+        In a passage being read, the next verse as one ends
       </label>
       <label className="field">
         <span>Wait before showing one</span>
         <span className="row">
-          <input aria-label="Seconds to wait" type="number" min={0} max={10} step={0.5} disabled={!o.on} value={o.wait} onChange={(e) => set({ wait: seconds(e.target.value, 10) })} /> seconds
+          <input
+            aria-label="Seconds to wait"
+            type="number"
+            min={0}
+            max={10}
+            step={0.5}
+            disabled={!o.on}
+            value={o.wait}
+            onChange={(e) => set({ wait: seconds(e.target.value, 10) })}
+          />{" "}
+          seconds
         </span>
       </label>
       <label className="field">
@@ -466,14 +681,25 @@ function AutopilotSettings({ d, change }: { d: DeviceSettings; change(d: DeviceS
         </span>
       </label>
       <label className="check">
-        <input type="checkbox" disabled={!o.on || o.to !== "live"} checked={o.interrupt} onChange={(e) => set({ interrupt: e.target.checked })} /> It may replace a song or presentation on the output
+        <input
+          type="checkbox"
+          disabled={!o.on || o.to !== "live"}
+          checked={o.interrupt}
+          onChange={(e) => set({ interrupt: e.target.checked })}
+        />{" "}
+        It may replace a song or presentation on the output
       </label>
       <p className="muted">
-        A verse said in full (&ldquo;John three sixteen&rdquo;), or a verse of the passage being read (&ldquo;verse seventeen&rdquo;), is shown after the wait; one said in the meantime takes its
-        place, and one said within a few seconds after replaces it at once, so a reference corrected as it&apos;s said shows as corrected. A verse read without its reference is recognised only after
-        several of its words: turn on &ldquo;Verses quoted&rdquo; for those. A passage of several verses follows the reading, a verse at a time; with &ldquo;the next verse as one ends&rdquo;, the next
-        is up as soon as the last words of one are heard (if the preacher stops between verses to comment, the next is already up). A whole chapter is never shown by itself. The Heard strip shows what
-        comes next, with Cancel, and its Autopilot switch pauses it.
+        A verse said in full (&ldquo;John three sixteen&rdquo;), or a verse of the passage being
+        read (&ldquo;verse seventeen&rdquo;), is shown after the wait; one said in the meantime
+        takes its place, and one said within a few seconds after replaces it at once, so a reference
+        corrected as it&apos;s said shows as corrected. A verse read without its reference is
+        recognised only after several of its words: turn on &ldquo;Verses quoted&rdquo; for those. A
+        passage of several verses follows the reading, a verse at a time; with &ldquo;the next verse
+        as one ends&rdquo;, the next is up as soon as the last words of one are heard (if the
+        preacher stops between verses to comment, the next is already up). A whole chapter is never
+        shown by itself. The Heard strip shows what comes next, with Cancel, and its Autopilot
+        switch pauses it.
       </p>
     </>
   );
@@ -488,7 +714,8 @@ function ScreenSettings({ d, change }: { d: DeviceSettings; change(d: DeviceSett
   // undefined while looking; null when the browser can't say (yet)
   const [found, setFound] = useState<Screens | null | undefined>(undefined);
   useEffect(() => void getScreens(false).then(setFound), []);
-  const where = (s: ScreenInfo | null, all: ScreenInfo[]) => (s ? screenName(s, all.indexOf(s)) : "a window on this screen");
+  const where = (s: ScreenInfo | null, all: ScreenInfo[]) =>
+    s ? screenName(s, all.indexOf(s)) : "a window on this screen";
 
   return (
     <section className="settings-section" aria-label="Screens">
@@ -498,32 +725,48 @@ function ScreenSettings({ d, change }: { d: DeviceSettings; change(d: DeviceSett
       {found === undefined ? null : !found ? (
         canPlace() ? (
           <div className="settings-note">
-            <p className="muted">To open the output and stage display on your other screens, the browser needs your permission to see them.</p>
+            <p className="muted">
+              To open the output and stage display on your other screens, the browser needs your
+              permission to see them.
+            </p>
             <button type="button" onClick={() => void getScreens(true).then(setFound)}>
               Find my screens
             </button>
           </div>
         ) : (
-          <p className="muted">This browser can't put windows on other screens; Chrome and Edge can. The output opens in a window: drag it to the projector and click it to fill the screen.</p>
+          <p className="muted">
+            This browser can't put windows on other screens; Chrome and Edge can. The output opens
+            in a window: drag it to the projector and click it to fill the screen.
+          </p>
         )
       ) : (
         <>
           <p className="muted">
-            {found.screens.length === 1 ? "One screen found. " : `${found.screens.length} screens found. `}
-            Automatic puts the output on a screen other than this one, and the stage display on the next.
+            {found.screens.length === 1
+              ? "One screen found. "
+              : `${found.screens.length} screens found. `}
+            Automatic puts the output on a screen other than this one, and the stage display on the
+            next.
           </p>
           {WINDOWS.map(({ kind, label, key }) => {
             // where automatic would put it, given the other window's choice
-            const auto = placeWindow(kind, found.screens, found.operator, { output: kind === "stage" ? d.outputScreen : undefined });
+            const auto = placeWindow(kind, found.screens, found.operator, {
+              output: kind === "stage" ? d.outputScreen : undefined,
+            });
             return (
               <label key={kind} className="field settings-field">
                 <span>{label}</span>
-                <select value={d[key] ?? ""} onChange={(e) => change({ ...d, [key]: e.target.value || undefined })}>
+                <select
+                  value={d[key] ?? ""}
+                  onChange={(e) => change({ ...d, [key]: e.target.value || undefined })}
+                >
                   <option value="">Automatic: {where(auto, found.screens)}</option>
                   {found.screens.map((s, i) => (
                     <option key={screenKey(s)} value={screenKey(s)}>
                       {screenName(s, i)}
-                      {found.operator && screenKey(found.operator) === screenKey(s) ? ", this screen" : ""}
+                      {found.operator && screenKey(found.operator) === screenKey(s)
+                        ? ", this screen"
+                        : ""}
                     </option>
                   ))}
                   <option value="window">A window on this screen</option>
@@ -531,24 +774,50 @@ function ScreenSettings({ d, change }: { d: DeviceSettings; change(d: DeviceSett
               </label>
             );
           })}
-          <p className="muted">{desktop ? "Changes apply the next time the window opens." : "Changes apply the next time the window opens. The browser may ask for a click to fill the screen."}</p>
+          <p className="muted">
+            {desktop
+              ? "Changes apply the next time the window opens."
+              : "Changes apply the next time the window opens. The browser may ask for a click to fill the screen."}
+          </p>
         </>
       )}
       <label className="check">
-        <input type="checkbox" checked={d.outputOnLive !== false} onChange={(e) => change({ ...d, outputOnLive: e.target.checked })} /> Open the output when something goes live
+        <input
+          type="checkbox"
+          checked={d.outputOnLive !== false}
+          onChange={(e) => change({ ...d, outputOnLive: e.target.checked })}
+        />{" "}
+        Open the output when something goes live
       </label>
       <label className="check">
-        <input type="checkbox" checked={Boolean(d.stageOnLive)} onChange={(e) => change({ ...d, stageOnLive: e.target.checked })} /> Open the stage display when something goes live
+        <input
+          type="checkbox"
+          checked={Boolean(d.stageOnLive)}
+          onChange={(e) => change({ ...d, stageOnLive: e.target.checked })}
+        />{" "}
+        Open the stage display when something goes live
       </label>
       <label className="check">
-        <input type="checkbox" checked={d.liveSlideshows !== false} onChange={(e) => change({ ...d, liveSlideshows: e.target.checked })} /> Play PowerPoint animations on the output
+        <input
+          type="checkbox"
+          checked={d.liveSlideshows !== false}
+          onChange={(e) => change({ ...d, liveSlideshows: e.target.checked })}
+        />{" "}
+        Play PowerPoint animations on the output
       </label>
       <label className="check">
-        <input type="checkbox" disabled={d.liveSlideshows === false} checked={Boolean(d.libreOfficeSlideshows)} onChange={(e) => change({ ...d, libreOfficeSlideshows: e.target.checked })} /> Play them
-        in LibreOffice where PowerPoint can't
+        <input
+          type="checkbox"
+          disabled={d.liveSlideshows === false}
+          checked={Boolean(d.libreOfficeSlideshows)}
+          onChange={(e) => change({ ...d, libreOfficeSlideshows: e.target.checked })}
+        />{" "}
+        Play them in LibreOffice where PowerPoint can't
       </label>
       <p className="muted">
-        PowerPoint plays the presentation itself, through the companion app. LibreOffice, in Chrome and Edge, plays most of it. Otherwise, and while one opens, the output shows its slides as pictures.
+        PowerPoint plays the presentation itself, through the companion app. LibreOffice, in Chrome
+        and Edge, plays most of it. Otherwise, and while one opens, the output shows its slides as
+        pictures.
       </p>
     </section>
   );

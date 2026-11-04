@@ -58,18 +58,28 @@ export function contentKey(item: ScheduleItem): string {
 /** The labels of the slides an entry showed, in order ("Verse 1", "Chorus"); none for an item of one slide. */
 export function shownLabels(entry: HistoryEntry): string[] {
   if (entry.slides.length < 2) return [];
-  return entry.shown.map((i) => entry.slides[i]?.label || `Slide ${i + 1}`).filter((l, i, all) => all.indexOf(l) === i);
+  return entry.shown
+    .map((i) => entry.slides[i]?.label || `Slide ${i + 1}`)
+    .filter((l, i, all) => all.indexOf(l) === i);
 }
 
 /** The slide to show an entry at again: the one on screen when it left Live. */
-export const lastShown = (entry: HistoryEntry) => Math.min(entry.last ?? entry.shown.at(-1) ?? 0, Math.max(0, entry.slides.length - 1));
+export const lastShown = (entry: HistoryEntry) =>
+  Math.min(entry.last ?? entry.shown.at(-1) ?? 0, Math.max(0, entry.slides.length - 1));
 
 /** The words of slides, as the history keeps them (a presentation slide's text boxes, top to bottom). */
 export const snapshotSlides = (slides: SlideContent[]): ShownSlide[] =>
-  slides.map((s) => ({ label: s.label, lines: s.custom ? s.custom.texts.flatMap((t) => t.lines) : s.lines, caption: s.caption }));
+  slides.map((s) => ({
+    label: s.label,
+    lines: s.custom ? s.custom.texts.flatMap((t) => t.lines) : s.lines,
+    caption: s.caption,
+  }));
 
 /** Whether the item still shows what it showed then: its slides now, or null when its song, Bible or file is gone. */
-export function historyStatus(entry: HistoryEntry, now: SlideContent[] | null): "same" | "changed" | "deleted" {
+export function historyStatus(
+  entry: HistoryEntry,
+  now: SlideContent[] | null,
+): "same" | "changed" | "deleted" {
   if (!now || now.length === 0) return "deleted";
   const words = (slides: ShownSlide[]) => JSON.stringify(slides.map((s) => [s.label, s.lines]));
   return words(snapshotSlides(now)) === words(entry.slides) ? "same" : "changed";

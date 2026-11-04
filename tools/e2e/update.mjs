@@ -9,7 +9,16 @@
 //   E2E_APP="release/apps.noindex/Presenter-darwin-arm64/Presenter.app" node tools/e2e/update.mjs
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
@@ -19,20 +28,32 @@ import { expect, expectEqual, out, run } from "./lib.mjs";
 const companionApp = process.env.E2E_COMPANION_APP;
 const desktopApp = process.env.E2E_APP;
 if (process.platform !== "darwin" || !companionApp || !desktopApp) {
-  console.log("update e2e: a Mac and the packaged apps (E2E_COMPANION_APP, E2E_APP) are needed; skipped");
+  console.log(
+    "update e2e: a Mac and the packaged apps (E2E_COMPANION_APP, E2E_APP) are needed; skipped",
+  );
   process.exit(0);
 }
 const NEW = "99.0.0";
 const COMPANION_PORT = 47398;
-const lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
+const lsregister =
+  "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
 const home = mkdtempSync(`${tmpdir()}/presenter-update-e2e-`);
 const site = join(home, "site");
 mkdirSync(site);
-const plistVersion = (app) => execFileSync("plutil", ["-extract", "CFBundleShortVersionString", "raw", join(app, "Contents/Info.plist")], { encoding: "utf8" }).trim();
+const plistVersion = (app) =>
+  execFileSync(
+    "plutil",
+    ["-extract", "CFBundleShortVersionString", "raw", join(app, "Contents/Info.plist")],
+    { encoding: "utf8" },
+  ).trim();
 /** What the build signed with (tools/package-desktop.mjs): the same again for the newer copy. */
-const signedBy = execFileSync("sh", ["-c", `codesign -dvv "${companionApp}" 2>&1`], { encoding: "utf8" });
+const signedBy = execFileSync("sh", ["-c", `codesign -dvv "${companionApp}" 2>&1`], {
+  encoding: "utf8",
+});
 const identity = /Authority=Presenter Developer/.test(signedBy)
-  ? (/\b([0-9A-F]{40}) "Presenter Developer"/.exec(execFileSync("security", ["find-identity", "-p", "codesigning"], { encoding: "utf8" }))?.[1] ?? "-")
+  ? (/\b([0-9A-F]{40}) "Presenter Developer"/.exec(
+      execFileSync("security", ["find-identity", "-p", "codesigning"], { encoding: "utf8" }),
+    )?.[1] ?? "-")
   : "-";
 
 /** An app's archive (app.asar) with `version` in its package.json. */
@@ -57,11 +78,23 @@ async function prepare(app, dmgName) {
   mkdirSync(folder);
   const newer = join(folder, name);
   execFileSync("ditto", [app, newer]);
-  for (const key of ["CFBundleShortVersionString", "CFBundleVersion"]) execFileSync("plutil", ["-replace", key, "-string", NEW, join(newer, "Contents/Info.plist")]);
+  for (const key of ["CFBundleShortVersionString", "CFBundleVersion"])
+    execFileSync("plutil", ["-replace", key, "-string", NEW, join(newer, "Contents/Info.plist")]);
   // its version as the app itself says it (app.getVersion: its package.json, in its archive)
   await withVersion(join(newer, "Contents/Resources/app.asar"), NEW);
   execFileSync("codesign", ["--force", "--deep", "--sign", identity, newer]);
-  execFileSync("hdiutil", ["create", "-quiet", "-volname", name.replace(/\.app$/, ""), "-srcfolder", folder, "-ov", "-format", "UDZO", join(site, dmgName)]);
+  execFileSync("hdiutil", [
+    "create",
+    "-quiet",
+    "-volname",
+    name.replace(/\.app$/, ""),
+    "-srcfolder",
+    folder,
+    "-ov",
+    "-format",
+    "UDZO",
+    join(site, dmgName),
+  ]);
   rmSync(folder, { recursive: true, force: true });
   return installed;
 }
@@ -81,7 +114,11 @@ writeFileSync(
     mac: "PresenterCompanion-99.0.0-arm64.dmg",
     macIntel: "PresenterCompanion-99.0.0-arm64.dmg",
     windows: "none.zip",
-    desktop: { mac: "Presenter-99.0.0-arm64.dmg", macIntel: "Presenter-99.0.0-arm64.dmg", windows: "none.zip" },
+    desktop: {
+      mac: "Presenter-99.0.0-arm64.dmg",
+      macIntel: "Presenter-99.0.0-arm64.dmg",
+      windows: "none.zip",
+    },
     files: Object.fromEntries(files.map((f) => [f, about(f)])),
   }),
 );
@@ -89,7 +126,10 @@ writeFileSync(
 const asked = [];
 const server = createServer((req, res) => {
   asked.push(req.url);
-  const file = join(site, decodeURIComponent(new URL(req.url, "http://x").pathname).replace(/^\/+/, ""));
+  const file = join(
+    site,
+    decodeURIComponent(new URL(req.url, "http://x").pathname).replace(/^\/+/, ""),
+  );
   if (!file.startsWith(site) || !existsSync(file)) return res.writeHead(404).end();
   res.writeHead(200, { "Content-Type": "application/octet-stream" }).end(readFileSync(file));
 });
@@ -107,16 +147,25 @@ const env = {
 delete env.ELECTRON_RUN_AS_NODE;
 const status = async () => {
   try {
-    return await (await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, { headers: { Origin: "app://presenter" }, signal: AbortSignal.timeout(2000) })).json();
+    return await (
+      await fetch(`http://127.0.0.1:${COMPANION_PORT}/status`, {
+        headers: { Origin: "app://presenter" },
+        signal: AbortSignal.timeout(2000),
+      })
+    ).json();
   } catch {
     return null;
   }
 };
 const until = async (test, ms, what) => {
-  for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 500))) if (await test()) return;
+  for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 500)))
+    if (await test()) return;
   throw new Error(`not within ${ms / 1000} s: ${what}`);
 };
-const running = (app) => execFileSync("sh", ["-c", `pgrep -f "${app}/Contents/MacOS/" || true`], { encoding: "utf8" }).trim();
+const running = (app) =>
+  execFileSync("sh", ["-c", `pgrep -f "${app}/Contents/MacOS/" || true`], {
+    encoding: "utf8",
+  }).trim();
 
 const ok = await run("update e2e", [
   [
@@ -127,13 +176,30 @@ const ok = await run("update e2e", [
       // what it says (its updates' steps), in out/update-companion.log
       const { openSync } = await import("node:fs");
       const log = openSync(`${out}/update-companion.log`, "w");
-      spawn(join(companion, "Contents/MacOS/Presenter Companion"), [], { env, stdio: ["ignore", log, log], detached: true }).unref();
-      await until(async () => (await status())?.version === before, 20_000, "the installed one answers");
-      await until(async () => (await status())?.version === NEW, 120_000, "the new one answers, started again in its place");
+      spawn(join(companion, "Contents/MacOS/Presenter Companion"), [], {
+        env,
+        stdio: ["ignore", log, log],
+        detached: true,
+      }).unref();
+      await until(
+        async () => (await status())?.version === before,
+        20_000,
+        "the installed one answers",
+      );
+      await until(
+        async () => (await status())?.version === NEW,
+        120_000,
+        "the new one answers, started again in its place",
+      );
       expectEqual(plistVersion(companion), NEW, "the app in its place is the new one");
-      expect(asked.includes("/latest.json") && asked.includes("/PresenterCompanion-99.0.0-arm64.dmg"), `asked of the website: ${asked}`);
+      expect(
+        asked.includes("/latest.json") && asked.includes("/PresenterCompanion-99.0.0-arm64.dmg"),
+        `asked of the website: ${asked}`,
+      );
       expectEqual(
-        readdirSync(join(home, "Applications")).filter((f) => f.includes("update") || f.includes(".old-")),
+        readdirSync(join(home, "Applications")).filter(
+          (f) => f.includes("update") || f.includes(".old-"),
+        ),
         [],
         "nothing left beside it",
       );
@@ -144,18 +210,35 @@ const ok = await run("update e2e", [
   [
     "the desktop app: Restart to update (Settings, Updates: a check as asked says it's ready), then it comes back as 99.0.0, where it was",
     async () => {
-      const desktopEnv = { ...env, PRESENTER_USER_DATA: mkdtempSync(`${tmpdir()}/presenter-update-desktop-`), PRESENTER_COMPANION_HOME: join(home, "Applications"), PRESENTER_REMOTE_PORT: "0" };
-      const app = await _electron.launch({ executablePath: join(desktop, "Contents/MacOS/Presenter"), args: [], env: desktopEnv, timeout: 60_000 });
+      const desktopEnv = {
+        ...env,
+        PRESENTER_USER_DATA: mkdtempSync(`${tmpdir()}/presenter-update-desktop-`),
+        PRESENTER_COMPANION_HOME: join(home, "Applications"),
+        PRESENTER_REMOTE_PORT: "0",
+      };
+      const app = await _electron.launch({
+        executablePath: join(desktop, "Contents/MacOS/Presenter"),
+        args: [],
+        env: desktopEnv,
+        timeout: 60_000,
+      });
       const page = await app.firstWindow();
       const button = page.getByRole("button", { name: "Restart to update" });
       await button.waitFor({ timeout: 120_000 });
-      expectEqual(await button.getAttribute("title"), `Presenter ${NEW} is ready. Restart to use it; quitting puts it in too.`, "it says which");
+      expectEqual(
+        await button.getAttribute("title"),
+        `Presenter ${NEW} is ready. Restart to use it; quitting puts it in too.`,
+        "it says which",
+      );
       // asked in Settings: ready, and restarted from there
       await page.getByRole("button", { name: "Settings" }).click();
       const dialog = page.getByRole("dialog", { name: "Settings" });
       await dialog.getByRole("button", { name: "Updates", exact: true }).click();
       await dialog.getByRole("button", { name: "Check for updates" }).click();
-      await dialog.getByTestId("update-status").getByText(`Presenter ${NEW} is ready. Restart to use it; quitting puts it in too.`).waitFor({ timeout: 30_000 });
+      await dialog
+        .getByTestId("update-status")
+        .getByText(`Presenter ${NEW} is ready. Restart to use it; quitting puts it in too.`)
+        .waitFor({ timeout: 30_000 });
       const closed = new Promise((r) => app.process().once("exit", r));
       await dialog.getByRole("button", { name: "Restart to update" }).click();
       await closed;

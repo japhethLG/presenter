@@ -7,7 +7,15 @@ import { useContext, useEffect, useRef } from "react";
 import { embedOf, type Embed } from "@ewport/core";
 import { MediaPlaybackContext, type MediaReport } from "./MediaPlayback.ts";
 
-export function EmbedLayer({ url, title, thumbnail }: { url: string; title: string; thumbnail?: string }) {
+export function EmbedLayer({
+  url,
+  title,
+  thumbnail,
+}: {
+  url: string;
+  title: string;
+  thumbnail?: string;
+}) {
   const { play } = useContext(MediaPlaybackContext);
   const found = embedOf(url);
   if (!found) return null;
@@ -20,7 +28,14 @@ export function EmbedLayer({ url, title, thumbnail }: { url: string; title: stri
 export function EmbedPoster({ embed, title }: { embed: Embed; title?: string }) {
   return (
     <div className="layer embed-poster" data-site={embed.site}>
-      {embed.thumbnail && <img src={embed.thumbnail} alt="" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.style.display = "none")} />}
+      {embed.thumbnail && (
+        <img
+          src={embed.thumbnail}
+          alt=""
+          referrerPolicy="no-referrer"
+          onError={(e) => (e.currentTarget.style.display = "none")}
+        />
+      )}
       <div className="embed-badge">
         <svg viewBox="0 0 24 24" aria-hidden>
           <path d="M8 5v14l11-7z" fill="currentColor" />
@@ -38,7 +53,8 @@ export function EmbedPoster({ embed, title }: { embed: Embed; title?: string }) 
 function EmbedPlayer({ embed }: { embed: Embed }) {
   const { playing, muted, seek, report } = useContext(MediaPlaybackContext);
   const frame = useRef<HTMLIFrameElement>(null);
-  const post = (message: object) => frame.current?.contentWindow?.postMessage(JSON.stringify(message), "*");
+  const post = (message: object) =>
+    frame.current?.contentWindow?.postMessage(JSON.stringify(message), "*");
   const youtube = (func: string, args: unknown[] = []) => {
     // YouTube's player answers commands once told someone is listening
     post({ event: "listening", id: 1, channel: "widget" });
@@ -77,16 +93,23 @@ function EmbedPlayer({ embed }: { embed: Embed }) {
         return;
       }
       if (!d || typeof d !== "object") return;
-      if (embed.control === "youtube" && (d.event === "infoDelivery" || d.event === "initialDelivery") && d.info) {
+      if (
+        embed.control === "youtube" &&
+        (d.event === "infoDelivery" || d.event === "initialDelivery") &&
+        d.info
+      ) {
         const i = d.info;
         if (typeof i.currentTime === "number") last.at = i.currentTime;
         if (typeof i.duration === "number") last.duration = i.duration;
         // 1: playing, 3: buffering (about to play); 2: paused, 0: ended
-        if (typeof i.playerState === "number") last.playing = i.playerState === 1 || i.playerState === 3;
+        if (typeof i.playerState === "number")
+          last.playing = i.playerState === 1 || i.playerState === 3;
         if (typeof i.muted === "boolean") last.muted = i.muted;
         now.current.report?.({ ...last });
       } else if (embed.control === "vimeo") {
-        if (d.event === "ready") for (const value of ["timeupdate", "play", "pause", "ended"]) post({ method: "addEventListener", value });
+        if (d.event === "ready")
+          for (const value of ["timeupdate", "play", "pause", "ended"])
+            post({ method: "addEventListener", value });
         else if (d.event === "timeupdate" && d.data) {
           if (typeof d.data.seconds === "number") last.at = d.data.seconds;
           if (typeof d.data.duration === "number") last.duration = d.data.duration;
@@ -117,7 +140,8 @@ function EmbedPlayer({ embed }: { embed: Embed }) {
             send(now.current.playing);
             if (now.current.muted) sendMuted(true);
             // Vimeo's player says it's ready once asked to
-            if (embed.control === "vimeo") post({ method: "addEventListener", value: "timeupdate" });
+            if (embed.control === "vimeo")
+              post({ method: "addEventListener", value: "timeupdate" });
           }, ms),
         )
       }

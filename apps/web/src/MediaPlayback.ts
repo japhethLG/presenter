@@ -30,7 +30,11 @@ export interface MediaPlayback {
   follow?: MediaReport & { when: number };
 }
 
-export const MediaPlaybackContext = createContext<MediaPlayback>({ play: false, playing: true, muted: true });
+export const MediaPlaybackContext = createContext<MediaPlayback>({
+  play: false,
+  playing: true,
+  muted: true,
+});
 
 /** "1:05", "1:02:09". */
 export function clock(seconds: number): string {

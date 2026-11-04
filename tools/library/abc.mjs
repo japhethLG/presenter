@@ -15,15 +15,34 @@
 /** A song in the app's shape (packages/core/src/model.ts), or null when the file has no words, or words not in the public domain. */
 export function songFromAbc(text, id) {
   const lines = text.split(/\r?\n/);
-  const header = (key) => lines.filter((l) => l.startsWith(`${key}:`)).map((l) => l.slice(key.length + 1).replace(/%.*$/, "").trim());
+  const header = (key) =>
+    lines
+      .filter((l) => l.startsWith(`${key}:`))
+      .map((l) =>
+        l
+          .slice(key.length + 1)
+          .replace(/%.*$/, "")
+          .trim(),
+      );
   const title = header("T")[0];
   if (!title) return null;
   const credits = header("C");
   const copyright = credits.filter((c) => /copyright/i.test(c)).join(" ");
   // modern words that are free to use but not public domain are left out
-  if (!/public domain/i.test(copyright) || /(words|lyrics)[^.]*:\s*copyright|words copyright: copyright|this hymn \(lyrics/i.test(copyright)) return null;
+  if (
+    !/public domain/i.test(copyright) ||
+    /(words|lyrics)[^.]*:\s*copyright|words copyright: copyright|this hymn \(lyrics/i.test(
+      copyright,
+    )
+  )
+    return null;
 
-  const words = credits.find((c) => /^words:/i.test(c))?.replace(/^words:\s*/i, "").replace(/\s+/g, " ").replace(/\.$/, "") ?? "";
+  const words =
+    credits
+      .find((c) => /^words:/i.test(c))
+      ?.replace(/^words:\s*/i, "")
+      .replace(/\s+/g, " ")
+      .replace(/\.$/, "") ?? "";
   const category = /^%OHCATEGORY (.*)/m.exec(text)?.[1]?.trim();
   const metre = /^%OHMETRICAL (.*)/m.exec(text)?.[1]?.trim() ?? "";
 
@@ -56,7 +75,12 @@ export function songFromAbc(text, id) {
   if (refrain.length && verses.length > 1) {
     const others = verses.slice(1).map((v) => v.length);
     const usual = others[0];
-    if (others.every((n) => n === usual) && verses[0].length > usual && verses[0][usual]?.startsWord) refrain.unshift(...verses[0].splice(usual));
+    if (
+      others.every((n) => n === usual) &&
+      verses[0].length > usual &&
+      verses[0][usual]?.startsWord
+    )
+      refrain.unshift(...verses[0].splice(usual));
   }
 
   const meter = metreList(metre);
@@ -105,7 +129,10 @@ export function syllables(line) {
     const parts = token.split("-");
     parts.forEach((p, i) => {
       if (!p) return;
-      out.push({ text: p.replace(/\u0000/g, "-").replace(/~/g, " "), startsWord: i === 0 && !joinNext });
+      out.push({
+        text: p.replace(/\u0000/g, "-").replace(/~/g, " "),
+        startsWord: i === 0 && !joinNext,
+      });
     });
     joinNext = token.endsWith("-");
     if (joinNext && out.length) out.at(-1).joinsNext = true;
@@ -142,7 +169,11 @@ function toLines(syl, meter) {
 }
 
 const join = (syl) => tidy(syl.map((s, i) => (i > 0 && s.startsWord ? " " : "") + s.text).join(""));
-const tidy = (s) => s.replace(/\s+/g, " ").replace(/\s+([,;:.!?])/g, "$1").trim();
+const tidy = (s) =>
+  s
+    .replace(/\s+/g, " ")
+    .replace(/\s+([,;:.!?])/g, "$1")
+    .trim();
 
 /**
  * A verse into lines where the metre can't: a hymn's lines start with a
@@ -161,20 +192,33 @@ function byPunctuation(text) {
     const capital = /^[A-Z]/.test(bare);
     // names of God, "I" and the like are capitalised mid-line too
     const lineStart = capital && !MIDLINE.has(bare) && !/^I('|$)/.test(bare);
-    if (!next || (punct && capital && line.length >= 12) || (lineStart && line.length >= 16) || (punct && line.length >= 40) || line.length >= 52) {
+    if (
+      !next ||
+      (punct && capital && line.length >= 12) ||
+      (lineStart && line.length >= 16) ||
+      (punct && line.length >= 40) ||
+      line.length >= 52
+    ) {
       lines.push(line);
       line = "";
     }
   });
   // a word or two left over goes back on the line before
-  for (let i = lines.length - 1; i > 0; i--) if (lines[i].length < 12) lines.splice(i - 1, 2, `${lines[i - 1]} ${lines[i]}`);
+  for (let i = lines.length - 1; i > 0; i--)
+    if (lines[i].length < 12) lines.splice(i - 1, 2, `${lines[i - 1]} ${lines[i]}`);
   return lines;
 }
 
 const MIDLINE = new Set(
-  "God Lord Jesus Christ Christ's God's Lord's Jesus' He Him His Himself Thee Thou Thy Thine Thyself O Spirit Father Son Savior Saviour King Lamb Holy Ghost Name Word Love Light Jerusalem Zion Israel Heaven Heav'n Satan Mary Bethlehem Israel's Zion's Alleluia Hallelujah Amen Emmanuel Immanuel Redeemer Master Shepherd Prince Highest Almighty Deo Gloria Dominus Domine".split(" "),
+  "God Lord Jesus Christ Christ's God's Lord's Jesus' He Him His Himself Thee Thou Thy Thine Thyself O Spirit Father Son Savior Saviour King Lamb Holy Ghost Name Word Love Light Jerusalem Zion Israel Heaven Heav'n Satan Mary Bethlehem Israel's Zion's Alleluia Hallelujah Amen Emmanuel Immanuel Redeemer Master Shepherd Prince Highest Almighty Deo Gloria Dominus Domine".split(
+    " ",
+  ),
 );
 
 const SMALL = new Set(["and", "of", "the", "in", "to", "a", "for", "on"]);
 const titleCase = (s) =>
-  s.toLowerCase().split(/\s+/).map((w, i) => (i > 0 && SMALL.has(w) ? w : w[0].toUpperCase() + w.slice(1))).join(" ");
+  s
+    .toLowerCase()
+    .split(/\s+/)
+    .map((w, i) => (i > 0 && SMALL.has(w) ? w : w[0].toUpperCase() + w.slice(1)))
+    .join(" ");

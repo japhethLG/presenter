@@ -43,7 +43,15 @@ export interface RemoteState {
     slides: RemoteSlides;
   };
   /** A live video's playback (MediaPlayback.ts). */
-  media?: { kind: "video" | "embed"; controllable: boolean; playing: boolean; muted: boolean; at?: number; duration?: number; when?: number };
+  media?: {
+    kind: "video" | "embed";
+    controllable: boolean;
+    playing: boolean;
+    muted: boolean;
+    at?: number;
+    duration?: number;
+    when?: number;
+  };
   /** The output window is open. */
   output: boolean;
   /** For the speaker view (phase 4): the slide after the live one, the alerts on the output, the stage message, the countdown's end (ms since 1970). */
@@ -54,7 +62,12 @@ export interface RemoteState {
 }
 
 /** Something to preview: of the schedule, or of the library. */
-export type RemoteItem = { schedule: string } | { song: string } | { scripture: { bible: string; passage: string } } | { media: string } | { presentation: string };
+export type RemoteItem =
+  | { schedule: string }
+  | { song: string }
+  | { scripture: { bible: string; passage: string } }
+  | { media: string }
+  | { presentation: string };
 
 export type RemoteCommand =
   | { cmd: "next" | "prev"; at?: { itemId: string; index: number } }
@@ -73,7 +86,11 @@ export type RemoteCommand =
   /** For the stage display: a message, a countdown of so many minutes (0: off). */
   | { cmd: "stage"; message?: string; minutes?: number };
 
-export type RemoteAsk = { what: "library" } | { what: "song-search"; q: string } | { what: "scripture"; bible: string; text: string } | { what: "file"; path: string };
+export type RemoteAsk =
+  | { what: "library" }
+  | { what: "song-search"; q: string }
+  | { what: "scripture"; bible: string; text: string }
+  | { what: "file"; path: string };
 
 export interface RemoteLibrary {
   songs: { id: string; title: string; author?: string }[];
@@ -86,7 +103,9 @@ export interface RemoteLibrary {
 /** A remote, to the operator page. */
 export type FromRemote =
   /** First, and again when the companion says so: who it is (a device token, or a pairing code from the QR code). */
-  { t: "hello"; v: number; device?: string; pair?: string; name: string } | ({ t: "cmd"; id: number } & RemoteCommand) | ({ t: "get"; id: number } & RemoteAsk);
+  | { t: "hello"; v: number; device?: string; pair?: string; name: string }
+  | ({ t: "cmd"; id: number } & RemoteCommand)
+  | ({ t: "get"; id: number } & RemoteAsk);
 
 /** The operator page, to a remote. */
 export type ToRemote =
@@ -106,7 +125,15 @@ export type ToRemote =
   /** A command carried out, or why not. */
   | { t: "done"; id: number; ok: boolean; why?: string }
   /** What was asked for; a file comes as the binary message after (`size` bytes). */
-  | { t: "answer"; id: number; ok: boolean; why?: string; data?: unknown; type?: string; size?: number }
+  | {
+      t: "answer";
+      id: number;
+      ok: boolean;
+      why?: string;
+      data?: unknown;
+      type?: string;
+      size?: number;
+    }
   /** The relay's (the companion's remote.js, the server's remote-relay.js): the page presenting changed, or came back; say hello again. */
   | { t: "again" }
   /** The server's relay: that computer isn't connected online now (it may come back). */

@@ -7,7 +7,16 @@
 // in this app's own catalog (listen.json), and kept in its user data.
 import { fork } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { cpus, totalmem } from "node:os";
 import { dirname, join } from "node:path";
@@ -17,7 +26,8 @@ import { fileURLToPath } from "node:url";
 
 // Electron's (the app); outside it (the tests, in Node), a child process stands in, and nothing keeps the computer awake
 const electron = await import("electron").catch(() => ({}));
-const { powerSaveBlocker = null, utilityProcess = null } = typeof electron === "object" ? electron : {};
+const { powerSaveBlocker = null, utilityProcess = null } =
+  typeof electron === "object" ? electron : {};
 
 const here = dirname(fileURLToPath(import.meta.url));
 // packaged: beside this file; in development, the web app's own
@@ -27,8 +37,12 @@ const catalog = catalogFile ? JSON.parse(readFileSync(catalogFile, "utf8")) : { 
 /** Whether ONNX Runtime for Node has a build for this computer (none for Intel Macs). */
 export function nativeHere() {
   try {
-    const ort = dirname(createRequire(import.meta.url).resolve("onnxruntime-node/package.json")).replace(/app\.asar(?=[/\\])/, "app.asar.unpacked");
-    return existsSync(join(ort, "bin/napi-v6", process.platform, process.arch, "onnxruntime_binding.node"));
+    const ort = dirname(
+      createRequire(import.meta.url).resolve("onnxruntime-node/package.json"),
+    ).replace(/app\.asar(?=[/\\])/, "app.asar.unpacked");
+    return existsSync(
+      join(ort, "bin/napi-v6", process.platform, process.arch, "onnxruntime_binding.node"),
+    );
   } catch {
     return false;
   }
@@ -37,7 +51,11 @@ export function nativeHere() {
 /** A child process of Node, as a utility process is used: postMessage, "message", "exit", kill. */
 function nodeChild(file) {
   const child = fork(file, [], { stdio: "inherit", serialization: "advanced" });
-  return { postMessage: (m) => child.send(m), on: (event, f) => child.on(event, f), kill: () => child.kill() };
+  return {
+    postMessage: (m) => child.send(m),
+    on: (event, f) => child.on(event, f),
+    kill: () => child.kill(),
+  };
 }
 
 /**
@@ -58,7 +76,8 @@ export function createListening({ dataDir }) {
   const touch = () => {
     clearTimeout(idle);
     idle = setTimeout(idleOut, IDLE_MS);
-    if (awake === null && powerSaveBlocker) awake = powerSaveBlocker.start("prevent-app-suspension");
+    if (awake === null && powerSaveBlocker)
+      awake = powerSaveBlocker.start("prevent-app-suspension");
   };
   /** The models no page holds let go; the computer let nap once none is loaded. */
   function idleOut() {
@@ -75,7 +94,12 @@ export function createListening({ dataDir }) {
     const existing = workers.get(id);
     if (existing) return existing;
     const file = join(here, "listen-worker.js");
-    const child = utilityProcess ? utilityProcess.fork(file, [], { serviceName: `Presenter speech model (${id})`, stdio: "inherit" }) : nodeChild(file);
+    const child = utilityProcess
+      ? utilityProcess.fork(file, [], {
+          serviceName: `Presenter speech model (${id})`,
+          stdio: "inherit",
+        })
+      : nodeChild(file);
     /** `holders`: the pages (their connections) that loaded it. */
     const w = { child, waiting: new Map(), loaded: null, holders: new Set() };
     child.on("message", (m) => {
@@ -106,7 +130,12 @@ export function createListening({ dataDir }) {
     const dir = join(dataDir, model.folder);
     const path = join(dir, name);
     const marker = `${path}.sha256`;
-    if (existsSync(path) && existsSync(marker) && readFileSync(marker, "utf8") === sha256 && statSync(path).size === bytes) {
+    if (
+      existsSync(path) &&
+      existsSync(marker) &&
+      readFileSync(marker, "utf8") === sha256 &&
+      statSync(path).size === bytes
+    ) {
       progress(bytes);
       return path;
     }
@@ -159,13 +188,21 @@ export function createListening({ dataDir }) {
     const ok = nativeHere();
     const models = ok ? catalog.models : [];
     const loaded = [...workers].filter(([, w]) => w.loaded).map(([id]) => id);
-    return { native: ok, models: models.map((m) => m.id), downloaded: models.filter(downloaded).map((m) => m.id), loaded, memoryGB: totalmem() / 2 ** 30, cpus: cpus().length };
+    return {
+      native: ok,
+      models: models.map((m) => m.id),
+      downloaded: models.filter(downloaded).map((m) => m.id),
+      loaded,
+      memoryGB: totalmem() / 2 ** 30,
+      cpus: cpus().length,
+    };
   }
 
   /** A model ready to read: its files (downloaded from `base` the first time), then loaded. `progress(loaded, total)`; `holder`: the page's connection, which keeps it loaded. */
   async function load(id, base, progress = () => {}, holder = null) {
     const model = catalog.models.find((m) => m.id === id);
-    if (!model) throw new Error(`"${id}" isn't a speech model this companion runs: it may need updating`);
+    if (!model)
+      throw new Error(`"${id}" isn't a speech model this companion runs: it may need updating`);
     if (!nativeHere()) throw new Error("This computer can't run the speech models natively.");
     touch();
     const w = worker(id);
@@ -184,7 +221,14 @@ export function createListening({ dataDir }) {
           );
         });
       const threads = Math.max(1, Math.min(4, Math.floor(cpus().length / 2)));
-      await ask(id, { type: "load", model: id, family: model.family, stream: model.stream, files, threads });
+      await ask(id, {
+        type: "load",
+        model: id,
+        family: model.family,
+        stream: model.stream,
+        files,
+        threads,
+      });
       w.loaded = { model: id, threads };
       return w.loaded;
     })().finally(() => (w.loading = null));

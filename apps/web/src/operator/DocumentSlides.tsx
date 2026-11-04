@@ -28,9 +28,24 @@ import { ICON, IconButton } from "./ui.tsx";
 import type { Operator } from "./useOperator.ts";
 
 const WHEN = ["opening", "before the sermon", "response", "closing"];
-const HOW: Record<DocumentPlan["passages"][number]["how"], string> = { cited: "reference given", named: "named in words", quoted: "quoted, no reference" };
-const KIND: Record<SlideKind, string> = { title: "Title", section: "Section", point: "Point", text: "Text", quote: "Quotation", closing: "Closing" };
-const WHY: Record<LeftOutWhy, string> = { cue: "a cue for the speaker", note: "a note to the speaker", repeat: "said again" };
+const HOW: Record<DocumentPlan["passages"][number]["how"], string> = {
+  cited: "reference given",
+  named: "named in words",
+  quoted: "quoted, no reference",
+};
+const KIND: Record<SlideKind, string> = {
+  title: "Title",
+  section: "Section",
+  point: "Point",
+  text: "Text",
+  quote: "Quotation",
+  closing: "Closing",
+};
+const WHY: Record<LeftOutWhy, string> = {
+  cue: "a cue for the speaker",
+  note: "a note to the speaker",
+  repeat: "said again",
+};
 
 type Source = { name: string; bytes: ArrayBuffer; paragraphs: DocParagraph[] };
 
@@ -44,7 +59,15 @@ async function read(name: string, bytes: ArrayBuffer): Promise<DocParagraph[]> {
     .map((text) => ({ text, kind: "text" as const }));
 }
 
-export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?: { name: string; bytes: ArrayBuffer }; onClose(): void }) {
+export function DocumentSlidesDialog({
+  op,
+  doc,
+  onClose,
+}: {
+  op: Operator;
+  doc?: { name: string; bytes: ArrayBuffer };
+  onClose(): void;
+}) {
   const [source, setSource] = useState<Source | null>(null);
   const [text, setText] = useState("");
   // each answer, the first and each revision, with the feedback that asked for it
@@ -60,9 +83,14 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
   const [keep, setKeep] = useState(true);
   const bibleIds = [...op.bibles.keys()];
   const [bibleId, setBibleId] = useState(op.defaultBible ?? "");
-  const bible = op.bibles.get(bibleId) ?? op.bibles.get(op.defaultBible ?? "") ?? op.bibles.get(bibleIds[0] ?? "");
+  const bible =
+    op.bibles.get(bibleId) ??
+    op.bibles.get(op.defaultBible ?? "") ??
+    op.bibles.get(bibleIds[0] ?? "");
   const pastedId = useMemo(() => `ai:${crypto.randomUUID()}`, []);
-  const [templateId, setTemplateId] = useState(() => templateOf(op.settings.presentationTemplateId, op.themes).id);
+  const [templateId, setTemplateId] = useState(
+    () => templateOf(op.settings.presentationTemplateId, op.themes).id,
+  );
   const template = templateOf(templateId, op.themes);
 
   async function choose(name: string, bytes: ArrayBuffer) {
@@ -75,7 +103,12 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
   }
   useEffect(() => void (doc && choose(doc.name, doc.bytes)), [doc]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const paragraphs = useMemo(() => source?.paragraphs ?? text.split(/\r?\n/).map((t): DocParagraph => ({ text: t, kind: "text" })), [source, text]);
+  const paragraphs = useMemo(
+    () =>
+      source?.paragraphs ??
+      text.split(/\r?\n/).map((t): DocParagraph => ({ text: t, kind: "text" })),
+    [source, text],
+  );
   const blocks = useMemo(() => documentBlocks(paragraphs), [paragraphs]);
   const name = source?.name.replace(/\.(docx|pdf|txt)$/i, "");
 
@@ -84,8 +117,17 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
     setBusy(true);
     setError("");
     try {
-      const songs = op.songs.map((s) => ({ id: s.id, title: s.title, tags: s.tags, first: s.sections[0]?.lines[0] ?? "" }));
-      const p = await slidesByAi({ blocks: blocks.map(({ id, text, kind }) => ({ id, text, kind })), songs, ...(revise && plan ? { previous: plan, feedback: revise } : {}) });
+      const songs = op.songs.map((s) => ({
+        id: s.id,
+        title: s.title,
+        tags: s.tags,
+        first: s.sections[0]?.lines[0] ?? "",
+      }));
+      const p = await slidesByAi({
+        blocks: blocks.map(({ id, text, kind }) => ({ id, text, kind })),
+        songs,
+        ...(revise && plan ? { previous: plan, feedback: revise } : {}),
+      });
       setRounds((r) => (revise ? [...r, { plan: p, feedback: revise }] : [{ plan: p }]));
       if (!revise || !title) setTitle(p.title || name || "");
       setFeedback("");
@@ -98,7 +140,16 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
   }
 
   const deck = useMemo(
-    () => (plan?.slides.length ? slidesFromPlan(plan, blocks, source ? `ai:${source.name}` : pastedId, title || plan.title, template) : null),
+    () =>
+      plan?.slides.length
+        ? slidesFromPlan(
+            plan,
+            blocks,
+            source ? `ai:${source.name}` : pastedId,
+            title || plan.title,
+            template,
+          )
+        : null,
     [plan, blocks, source, pastedId, title, template],
   );
   // in the order the document comes to them, each once, with the sentence it came from
@@ -108,30 +159,57 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
     return [...plan.passages]
       .sort((a, b) => a.at - b.at)
       .filter((p) => !seen.has(p.ref) && seen.add(p.ref))
-      .map((p) => ({ ...p, ok: Boolean(parsePassage(p.ref, bible.books)), sentence: blocks[p.at - 1]?.text ?? "" }));
+      .map((p) => ({
+        ...p,
+        ok: Boolean(parsePassage(p.ref, bible.books)),
+        sentence: blocks[p.at - 1]?.text ?? "",
+      }));
   }, [plan, bible, blocks]);
   const songOf = (id: string) => op.songs.find((s) => s.id === id);
-  const toggle = (key: string) => setLeft((s) => (s.has(key) ? (s.delete(key), new Set(s)) : new Set(s.add(key))));
+  const toggle = (key: string) =>
+    setLeft((s) => (s.has(key) ? (s.delete(key), new Set(s)) : new Set(s.add(key))));
 
   async function add(newSchedule: boolean) {
     if (!plan) return;
     setBusy(true);
     try {
       const songs = (when: string) =>
-        plan.songs.filter((s) => s.when === when && !left.has(`song:${s.id}`) && songOf(s.id)).map((s): NewScheduleItem => ({ type: "song", songId: s.id, title: songOf(s.id)!.title }));
+        plan.songs
+          .filter((s) => s.when === when && !left.has(`song:${s.id}`) && songOf(s.id))
+          .map(
+            (s): NewScheduleItem => ({ type: "song", songId: s.id, title: songOf(s.id)!.title }),
+          );
       const passageItems = passages
         .filter((p) => p.ok && !left.has(`ref:${p.ref}`))
-        .map((p): NewScheduleItem => ({ type: "scripture", bibleId: bible!.abbrev, passage: p.ref, title: `${p.ref} (${bible!.abbrev})` }));
+        .map(
+          (p): NewScheduleItem => ({
+            type: "scripture",
+            bibleId: bible!.abbrev,
+            passage: p.ref,
+            title: `${p.ref} (${bible!.abbrev})`,
+          }),
+        );
       // the slides are a PowerPoint file of their own; the document, kept, is its pages
       // (the pages first: LibreOffice draws the slides after, while the operator goes on)
       if (source && keep) await op.addPages(source.name, source.bytes, true);
       if (deck && withSlides) await op.addDeck(deck);
-      const slides: NewScheduleItem[] = deck && withSlides ? [{ type: "presentation", presentationId: deck.id, title: deck.title }] : [];
+      const slides: NewScheduleItem[] =
+        deck && withSlides
+          ? [{ type: "presentation", presentationId: deck.id, title: deck.title }]
+          : [];
       // the order of a service: songs to begin, the readings, the sermon, songs to respond and to close
       const others = plan.songs
         .filter((s) => !WHEN.includes(s.when) && !left.has(`song:${s.id}`) && songOf(s.id))
         .map((s): NewScheduleItem => ({ type: "song", songId: s.id, title: songOf(s.id)!.title }));
-      const items = [...songs("opening"), ...songs("before the sermon"), ...passageItems, ...slides, ...songs("response"), ...songs("closing"), ...others];
+      const items = [
+        ...songs("opening"),
+        ...songs("before the sermon"),
+        ...passageItems,
+        ...slides,
+        ...songs("response"),
+        ...songs("closing"),
+        ...others,
+      ];
       op.applyPlan(title.trim() || plan.title, items, newSchedule);
       onClose();
     } catch (e) {
@@ -141,8 +219,16 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
   }
 
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div className="modal sermon-plan" role="dialog" aria-label="Slides and verses from a document" onKeyDown={(e) => e.key === "Escape" && !busy && onClose()}>
+    <div
+      className="modal-backdrop"
+      onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}
+    >
+      <div
+        className="modal sermon-plan"
+        role="dialog"
+        aria-label="Slides and verses from a document"
+        onKeyDown={(e) => e.key === "Escape" && !busy && onClose()}
+      >
         <header>
           <h2>Slides and verses from a document</h2>
           <span className="spacer" />
@@ -151,8 +237,10 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
         {step === "document" || !plan ? (
           <div className="plan-body">
             <p className="muted">
-              The document is sent to Claude (Anthropic), which chooses which of its sentences go on each slide, finds the Bible passages it uses, and, for a sermon, suggests songs from the library.
-              The slides keep the document's own words: Claude picks sentences, it doesn't write them.
+              The document is sent to Claude (Anthropic), which chooses which of its sentences go on
+              each slide, finds the Bible passages it uses, and, for a sermon, suggests songs from
+              the library. The slides keep the document's own words: Claude picks sentences, it
+              doesn't write them.
             </p>
             <div className="plan-row">
               <label className="button-like">
@@ -170,7 +258,9 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
                 />
               </label>
               <span className="muted" data-testid="document-source">
-                {source ? `${source.name} · ${blocks.length} sentences and headings` : "Word, PDF or text, or paste it below"}
+                {source
+                  ? `${source.name} · ${blocks.length} sentences and headings`
+                  : "Word, PDF or text, or paste it below"}
               </span>
               {source && (
                 <button type="button" onClick={() => setSource(null)}>
@@ -179,7 +269,13 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
               )}
             </div>
             {!source && (
-              <textarea aria-label="Document text" className="plan-text" placeholder="The sermon's notes or manuscript, or any other document" value={text} onChange={(e) => setText(e.target.value)} />
+              <textarea
+                aria-label="Document text"
+                className="plan-text"
+                placeholder="The sermon's notes or manuscript, or any other document"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+              />
             )}
             {error && (
               <p className="form-error" role="alert">
@@ -188,7 +284,14 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
             )}
           </div>
         ) : step === "outline" ? (
-          <Outline plan={plan} blocks={blocks} rounds={rounds} feedback={feedback} onFeedback={setFeedback} error={error} />
+          <Outline
+            plan={plan}
+            blocks={blocks}
+            rounds={rounds}
+            feedback={feedback}
+            onFeedback={setFeedback}
+            error={error}
+          />
         ) : (
           <div className="plan-body plan-result">
             <label className="field">
@@ -199,10 +302,20 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
               <section aria-label="Slides">
                 <div className="plan-row">
                   <label className="check eyebrow-check">
-                    <input type="checkbox" checked={withSlides} onChange={(e) => setWithSlides(e.target.checked)} /> <span className="eyebrow">Slides · {deck.slides.length}</span>
+                    <input
+                      type="checkbox"
+                      checked={withSlides}
+                      onChange={(e) => setWithSlides(e.target.checked)}
+                    />{" "}
+                    <span className="eyebrow">Slides · {deck.slides.length}</span>
                   </label>
                   <span className="spacer" />
-                  <select aria-label="Template" title="The slides' look" value={template.id} onChange={(e) => setTemplateId(e.target.value)}>
+                  <select
+                    aria-label="Template"
+                    title="The slides' look"
+                    value={template.id}
+                    onChange={(e) => setTemplateId(e.target.value)}
+                  >
                     {op.templates.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.title}
@@ -222,7 +335,12 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
                 </ol>
                 {source && withSlides && (
                   <label className="check">
-                    <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Keep {source.name} too, as its pages
+                    <input
+                      type="checkbox"
+                      checked={keep}
+                      onChange={(e) => setKeep(e.target.checked)}
+                    />{" "}
+                    Keep {source.name} too, as its pages
                   </label>
                 )}
               </section>
@@ -232,7 +350,11 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
                 <h3 className="eyebrow">Passages</h3>
                 <span className="spacer" />
                 {bible && (
-                  <select aria-label="Bible" value={bible.abbrev} onChange={(e) => setBibleId(e.target.value)}>
+                  <select
+                    aria-label="Bible"
+                    value={bible.abbrev}
+                    onChange={(e) => setBibleId(e.target.value)}
+                  >
                     {bibleIds.map((id) => (
                       <option key={id} value={id}>
                         {op.bibles.get(id)!.name}
@@ -242,13 +364,20 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
                 )}
               </div>
               {!bible ? (
-                <p className="muted">There are no Bibles in the library yet: import one to add passages.</p>
+                <p className="muted">
+                  There are no Bibles in the library yet: import one to add passages.
+                </p>
               ) : passages.length ? (
                 <ul className="document-list">
                   {passages.map((p) => (
                     <li key={p.ref}>
                       <label className="check passage-check">
-                        <input type="checkbox" disabled={!p.ok} checked={p.ok && !left.has(`ref:${p.ref}`)} onChange={() => toggle(`ref:${p.ref}`)} />
+                        <input
+                          type="checkbox"
+                          disabled={!p.ok}
+                          checked={p.ok && !left.has(`ref:${p.ref}`)}
+                          onChange={() => toggle(`ref:${p.ref}`)}
+                        />
                         <span className="document-item-title" data-testid="plan-passage">
                           {p.ref}
                         </span>
@@ -274,7 +403,11 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
                     {plan.songs.map((s) => (
                       <li key={s.id}>
                         <label className="check">
-                          <input type="checkbox" checked={!left.has(`song:${s.id}`)} onChange={() => toggle(`song:${s.id}`)} />
+                          <input
+                            type="checkbox"
+                            checked={!left.has(`song:${s.id}`)}
+                            onChange={() => toggle(`song:${s.id}`)}
+                          />
                           <span className="document-item-title" data-testid="plan-song">
                             {songOf(s.id)?.title ?? s.id}
                           </span>
@@ -298,7 +431,11 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
           </div>
         )}
         <footer>
-          {busy && <span className="muted">{step === "slides" ? "Adding…" : "Claude is reading it… this takes up to a minute."}</span>}
+          {busy && (
+            <span className="muted">
+              {step === "slides" ? "Adding…" : "Claude is reading it… this takes up to a minute."}
+            </span>
+          )}
           <span className="spacer" />
           {step === "document" || !plan ? (
             <>
@@ -310,7 +447,12 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
                   Back to the outline
                 </button>
               )}
-              <button type="button" className="primary" disabled={busy || !blocks.length} onClick={() => void ask()}>
+              <button
+                type="button"
+                className="primary"
+                disabled={busy || !blocks.length}
+                onClick={() => void ask()}
+              >
                 <Sparkles {...ICON} aria-hidden /> Propose an outline
               </button>
             </>
@@ -319,10 +461,19 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
               <button type="button" onClick={() => setStep("document")} disabled={busy}>
                 Back
               </button>
-              <button type="button" disabled={busy || !feedback.trim()} onClick={() => void ask(feedback.trim())}>
+              <button
+                type="button"
+                disabled={busy || !feedback.trim()}
+                onClick={() => void ask(feedback.trim())}
+              >
                 <Sparkles {...ICON} aria-hidden /> Revise the outline
               </button>
-              <button type="button" className="primary" disabled={busy || !plan.slides.length} onClick={() => setStep("slides")}>
+              <button
+                type="button"
+                className="primary"
+                disabled={busy || !plan.slides.length}
+                onClick={() => setStep("slides")}
+              >
                 Make the slides
               </button>
             </>
@@ -334,7 +485,12 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
               <button type="button" onClick={() => void add(false)} disabled={busy}>
                 Add to this schedule
               </button>
-              <button type="button" className="primary" onClick={() => void add(true)} disabled={busy}>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => void add(true)}
+                disabled={busy}
+              >
                 Make a new schedule
               </button>
             </>
@@ -346,7 +502,12 @@ export function DocumentSlidesDialog({ op, doc, onClose }: { op: Operator; doc?:
 }
 
 /** Blocks' words, from one number to another, for a line of the outline; without `skip` (a heading, what is left out). */
-const words = (blocks: DocBlock[], from: number, to: number, skip: (id: number) => boolean = () => false) =>
+const words = (
+  blocks: DocBlock[],
+  from: number,
+  to: number,
+  skip: (id: number) => boolean = () => false,
+) =>
   blocks
     .filter((b) => b.id >= from && b.id <= to && !skip(b.id))
     .map((b) => b.text)
@@ -377,7 +538,11 @@ function Outline({
   return (
     <div className="plan-body plan-result outline">
       <p className={`outline-source ${plan.structure}`} data-testid="outline-source">
-        <strong>{plan.structure === "document" ? "The document's own outline" : "An outline Claude proposes"}</strong>
+        <strong>
+          {plan.structure === "document"
+            ? "The document's own outline"
+            : "An outline Claude proposes"}
+        </strong>
         {plan.structure === "proposed" && " (the document doesn't mark one)"}
         {plan.note && <>. {plan.note}</>}
       </p>
@@ -395,9 +560,13 @@ function Outline({
             <li key={i} className={`outline-item ${s.kind}`} data-testid="outline-item">
               <span className="outline-kind">{KIND[s.kind]}</span>
               <span className="outline-words">
-                {s.section !== null && s.section !== s.heading && <span className="outline-section">{text(s.section)}</span>}
+                {s.section !== null && s.section !== s.heading && (
+                  <span className="outline-section">{text(s.section)}</span>
+                )}
                 {s.heading !== null && <span className="outline-heading">{text(s.heading)}</span>}
-                <span className="outline-body muted">{words(blocks, s.from, s.to, (id) => id === s.heading || left(id))}</span>
+                <span className="outline-body muted">
+                  {words(blocks, s.from, s.to, (id) => id === s.heading || left(id))}
+                </span>
               </span>
             </li>
           ))}
@@ -409,19 +578,23 @@ function Outline({
           <ul className="document-list outline-left">
             {plan.left.map((l, i) => (
               <li key={i} data-testid="outline-left">
-                <span className="outline-why">{WHY[l.why]}</span> <span className="muted">“{words(blocks, l.from, l.to)}”</span>
+                <span className="outline-why">{WHY[l.why]}</span>{" "}
+                <span className="muted">“{words(blocks, l.from, l.to)}”</span>
               </li>
             ))}
             {plan.unplaced.map((n) => (
               <li key={`u${n}`} className="unplaced" data-testid="outline-unplaced">
-                <span className="outline-why">missing: on no slide</span> <span className="muted">“{text(n)}”</span>
+                <span className="outline-why">missing: on no slide</span>{" "}
+                <span className="muted">“{text(n)}”</span>
               </li>
             ))}
           </ul>
         </section>
       )}
       <label className="field">
-        <span>What should change? Claude revises the outline, still only with the document's own words.</span>
+        <span>
+          What should change? Claude revises the outline, still only with the document's own words.
+        </span>
         <textarea
           aria-label="Feedback"
           className="plan-text short"

@@ -19,21 +19,32 @@ import { createMdns } from "./mdns.js";
 import { createRemoteRelay, lanAddresses, REMOTE_PORT } from "./remote.js";
 import { createEditing } from "./editing.js";
 import { createListening } from "./listen.js";
-import { COMPANION_ID, COMPANION_NAME, COMPANION_SCHEME, forgetStaleCopies, oldCompanion, passing, stopProcess } from "./housekeeping.js";
+import {
+  COMPANION_ID,
+  COMPANION_NAME,
+  COMPANION_SCHEME,
+  forgetStaleCopies,
+  oldCompanion,
+  passing,
+  stopProcess,
+} from "./housekeeping.js";
 import { createPowerPoint } from "./powerpoint.js";
 import { createUpdater, UPDATE_URL } from "./updates.js";
 
 // PRESENTER_TEST=1 (the e2e tests): no menu bar icon, no login item, nothing of the system's touched.
 const testing = process.env.PRESENTER_TEST === "1";
 // a profile of its own (the tests): never the desktop app's, whose lock it would share
-if (process.env.PRESENTER_COMPANION_USER_DATA) app.setPath("userData", process.env.PRESENTER_COMPANION_USER_DATA);
+if (process.env.PRESENTER_COMPANION_USER_DATA)
+  app.setPath("userData", process.env.PRESENTER_COMPANION_USER_DATA);
 
 // One of it at a time: started again (a link, a login), this one answers.
 if (!app.requestSingleInstanceLock()) app.exit(0);
 app.on("second-instance", () => {});
 app.on("open-url", (e) => e.preventDefault());
 
-const port = process.env.PRESENTER_COMPANION_PORT ? Number(process.env.PRESENTER_COMPANION_PORT) : COMPANION_PORT;
+const port = process.env.PRESENTER_COMPANION_PORT
+  ? Number(process.env.PRESENTER_COMPANION_PORT)
+  : COMPANION_PORT;
 /** PowerPoint on an unseen screen (capture.js), unless turned off in the menu bar (a projector misbehaving with it, say). */
 const hiddenOff = () => join(app.getPath("userData"), "hidden-screen-off");
 /** Not started with the computer: turned off by hand, so not turned on again. */
@@ -47,7 +58,12 @@ const companion = createCompanion({
   port,
   origins: (process.env.PRESENTER_COMPANION_ORIGINS ?? "").split(",").filter(Boolean),
   // a slideshow's window as wide as the screen allows, where there is no unseen screen
-  powerpoint: noOffice ? undefined : createPowerPoint({ screenWidth: () => screen.getPrimaryDisplay().workAreaSize.width, stage: capture.stage }),
+  powerpoint: noOffice
+    ? undefined
+    : createPowerPoint({
+        screenWidth: () => screen.getPrimaryDisplay().workAreaSize.width,
+        stage: capture.stage,
+      }),
   capture,
   editing: noOffice ? undefined : createEditing(),
   // the speech models of listening for verses, kept in this app's user data
@@ -58,7 +74,9 @@ const companion = createCompanion({
     host: process.env.PRESENTER_REMOTE_HOST || "0.0.0.0",
     log: (m) => console.warn(m),
     // presenter.local on the network (not in the tests, which keep to this computer)
-    mdns: process.env.PRESENTER_REMOTE_HOST ? null : createMdns({ address: () => lanAddresses()[0], log: (m) => console.warn(m) }),
+    mdns: process.env.PRESENTER_REMOTE_HOST
+      ? null
+      : createMdns({ address: () => lanAddresses()[0], log: (m) => console.warn(m) }),
   }),
 });
 
@@ -71,14 +89,20 @@ const companion = createCompanion({
  */
 const LAUNCH_AGENT = join(homedir(), "Library", "LaunchAgents", `${COMPANION_ID}.plist`);
 function startsAtLogin() {
-  if (process.platform === "darwin") return existsSync(LAUNCH_AGENT) && readFileSync(LAUNCH_AGENT, "utf8").includes(`<string>${process.execPath}</string>`);
+  if (process.platform === "darwin")
+    return (
+      existsSync(LAUNCH_AGENT) &&
+      readFileSync(LAUNCH_AGENT, "utf8").includes(`<string>${process.execPath}</string>`)
+    );
   return app.getLoginItemSettings({ path: process.execPath }).openAtLogin;
 }
 function setStartsAtLogin(on) {
   if (process.platform === "darwin") {
     // the agent loaded now (this copy's, or an old one's) let go before it is written again
     try {
-      execFileSync("launchctl", ["bootout", `gui/${process.getuid()}/${COMPANION_ID}`], { stdio: "ignore" });
+      execFileSync("launchctl", ["bootout", `gui/${process.getuid()}/${COMPANION_ID}`], {
+        stdio: "ignore",
+      });
     } catch {}
     if (!on) return rmSync(LAUNCH_AGENT, { force: true });
     mkdirSync(join(LAUNCH_AGENT, ".."), { recursive: true });
@@ -93,7 +117,8 @@ function setStartsAtLogin(on) {
 </dict></plist>
 `,
     );
-  } else app.setLoginItemSettings({ openAtLogin: on, path: process.execPath, name: COMPANION_NAME });
+  } else
+    app.setLoginItemSettings({ openAtLogin: on, path: process.execPath, name: COMPANION_NAME });
 }
 
 /** Listens on its port; the companion of before 0.5 holding it is stopped first, another program tried again later. */
@@ -117,7 +142,12 @@ async function listen() {
 /** The packaged app updates itself (the tests: only when they say from where). */
 const updater =
   app.isPackaged && !passing(process.execPath) && (!testing || process.env.PRESENTER_UPDATE_URL)
-    ? createUpdater({ which: "companion", version: app.getVersion(), log: (m) => console.log(`updates: ${m}`), onReady: (update) => (available = update) })
+    ? createUpdater({
+        which: "companion",
+        version: app.getVersion(),
+        log: (m) => console.log(`updates: ${m}`),
+        onReady: (update) => (available = update),
+      })
     : null;
 /** A newer version: staged (to restart into), or only to be downloaded by hand. */
 let available = null;
@@ -147,14 +177,19 @@ async function checkForUpdates() {
       ? await updater.check()
       : {
           state: "unavailable",
-          message: passing(process.execPath) ? "This copy runs from its disk image (or macOS moved it aside): move it to Applications, and it updates itself." : "This copy doesn't update itself.",
+          message: passing(process.execPath)
+            ? "This copy runs from its disk image (or macOS moved it aside): move it to Applications, and it updates itself."
+            : "This copy doesn't update itself.",
         };
-    const using = companion.busy() ? " Presenter is using it now: restarting stops a slideshow, or listening, for a moment." : "";
+    const using = companion.busy()
+      ? " Presenter is using it now: restarting stops a slideshow, or listening, for a moment."
+      : "";
     const box = {
       current: { message: `${COMPANION_NAME} ${current} is the newest version.` },
       downloading: {
         message: `${COMPANION_NAME} ${found.version} is out.`,
-        detail: "It's downloading. Once it's ready, it restarts into it by itself while nothing uses it, or choose Restart to update in this menu.",
+        detail:
+          "It's downloading. Once it's ready, it restarts into it by itself while nothing uses it, or choose Restart to update in this menu.",
       },
       ready: {
         message: `${COMPANION_NAME} ${found.version} is ready.`,
@@ -163,15 +198,26 @@ async function checkForUpdates() {
       },
       manual: {
         message: `${COMPANION_NAME} ${found.version} is out.`,
-        detail: "This copy can't update itself (it runs from its disk image, or can't be written to): download it from the website.",
+        detail:
+          "This copy can't update itself (it runs from its disk image, or can't be written to): download it from the website.",
         buttons: ["Download", "Later"],
       },
       error: { type: "warning", message: "Couldn't check for updates", detail: found.message },
-      unavailable: { type: "warning", message: "Couldn't check for updates", detail: found.message },
+      unavailable: {
+        type: "warning",
+        message: "Couldn't check for updates",
+        detail: found.message,
+      },
     }[found.state];
     // (no window, no Dock icon: the dialog comes forward only if the app does)
     app.focus({ steal: true });
-    const { response } = await dialog.showMessageBox({ type: "info", buttons: ["OK"], defaultId: 0, cancelId: box.buttons ? 1 : 0, ...box });
+    const { response } = await dialog.showMessageBox({
+      type: "info",
+      buttons: ["OK"],
+      defaultId: 0,
+      cancelId: box.buttons ? 1 : 0,
+      ...box,
+    });
     if (response !== 0) return;
     if (found.state === "ready" && updater?.ready) {
       updater.installOnQuit(true);
@@ -193,24 +239,37 @@ app.whenReady().then(async () => {
   if (testing) return;
 
   // opened from its disk image (or moved aside by Gatekeeper): into Applications, where it can stay
-  if (app.isPackaged && process.platform === "darwin" && passing(process.execPath) && !app.isInApplicationsFolder()) {
+  if (
+    app.isPackaged &&
+    process.platform === "darwin" &&
+    passing(process.execPath) &&
+    !app.isInApplicationsFolder()
+  ) {
     const { response } = await dialog.showMessageBox({
       type: "question",
       buttons: ["Move to Applications", "Not now"],
       defaultId: 0,
       message: "Move Presenter Companion to Applications?",
-      detail: "It starts with the computer from there, ready for the website. From the disk image it runs only till the computer restarts.",
+      detail:
+        "It starts with the computer from there, ready for the website. From the disk image it runs only till the computer restarts.",
     });
     if (response === 0) app.moveToApplicationsFolder();
   }
   if (app.isPackaged && !passing(process.execPath)) {
     // this copy is the one a login and a link start
     if (!existsSync(loginOff()) && !startsAtLogin()) setStartsAtLogin(true);
-    if (process.platform === "darwin") void forgetStaleCopies(COMPANION_ID, join(process.execPath, "..", "..", ".."), app.getVersion());
+    if (process.platform === "darwin")
+      void forgetStaleCopies(
+        COMPANION_ID,
+        join(process.execPath, "..", "..", ".."),
+        app.getVersion(),
+      );
     else app.setAsDefaultProtocolClient(COMPANION_SCHEME);
   }
 
-  const icon = nativeImage.createFromPath(join(import.meta.dirname, "icon.png")).resize({ width: 18, height: 18 });
+  const icon = nativeImage
+    .createFromPath(join(import.meta.dirname, "icon.png"))
+    .resize({ width: 18, height: 18 });
   const tray = new Tray(icon);
   tray.setToolTip(COMPANION_NAME);
   const menu = () =>
@@ -244,11 +303,25 @@ app.whenReady().then(async () => {
           ]
         : []),
       { type: "separator" },
-      { label: asking ? "Checking for Updates…" : "Check for Updates…", enabled: !asking, click: () => void checkForUpdates() },
+      {
+        label: asking ? "Checking for Updates…" : "Check for Updates…",
+        enabled: !asking,
+        click: () => void checkForUpdates(),
+      },
       ...(updater?.ready
-        ? [{ label: `Restart to update to ${updater.ready.version}`, click: () => (updater.installOnQuit(true), app.quit()) }]
+        ? [
+            {
+              label: `Restart to update to ${updater.ready.version}`,
+              click: () => (updater.installOnQuit(true), app.quit()),
+            },
+          ]
         : available?.manual
-          ? [{ label: `${available.version} is out: download it`, click: () => void shell.openExternal(new URL("..", UPDATE_URL).href) }]
+          ? [
+              {
+                label: `${available.version} is out: download it`,
+                click: () => void shell.openExternal(new URL("..", UPDATE_URL).href),
+              },
+            ]
           : []),
       { type: "separator" },
       { label: `Quit ${COMPANION_NAME}`, click: () => app.quit() },

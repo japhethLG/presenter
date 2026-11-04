@@ -20,8 +20,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import ort from "onnxruntime-node";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const src = [join(here, "listen-src"), join(here, "../web/src/listen")].find((d) => existsSync(join(d, "speech.ts")));
-const { decodeWords, normalize, readTokens } = await import(pathToFileURL(join(src, "speech.ts")).href);
+const src = [join(here, "listen-src"), join(here, "../web/src/listen")].find((d) =>
+  existsSync(join(d, "speech.ts")),
+);
+const { decodeWords, normalize, readTokens } = await import(
+  pathToFileURL(join(src, "speech.ts")).href
+);
 const { Transducer } = await import(pathToFileURL(join(src, "transducer.ts")).href);
 
 /** The models loaded, by id: { kind: "ctc", session, tokens } or { kind: "stream", transducer, sessions }. */
@@ -32,7 +36,10 @@ async function open(file, threads) {
   const options = { intraOpNumThreads: threads, graphOptimizationLevel: "all" };
   if (process.platform === "win32")
     try {
-      return await ort.InferenceSession.create(file, { ...options, executionProviders: ["dml", "cpu"] });
+      return await ort.InferenceSession.create(file, {
+        ...options,
+        executionProviders: ["dml", "cpu"],
+      });
     } catch {}
   return ort.InferenceSession.create(file, { ...options, executionProviders: ["cpu"] });
 }
@@ -56,23 +63,39 @@ async function handle(m) {
     const tokens = readTokens(readFileSync(m.files["tokens.txt"], "utf8"));
     if (m.family === "transducer") {
       // the processor: a transducer's many small calls a chunk cost more on a graphics card than they save
-      const options = { intraOpNumThreads: m.threads, graphOptimizationLevel: "all", executionProviders: ["cpu"] };
-      const sessions = await Promise.all(["encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx"].map((n) => ort.InferenceSession.create(m.files[n], options)));
+      const options = {
+        intraOpNumThreads: m.threads,
+        graphOptimizationLevel: "all",
+        executionProviders: ["cpu"],
+      };
+      const sessions = await Promise.all(
+        ["encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx"].map((n) =>
+          ort.InferenceSession.create(m.files[n], options),
+        ),
+      );
       const [encoder, decoder, joiner] = sessions;
       const fresh = () => new Transducer(ort, encoder, decoder, joiner, { ...m.stream, tokens });
       models.set(m.model, { kind: "stream", sessions, fresh, transducer: fresh() });
-    } else models.set(m.model, { kind: "ctc", session: await open(m.files["model.int8.onnx"], m.threads), tokens });
+    } else
+      models.set(m.model, {
+        kind: "ctc",
+        session: await open(m.files["model.int8.onnx"], m.threads),
+        tokens,
+      });
     return {};
   }
   if (m.type === "read") {
     const { session, tokens } = loaded(m.model);
     const sound = Float32Array.from(m.sound);
-    const out = await session.run({ x: new ort.Tensor("float32", normalize(sound), [1, sound.length]) });
+    const out = await session.run({
+      x: new ort.Tensor("float32", normalize(sound), [1, sound.length]),
+    });
     const logits = out[session.outputNames[0]];
     const words = decodeWords(logits.data, logits.dims[1], tokens);
     return { text: words.map((w) => w.word).join(" "), words };
   }
-  if (m.type === "stream") return { heard: await loaded(m.model).transducer.push(Float32Array.from(m.sound)) };
+  if (m.type === "stream")
+    return { heard: await loaded(m.model).transducer.push(Float32Array.from(m.sound)) };
   if (m.type === "restart") {
     loaded(m.model).transducer?.restart();
     return {};
@@ -80,13 +103,19 @@ async function handle(m) {
   if (m.type === "time") {
     // faint noise, as the page's check times it
     const model = loaded(m.model);
-    const sound = Float32Array.from({ length: m.seconds * 16000 }, () => (Math.random() - 0.5) * 0.01);
+    const sound = Float32Array.from(
+      { length: m.seconds * 16000 },
+      () => (Math.random() - 0.5) * 0.01,
+    );
     const t = performance.now();
     if (model.kind === "stream") {
       // a transducer of its own on the same sessions: a stream going on (listening while Settings checks) is left as it is
       const timing = model.fresh();
       for (let i = 0; i < sound.length; i += 1600) await timing.push(sound.subarray(i, i + 1600));
-    } else await model.session.run({ x: new ort.Tensor("float32", normalize(sound), [1, sound.length]) });
+    } else
+      await model.session.run({
+        x: new ort.Tensor("float32", normalize(sound), [1, sound.length]),
+      });
     return { took: (performance.now() - t) / 1000 };
   }
   if (m.type === "unload") {
@@ -97,7 +126,10 @@ async function handle(m) {
 }
 
 // Electron's utility process; outside it (the tests, in Node), a child process
-const parent = process.parentPort ?? { on: (_, f) => process.on("message", (data) => f({ data })), postMessage: (m) => process.send(m) };
+const parent = process.parentPort ?? {
+  on: (_, f) => process.on("message", (data) => f({ data })),
+  postMessage: (m) => process.send(m),
+};
 
 // one at a time, in order: a stream's chunks must be read as they came
 let queue = Promise.resolve();
@@ -106,7 +138,11 @@ parent.on("message", ({ data: m }) => {
     try {
       parent.postMessage({ id: m.id, type: "done", ...(await handle(m)) });
     } catch (e) {
-      parent.postMessage({ id: m.id, type: "failed", message: e instanceof Error ? e.message : String(e) });
+      parent.postMessage({
+        id: m.id,
+        type: "failed",
+        message: e instanceof Error ? e.message : String(e),
+      });
     }
   });
 });

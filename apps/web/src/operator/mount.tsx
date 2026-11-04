@@ -14,7 +14,11 @@ import "./operator.css";
 function Root({ planner }: { planner: boolean }) {
   const [signedIn, setSignedIn] = useState(() => isDesktop || Boolean(account()));
   useEffect(() => onStatus((s) => s.state === "signed-out" && setSignedIn(false)), []);
-  return signedIn ? <App planner={planner} /> : <SignInPage planner={planner} onDone={() => setSignedIn(true)} />;
+  return signedIn ? (
+    <App planner={planner} />
+  ) : (
+    <SignInPage planner={planner} onDone={() => setSignedIn(true)} />
+  );
 }
 
 export function mount(planner: boolean) {

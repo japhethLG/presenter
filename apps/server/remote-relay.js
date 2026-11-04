@@ -19,8 +19,12 @@ import { createHash } from "node:crypto";
 const MAX_MESSAGE = 64 << 20;
 
 function handshake(req, socket) {
-  const accept = createHash("sha1").update(`${req.headers["sec-websocket-key"]}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
-  socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+  const accept = createHash("sha1")
+    .update(`${req.headers["sec-websocket-key"]}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+    .digest("base64");
+  socket.write(
+    `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
+  );
 }
 
 /** A connection's messages (text as a string, binary as a Buffer), pings answered; frames out. */
@@ -31,7 +35,12 @@ function webSocket(socket, onMessage, onClose) {
   let size = 0;
   const frame = (opcode, payload) => {
     const n = payload.length;
-    const head = n < 126 ? Buffer.from([0x80 | opcode, n]) : n < 65536 ? Buffer.from([0x80 | opcode, 126, n >> 8, n & 255]) : Buffer.concat([Buffer.from([0x80 | opcode, 127]), Buffer.alloc(8)]);
+    const head =
+      n < 126
+        ? Buffer.from([0x80 | opcode, n])
+        : n < 65536
+          ? Buffer.from([0x80 | opcode, 126, n >> 8, n & 255])
+          : Buffer.concat([Buffer.from([0x80 | opcode, 127]), Buffer.alloc(8)]);
     if (n >= 65536) head.writeBigUInt64BE(BigInt(n), 2);
     if (!socket.destroyed) socket.write(Buffer.concat([head, payload]));
   };
@@ -80,7 +89,11 @@ function webSocket(socket, onMessage, onClose) {
   // a quiet connection kept open through proxies: a ping now and then
   const ping = setInterval(() => frame(9, Buffer.alloc(0)), 25_000);
   socket.on("close", () => clearInterval(ping));
-  return { text: (s) => frame(1, Buffer.from(s, "utf8")), binary: (b) => frame(2, b), close: () => socket.end() };
+  return {
+    text: (s) => frame(1, Buffer.from(s, "utf8")),
+    binary: (b) => frame(2, b),
+    close: () => socket.end(),
+  };
 }
 
 /**
@@ -98,10 +111,16 @@ export function createRemoteRelay({ userOf, address }) {
   function host(req, socket, url) {
     const user = userOf(url.searchParams.get("token") ?? "");
     const session = url.searchParams.get("session") ?? "";
-    if (!user || !/^[\w-]{8,64}$/.test(session)) return socket.end("HTTP/1.1 401 Unauthorized\r\n\r\n");
+    if (!user || !/^[\w-]{8,64}$/.test(session))
+      return socket.end("HTTP/1.1 401 Unauthorized\r\n\r\n");
     handshake(req, socket);
     let awaiting = null;
-    const h = { userId: user.id, name: String(url.searchParams.get("name") ?? "A computer").slice(0, 60), at: Date.now(), conn: null };
+    const h = {
+      userId: user.id,
+      name: String(url.searchParams.get("name") ?? "A computer").slice(0, 60),
+      at: Date.now(),
+      conn: null,
+    };
     h.conn = webSocket(
       socket,
       (data) => {
@@ -134,7 +153,10 @@ export function createRemoteRelay({ userOf, address }) {
     hosts.get(session)?.conn.close();
     hosts.set(session, h);
     // the remotes waiting for it: they say hello
-    for (const [id, r] of remotes) if (r.session === session) send(h.conn, { t: "open", conn: id, address: r.address, signedIn: r.userId === h.userId }), send(r.conn, { t: "again" });
+    for (const [id, r] of remotes)
+      if (r.session === session)
+        send(h.conn, { t: "open", conn: id, address: r.address, signedIn: r.userId === h.userId }),
+          send(r.conn, { t: "again" });
   }
 
   function remote(req, socket, url) {
@@ -165,7 +187,13 @@ export function createRemoteRelay({ userOf, address }) {
     const r = { conn, session, userId, address: address(req) };
     remotes.set(id, r);
     const h = hosts.get(session);
-    if (h) send(h.conn, { t: "open", conn: id, address: r.address, signedIn: userId !== undefined && userId === h.userId });
+    if (h)
+      send(h.conn, {
+        t: "open",
+        conn: id,
+        address: r.address,
+        signedIn: userId !== undefined && userId === h.userId,
+      });
     else send(conn, { t: "offline" });
   }
 

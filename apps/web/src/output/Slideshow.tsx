@@ -70,14 +70,18 @@ class Show {
   }
 
   /** A request to the frame, after those before it; resolves with where the show is then. */
-  private send(m: DistributiveOmit<OfficeRequest, "id">, transfer: Transferable[] = []): Promise<ShowState> {
+  private send(
+    m: DistributiveOmit<OfficeRequest, "id">,
+    transfer: Transferable[] = [],
+  ): Promise<ShowState> {
     const run = async () => {
       const id = ++this.next;
       const reply = new Promise<OfficeReply>((resolve) => this.replies.set(id, resolve));
       this.frame.contentWindow!.postMessage({ ...m, id }, location.origin, transfer);
       const r = await reply;
       this.replies.delete(id);
-      if (r.type !== "shown") throw new Error(r.type === "failed" ? r.message : "LibreOffice didn't answer");
+      if (r.type !== "shown")
+        throw new Error(r.type === "failed" ? r.message : "LibreOffice didn't answer");
       this.at = r.state;
       return r.state;
     };
@@ -97,7 +101,10 @@ class Show {
     // the copy played clicks as PowerPoint does (core/pptxShow.ts); the library's file stays as it is
     const played = forSlideshow(new Uint8Array(await blob.arrayBuffer()));
     const steps = slideshowSteps(played);
-    const bytes = played.byteLength === played.buffer.byteLength ? (played.buffer as ArrayBuffer) : played.slice().buffer;
+    const bytes =
+      played.byteLength === played.buffer.byteLength
+        ? (played.buffer as ArrayBuffer)
+        : played.slice().buffer;
     const s = await this.send({ type: "show", name: file.split("/").pop()!, bytes }, [bytes]);
     // the slides it shows must be the presentation's, one for one
     if (s.count !== count || steps.length !== count) return false;
@@ -111,7 +118,11 @@ class Show {
   /** The operator's slide, from its start: the next one with its transition, any other at once. */
   async goTo(index: number) {
     if (this.at?.slide === index) return;
-    await this.send(this.at && index === this.at.slide + 1 ? { type: "step", action: "nextSlide" } : { type: "step", action: "slide", index });
+    await this.send(
+      this.at && index === this.at.slide + 1
+        ? { type: "step", action: "nextSlide" }
+        : { type: "step", action: "slide", index },
+    );
     this.clicks = 0;
   }
 
@@ -133,7 +144,8 @@ class Show {
       return { index: now.slide };
     }
     if (action === "prev" && was.slide === 0 && this.clicks <= 0) return { past: "start" };
-    if (action === "next" && step && was.since < step.transitionMs + 100) await new Promise((r) => setTimeout(r, step.transitionMs + 100 - was.since));
+    if (action === "next" && step && was.since < step.transitionMs + 100)
+      await new Promise((r) => setTimeout(r, step.transitionMs + 100 - was.since));
     let now = await this.send({ type: "step", action });
     // a click on the last slide while its last animation still played: back from LibreOffice's end of the show, built
     if (now.ended) {
@@ -141,7 +153,12 @@ class Show {
       return { past: "end" };
     }
     // back onto the slide before: it shows built, its clicks played
-    this.clicks = now.slide !== was.slide ? (action === "next" ? 0 : (this.steps[now.slide]?.clicks ?? 0)) : Math.max(0, this.clicks + (action === "next" ? 1 : -1));
+    this.clicks =
+      now.slide !== was.slide
+        ? action === "next"
+          ? 0
+          : (this.steps[now.slide]?.clicks ?? 0)
+        : Math.max(0, this.clicks + (action === "next" ? 1 : -1));
     return { index: now.slide };
   }
 }
@@ -171,7 +188,10 @@ async function engine(): Promise<Engine | null> {
  * PowerPoint's pictures are drawn on; kept once a presentation has asked for
  * it), whether it covers the stage now, and the operator's clicks for it.
  */
-export function useSlideshow(state: LiveState, bus: BroadcastChannel): { frame: ReactNode; covering: boolean; click(file: string, action: "next" | "prev"): void } {
+export function useSlideshow(
+  state: LiveState,
+  bus: BroadcastChannel,
+): { frame: ReactNode; covering: boolean; click(file: string, action: "next" | "prev"): void } {
   const target = state.show ?? state.held ?? state.showNext;
   const element = useRef<HTMLIFrameElement & HTMLCanvasElement>(null);
   const show = useRef<Player | null>(null);
@@ -182,11 +202,18 @@ export function useSlideshow(state: LiveState, bus: BroadcastChannel): { frame: 
   const live = useRef(state.show);
   live.current = state.show;
 
-  const report = (file: string, ready: boolean) => bus.postMessage({ type: "show", file, ready } satisfies BusMessage);
+  const report = (file: string, ready: boolean) =>
+    bus.postMessage({ type: "show", file, ready } satisfies BusMessage);
 
   // the presentation wanted (one at a time; the live one first): which engine plays it, in a layer of its own
-  const want = target && !failed.current.has(target.file) ? `${target.file}\n${target.count}` : null;
-  const [layer, setLayer] = useState<{ engine: Engine; file: string; count: number; key: number } | null>(null);
+  const want =
+    target && !failed.current.has(target.file) ? `${target.file}\n${target.count}` : null;
+  const [layer, setLayer] = useState<{
+    engine: Engine;
+    file: string;
+    count: number;
+    key: number;
+  } | null>(null);
   /** The layer's file and engine: kept when wanted again, while that engine is still the one (the companion may have started or stopped meanwhile). */
   const opened = useRef<string | null>(null);
   useEffect(() => {
@@ -208,11 +235,22 @@ export function useSlideshow(state: LiveState, bus: BroadcastChannel): { frame: 
   useEffect(() => {
     if (!layer || !element.current) return;
     const { file, count } = layer;
-    const s: Player = (show.current = layer.engine === "powerpoint" ? new PowerPointShow(element.current) : new Show(element.current));
+    const s: Player = (show.current =
+      layer.engine === "powerpoint"
+        ? new PowerPointShow(element.current)
+        : new Show(element.current));
     let stale = false;
     void s
       .open(file, count)
-      .catch((e: Error) => (console.warn(`${layer.engine === "powerpoint" ? "PowerPoint" : "LibreOffice"} can't play ${file}:`, e.message), false))
+      .catch(
+        (e: Error) => (
+          console.warn(
+            `${layer.engine === "powerpoint" ? "PowerPoint" : "LibreOffice"} can't play ${file}:`,
+            e.message,
+          ),
+          false
+        ),
+      )
       .then((ok) => {
         if (stale) return;
         if (!ok) {
@@ -235,14 +273,18 @@ export function useSlideshow(state: LiveState, bus: BroadcastChannel): { frame: 
   const lastLive = useRef<string | null>(null);
   useEffect(() => {
     const s = show.current;
-    if (!s || !ready || liveFile !== ready || liveIndex === undefined) return void (lastLive.current = null);
+    if (!s || !ready || liveFile !== ready || liveIndex === undefined)
+      return void (lastLive.current = null);
     const key = `${liveFile}\n${liveIndex}`;
     if (lastLive.current === key) return;
     const first = lastLive.current === null;
     lastLive.current = key;
     void s.goTo(liveIndex).then(
       () => !first && setInStep(true),
-      (e: Error) => (console.warn(`The slideshow can't go to slide ${liveIndex + 1}:`, e.message), setInStep(false)),
+      (e: Error) => (
+        console.warn(`The slideshow can't go to slide ${liveIndex + 1}:`, e.message),
+        setInStep(false)
+      ),
     );
   }, [ready, liveFile, liveIndex]);
 
@@ -266,20 +308,40 @@ export function useSlideshow(state: LiveState, bus: BroadcastChannel): { frame: 
       if (lastLive.current === key) return;
       lastLive.current = key;
       setInStep(true);
-      bus.postMessage({ type: "show", file: ready, ready: true, index: slide, click: 0 } satisfies BusMessage);
+      bus.postMessage({
+        type: "show",
+        file: ready,
+        ready: true,
+        index: slide,
+        click: 0,
+      } satisfies BusMessage);
     };
 
   const click = (file: string, action: "next" | "prev") => {
     const s = show.current;
-    if (!s || ready !== file) return (console.warn(`The slideshow isn't playing ${file} (${ready ?? "nothing"})`), report(file, false));
+    if (!s || ready !== file)
+      return (
+        console.warn(`The slideshow isn't playing ${file} (${ready ?? "nothing"})`),
+        report(file, false)
+      );
     void s.click(action).then(
       ({ index, past }) => {
         // a slide LibreOffice moved on to (or back to) itself: in step from here
         if (index !== undefined && lastLive.current !== `${file}\n${index}`) setInStep(true);
         if (index !== undefined) lastLive.current = `${file}\n${index}`;
-        bus.postMessage({ type: "show", file, ready: true, index, past, click: s.clicks } satisfies BusMessage);
+        bus.postMessage({
+          type: "show",
+          file,
+          ready: true,
+          index,
+          past,
+          click: s.clicks,
+        } satisfies BusMessage);
       },
-      (e: Error) => (console.warn(`The slideshow can't take the click (${action}):`, e.message), report(file, false)),
+      (e: Error) => (
+        console.warn(`The slideshow can't take the click (${action}):`, e.message),
+        report(file, false)
+      ),
     );
   };
 

@@ -17,11 +17,18 @@ function QrCode({ text, label }: { text: string; label: string }) {
     qr.make();
     const n = qr.getModuleCount();
     let d = "";
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + 4} ${r + 4}h1v1h-1z`;
+    for (let r = 0; r < n; r++)
+      for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + 4} ${r + 4}h1v1h-1z`;
     return { path: d, size: n + 8 };
   }, [text]);
   return (
-    <svg className="qr" viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label} shapeRendering="crispEdges">
+    <svg
+      className="qr"
+      viewBox={`0 0 ${size} ${size}`}
+      role="img"
+      aria-label={label}
+      shapeRendering="crispEdges"
+    >
       <rect width={size} height={size} fill="#fff" />
       <path d={path} fill="#000" />
     </svg>
@@ -124,14 +131,44 @@ function ComputerName({ name, rename }: { name: string; rename(name: string): vo
   );
 }
 
-type Row = { id: string; name: string; connected?: ConnectedRemote; seen?: number; paired: boolean };
+type Row = {
+  id: string;
+  name: string;
+  connected?: ConnectedRemote;
+  seen?: number;
+  paired: boolean;
+};
 
 export function RemotePanel({ host, presenting }: { host: RemoteHost; presenting: boolean }) {
-  const { on, turn, status, online, connected, code, codeChanges, codeLasts, pairUrls, typeUrls, onlinePairUrl, devices, removeDevice, computer, renameComputer } = host;
+  const {
+    on,
+    turn,
+    status,
+    online,
+    connected,
+    code,
+    codeChanges,
+    codeLasts,
+    pairUrls,
+    typeUrls,
+    onlinePairUrl,
+    devices,
+    removeDevice,
+    computer,
+    renameComputer,
+  } = host;
   // one list: each paired device (connected now or when last seen), then the ones in without pairing (signed in to the account)
   const rows: Row[] = [
-    ...devices.map((d) => ({ id: d.id, name: d.name, seen: d.seen, paired: true, connected: connected.find((c) => c.device === d.id) })),
-    ...connected.filter((c) => !c.device || !devices.some((d) => d.id === c.device)).map((c) => ({ id: c.key, name: c.name, paired: false, connected: c })),
+    ...devices.map((d) => ({
+      id: d.id,
+      name: d.name,
+      seen: d.seen,
+      paired: true,
+      connected: connected.find((c) => c.device === d.id),
+    })),
+    ...connected
+      .filter((c) => !c.device || !devices.some((d) => d.id === c.device))
+      .map((c) => ({ id: c.key, name: c.name, paired: false, connected: c })),
   ].sort((a, b) => Number(!!b.connected) - Number(!!a.connected));
   const live = connected.length;
   const chip = !on
@@ -162,7 +199,10 @@ export function RemotePanel({ host, presenting }: { host: RemoteHost; presenting
 
         {!on ? (
           <div className="remote-off">
-            <p className="muted">Control the service from a phone, tablet or laptop: Live, Preview, the schedule and the library.</p>
+            <p className="muted">
+              Control the service from a phone, tablet or laptop: Live, Preview, the schedule and
+              the library.
+            </p>
             <button type="button" className="primary" onClick={() => turn(true)}>
               Turn on
             </button>
@@ -171,9 +211,17 @@ export function RemotePanel({ host, presenting }: { host: RemoteHost; presenting
           <>
             {status.phase === "starting" && <p className="muted">Starting…</p>}
             {status.phase === "no-companion" && (
-              <p className="warn-text">Presenter Companion isn&apos;t running on this computer, and this network needs it. Install or start it (Settings, Companion app).</p>
+              <p className="warn-text">
+                Presenter Companion isn&apos;t running on this computer, and this network needs it.
+                Install or start it (Settings, Companion app).
+              </p>
             )}
-            {status.phase === "old-companion" && <p className="warn-text">Update Presenter Companion to use the remote on this network (its menu, Check for Updates).</p>}
+            {status.phase === "old-companion" && (
+              <p className="warn-text">
+                Update Presenter Companion to use the remote on this network (its menu, Check for
+                Updates).
+              </p>
+            )}
             {status.phase === "elsewhere" && (
               <p className="warn-text">
                 {presenting
@@ -207,12 +255,21 @@ export function RemotePanel({ host, presenting }: { host: RemoteHost; presenting
 
             {/* the second way in: online, for a device that can't reach this computer (the network keeps devices apart, a firewall) */}
             {onlinePairUrl ? (
-              <details className="remote-online" open={status.phase !== "ready" && status.phase !== "starting"}>
+              <details
+                className="remote-online"
+                open={status.phase !== "ready" && status.phase !== "starting"}
+              >
                 <summary>Not on this network? Connect online</summary>
                 <div className="remote-pair">
-                  <QrCode text={onlinePairUrl} label="QR code to open the remote online and pair a device" />
+                  <QrCode
+                    text={onlinePairUrl}
+                    label="QR code to open the remote online and pair a device"
+                  />
                   <div className="remote-pair-text">
-                    <p className="muted">Through the account&apos;s server; needs the internet on both. A device on this network switches online by itself if it loses it.</p>
+                    <p className="muted">
+                      Through the account&apos;s server; needs the internet on both. A device on
+                      this network switches online by itself if it loses it.
+                    </p>
                     <code className="remote-online-url" data-testid="remote-online-url">
                       {onlinePairUrl}
                     </code>
@@ -220,9 +277,13 @@ export function RemotePanel({ host, presenting }: { host: RemoteHost; presenting
                 </div>
               </details>
             ) : online.phase === "signed-out" ? (
-              <p className="muted small remote-note">Sign in to the church&apos;s account to reach this computer online too.</p>
+              <p className="muted small remote-note">
+                Sign in to the church&apos;s account to reach this computer online too.
+              </p>
             ) : online.phase === "connecting" ? (
-              <p className="muted small remote-note">Online: not connected (no internet?); trying again.</p>
+              <p className="muted small remote-note">
+                Online: not connected (no internet?); trying again.
+              </p>
             ) : null}
             <ComputerName name={computer} rename={renameComputer} />
           </>
@@ -235,9 +296,17 @@ export function RemotePanel({ host, presenting }: { host: RemoteHost; presenting
           <ul className="remote-devices" data-testid="remote-devices">
             {rows.map((r) => {
               const c = r.connected;
-              const where = c ? (c.via === "online" ? "Online" : `This network · ${c.address.replace(/^::ffff:/, "")}`) : `Last seen ${ago(r.seen)}`;
+              const where = c
+                ? c.via === "online"
+                  ? "Online"
+                  : `This network · ${c.address.replace(/^::ffff:/, "")}`
+                : `Last seen ${ago(r.seen)}`;
               return (
-                <li key={r.id} className={c ? `on ${c.via}` : "away"} data-testid={c ? "remote-connected" : undefined}>
+                <li
+                  key={r.id}
+                  className={c ? `on ${c.via}` : "away"}
+                  data-testid={c ? "remote-connected" : undefined}
+                >
                   <span className="dot" aria-hidden />
                   <span className="remote-device">
                     <span className="name">{r.name}</span>
@@ -247,7 +316,13 @@ export function RemotePanel({ host, presenting }: { host: RemoteHost; presenting
                       {r.paired ? "" : " · signed in"}
                     </span>
                   </span>
-                  {r.paired && <IconButton icon={X} label={`Remove ${r.name}`} onClick={() => removeDevice(r.id)} />}
+                  {r.paired && (
+                    <IconButton
+                      icon={X}
+                      label={`Remove ${r.name}`}
+                      onClick={() => removeDevice(r.id)}
+                    />
+                  )}
                 </li>
               );
             })}

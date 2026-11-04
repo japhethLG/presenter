@@ -16,7 +16,11 @@ const BINS = 128;
 
 /** ONNX Runtime's Tensor and InferenceSession, as both onnxruntime-web and onnxruntime-node have them. */
 export interface Ort {
-  Tensor: new (type: "float32" | "int32" | "int64", data: Float32Array | Int32Array | BigInt64Array, dims: number[]) => OrtTensor;
+  Tensor: new (
+    type: "float32" | "int32" | "int64",
+    data: Float32Array | Int32Array | BigInt64Array,
+    dims: number[],
+  ) => OrtTensor;
 }
 export interface OrtTensor {
   data: Float32Array | Int32Array | BigInt64Array;
@@ -30,8 +34,10 @@ export interface OrtSession {
 
 // ---- features
 
-const slaney = (hz: number) => (hz < 1000 ? (3 * hz) / 200 : 15 + (27 * Math.log(hz / 1000)) / Math.log(6.4));
-const unslaney = (mel: number) => (mel < 15 ? (200 * mel) / 3 : 1000 * Math.exp(((mel - 15) * Math.log(6.4)) / 27));
+const slaney = (hz: number) =>
+  hz < 1000 ? (3 * hz) / 200 : 15 + (27 * Math.log(hz / 1000)) / Math.log(6.4);
+const unslaney = (mel: number) =>
+  mel < 15 ? (200 * mel) / 3 : 1000 * Math.exp(((mel - 15) * Math.log(6.4)) / 27);
 
 /** librosa's mel filters (Slaney scale and norm), over the 257 bins of a 512-point FFT, 0 to 8000 Hz. */
 function melBanks(bins: number): { first: number; weights: Float32Array }[] {
@@ -40,24 +46,34 @@ function melBanks(bins: number): { first: number; weights: Float32Array }[] {
   const delta = (high - low) / (bins + 1);
   const width = RATE / FFT;
   return Array.from({ length: bins }, (_, b) => {
-    const [left, center, right] = [b, b + 1, b + 2].map((k) => unslaney(low + k * delta)) as [number, number, number];
+    const [left, center, right] = [b, b + 1, b + 2].map((k) => unslaney(low + k * delta)) as [
+      number,
+      number,
+      number,
+    ];
     const w: number[] = [];
     let first = -1;
     for (let i = 0; i <= FFT / 2; i++) {
       const hz = width * i;
       if (hz > left && hz < right) {
         if (first === -1) first = i;
-        w[i - first] = ((hz <= center ? (hz - left) / (center - left) : (right - hz) / (right - center)) * 2) / (right - left);
+        w[i - first] =
+          ((hz <= center ? (hz - left) / (center - left) : (right - hz) / (right - center)) * 2) /
+          (right - left);
       }
     }
     return { first, weights: Float32Array.from(w) };
   });
 }
 
-const HANN = Float32Array.from({ length: LENGTH }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / LENGTH));
+const HANN = Float32Array.from(
+  { length: LENGTH },
+  (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / LENGTH),
+);
 /** Each count of bins' filters, made once. */
 const BANKS = new Map<number, ReturnType<typeof melBanks>>();
-const banksOf = (bins: number) => BANKS.get(bins) ?? (BANKS.set(bins, melBanks(bins)), BANKS.get(bins)!);
+const banksOf = (bins: number) =>
+  BANKS.get(bins) ?? (BANKS.set(bins, melBanks(bins)), BANKS.get(bins)!);
 // the FFT's twiddles and bit reversal
 const COS = Float32Array.from({ length: FFT / 2 }, (_, i) => Math.cos((-2 * Math.PI * i) / FFT));
 const SIN = Float32Array.from({ length: FFT / 2 }, (_, i) => Math.sin((-2 * Math.PI * i) / FFT));
@@ -213,7 +229,13 @@ export class Transducer {
   private readonly joiner: OrtSession;
   private readonly c: TransducerConfig;
 
-  constructor(ort: Ort, encoder: OrtSession, decoder: OrtSession, joiner: OrtSession, c: TransducerConfig) {
+  constructor(
+    ort: Ort,
+    encoder: OrtSession,
+    decoder: OrtSession,
+    joiner: OrtSession,
+    c: TransducerConfig,
+  ) {
     this.ort = ort;
     this.encoder = encoder;
     this.decoder = decoder;
@@ -241,7 +263,12 @@ export class Transducer {
       time: new Tensor("float32", new Float32Array(ta * tb * tc), [1, ta, tb, tc]),
       length: new Tensor("int64", new BigInt64Array(1), [1]),
     };
-    const zeros = () => new Tensor("float32", new Float32Array(this.c.layers * this.c.hidden), [this.c.layers, 1, this.c.hidden]);
+    const zeros = () =>
+      new Tensor("float32", new Float32Array(this.c.layers * this.c.hidden), [
+        this.c.layers,
+        1,
+        this.c.hidden,
+      ]);
     this.lstm = [zeros(), zeros()];
     this.decoderOut = null;
     this.tokens = [];
@@ -253,7 +280,10 @@ export class Transducer {
     this.features.push(sound);
     const out: Heard[] = [];
     const { window, shift } = this.c;
-    while (this.features.dropped + this.features.frames.length >= this.sentenceFrom + this.processed + window) {
+    while (
+      this.features.dropped + this.features.frames.length >=
+      this.sentenceFrom + this.processed + window
+    ) {
       const before = this.tokens.length;
       await this.chunk(this.sentenceFrom + this.processed);
       this.processed += shift;
@@ -312,7 +342,11 @@ export class Transducer {
       cache_last_time: this.caches.time,
       cache_last_channel_len: this.caches.length,
     });
-    this.caches = { channel: e.cache_last_channel_next!, time: e.cache_last_time_next!, length: e.cache_last_channel_next_len! };
+    this.caches = {
+      channel: e.cache_last_channel_next!,
+      time: e.cache_last_time_next!,
+      length: e.cache_last_channel_next_len!,
+    };
     // [1, 1024, T]: each encoder frame, decoded greedily
     const enc = e.outputs!;
     const [, dim, frames] = enc.dims as [number, number, number];
@@ -323,7 +357,9 @@ export class Transducer {
       for (let d = 0; d < dim; d++) column[d] = data[d * frames + t]!;
       const frame = new Tensor("float32", column, [1, dim, 1]);
       for (let q = 0; q < 10; q++) {
-        const logits = (await this.joiner.run({ encoder_outputs: frame, decoder_outputs: this.decoderOut! })).outputs!.data as Float32Array;
+        const logits = (
+          await this.joiner.run({ encoder_outputs: frame, decoder_outputs: this.decoderOut! })
+        ).outputs!.data as Float32Array;
         let y = 0;
         for (let i = 1; i < logits.length; i++) if (logits[i]! > logits[y]!) y = i;
         if (y === this.blank) {

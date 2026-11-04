@@ -31,7 +31,10 @@ export function LinkDialog({
   useEffect(() => {
     if (!url || !embed || embed.page || named) return;
     let current = true;
-    const timer = setTimeout(() => void linkInfo(url).then((info) => current && info.title && setTitle(info.title)), 300);
+    const timer = setTimeout(
+      () => void linkInfo(url).then((info) => current && info.title && setTitle(info.title)),
+      300,
+    );
     return () => {
       current = false;
       clearTimeout(timer);
@@ -49,8 +52,16 @@ export function LinkDialog({
   };
 
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div className="modal link-dialog" role="dialog" aria-label="Add a link" onKeyDown={(e) => e.key === "Escape" && !busy && onClose()}>
+    <div
+      className="modal-backdrop"
+      onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}
+    >
+      <div
+        className="modal link-dialog"
+        role="dialog"
+        aria-label="Add a link"
+        onKeyDown={(e) => e.key === "Escape" && !busy && onClose()}
+      >
         <header>
           <h2>Add a link</h2>
           <span className="spacer" />
@@ -59,28 +70,58 @@ export function LinkDialog({
         <div className="link-body">
           <label className="field">
             <span>Link</span>
-            <input autoFocus value={typed} placeholder="A YouTube, Facebook or Vimeo video, or a picture's or video's address" onChange={(e) => setTyped(e.target.value)} />
+            <input
+              autoFocus
+              value={typed}
+              placeholder="A YouTube, Facebook or Vimeo video, or a picture's or video's address"
+              onChange={(e) => setTyped(e.target.value)}
+            />
           </label>
           {typed.trim() && !url && (
             <p className="form-error" role="alert">
               That isn't a web address (http or https).
             </p>
           )}
-          {file && <p className="muted">A picture or video file: it is downloaded into the library, so it plays without the internet.</p>}
+          {file && (
+            <p className="muted">
+              A picture or video file: it is downloaded into the library, so it plays without the
+              internet.
+            </p>
+          )}
           {embed && (
             <div className="link-preview">
-              <SlideView slide={embedSlide(url!, title || embed.site)} theme={null} width={300} still />
+              <SlideView
+                slide={embedSlide(url!, title || embed.site)}
+                theme={null}
+                width={300}
+                still
+              />
               <div className="link-facts">
                 <label className="field">
                   <span>Title</span>
-                  <input value={title} placeholder={embed.site} onChange={(e) => (setTitle(e.target.value), setNamed(true))} />
+                  <input
+                    value={title}
+                    placeholder={embed.site}
+                    onChange={(e) => (setTitle(e.target.value), setNamed(true))}
+                  />
                 </label>
                 <ul className="muted">
                   <li>
-                    {embed.page ? "A page" : `A ${embed.site} video`}, played on the output by {embed.page ? "the site" : `${embed.site}'s player`}. It needs the internet at church.
+                    {embed.page ? "A page" : `A ${embed.site} video`}, played on the output by{" "}
+                    {embed.page ? "the site" : `${embed.site}'s player`}. It needs the internet at
+                    church.
                   </li>
-                  <li>{embed.control ? "The controls over Live play, pause, seek and mute it." : "Its player can't be paused from here: take it off the output instead."}</li>
-                  {embed.page && <li className="warn-text">Many sites don't allow being shown inside another page. If it stays blank, open it in a browser instead.</li>}
+                  <li>
+                    {embed.control
+                      ? "The controls over Live play, pause, seek and mute it."
+                      : "Its player can't be paused from here: take it off the output instead."}
+                  </li>
+                  {embed.page && (
+                    <li className="warn-text">
+                      Many sites don't allow being shown inside another page. If it stays blank,
+                      open it in a browser instead.
+                    </li>
+                  )}
                 </ul>
               </div>
             </div>
@@ -93,16 +134,30 @@ export function LinkDialog({
             Cancel
           </button>
           {file && (
-            <button type="button" className="primary" disabled={busy} onClick={() => void run(() => onDownload(url!))}>
+            <button
+              type="button"
+              className="primary"
+              disabled={busy}
+              onClick={() => void run(() => onDownload(url!))}
+            >
               Download into the library
             </button>
           )}
           {embed && (
             <>
-              <button type="button" disabled={busy} onClick={() => void run(() => onAdd(url!, title, false))}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void run(() => onAdd(url!, title, false))}
+              >
                 Add to the library
               </button>
-              <button type="button" className="primary" disabled={busy} onClick={() => void run(() => onAdd(url!, title, true))}>
+              <button
+                type="button"
+                className="primary"
+                disabled={busy}
+                onClick={() => void run(() => onAdd(url!, title, true))}
+              >
                 Add to the schedule
               </button>
             </>

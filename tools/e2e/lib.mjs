@@ -45,40 +45,62 @@ export async function run(name, scenarios) {
       break;
     }
   }
-  console.log(failed ? `${name}: FAILED` : `${name}: all ${scenarios.length} passed; screenshots in ${out}`);
+  console.log(
+    failed ? `${name}: FAILED` : `${name}: all ${scenarios.length} passed; screenshots in ${out}`,
+  );
   return failed === 0;
 }
 
 /** Collects uncaught page errors and console errors from a page. */
 export function watchErrors(page, errors) {
   page.on("pageerror", (e) => errors.push(`${page.url()}: ${e.message}`));
-  page.on("console", (m) => m.type() === "error" && !m.text().startsWith("Failed to load resource") && errors.push(`${page.url()}: console: ${m.text()}`));
-  page.on("response", (r) => r.status() >= 400 && errors.push(`${page.url()}: ${r.status()} ${r.url()}`));
+  page.on(
+    "console",
+    (m) =>
+      m.type() === "error" &&
+      !m.text().startsWith("Failed to load resource") &&
+      errors.push(`${page.url()}: console: ${m.text()}`),
+  );
+  page.on(
+    "response",
+    (r) => r.status() >= 400 && errors.push(`${page.url()}: ${r.status()} ${r.url()}`),
+  );
 }
 
 /** Text boxes on the page whose text does not fit (the auto-fit gave up or overflowed). */
 export const overflowingText = (page) =>
-  page.evaluate(() => [...document.querySelectorAll(".text-fit")].filter((el) => el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2).map((el) => el.innerText.slice(0, 60)));
+  page.evaluate(() =>
+    [...document.querySelectorAll(".text-fit")]
+      .filter((el) => el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2)
+      .map((el) => el.innerText.slice(0, 60)),
+  );
 
 /** What the output window shows: mode-dependent layers and the text. */
 export const outputState = (page) =>
   page.evaluate(() => ({
     // the incoming layer only: during a transition the outgoing one is marked .leaving
     text: document.querySelector(".track-layer:not(.leaving) .text-box.main")?.innerText ?? null,
-    caption: document.querySelector(".track-layer:not(.leaving) .text-box.caption")?.innerText ?? null,
+    caption:
+      document.querySelector(".track-layer:not(.leaving) .text-box.caption")?.innerText ?? null,
     video: Boolean(document.querySelector("video")),
     videoPlaying: (() => {
       const v = document.querySelector("video");
       return Boolean(v && !v.paused && v.readyState >= 2);
     })(),
-    image: [...document.querySelectorAll(".layer")].some((l) => getComputedStyle(l).backgroundImage.startsWith("url(")),
+    image: [...document.querySelectorAll(".layer")].some((l) =>
+      getComputedStyle(l).backgroundImage.startsWith("url("),
+    ),
     layers: document.querySelectorAll(".stage .layer, .stage .text-box").length,
     // what is actually on top at the middle of the text box (the DOM can hold text that is covered)
     textOnTop: (() => {
-      const box = document.querySelector(".track-layer:not(.leaving) .text-box.main .text-fit > div");
+      const box = document.querySelector(
+        ".track-layer:not(.leaving) .text-box.main .text-fit > div",
+      );
       if (!box) return null;
       const r = box.getBoundingClientRect();
-      return Boolean(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(".text-box"));
+      return Boolean(
+        document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(".text-box"),
+      );
     })(),
   }));
 
@@ -91,7 +113,9 @@ export async function startApi(port) {
   const { mkdtempSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { createServer } = await import("node:http");
-  const { addUser, cleanFiles, createApi, openData, renameUser, setSongsAccount } = await import("../../apps/server/server.js");
+  const { addUser, cleanFiles, createApi, openData, renameUser, setSongsAccount } = await import(
+    "../../apps/server/server.js"
+  );
   const dir = mkdtempSync(`${tmpdir()}/presenter-e2e-`);
   const data = openData(dir);
   for (let i = 1; i <= TEST_ACCOUNTS; i++) addUser(data, `e2e-${i}`, TEST_PASSWORD);
@@ -113,18 +137,40 @@ export async function startApi(port) {
         muted: "#e8c9a0",
       };
     if (prompt.includes("<document>")) {
-      const blocks = [...prompt.matchAll(/^\[(\d+)\](?: \((heading|bold)\))? (.*)$/gm)].map((m) => ({ id: Number(m[1]), kind: m[2] ?? "text", text: m[3] }));
+      const blocks = [...prompt.matchAll(/^\[(\d+)\](?: \((heading|bold)\))? (.*)$/gm)].map(
+        (m) => ({ id: Number(m[1]), kind: m[2] ?? "text", text: m[3] }),
+      );
       const last = blocks.length;
       const heads = blocks.filter((b) => b.kind === "heading");
       const slides = heads.length
         ? [
-            { kind: "title", heading: heads[0].id, section: null, from: heads[0].id, to: heads[0].id },
-            ...heads.map((h, i) => ({ kind: "point", heading: h.id, section: null, from: h.id + 1, to: (heads[i + 1]?.id ?? last + 1) - 1 })).filter((s) => s.from <= s.to),
+            {
+              kind: "title",
+              heading: heads[0].id,
+              section: null,
+              from: heads[0].id,
+              to: heads[0].id,
+            },
+            ...heads
+              .map((h, i) => ({
+                kind: "point",
+                heading: h.id,
+                section: null,
+                from: h.id + 1,
+                to: (heads[i + 1]?.id ?? last + 1) - 1,
+              }))
+              .filter((s) => s.from <= s.to),
           ]
         : [{ kind: "text", heading: null, section: null, from: 1, to: last }];
       const passages = blocks.flatMap((b) => [
-        ...[...b.text.matchAll(/((?:[1-3] )?[A-Z][a-z]+) (\d+:\d+(?:-\d+)?)/g)].map((m) => ({ ref: `${m[1]} ${m[2]}`, at: b.id, how: "cited" })),
-        ...(/God so loved the world/.test(b.text) ? [{ ref: "John 3:16", at: b.id, how: "quoted" }] : []),
+        ...[...b.text.matchAll(/((?:[1-3] )?[A-Z][a-z]+) (\d+:\d+(?:-\d+)?)/g)].map((m) => ({
+          ref: `${m[1]} ${m[2]}`,
+          at: b.id,
+          how: "cited",
+        })),
+        ...(/God so loved the world/.test(b.text)
+          ? [{ ref: "John 3:16", at: b.id, how: "quoted" }]
+          : []),
       ]);
       const song = /The church's songs[^\n]*\n([^ |]+) \|/.exec(prompt)?.[1];
       const sermon = !/budget/i.test(prompt);
@@ -134,8 +180,15 @@ export async function startApi(port) {
         title: heads[0]?.text ?? "Untitled",
         kind: sermon ? "sermon" : "other",
         structure: heads.length ? "document" : "proposed",
-        note: feedback ? `Revised as asked: ${feedback}` : heads.length ? "The document's own headings, in order." : "No headings: one slide of all of it.",
-        slides: [...slides, { kind: "text", heading: null, section: null, from: last + 5, to: last + 6 }],
+        note: feedback
+          ? `Revised as asked: ${feedback}`
+          : heads.length
+            ? "The document's own headings, in order."
+            : "No headings: one slide of all of it.",
+        slides: [
+          ...slides,
+          { kind: "text", heading: null, section: null, from: last + 5, to: last + 6 },
+        ],
         left: [],
         passages: [...passages, { ref: "Hezekiah 1:1", at: last, how: "named" }],
         songs: sermon && song ? [{ id: song, when: "opening", reason: "A stand-in" }] : [],
@@ -182,7 +235,8 @@ export async function signInIfAsked(page, name) {
  */
 export function unregisterBuilds() {
   if (process.platform !== "darwin") return;
-  const lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
+  const lsregister =
+    "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
   for (const app of [
     "Presenter Companion-darwin-arm64/Presenter Companion.app",
     "Presenter Companion-darwin-x64/Presenter Companion.app",

@@ -33,7 +33,9 @@ function hexTileFrames(): Keyframe[] {
   let seed = 7;
   const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
   const cells: { x: number; y: number; start: number }[] = [];
-  for (let row = -1; row < rows; row++) for (let col = -1; col < cols; col++) cells.push({ x: col * w + (row % 2 ? w / 2 : 0), y: row * 1.5 * r, start: random() * 0.55 });
+  for (let row = -1; row < rows; row++)
+    for (let col = -1; col < cols; col++)
+      cells.push({ x: col * w + (row % 2 ? w / 2 : 0), y: row * 1.5 * r, start: random() * 0.55 });
   const steps = 12;
   return Array.from({ length: steps + 1 }, (_, i) => {
     const t = i / steps;
@@ -64,7 +66,10 @@ function frames(t: Transition, opaque: boolean): Frames {
     case "blend":
       return { in: [{ opacity: 0 }, { opacity: 1 }], out: [{ opacity: 1 }, { opacity: 0 }] };
     case "push":
-      return { in: [{ transform: away(-1) }, { transform: "none" }], out: [{ transform: "none" }, { transform: away(1) }] };
+      return {
+        in: [{ transform: away(-1) }, { transform: "none" }],
+        out: [{ transform: "none" }, { transform: away(1) }],
+      };
     case "cover":
       return { in: [{ transform: away(-1) }, { transform: "none" }], out: fadeOut };
     case "reveal":
@@ -76,10 +81,21 @@ function frames(t: Transition, opaque: boolean): Frames {
     }
     case "iris":
       return t.direction === "in"
-        ? { in: fadeIn, out: [{ clipPath: "circle(75% at 50% 50%)" }, { clipPath: "circle(0% at 50% 50%)" }], outOnTop: true }
-        : { in: [{ clipPath: "circle(0% at 50% 50%)" }, { clipPath: "circle(75% at 50% 50%)" }], out: fadeOut };
+        ? {
+            in: fadeIn,
+            out: [{ clipPath: "circle(75% at 50% 50%)" }, { clipPath: "circle(0% at 50% 50%)" }],
+            outOnTop: true,
+          }
+        : {
+            in: [{ clipPath: "circle(0% at 50% 50%)" }, { clipPath: "circle(75% at 50% 50%)" }],
+            out: fadeOut,
+          };
     case "drop":
-      return { in: [{ transform: "translateY(-100%)" }, { transform: "none" }], out: fadeOut, easing: "cubic-bezier(0.3, 1.25, 0.6, 1)" };
+      return {
+        in: [{ transform: "translateY(-100%)" }, { transform: "none" }],
+        out: fadeOut,
+        easing: "cubic-bezier(0.3, 1.25, 0.6, 1)",
+      };
     case "cube": {
       // The slides are two faces of a cube turning about its centre, half a
       // slide behind the screen, in the direction given. Mid-turn the cube
@@ -111,7 +127,11 @@ function frames(t: Transition, opaque: boolean): Frames {
         in: fadeIn,
         out: [
           { transformOrigin: origin, transform: "rotateY(0deg)", opacity: 1 },
-          { transformOrigin: origin, transform: `rotateY(${fromRight ? -90 : 90}deg)`, opacity: 0.5 },
+          {
+            transformOrigin: origin,
+            transform: `rotateY(${fromRight ? -90 : 90}deg)`,
+            opacity: 0.5,
+          },
         ],
         outOnTop: true,
         easing: "ease-in",
@@ -120,10 +140,26 @@ function frames(t: Transition, opaque: boolean): Frames {
   }
 }
 
-function LayerView<T>({ layer, animateIn, opaque, onGone, children }: { layer: Layer<T>; animateIn: boolean; opaque: boolean; onGone(id: number): void; children: ReactNode }) {
+function LayerView<T>({
+  layer,
+  animateIn,
+  opaque,
+  onGone,
+  children,
+}: {
+  layer: Layer<T>;
+  animateIn: boolean;
+  opaque: boolean;
+  onGone(id: number): void;
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const f = frames(layer.transition, opaque);
-  const timing = { duration: layer.transition.durationMs, easing: f.easing ?? "ease-in-out", fill: "both" as const };
+  const timing = {
+    duration: layer.transition.durationMs,
+    easing: f.easing ?? "ease-in-out",
+    fill: "both" as const,
+  };
 
   useLayoutEffect(() => {
     if (animateIn && f.in) ref.current?.animate(f.in, timing);
@@ -141,7 +177,12 @@ function LayerView<T>({ layer, animateIn, opaque, onGone, children }: { layer: L
   }, [layer.leaving]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div ref={ref} className={`track-layer${layer.leaving ? " leaving" : ""}`} aria-hidden={layer.leaving || undefined} style={{ zIndex: layer.leaving === Boolean(f.outOnTop) ? 2 : 1 }}>
+    <div
+      ref={ref}
+      className={`track-layer${layer.leaving ? " leaving" : ""}`}
+      aria-hidden={layer.leaving || undefined}
+      style={{ zIndex: layer.leaving === Boolean(f.outOnTop) ? 2 : 1 }}
+    >
       {children}
     </div>
   );
@@ -163,7 +204,9 @@ function Track<T>({
   className: string;
 }) {
   const nextId = useRef(1);
-  const [layers, setLayers] = useState<Layer<T>[]>(() => [{ id: 0, key: contentKey, data, leaving: false, transition }]);
+  const [layers, setLayers] = useState<Layer<T>[]>(() => [
+    { id: 0, key: contentKey, data, leaving: false, transition },
+  ]);
 
   useLayoutEffect(() => {
     setLayers((prev) => {
@@ -190,13 +233,27 @@ function Track<T>({
 
 /** The slide's own video (Media's), not a theme's background: by its file, as each message from the operator is a new copy. */
 const isMediaFill = (fill: Fill | null, state: { slide: { media?: Fill } | null; mode: string }) =>
-  fill?.kind === "video" && state.slide?.media?.kind === "video" && fill.file === state.slide.media.file && (state.mode === "normal" || state.mode === "clear");
+  fill?.kind === "video" &&
+  state.slide?.media?.kind === "video" &&
+  fill.file === state.slide.media.file &&
+  (state.mode === "normal" || state.mode === "clear");
 
-export function TransitionStage({ state, width, transition }: { state: LiveState; width: number; transition: Transition }) {
+export function TransitionStage({
+  state,
+  width,
+  transition,
+}: {
+  state: LiveState;
+  width: number;
+  transition: Transition;
+}) {
   // Black, Clear and Logo fade, with the slide transition's duration.
   const lastMode = useRef(state.mode);
   // A presentation slide's own transition (EasyWorship's TransitionIn) wins over the chosen one.
-  const effective: Transition = lastMode.current !== state.mode ? { kind: "blend", direction: "", durationMs: transition.durationMs } : (state.slide?.transition ?? transition);
+  const effective: Transition =
+    lastMode.current !== state.mode
+      ? { kind: "blend", direction: "", durationMs: transition.durationMs }
+      : (state.slide?.transition ?? transition);
   useLayoutEffect(() => {
     lastMode.current = state.mode;
   });
@@ -222,7 +279,14 @@ export function TransitionStage({ state, width, transition }: { state: LiveState
         opaque
         render={(fill) => <SlideBackground fill={fill} media={isMediaFill(fill, state)} />}
       />
-      <Track className="track-text" contentKey={textKey} data={text} transition={effective} opaque={false} render={(t) => <SlideText {...t} />} />
+      <Track
+        className="track-text"
+        contentKey={textKey}
+        data={text}
+        transition={effective}
+        opaque={false}
+        render={(t) => <SlideText {...t} />}
+      />
     </Stage>
   );
 }

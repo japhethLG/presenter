@@ -9,25 +9,44 @@ import type { OfficeReply, OfficeRequest } from "./office/main.ts";
 export async function readDocx(bytes: ArrayBuffer): Promise<DocParagraph[]> {
   const mammoth = await import("mammoth");
   // empty paragraphs are kept: in a lyric sheet they end a slide
-  const { value } = await mammoth.convertToHtml({ arrayBuffer: bytes }, { ignoreEmptyParagraphs: false });
+  const { value } = await mammoth.convertToHtml(
+    { arrayBuffer: bytes },
+    { ignoreEmptyParagraphs: false },
+  );
   const body = new DOMParser().parseFromString(value, "text/html").body;
   const out: DocParagraph[] = [];
   for (const el of body.querySelectorAll("h1, h2, h3, h4, h5, h6, p, li")) {
     if (el.tagName === "P" && el.closest("li")) continue;
     for (const br of el.querySelectorAll("br")) br.replaceWith("\n");
     const text = el.textContent ?? "";
-    out.push({ text, kind: el.closest("td, th") ? "table" : /^H\d$/.test(el.tagName) ? "heading" : allBold(el, text) ? "bold" : "text" });
+    out.push({
+      text,
+      kind: el.closest("td, th")
+        ? "table"
+        : /^H\d$/.test(el.tagName)
+          ? "heading"
+          : allBold(el, text)
+            ? "bold"
+            : "text",
+    });
   }
   return out;
 }
 
 const allBold = (el: Element, text: string) => {
   const squash = (s: string) => s.replace(/\s/g, "");
-  return squash(text) !== "" && squash([...el.querySelectorAll("strong, b")].map((b) => b.textContent).join("")) === squash(text);
+  return (
+    squash(text) !== "" &&
+    squash([...el.querySelectorAll("strong, b")].map((b) => b.textContent).join("")) ===
+      squash(text)
+  );
 };
 
 async function pdfjs() {
-  const [lib, worker] = await Promise.all([import("pdfjs-dist"), import("pdfjs-dist/build/pdf.worker.min.mjs?url")]);
+  const [lib, worker] = await Promise.all([
+    import("pdfjs-dist"),
+    import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
+  ]);
   lib.GlobalWorkerOptions.workerSrc = worker.default;
   return lib;
 }
@@ -38,7 +57,9 @@ async function pdfjs() {
  * paragraph again (a sentence wrapped onto the next line stays whole), and a
  * wider gap starts another.
  */
-export async function readPdf(bytes: ArrayBuffer): Promise<{ paragraphs: DocParagraph[]; pages: number }> {
+export async function readPdf(
+  bytes: ArrayBuffer,
+): Promise<{ paragraphs: DocParagraph[]; pages: number }> {
   const lib = await pdfjs();
   // pdf.js takes the buffer over: it gets a copy
   const task = lib.getDocument({ data: new Uint8Array(bytes.slice(0)) });
@@ -51,16 +72,26 @@ export async function readPdf(bytes: ArrayBuffer): Promise<{ paragraphs: DocPara
     let line: { text: string; y: number; height: number } | null = null;
     for (const item of content.items) {
       if (!("str" in item)) continue;
-      line ??= { text: "", y: item.transform[5] as number, height: item.height || Math.abs(item.transform[3] as number) || 12 };
+      line ??= {
+        text: "",
+        y: item.transform[5] as number,
+        height: item.height || Math.abs(item.transform[3] as number) || 12,
+      };
       line.text += item.str;
-      if (item.hasEOL) (lines.push(line), (line = null));
+      if (item.hasEOL) lines.push(line), (line = null);
     }
     if (line) lines.push(line);
     let paragraph = "";
     lines.forEach((l, i) => {
       const before = lines[i - 1];
       // more than about a line and a half from the one above: a new paragraph
-      if (before && (!l.text.trim() || !before.text.trim() || before.y - l.y > Math.max(l.height, before.height) * 1.6 || l.y > before.y)) {
+      if (
+        before &&
+        (!l.text.trim() ||
+          !before.text.trim() ||
+          before.y - l.y > Math.max(l.height, before.height) * 1.6 ||
+          l.y > before.y)
+      ) {
         if (paragraph.trim()) paragraphs.push({ text: paragraph.trim(), kind: "text" });
         paragraph = "";
       }
@@ -87,7 +118,12 @@ type Picture = { bytes: Uint8Array; type: string; width: number; height: number 
  * Each page drawn as a picture (WebP where the browser makes it, else PNG),
  * `width` pixels across; with `thumbWidth`, a small one of each too.
  */
-export async function pdfPages(bytes: ArrayBuffer, onPage: (n: number, of: number) => void, width = PAGE_WIDTH, thumbWidth = 0): Promise<(Picture & { thumb?: Picture })[]> {
+export async function pdfPages(
+  bytes: ArrayBuffer,
+  onPage: (n: number, of: number) => void,
+  width = PAGE_WIDTH,
+  thumbWidth = 0,
+): Promise<(Picture & { thumb?: Picture })[]> {
   const lib = await pdfjs();
   const task = lib.getDocument({ data: new Uint8Array(bytes.slice(0)) });
   const doc = await task.promise;
@@ -106,8 +142,19 @@ export async function pdfPages(bytes: ArrayBuffer, onPage: (n: number, of: numbe
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     await page.render({ canvas, canvasContext: ctx, viewport }).promise;
     const picture = async (c: HTMLCanvasElement): Promise<Picture> => {
-      const blob = await new Promise<Blob>((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error("could not draw the page"))), "image/webp", 0.92));
-      return { bytes: new Uint8Array(await blob.arrayBuffer()), type: blob.type, width: c.width, height: c.height };
+      const blob = await new Promise<Blob>((resolve, reject) =>
+        c.toBlob(
+          (b) => (b ? resolve(b) : reject(new Error("could not draw the page"))),
+          "image/webp",
+          0.92,
+        ),
+      );
+      return {
+        bytes: new Uint8Array(await blob.arrayBuffer()),
+        type: blob.type,
+        width: c.width,
+        height: c.height,
+      };
     };
     const whole = await picture(canvas);
     let thumb: Picture | undefined;
@@ -152,10 +199,19 @@ function startOffice(onStatus: (s: string) => void): Promise<HTMLIFrameElement> 
   return new Promise<HTMLIFrameElement>((resolve, reject) => {
     const fail = (message: string) => (frame.remove(), reject(new Error(message)));
     // slow church internet: the first download can take minutes
-    timer = window.setTimeout(() => fail("LibreOffice took too long to start (is the internet connected?)"), 10 * 60_000);
+    timer = window.setTimeout(
+      () => fail("LibreOffice took too long to start (is the internet connected?)"),
+      10 * 60_000,
+    );
     listen = (e) => {
-      if (e.source !== frame.contentWindow || e.origin !== location.origin || e.data.type !== "office") return;
-      if (e.data.state === "unsupported") fail("this browser can't run LibreOffice: use Chrome or Edge, or save the file as PDF");
+      if (
+        e.source !== frame.contentWindow ||
+        e.origin !== location.origin ||
+        e.data.type !== "office"
+      )
+        return;
+      if (e.data.state === "unsupported")
+        fail("this browser can't run LibreOffice: use Chrome or Edge, or save the file as PDF");
       else resolve(frame);
     };
     addEventListener("message", listen);
@@ -177,11 +233,16 @@ function convert(frame: HTMLIFrameElement, name: string, bytes: ArrayBuffer): Pr
       if (e.source !== frame.contentWindow || e.origin !== location.origin) return;
       const m = e.data;
       if (m.type === "converted" && m.id === id) resolve(m.pdf);
-      else if (m.type === "failed" && m.id === id) reject(new Error(`LibreOffice couldn't draw it: ${m.message}`));
+      else if (m.type === "failed" && m.id === id)
+        reject(new Error(`LibreOffice couldn't draw it: ${m.message}`));
     };
     addEventListener("message", listen);
     const copy = bytes.slice(0);
-    frame.contentWindow!.postMessage({ type: "convert", id, name, bytes: copy } satisfies OfficeRequest, location.origin, [copy]);
+    frame.contentWindow!.postMessage(
+      { type: "convert", id, name, bytes: copy } satisfies OfficeRequest,
+      location.origin,
+      [copy],
+    );
   }).finally(() => removeEventListener("message", listen));
 }
 
@@ -190,7 +251,11 @@ function convert(frame: HTMLIFrameElement, name: string, bytes: ArrayBuffer): Pr
  * shared by every file drawn: they wait their turn, and it is removed when
  * none has come for a while.
  */
-export function officeToPdf(name: string, bytes: ArrayBuffer, onStatus: (s: string) => void): Promise<ArrayBuffer> {
+export function officeToPdf(
+  name: string,
+  bytes: ArrayBuffer,
+  onStatus: (s: string) => void,
+): Promise<ArrayBuffer> {
   waiting++;
   const run = queue.then(async () => {
     clearTimeout(idle);
@@ -201,15 +266,20 @@ export function officeToPdf(name: string, bytes: ArrayBuffer, onStatus: (s: stri
       return await convert(frame, name, bytes);
     } catch (e) {
       // started again for the next file
-      void office.then((f) => f.remove(), () => {});
+      void office.then(
+        (f) => f.remove(),
+        () => {},
+      );
       office = null;
       throw e;
     }
   });
-  queue = run.catch(() => {}).finally(() => {
-    waiting--;
-    idle = window.setTimeout(closeIdleOffice, IDLE_MS);
-  });
+  queue = run
+    .catch(() => {})
+    .finally(() => {
+      waiting--;
+      idle = window.setTimeout(closeIdleOffice, IDLE_MS);
+    });
   return run;
 }
 
@@ -217,6 +287,9 @@ export function officeToPdf(name: string, bytes: ArrayBuffer, onStatus: (s: stri
 export function closeIdleOffice() {
   if (waiting) return;
   clearTimeout(idle);
-  void office?.then((f) => f.remove(), () => {});
+  void office?.then(
+    (f) => f.remove(),
+    () => {},
+  );
   office = null;
 }

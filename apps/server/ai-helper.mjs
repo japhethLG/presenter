@@ -21,12 +21,27 @@ const MAX_PROMPT = 400_000;
 const TIMEOUT_MS = 240_000;
 
 /** Runs `claude -p` once; resolves to its structured output. */
-export function runClaude({ system, prompt, schema, model = "opus" }, { claude = join(homedir(), ".local/bin/claude"), timeoutMs = TIMEOUT_MS } = {}) {
+export function runClaude(
+  { system, prompt, schema, model = "opus" },
+  { claude = join(homedir(), ".local/bin/claude"), timeoutMs = TIMEOUT_MS } = {},
+) {
   return new Promise((resolve, reject) => {
     const cwd = mkdtempSync(join(tmpdir(), "presenter-ai-"));
     const args = [
-      "-p", "--tools", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
-      "--output-format", "json", "--model", model, "--system-prompt", system, "--json-schema", JSON.stringify(schema),
+      "-p",
+      "--tools",
+      "",
+      "--strict-mcp-config",
+      "--disable-slash-commands",
+      "--no-session-persistence",
+      "--output-format",
+      "json",
+      "--model",
+      model,
+      "--system-prompt",
+      system,
+      "--json-schema",
+      JSON.stringify(schema),
     ];
     const child = spawn(claude, args, { cwd, stdio: ["pipe", "pipe", "pipe"] });
     let out = "";
@@ -34,7 +49,14 @@ export function runClaude({ system, prompt, schema, model = "opus" }, { claude =
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (err += d));
     const timer = setTimeout(() => child.kill("SIGTERM"), timeoutMs);
-    child.on("error", (e) => (clearTimeout(timer), rmSync(cwd, { recursive: true, force: true }), reject(new Error(`can't start Claude (${e.code ?? e.message})`))));
+    child.on(
+      "error",
+      (e) => (
+        clearTimeout(timer),
+        rmSync(cwd, { recursive: true, force: true }),
+        reject(new Error(`can't start Claude (${e.code ?? e.message})`))
+      ),
+    );
     child.on("close", (code, signal) => {
       clearTimeout(timer);
       rmSync(cwd, { recursive: true, force: true });
@@ -43,9 +65,12 @@ export function runClaude({ system, prompt, schema, model = "opus" }, { claude =
       try {
         result = JSON.parse(out);
       } catch {
-        return reject(new Error(`Claude gave no answer (${code}): ${(err || out).trim().slice(0, 200)}`));
+        return reject(
+          new Error(`Claude gave no answer (${code}): ${(err || out).trim().slice(0, 200)}`),
+        );
       }
-      if (result.is_error || !result.structured_output) return reject(new Error(`Claude: ${String(result.result ?? "no answer").slice(0, 200)}`));
+      if (result.is_error || !result.structured_output)
+        return reject(new Error(`Claude: ${String(result.result ?? "no answer").slice(0, 200)}`));
       resolve(result.structured_output);
     });
     child.stdin.end(prompt);
@@ -56,7 +81,9 @@ export function runClaude({ system, prompt, schema, model = "opus" }, { claude =
 export function startHelper(socket, options = {}) {
   let queue = Promise.resolve();
   const server = createServer(async (req, res) => {
-    const send = (status, body) => (res.writeHead(status, { "Content-Type": "application/json" }), res.end(JSON.stringify(body)));
+    const send = (status, body) => (
+      res.writeHead(status, { "Content-Type": "application/json" }), res.end(JSON.stringify(body))
+    );
     if (req.method !== "POST" || req.url !== "/run") return send(404, { error: "not found" });
     let body = "";
     for await (const chunk of req) {
@@ -69,7 +96,13 @@ export function startHelper(socket, options = {}) {
     } catch {
       return send(400, { error: "not JSON" });
     }
-    if (typeof job.system !== "string" || typeof job.prompt !== "string" || typeof job.schema !== "object" || job.prompt.length > MAX_PROMPT) return send(400, { error: "expected system, prompt and schema" });
+    if (
+      typeof job.system !== "string" ||
+      typeof job.prompt !== "string" ||
+      typeof job.schema !== "object" ||
+      job.prompt.length > MAX_PROMPT
+    )
+      return send(400, { error: "expected system, prompt and schema" });
     const run = queue.then(() => runClaude(job, options));
     queue = run.catch(() => {});
     try {
@@ -84,7 +117,8 @@ export function startHelper(socket, options = {}) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const socket = process.env.PRESENTER_AI_SOCKET ?? join(homedir(), ".local/share/presenter-ai/ai.sock");
+  const socket =
+    process.env.PRESENTER_AI_SOCKET ?? join(homedir(), ".local/share/presenter-ai/ai.sock");
   await startHelper(socket, process.env.CLAUDE_BIN ? { claude: process.env.CLAUDE_BIN } : {});
   console.log(`presenter-ai on ${socket}`);
 }

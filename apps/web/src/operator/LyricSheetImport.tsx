@@ -8,20 +8,35 @@ import { songsFromDocument, type DocParagraph } from "@ewport/core";
 import { IconButton } from "./ui.tsx";
 import type { Operator } from "./useOperator.ts";
 
-export function LyricSheetImport({ op, doc, onDone }: { op: Operator; doc: { name: string; bytes: ArrayBuffer }; onDone(): void }) {
+export function LyricSheetImport({
+  op,
+  doc,
+  onDone,
+}: {
+  op: Operator;
+  doc: { name: string; bytes: ArrayBuffer };
+  onDone(): void;
+}) {
   const title = doc.name.replace(/\.docx$/i, "");
   const [read, setRead] = useState<DocParagraph[] | { error: string } | null>(null);
   const [left, setLeft] = useState<Set<string>>(new Set());
   const [collection, setCollection] = useState(true);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (!/\.docx$/i.test(doc.name)) return setRead({ error: "a lyric sheet is a Word file (.docx)" });
-    void import("../documents.ts").then((d) => d.readDocx(doc.bytes)).then(setRead, (e: Error) => setRead({ error: e.message }));
+    if (!/\.docx$/i.test(doc.name))
+      return setRead({ error: "a lyric sheet is a Word file (.docx)" });
+    void import("../documents.ts")
+      .then((d) => d.readDocx(doc.bytes))
+      .then(setRead, (e: Error) => setRead({ error: e.message }));
   }, [doc]);
 
-  const songs = useMemo(() => (Array.isArray(read) ? songsFromDocument(read, title) : []), [read, title]);
+  const songs = useMemo(
+    () => (Array.isArray(read) ? songsFromDocument(read, title) : []),
+    [read, title],
+  );
   const kept = songs.filter((s) => !left.has(s.title));
-  const toggle = (key: string) => setLeft((s) => (s.has(key) ? (s.delete(key), new Set(s)) : new Set(s.add(key))));
+  const toggle = (key: string) =>
+    setLeft((s) => (s.has(key) ? (s.delete(key), new Set(s)) : new Set(s.add(key))));
 
   async function add() {
     setBusy(true);
@@ -35,8 +50,16 @@ export function LyricSheetImport({ op, doc, onDone }: { op: Operator; doc: { nam
   }
 
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && !busy && onDone()}>
-      <div className="modal document-import" role="dialog" aria-label={`Songs from ${doc.name}`} onKeyDown={(e) => e.key === "Escape" && !busy && onDone()}>
+    <div
+      className="modal-backdrop"
+      onMouseDown={(e) => e.target === e.currentTarget && !busy && onDone()}
+    >
+      <div
+        className="modal document-import"
+        role="dialog"
+        aria-label={`Songs from ${doc.name}`}
+        onKeyDown={(e) => e.key === "Escape" && !busy && onDone()}
+      >
         <header>
           <h2>Songs from {doc.name}</h2>
           <span className="spacer" />
@@ -45,30 +68,58 @@ export function LyricSheetImport({ op, doc, onDone }: { op: Operator; doc: { nam
         {!read ? (
           <p className="document-note muted">Reading the lyric sheet…</p>
         ) : "error" in read ? (
-          <p className="document-note form-error" role="alert">This file can't be read: {read.error}</p>
+          <p className="document-note form-error" role="alert">
+            This file can't be read: {read.error}
+          </p>
         ) : (
           <div className="document-body">
-            <p className="muted">A bold line or a heading starts a song and is its title. Lines like "Verse 1" or "Chorus" start a part; a blank line starts the next slide.</p>
+            <p className="muted">
+              A bold line or a heading starts a song and is its title. Lines like "Verse 1" or
+              "Chorus" start a part; a blank line starts the next slide.
+            </p>
             <ul className="document-list">
               {songs.map((s) => (
                 <li key={s.title}>
                   <label className="check">
-                    <input type="checkbox" checked={!left.has(s.title)} onChange={() => toggle(s.title)} />
+                    <input
+                      type="checkbox"
+                      checked={!left.has(s.title)}
+                      onChange={() => toggle(s.title)}
+                    />
                     <span className="document-item-title">{s.title}</span>
-                    <span className="muted">{s.sections.length} {s.sections.length === 1 ? "slide" : "slides"} · {s.sections[0]?.lines[0]}</span>
+                    <span className="muted">
+                      {s.sections.length} {s.sections.length === 1 ? "slide" : "slides"} ·{" "}
+                      {s.sections[0]?.lines[0]}
+                    </span>
                   </label>
                 </li>
               ))}
             </ul>
             {!songs.length && <p className="muted">No songs found in it.</p>}
-            <label className="check"><input type="checkbox" checked={collection} onChange={(e) => setCollection(e.target.checked)} /> Put them in a new collection, "{title}"</label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={collection}
+                onChange={(e) => setCollection(e.target.checked)}
+              />{" "}
+              Put them in a new collection, "{title}"
+            </label>
           </div>
         )}
         <footer>
           {busy && <span className="muted">Adding…</span>}
           <span className="spacer" />
-          <button type="button" onClick={onDone} disabled={busy}>Cancel</button>
-          <button type="button" className="primary" disabled={busy || !kept.length} onClick={() => void add()}>Add {kept.length} {kept.length === 1 ? "song" : "songs"}</button>
+          <button type="button" onClick={onDone} disabled={busy}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="primary"
+            disabled={busy || !kept.length}
+            onClick={() => void add()}
+          >
+            Add {kept.length} {kept.length === 1 ? "song" : "songs"}
+          </button>
         </footer>
       </div>
     </div>

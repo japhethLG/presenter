@@ -4,7 +4,8 @@ import { rtfParagraphs } from "./rtf.ts";
 import { rows, str } from "./sql.ts";
 
 // Label lines EasyWorship puts at the top of a slide ("Verse 1", "Chorus 2", "Pre-Chorus").
-const LABEL = /^(verse|chorus|pre-?chorus|bridge|tag|intro|outro|ending|interlude|refrain|vamp|misc|coda)( ?\d+)?$/i;
+const LABEL =
+  /^(verse|chorus|pre-?chorus|bridge|tag|intro|outro|ending|interlude|refrain|vamp|misc|coda)( ?\d+)?$/i;
 
 export function isSectionLabel(line: string): boolean {
   return LABEL.test(line.trim());
@@ -40,7 +41,8 @@ export function lyricsSections(paragraphs: string[]): SongSection[] {
 /** Reads every song from an EasyWorship profile's Songs.db and SongWords.db. */
 export function readEwSongs(songsDb: Database, wordsDb: Database): Song[] {
   const words = new Map<number, string>();
-  for (const w of rows(wordsDb, "select song_id, words from word")) words.set(Number(w.song_id), str(w.words));
+  for (const w of rows(wordsDb, "select song_id, words from word"))
+    words.set(Number(w.song_id), str(w.words));
 
   return rows(
     songsDb,

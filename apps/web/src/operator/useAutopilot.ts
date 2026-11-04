@@ -12,10 +12,27 @@
 // nothing replaces the passage meanwhile. Read on past its end (a verse alone
 // up, "let's begin with verse eleven", then twelve read), the passage goes up
 // again to the verse being read: "1 Peter 2:11-12", on its last slide.
-import { type EwBible, Following, type Passage, parsePassage, passageRef, passageVerses, type ScheduleItem, type Verse, versesAfter } from "@ewport/core";
+import {
+  type EwBible,
+  Following,
+  type Passage,
+  parsePassage,
+  passageRef,
+  passageVerses,
+  type ScheduleItem,
+  type Verse,
+  versesAfter,
+} from "@ewport/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { device, saveDevice } from "../store.ts";
-import { type Autopilot, autopilotOf, decide, inPassage, type Screen, worthShowing } from "./autopilot.ts";
+import {
+  type Autopilot,
+  autopilotOf,
+  decide,
+  inPassage,
+  type Screen,
+  worthShowing,
+} from "./autopilot.ts";
 import type { Heard, Listening } from "./useListening.ts";
 import type { Operator } from "./useOperator.ts";
 import { shownVerse } from "./shownVerse.ts";
@@ -24,7 +41,13 @@ import { shownVerse } from "./shownVerse.ts";
 export function heardItem(s: Heard, bible: EwBible | undefined): ScheduleItem | undefined {
   if (!bible) return undefined;
   const ref = passageRef(s.passage, bible.books);
-  return { id: "library", type: "scripture", bibleId: bible.abbrev, passage: ref, title: `${ref} (${bible.abbrev})` } as ScheduleItem;
+  return {
+    id: "library",
+    type: "scripture",
+    bibleId: bible.abbrev,
+    passage: ref,
+    title: `${ref} (${bible.abbrev})`,
+  } as ScheduleItem;
 }
 
 export interface Pending {
@@ -58,7 +81,14 @@ export function useAutopilot(op: Operator, listening: Listening & { bible?: EwBi
   now.current.bible = listening.bible;
 
   /** The passage being followed (where autopilot shows verses): its verses (a slide each), the verses after it it may be read on to, and the slide it's on. */
-  const follow = useRef<{ key: string; following?: Following; passage?: Passage; verses: Verse[]; after: Verse[]; index: number }>(undefined);
+  const follow = useRef<{
+    key: string;
+    following?: Following;
+    passage?: Passage;
+    verses: Verse[];
+    after: Verse[];
+    index: number;
+  }>(undefined);
   /** That passage, followed from the slide it's on (a slide moved by hand: from there); undefined when there's none. */
   const followed = useCallback(() => {
     const o = autopilotOf(device().listenAutopilot);
@@ -74,16 +104,33 @@ export function useAutopilot(op: Operator, listening: Listening & { bible?: EwBi
       const verses = passage ? passageVerses(passage, bible.bookVerses) : [];
       const after = passage ? versesAfter(passage, bible.bookVerses) : [];
       // each verse in every Bible of the library: the preacher may read another than the screen shows
-      const others = passage ? [...op.bibles.values()].filter((b) => b !== bible).map((b) => b.bookVerses(passage.book)) : [];
-      const texts = [...verses, ...after].map((v) => [v.text, ...others.flatMap((list) => list.find((x) => x.chapter === v.chapter && x.verse === v.verse)?.text ?? [])]);
-      const following = verses.length > 1 || after.length ? new Following(texts, shown.index, at, verses.length) : undefined;
+      const others = passage
+        ? [...op.bibles.values()].filter((b) => b !== bible).map((b) => b.bookVerses(passage.book))
+        : [];
+      const texts = [...verses, ...after].map((v) => [
+        v.text,
+        ...others.flatMap(
+          (list) => list.find((x) => x.chapter === v.chapter && x.verse === v.verse)?.text ?? [],
+        ),
+      ]);
+      const following =
+        verses.length > 1 || after.length
+          ? new Following(texts, shown.index, at, verses.length)
+          : undefined;
       follow.current = { key, passage, verses, after, index: shown.index, following };
     } else if (shown.index !== follow.current.index) {
       follow.current.following?.goTo(shown.index, at);
       follow.current.index = shown.index;
     }
     if (follow.current.following) follow.current.following.ahead = o.ahead;
-    return follow.current.following ? { ...follow.current, item, following: follow.current.following, passage: follow.current.passage! } : undefined;
+    return follow.current.following
+      ? {
+          ...follow.current,
+          item,
+          following: follow.current.following,
+          passage: follow.current.passage!,
+        }
+      : undefined;
   }, []);
   /** The followed passage's slide `index`, where autopilot shows verses; past its end, the passage up to that verse. */
   const moveTo = useCallback((item: ScheduleItem, index: number) => {
@@ -94,8 +141,17 @@ export function useAutopilot(op: Operator, listening: Listening & { bible?: EwBi
       const verse = f.after[index - f.verses.length];
       const bible = now.current.op.bibles.get(item.bibleId);
       if (!verse || !bible) return;
-      const ref = passageRef({ ...f.passage, to: { chapter: verse.chapter, verse: verse.verse } }, bible.books);
-      to = { id: "library", type: "scripture", bibleId: item.bibleId, passage: ref, title: `${ref} (${item.bibleId})` } as ScheduleItem;
+      const ref = passageRef(
+        { ...f.passage, to: { chapter: verse.chapter, verse: verse.verse } },
+        bible.books,
+      );
+      to = {
+        id: "library",
+        type: "scripture",
+        bibleId: item.bibleId,
+        passage: ref,
+        title: `${ref} (${item.bibleId})`,
+      } as ScheduleItem;
       ours.current = ref;
       shownVerse(to);
     } else if (f) f.index = index;
@@ -134,7 +190,12 @@ export function useAutopilot(op: Operator, listening: Listening & { bible?: EwBi
     }
     if (inside.do !== "outside") return;
     const due = Date.now() + o.wait * 1000;
-    setPending({ heard: s, passage: passageRef(s.passage, listening.bible.books), due, until: due });
+    setPending({
+      heard: s,
+      passage: passageRef(s.passage, listening.bible.books),
+      due,
+      until: due,
+    });
   }, [listening.suggestions, listening.bible, followed, moveTo]);
 
   useEffect(() => {
@@ -148,7 +209,12 @@ export function useAutopilot(op: Operator, listening: Listening & { bible?: EwBi
       const screen: Screen = !shown
         ? { kind: "nothing", since: liveSince }
         : shown.item.type === "scripture"
-          ? { kind: "verse", passage: shown.item.passage, since: liveSince, ours: shown.item.passage === ours.current }
+          ? {
+              kind: "verse",
+              passage: shown.item.passage,
+              since: liveSince,
+              ours: shown.item.passage === ours.current,
+            }
           : { kind: "other", since: liveSince };
       const d = decide(pending.passage, pending.due, Date.now(), screen, o);
       if (d.do === "wait") {

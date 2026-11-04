@@ -1,6 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { Cloud, CloudOff, LogOut, RefreshCw, UserRound } from "lucide-react";
-import { account, accountInfo, changePassword, songsPageUrl, isDesktop, onStatus, ownServer, signIn, signOut, signOutOthers, syncNow, syncStatus, type AccountInfo, type SyncStatus } from "../sync.ts";
+import {
+  account,
+  accountInfo,
+  changePassword,
+  songsPageUrl,
+  isDesktop,
+  onStatus,
+  ownServer,
+  signIn,
+  signOut,
+  signOutOthers,
+  syncNow,
+  syncStatus,
+  type AccountInfo,
+  type SyncStatus,
+} from "../sync.ts";
 import { ICON, Popover } from "./ui.tsx";
 
 /** The server the desktop app offers first: where the web version lives. */
@@ -42,14 +57,32 @@ function SignInForm({ withServer, onDone }: { withServer: boolean; onDone(): voi
       )}
       <label className="field">
         <span>User name</span>
-        <input autoComplete="username" required autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+        <input
+          autoComplete="username"
+          required
+          autoFocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
       </label>
       <label className="field">
         <span>Password</span>
-        <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <input
+          type="password"
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
       </label>
-      {error && <p className="form-error" role="alert">{error}</p>}
-      <button type="submit" className="primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="primary" disabled={busy}>
+        {busy ? "Signing in…" : "Sign in"}
+      </button>
     </form>
   );
 }
@@ -73,7 +106,11 @@ export function SignInPage({ planner = false, onDone }: { planner?: boolean; onD
 
 const ago = (at: number) => {
   const s = Math.round((Date.now() - at) / 1000);
-  return s < 60 ? "just now" : s < 3600 ? `${Math.round(s / 60)} min ago` : new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return s < 60
+    ? "just now"
+    : s < 3600
+      ? `${Math.round(s / 60)} min ago`
+      : new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 };
 
 /** The top bar's sync button, and its popover: who is signed in, the last sync, sign out. */
@@ -83,10 +120,13 @@ export function SyncButton({ onAccountSettings }: { onAccountSettings(): void })
   const button = useRef<HTMLButtonElement>(null);
   const a = account();
   const { icon: Icon, label } =
-    status.state === "synced" ? { icon: Cloud, label: "Synced" }
-    : status.state === "syncing" ? { icon: RefreshCw, label: "Syncing…" }
-    : status.state === "offline" ? { icon: CloudOff, label: "Offline" }
-    : { icon: CloudOff, label: "Sync off" };
+    status.state === "synced"
+      ? { icon: Cloud, label: "Synced" }
+      : status.state === "syncing"
+        ? { icon: RefreshCw, label: "Syncing…" }
+        : status.state === "offline"
+          ? { icon: CloudOff, label: "Offline" }
+          : { icon: CloudOff, label: "Sync off" };
   return (
     <>
       <button
@@ -95,10 +135,15 @@ export function SyncButton({ onAccountSettings }: { onAccountSettings(): void })
         className={`bar-btn sync-btn ${status.state}`}
         aria-label={`Sync: ${label}`}
         aria-expanded={open}
-        title={status.state === "offline" ? "Can't reach the server. Everything is kept on this computer and sent when the connection is back." : label}
+        title={
+          status.state === "offline"
+            ? "Can't reach the server. Everything is kept on this computer and sent when the connection is back."
+            : label
+        }
         onClick={() => setOpen((o) => !o)}
       >
-        <Icon {...ICON} aria-hidden className={status.state === "syncing" ? "spin" : undefined} /> <span className="sync-label">{label}</span>
+        <Icon {...ICON} aria-hidden className={status.state === "syncing" ? "spin" : undefined} />{" "}
+        <span className="sync-label">{label}</span>
       </button>
       <Popover label="Sync" open={open} onClose={() => setOpen(false)} anchor={button}>
         <div className="popover-body">
@@ -106,22 +151,43 @@ export function SyncButton({ onAccountSettings }: { onAccountSettings(): void })
             <h3>Sync</h3>
             {a ? (
               <>
-                <p>Signed in as <strong data-testid="account-name">{a.name}</strong>{isDesktop && <> at <code>{new URL(a.server).host}</code></>}</p>
+                <p>
+                  Signed in as <strong data-testid="account-name">{a.name}</strong>
+                  {isDesktop && (
+                    <>
+                      {" "}
+                      at <code>{new URL(a.server).host}</code>
+                    </>
+                  )}
+                </p>
                 <p className="muted">
-                  {status.state === "synced" ? `Everything is saved on the server. Last synced ${ago(status.at)}.`
-                    : status.state === "offline" ? `Can't reach the server. ${status.waiting} ${status.waiting === 1 ? "change is" : "changes are"} kept on this computer and will be sent when the connection is back.`
-                    : "Syncing…"}
+                  {status.state === "synced"
+                    ? `Everything is saved on the server. Last synced ${ago(status.at)}.`
+                    : status.state === "offline"
+                      ? `Can't reach the server. ${status.waiting} ${status.waiting === 1 ? "change is" : "changes are"} kept on this computer and will be sent when the connection is back.`
+                      : "Syncing…"}
                 </p>
                 <div className="field-row end">
-                  <button type="button" onClick={() => (setOpen(false), onAccountSettings())}><UserRound {...ICON} aria-hidden /> Account…</button>
-                  <button type="button" onClick={() => void syncNow()}><RefreshCw {...ICON} aria-hidden /> Sync now</button>
-                  <button type="button" onClick={() => void signOut().then(() => setOpen(false))}><LogOut {...ICON} aria-hidden /> Sign out</button>
+                  <button type="button" onClick={() => (setOpen(false), onAccountSettings())}>
+                    <UserRound {...ICON} aria-hidden /> Account…
+                  </button>
+                  <button type="button" onClick={() => void syncNow()}>
+                    <RefreshCw {...ICON} aria-hidden /> Sync now
+                  </button>
+                  <button type="button" onClick={() => void signOut().then(() => setOpen(false))}>
+                    <LogOut {...ICON} aria-hidden /> Sign out
+                  </button>
                 </div>
-                {!isDesktop && <p className="muted">Signing out removes the library from this computer.</p>}
+                {!isDesktop && (
+                  <p className="muted">Signing out removes the library from this computer.</p>
+                )}
               </>
             ) : (
               <>
-                <p className="muted">The library is only on this computer. Sign in to an account to keep it on a server and share it with your other computers.</p>
+                <p className="muted">
+                  The library is only on this computer. Sign in to an account to keep it on a server
+                  and share it with your other computers.
+                </p>
                 <SignInForm withServer onDone={() => setOpen(false)} />
               </>
             )}
@@ -147,7 +213,10 @@ export function AccountSettings() {
     return (
       <section className="settings-section" aria-label="Account">
         <h3>Account</h3>
-        <p className="muted">The library is only on this computer. Sign in to an account to keep it on a server and share it with your other computers.</p>
+        <p className="muted">
+          The library is only on this computer. Sign in to an account to keep it on a server and
+          share it with your other computers.
+        </p>
         <SignInForm withServer onDone={() => {}} />
       </section>
     );
@@ -156,13 +225,43 @@ export function AccountSettings() {
       <section className="settings-section" aria-label="Account">
         <h3>Account</h3>
         <dl className="settings-facts">
-          <div><dt>User name</dt><dd data-testid="account-user">{a.name}</dd></div>
-          <div><dt>Server</dt><dd>{new URL(a.server).host}</dd></div>
-          {info && <div><dt>Since</dt><dd>{new Date(info.created).toLocaleDateString([], { year: "numeric", month: "long", day: "numeric" })}</dd></div>}
-          {info && <div><dt>Signed in on</dt><dd data-testid="account-devices">{plural(info.devices, "computer or browser", "computers and browsers")}</dd></div>}
+          <div>
+            <dt>User name</dt>
+            <dd data-testid="account-user">{a.name}</dd>
+          </div>
+          <div>
+            <dt>Server</dt>
+            <dd>{new URL(a.server).host}</dd>
+          </div>
+          {info && (
+            <div>
+              <dt>Since</dt>
+              <dd>
+                {new Date(info.created).toLocaleDateString([], {
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                })}
+              </dd>
+            </div>
+          )}
+          {info && (
+            <div>
+              <dt>Signed in on</dt>
+              <dd data-testid="account-devices">
+                {plural(info.devices, "computer or browser", "computers and browsers")}
+              </dd>
+            </div>
+          )}
         </dl>
-        {info === null && <p className="muted">Can't reach the server just now; the details above are this computer's.</p>}
-        <p className="muted">The user name can't be changed here. Ask whoever runs the server for a new account.</p>
+        {info === null && (
+          <p className="muted">
+            Can't reach the server just now; the details above are this computer's.
+          </p>
+        )}
+        <p className="muted">
+          The user name can't be changed here. Ask whoever runs the server for a new account.
+        </p>
       </section>
       <SongsPage shown={info?.songsPage} />
       <PasswordForm name={a.name} onChanged={() => void accountInfo().then(setInfo)} />
@@ -170,8 +269,14 @@ export function AccountSettings() {
         <h3>Signing out</h3>
         <OtherDevices count={info?.devices} onDone={() => void accountInfo().then(setInfo)} />
         <div className="settings-actions">
-          <button type="button" onClick={() => void signOut()}><LogOut {...ICON} aria-hidden /> Sign out</button>
-          <span className="muted">{isDesktop ? "The library stays on this computer; it stops syncing." : "The library is removed from this browser; it stays on the server."}</span>
+          <button type="button" onClick={() => void signOut()}>
+            <LogOut {...ICON} aria-hidden /> Sign out
+          </button>
+          <span className="muted">
+            {isDesktop
+              ? "The library stays on this computer; it stops syncing."
+              : "The library is removed from this browser; it stays on the server."}
+          </span>
         </div>
       </section>
     </>
@@ -190,8 +295,10 @@ function PasswordForm({ name, onChanged }: { name: string; onChanged(): void }) 
       aria-label="Change password"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (next.length < 8) return setMessage({ text: "The new password needs at least 8 characters.", error: true });
-        if (next !== again) return setMessage({ text: "The new passwords are not the same.", error: true });
+        if (next.length < 8)
+          return setMessage({ text: "The new password needs at least 8 characters.", error: true });
+        if (next !== again)
+          return setMessage({ text: "The new passwords are not the same.", error: true });
         setBusy(true);
         const problem = await changePassword(current, next);
         setBusy(false);
@@ -199,7 +306,10 @@ function PasswordForm({ name, onChanged }: { name: string; onChanged(): void }) 
         setCurrent("");
         setNext("");
         setAgain("");
-        setMessage({ text: "Password changed. Your other computers and browsers were signed out; sign in there with the new one.", error: false });
+        setMessage({
+          text: "Password changed. Your other computers and browsers were signed out; sign in there with the new one.",
+          error: false,
+        });
         onChanged();
       }}
     >
@@ -208,21 +318,48 @@ function PasswordForm({ name, onChanged }: { name: string; onChanged(): void }) 
       <input type="text" autoComplete="username" value={name} readOnly hidden />
       <label className="field">
         <span>Current password</span>
-        <input type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
+        <input
+          type="password"
+          autoComplete="current-password"
+          required
+          value={current}
+          onChange={(e) => setCurrent(e.target.value)}
+        />
       </label>
       <div className="row">
         <label className="field">
           <span>New password</span>
-          <input type="password" autoComplete="new-password" required value={next} onChange={(e) => setNext(e.target.value)} />
+          <input
+            type="password"
+            autoComplete="new-password"
+            required
+            value={next}
+            onChange={(e) => setNext(e.target.value)}
+          />
         </label>
         <label className="field">
           <span>New password again</span>
-          <input type="password" autoComplete="new-password" required value={again} onChange={(e) => setAgain(e.target.value)} />
+          <input
+            type="password"
+            autoComplete="new-password"
+            required
+            value={again}
+            onChange={(e) => setAgain(e.target.value)}
+          />
         </label>
       </div>
-      {message && <p className={message.error ? "form-error" : "form-note"} role={message.error ? "alert" : "status"}>{message.text}</p>}
+      {message && (
+        <p
+          className={message.error ? "form-error" : "form-note"}
+          role={message.error ? "alert" : "status"}
+        >
+          {message.text}
+        </p>
+      )}
       <div className="settings-actions">
-        <button type="submit" disabled={busy}>{busy ? "Changing…" : "Change password"}</button>
+        <button type="submit" disabled={busy}>
+          {busy ? "Changing…" : "Change password"}
+        </button>
         <span className="muted">At least 8 characters. Your other computers are signed out.</span>
       </div>
     </form>
@@ -239,13 +376,22 @@ function OtherDevices({ count, onDone }: { count: number | undefined; onDone(): 
         type="button"
         disabled={others < 1}
         onClick={async () => {
-          setNote((await signOutOthers()) ? "Signed out everywhere else." : "Can't reach the server. Try again when the connection is back.");
+          setNote(
+            (await signOutOthers())
+              ? "Signed out everywhere else."
+              : "Can't reach the server. Try again when the connection is back.",
+          );
           onDone();
         }}
       >
         Sign out of other computers
       </button>
-      <span className="muted" role="status">{note || (others < 1 ? "This is the only one signed in." : `${plural(others, "other is", "others are")} signed in.`)}</span>
+      <span className="muted" role="status">
+        {note ||
+          (others < 1
+            ? "This is the only one signed in."
+            : `${plural(others, "other is", "others are")} signed in.`)}
+      </span>
     </div>
   );
 }
@@ -260,14 +406,33 @@ function SongsPage({ shown }: { shown: boolean | undefined }) {
       <h3>Songs page</h3>
       {shown ? (
         <>
-          <p className="muted">Anyone with this address can read this library's songs on a phone, without signing in, and filter them by collection. Signed in, they can add songs from there.</p>
+          <p className="muted">
+            Anyone with this address can read this library's songs on a phone, without signing in,
+            and filter them by collection. Signed in, they can add songs from there.
+          </p>
           <div className="settings-actions">
-            <a className="choir-link" href={url} target="_blank" rel="noopener noreferrer" data-testid="songs-link">{url}</a>
-            <button type="button" onClick={() => void navigator.clipboard.writeText(url).then(() => setCopied(true))}>{copied ? "Copied" : "Copy"}</button>
+            <a
+              className="choir-link"
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="songs-link"
+            >
+              {url}
+            </a>
+            <button
+              type="button"
+              onClick={() => void navigator.clipboard.writeText(url).then(() => setCopied(true))}
+            >
+              {copied ? "Copied" : "Copy"}
+            </button>
           </div>
         </>
       ) : (
-        <p className="muted">The songs page shows the church's account's songs, not this one's. Whoever runs the server chooses it (<code>songs-account</code>).</p>
+        <p className="muted">
+          The songs page shows the church's account's songs, not this one's. Whoever runs the server
+          chooses it (<code>songs-account</code>).
+        </p>
       )}
     </section>
   );

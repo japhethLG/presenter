@@ -18,7 +18,8 @@ import type { CompanionAsk, ListenReply, WorkerRequest } from "./protocol.ts";
 import { EarlyReading, heldBack, type Piece, Pieces, RATE, type Word } from "./speech.ts";
 import type { Heard } from "./transducer.ts";
 
-const reply = (message: ListenReply, transfer: Transferable[] = []) => postMessage(message, { transfer });
+const reply = (message: ListenReply, transfer: Transferable[] = []) =>
+  postMessage(message, { transfer });
 
 /** Seconds: a piece that would be suggested later than this after it ended is skipped. */
 const TOO_LATE = 30;
@@ -69,9 +70,28 @@ async function readEarly(now: Piece): Promise<void> {
   const from = earlyFrom(now);
   const window = now.sound.subarray(Math.floor(from * RATE));
   const { text, words, took } = await timed(window);
-  if (!words) return reply({ type: "heard", model: modelId, text, at: now.start, final: false, took, seconds: window.length / RATE });
+  if (!words)
+    return reply({
+      type: "heard",
+      model: modelId,
+      text,
+      at: now.start,
+      final: false,
+      took,
+      seconds: window.length / RATE,
+    });
   const { settled, shown, sure } = early.take(now, from, words);
-  reply({ type: "heard", model: modelId, text: shown, settled, sure, at: now.start, final: false, took, seconds: window.length / RATE });
+  reply({
+    type: "heard",
+    model: modelId,
+    text: shown,
+    settled,
+    sure,
+    at: now.start,
+    final: false,
+    took,
+    seconds: window.length / RATE,
+  });
 }
 
 async function pump(): Promise<void> {
@@ -145,7 +165,16 @@ async function pumpStream(): Promise<void> {
       pace = sentence.took / sentence.seconds;
       for (const h of out) {
         const settled = h.final ? undefined : heldBack(h.text);
-        reply({ type: "heard", model: modelId, text: h.text, settled, at: h.start, final: h.final, took: sentence.took, seconds: sentence.seconds });
+        reply({
+          type: "heard",
+          model: modelId,
+          text: h.text,
+          settled,
+          at: h.start,
+          final: h.final,
+          took: sentence.took,
+          seconds: sentence.seconds,
+        });
         if (h.final) sentence = { seconds: 0, took: 0 };
       }
     }
@@ -157,7 +186,10 @@ async function pumpStream(): Promise<void> {
 }
 
 /** What to ask the companion goes out (`companion`), its answer comes back (`companion-answer`). */
-const asked = new Map<number, { resolve(out: Record<string, unknown>): void; reject(e: Error): void }>();
+const asked = new Map<
+  number,
+  { resolve(out: Record<string, unknown>): void; reject(e: Error): void }
+>();
 let lastAsked = 0;
 function ask<T>(question: CompanionAsk): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -176,7 +208,8 @@ async function companion(m: Extract<WorkerRequest, { type: "load" }>): Promise<v
   await ask({ cmd: "listen-load", model, base: m.base });
   if (m.model.family === "transducer") {
     stream = {
-      push: async (sound) => (await ask<{ heard: Heard[] }>({ cmd: "listen-stream", model, sound })).heard,
+      push: async (sound) =>
+        (await ask<{ heard: Heard[] }>({ cmd: "listen-stream", model, sound })).heard,
       restart: () => void ask({ cmd: "listen-restart", model }).catch(() => {}),
     };
     read = undefined;
@@ -198,7 +231,9 @@ onmessage = async (e: MessageEvent<WorkerRequest | { type: "port"; port: Message
       await companion(m);
       pace = 0.5;
       // the models a page ran itself, before 0.16 (and Whisper's, before 0.15): their files, let go
-      if (!loaded) for (const cache of ["listen-model", "transformers-cache"]) void caches.delete(cache).catch(() => {});
+      if (!loaded)
+        for (const cache of ["listen-model", "transformers-cache"])
+          void caches.delete(cache).catch(() => {});
       loaded = m.model.id;
       reply({ type: "loaded", model: m.model.id });
       void pump();
@@ -217,7 +252,11 @@ onmessage = async (e: MessageEvent<WorkerRequest | { type: "port"; port: Message
     } else if (m.type === "time") {
       // the companion times it itself: faint noise (Omnilingual's cost is the sound's length, whatever is said)
       if (!loaded) throw new Error("no speech model loaded");
-      const { took } = await ask<{ took: number }>({ cmd: "listen-time", model: modelId, seconds: m.seconds });
+      const { took } = await ask<{ took: number }>({
+        cmd: "listen-time",
+        model: modelId,
+        seconds: m.seconds,
+      });
       reply({ type: "timed", took, seconds: m.seconds });
     } else if (m.type === "companion-answer") {
       const waiting = asked.get(m.id);

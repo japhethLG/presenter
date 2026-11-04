@@ -5,7 +5,20 @@ import { fileURLToPath } from "node:url";
 import initSqlJs, { type Database } from "sql.js";
 import { unzipSync, zipSync } from "fflate";
 import { beforeAll, describe, expect, it } from "vitest";
-import { readEwScheduleFile, formatRef, sectionsToText, textToSections, parsePassage, passageVerses, readEwb, readEwFiles, readEwPackage, readEwSongs, readEwThemes, songSlides } from "../src/index.ts";
+import {
+  readEwScheduleFile,
+  formatRef,
+  sectionsToText,
+  textToSections,
+  parsePassage,
+  passageVerses,
+  readEwb,
+  readEwFiles,
+  readEwPackage,
+  readEwSongs,
+  readEwThemes,
+  songSlides,
+} from "../src/index.ts";
 
 const extract = fileURLToPath(new URL("../../../reference/extract/", import.meta.url));
 let open: (path: string) => Database;
@@ -21,14 +34,23 @@ describe.skipIf(!existsSync(extract))("EasyWorship reference data", () => {
     expect(songs).toHaveLength(223);
     const heart = songs.find((s) => s.title === "A Heart Like Thine")!;
     expect(heart.author).toBe("Judson Van DeVenter");
-    expect(heart.sections.map((s) => s.label)).toEqual(["Chorus 1", "Verse 1", "Verse 2", "Verse 3", "Verse 4"]);
+    expect(heart.sections.map((s) => s.label)).toEqual([
+      "Chorus 1",
+      "Verse 1",
+      "Verse 2",
+      "Verse 3",
+      "Verse 4",
+    ]);
     expect(heart.sections[1]!.lines[0]).toBe("Give me a love that knows no ill.");
     // every song has lyrics, and every slide has a label
     expect(songs.filter((s) => s.sections.length === 0)).toEqual([]);
     const unlabelled = songs.filter((s) => s.sections.some((x) => !x.label)).map((s) => s.title);
     expect(unlabelled).toEqual([]);
     // the editor's text round-trips every song exactly
-    const changed = songs.filter((s) => JSON.stringify(textToSections(sectionsToText(s.sections))) !== JSON.stringify(s.sections));
+    const changed = songs.filter(
+      (s) =>
+        JSON.stringify(textToSections(sectionsToText(s.sections))) !== JSON.stringify(s.sections),
+    );
     expect(changed.map((s) => s.title)).toEqual([]);
     // the one chorus that spans two slides
     const glory = songs.find((s) => s.title === "A New Name In Glory")!;
@@ -57,7 +79,9 @@ describe.skipIf(!existsSync(extract))("EasyWorship reference data", () => {
     // book_info is clean in these two, so it cross-checks the verse index decoding
     const db = open(`plugins/Bibles/${name}.ewb`);
     const bible = readEwb(db);
-    const declared = db.exec("select book_info from books order by rowid")[0]!.values.map((r) => Array.from((r[0] as Uint8Array).subarray(1)));
+    const declared = db
+      .exec("select book_info from books order by rowid")[0]!
+      .values.map((r) => Array.from((r[0] as Uint8Array).subarray(1)));
     expect(bible.books.map((b) => b.chapters)).toEqual(declared);
   });
 
@@ -96,13 +120,23 @@ describe.skipIf(!existsSync(extract))("EasyWorship reference data", () => {
     expect(cobalt.background).toEqual({
       kind: "gradient",
       angle: 120,
-      stops: [{ color: "#2327a0", at: 0 }, { color: "#1b1b1b", at: 1 }],
+      stops: [
+        { color: "#2327a0", at: 0 },
+        { color: "#1b1b1b", at: 1 },
+      ],
     });
     expect(cobalt.text?.rect).toEqual({ x: 0, y: 0, width: 1, height: 1 });
     const fall = themes.find((t) => t.title === "Fall Skies 1" && t.kind === "scripture")!;
-    expect(fall.background).toMatchObject({ kind: "video", file: "Videos/EWM-ewm_fs_bg#1.HD720.mp4" });
+    expect(fall.background).toMatchObject({
+      kind: "video",
+      file: "Videos/EWM-ewm_fs_bg#1.HD720.mp4",
+    });
     // only the transparent themes have no background
-    expect(themes.filter((t) => !t.background).map((t) => t.title)).toEqual(["Blank", "Lower Transparent", "Lower Transparent"]);
+    expect(themes.filter((t) => !t.background).map((t) => t.title)).toEqual([
+      "Blank",
+      "Lower Transparent",
+      "Lower Transparent",
+    ]);
   });
 });
 
@@ -115,7 +149,11 @@ describe.skipIf(!existsSync(extract))("EasyWorship demo package", () => {
     expect(pkg.media.map((m) => m.path)).toContain("Videos/EWM-ewm_fs_bg#1.HD720.mp4");
     // every theme's media is in the package
     const paths = new Set(pkg.media.map((m) => m.path));
-    const missing = pkg.themes.flatMap((t) => (t.background && "file" in t.background && !paths.has(t.background.file) ? [t.background.file] : []));
+    const missing = pkg.themes.flatMap((t) =>
+      t.background && "file" in t.background && !paths.has(t.background.file)
+        ? [t.background.file]
+        : [],
+    );
     expect(missing).toEqual([]);
     // song themes have a visible copyright strip; the hidden scripture box is not picked up
     const song = pkg.themes.find((t) => t.kind === "song" && t.title === "Deep Ocean")!;
@@ -144,7 +182,8 @@ describe.skipIf(!existsSync(profile))("EasyWorship profile folder", () => {
     const walk = (dir: string, rel: string) => {
       for (const e of readdirSync(dir, { withFileTypes: true })) {
         if (e.isDirectory()) walk(`${dir}${e.name}/`, `${rel}${e.name}/`);
-        else if (/\.db$/.test(e.name) || rel.startsWith("Resources/")) files[`${rel}${e.name}`] = readFileSync(`${dir}${e.name}`);
+        else if (/\.db$/.test(e.name) || rel.startsWith("Resources/"))
+          files[`${rel}${e.name}`] = readFileSync(`${dir}${e.name}`);
       }
     };
     walk(profile, "");
@@ -153,7 +192,11 @@ describe.skipIf(!existsSync(profile))("EasyWorship profile folder", () => {
     expect(imported.themes.length).toBeGreaterThan(75);
     expect(new Set(imported.themes.map((t) => t.id)).size).toBe(imported.themes.length);
     const paths = new Set(imported.media.map((m) => m.path));
-    const missing = imported.themes.flatMap((t) => (t.background && "file" in t.background && !paths.has(t.background.file) ? [`${t.title}: ${t.background.file}`] : []));
+    const missing = imported.themes.flatMap((t) =>
+      t.background && "file" in t.background && !paths.has(t.background.file)
+        ? [`${t.title}: ${t.background.file}`]
+        : [],
+    );
     expect(missing).toEqual([]);
   });
 });
@@ -208,18 +251,36 @@ describe.skipIf(!existsSync(extract))("EasyWorship schedule files", () => {
     const view = new DataView(zip.buffer);
     view.setUint32(14, 0xdeadbeef, true); // the first local header's CRC
     for (let i = 30; i < zip.length - 4; i++)
-      if (view.getUint32(i, true) === 0x02014b50) { view.setUint32(i + 16, 0xdeadbeef, true); break; } // and main.db's central directory entry (the first)
+      if (view.getUint32(i, true) === 0x02014b50) {
+        view.setUint32(i + 16, 0xdeadbeef, true);
+        break;
+      } // and main.db's central directory entry (the first)
     return { SQL, zip, picture };
   }
 
   it("reads songs as songs, pictures through the file table, the rest as slides, in schedule order", async () => {
     const { SQL, zip, picture } = await build();
     const schedule = readEwScheduleFile(zip, SQL);
-    expect(schedule.items.map((i) => [i.type, i.title])).toEqual([["song", "Test Hymn"], ["media", "Sky picture"], ["presentation", "Introduction"]]);
-    expect(schedule.songs).toEqual([{
-      id: "hymn-uid", title: "Test Hymn", author: "A. Writer", copyright: "Public Domain", administrator: "", ccli: "12345", tags: "",
-      sections: [{ label: "Verse 1", lines: ["Holy, holy, holy"] }, { label: "Chorus", lines: ["Early in the morning"] }],
-    }]);
+    expect(schedule.items.map((i) => [i.type, i.title])).toEqual([
+      ["song", "Test Hymn"],
+      ["media", "Sky picture"],
+      ["presentation", "Introduction"],
+    ]);
+    expect(schedule.songs).toEqual([
+      {
+        id: "hymn-uid",
+        title: "Test Hymn",
+        author: "A. Writer",
+        copyright: "Public Domain",
+        administrator: "",
+        ccli: "12345",
+        tags: "",
+        sections: [
+          { label: "Verse 1", lines: ["Holy, holy, holy"] },
+          { label: "Chorus", lines: ["Early in the morning"] },
+        ],
+      },
+    ]);
     expect(schedule.items[1]).toMatchObject({ type: "media", path: "Images/Sky.jpg" });
     expect(schedule.media).toEqual([{ path: "Images/Sky.jpg", bytes: picture }]);
     expect(schedule.presentations.map((p) => p.title)).toEqual(["Introduction"]);
@@ -227,7 +288,11 @@ describe.skipIf(!existsSync(extract))("EasyWorship schedule files", () => {
 
   it("says what is wrong with other files", async () => {
     const SQL = await initSqlJs();
-    expect(() => readEwScheduleFile(new TextEncoder().encode("hello"), SQL)).toThrow("not a ZIP file");
-    expect(() => readEwScheduleFile(zipSync({ "a.txt": new Uint8Array([1]) }), SQL)).toThrow("no main.db");
+    expect(() => readEwScheduleFile(new TextEncoder().encode("hello"), SQL)).toThrow(
+      "not a ZIP file",
+    );
+    expect(() => readEwScheduleFile(zipSync({ "a.txt": new Uint8Array([1]) }), SQL)).toThrow(
+      "no main.db",
+    );
   });
 });

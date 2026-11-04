@@ -6,15 +6,35 @@
 // running. The website starts the companion by its own link, so the desktop app
 // is never what opens for it.
 import { execFile, spawn } from "node:child_process";
-import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  accessSync,
+  constants,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { bundleVersion, COMPANION_ID, COMPANION_NAME, companionPlan, knownCopies, passing, stopProcess } from "./housekeeping.js";
+import {
+  bundleVersion,
+  COMPANION_ID,
+  COMPANION_NAME,
+  companionPlan,
+  knownCopies,
+  passing,
+  stopProcess,
+} from "./housekeeping.js";
 import { updateSettled } from "./updates.js";
 
 const run = (cmd, args) =>
   new Promise((resolve, reject) =>
-    execFile(cmd, args, { windowsHide: true, maxBuffer: 8 << 20 }, (error, stdout, stderr) => (error ? reject(new Error((stderr || error.message).trim())) : resolve(stdout))),
+    execFile(cmd, args, { windowsHide: true, maxBuffer: 8 << 20 }, (error, stdout, stderr) =>
+      error ? reject(new Error((stderr || error.message).trim())) : resolve(stdout),
+    ),
   );
 const writable = (dir) => {
   try {
@@ -28,7 +48,10 @@ const writable = (dir) => {
 /** What the companion says of itself on its port; null if nothing answers. */
 export async function companionRunning(port) {
   try {
-    const res = await fetch(`http://127.0.0.1:${port}/status`, { headers: { Origin: "app://presenter" }, signal: AbortSignal.timeout(1500) });
+    const res = await fetch(`http://127.0.0.1:${port}/status`, {
+      headers: { Origin: "app://presenter" },
+      signal: AbortSignal.timeout(1500),
+    });
     return res.ok ? await res.json() : null;
   } catch {
     return null;
@@ -39,7 +62,9 @@ export async function companionRunning(port) {
 function carried(resources) {
   const zip = join(resources, `${COMPANION_NAME}.zip`);
   const version = join(resources, "companion-version.txt");
-  return existsSync(zip) && existsSync(version) ? { zip, version: readFileSync(version, "utf8").trim() } : null;
+  return existsSync(zip) && existsSync(version)
+    ? { zip, version: readFileSync(version, "utf8").trim() }
+    : null;
 }
 
 /**
@@ -49,10 +74,17 @@ function carried(resources) {
  */
 function placeFor(appPath, home) {
   if (process.platform === "darwin") {
-    const dir = home ?? (!passing(appPath) && writable(dirname(appPath)) ? dirname(appPath) : join(homedir(), "Applications"));
+    const dir =
+      home ??
+      (!passing(appPath) && writable(dirname(appPath))
+        ? dirname(appPath)
+        : join(homedir(), "Applications"));
     return join(dir, `${COMPANION_NAME}.app`);
   }
-  return join(home ?? join(process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local"), "Programs"), COMPANION_NAME);
+  return join(
+    home ?? join(process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local"), "Programs"),
+    COMPANION_NAME,
+  );
 }
 
 /** The companion installed (its path and version): on a Mac the newest copy the system knows of, not on a disk image; else at its place. */
@@ -62,7 +94,8 @@ async function installed(place, home) {
     let best = null;
     for (const path of new Set(copies)) {
       const version = existsSync(path) && !passing(path) ? bundleVersion(path) : null;
-      if (version && (!best || companionPlan(best.version, version) === "upgrade")) best = { path, version };
+      if (version && (!best || companionPlan(best.version, version) === "upgrade"))
+        best = { path, version };
     }
     return best;
   }
@@ -111,7 +144,8 @@ export async function ensureCompanion({ resources, appPath, port, home }) {
   // an older one: stopped (its files can't be replaced while it runs, on Windows), and replaced where it is when that can be written to
   const target = plan === "upgrade" && writable(dirname(now.path)) ? now.path : place;
   const running = await companionRunning(port);
-  if (running?.pid && running.app === COMPANION_NAME && plan === "upgrade") await stopProcess(running.pid);
+  if (running?.pid && running.app === COMPANION_NAME && plan === "upgrade")
+    await stopProcess(running.pid);
   await unpack(mine.zip, target);
   if (process.platform === "win32") writeFileSync(join(target, "version.txt"), mine.version);
   return target;
@@ -124,6 +158,17 @@ export async function ensureCompanion({ resources, appPath, port, home }) {
 export async function startCompanion(path, port, env = {}) {
   await updateSettled(path);
   if (await companionRunning(port)) return;
-  if (process.platform === "darwin") await run("open", ["-g", ...Object.entries(env).flatMap(([k, v]) => ["--env", `${k}=${v}`]), "-a", path]);
-  else spawn(join(path, `${COMPANION_NAME}.exe`), [], { detached: true, stdio: "ignore", env: { ...process.env, ...env } }).unref();
+  if (process.platform === "darwin")
+    await run("open", [
+      "-g",
+      ...Object.entries(env).flatMap(([k, v]) => ["--env", `${k}=${v}`]),
+      "-a",
+      path,
+    ]);
+  else
+    spawn(join(path, `${COMPANION_NAME}.exe`), [], {
+      detached: true,
+      stdio: "ignore",
+      env: { ...process.env, ...env },
+    }).unref();
 }

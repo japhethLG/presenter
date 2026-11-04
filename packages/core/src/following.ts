@@ -71,7 +71,9 @@ export class Following {
    * screen; `now`: when it went up (seconds).
    */
   constructor(verses: string[][], from = 0, now?: number, named = verses.length) {
-    this.texts = verses.map((alternatives) => alternatives.map(followWords).filter((w) => w.length));
+    this.texts = verses.map((alternatives) =>
+      alternatives.map(followWords).filter((w) => w.length),
+    );
     this.named = Math.max(1, Math.min(named, verses.length));
     this.verse = Math.max(0, Math.min(from, verses.length - 1));
     if (now !== undefined) this.lastHeard = now;
@@ -139,8 +141,14 @@ export class Following {
   private match(heard: string[]): { inThis: boolean; own: boolean; next?: number; ended: boolean } {
     const next = this.verse + 1;
     /** Where in a text of the verse the run is (each place it starts). */
-    const at = (words: string[], run: string[]) => words.flatMap((_, j) => (j + run.length <= words.length && run.every((x, k) => nearly(x, words[j + k]!)) ? [j] : []));
-    const has = (verse: number, run: string[]) => verse >= 0 && verse < this.texts.length && this.texts[verse]!.some((words) => at(words, run).length > 0);
+    const at = (words: string[], run: string[]) =>
+      words.flatMap((_, j) =>
+        j + run.length <= words.length && run.every((x, k) => nearly(x, words[j + k]!)) ? [j] : [],
+      );
+    const has = (verse: number, run: string[]) =>
+      verse >= 0 &&
+      verse < this.texts.length &&
+      this.texts[verse]!.some((words) => at(words, run).length > 0);
     // runs of the words heard, in order: three words, or two long ones
     const runs: string[][] = [];
     for (let i = 0; i < heard.length; i++)
@@ -160,7 +168,9 @@ export class Following {
     );
     // the latest words first; words of the verse before aren't the next one's (its ending, heard again as the piece grows,
     // once ahead moved on: "psalmist of Israel said", 2 Samuel 23:1, isn't "The God of Israel said", verse 3)
-    for (const run of runs.reverse()) if (!has(this.verse, run) && !has(this.verse - 1, run) && has(next, run)) return { inThis, own, next, ended };
+    for (const run of runs.reverse())
+      if (!has(this.verse, run) && !has(this.verse - 1, run) && has(next, run))
+        return { inThis, own, next, ended };
     return { inThis, own, ended };
   }
 }

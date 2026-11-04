@@ -27,7 +27,9 @@ const remember = (session: string) => {
 /** This browser's sign-in to the account, if any. */
 export function signInToken(): string | undefined {
   try {
-    return (JSON.parse(localStorage.getItem("presenter.account") ?? "null") as { token?: string } | null)?.token;
+    return (
+      JSON.parse(localStorage.getItem("presenter.account") ?? "null") as { token?: string } | null
+    )?.token;
   } catch {
     return undefined;
   }
@@ -35,7 +37,9 @@ export function signInToken(): string | undefined {
 
 /** The account's computers with the remote on, newest first; null when it couldn't ask. */
 export async function listComputers(token: string): Promise<Computer[] | null> {
-  const r = await fetch(new URL("api/remote/sessions", location.href), { headers: { Authorization: `Bearer ${token}` } }).catch(() => null);
+  const r = await fetch(new URL("api/remote/sessions", location.href), {
+    headers: { Authorization: `Bearer ${token}` },
+  }).catch(() => null);
   return r?.ok ? ((await r.json()) as { sessions: Computer[] }).sessions : null;
 }
 
@@ -51,7 +55,17 @@ export function pick(computers: Computer[], choosing: boolean): Computer | undef
 }
 
 /** Asks which computer (or says none has the remote on), asking the server again every few seconds. */
-export function ChooseComputer({ token, first, choosing, onChoose }: { token: string; first: Computer[]; choosing: boolean; onChoose(c: Computer): void }) {
+export function ChooseComputer({
+  token,
+  first,
+  choosing,
+  onChoose,
+}: {
+  token: string;
+  first: Computer[];
+  choosing: boolean;
+  onChoose(c: Computer): void;
+}) {
   const [computers, setComputers] = useState(first);
   useEffect(() => {
     const t = setInterval(
@@ -80,7 +94,9 @@ export function ChooseComputer({ token, first, choosing, onChoose }: { token: st
       </header>
       <main className="pair">
         <section className="panel pair-card" aria-label="Choose a computer">
-          <h1 className="pair-title">{computers.length ? "Choose a computer" : "No computer has the remote on"}</h1>
+          <h1 className="pair-title">
+            {computers.length ? "Choose a computer" : "No computer has the remote on"}
+          </h1>
           <p className="muted">
             {computers.length
               ? "These computers of the church's account have the remote on. This device controls the one you choose."

@@ -67,7 +67,14 @@ export type BusMessage =
   | { type: "live"; state: LiveState }
   | { type: "hello" }
   | { type: "show-step"; file: string; action: "next" | "prev" }
-  | { type: "show"; file: string; ready: boolean; index?: number; past?: "end" | "start"; click?: number }
+  | {
+      type: "show";
+      file: string;
+      ready: boolean;
+      index?: number;
+      past?: "end" | "start";
+      click?: number;
+    }
   /** The output: where the live video is (`key`: its file, or its address). */
   | ({ type: "media"; key: string } & import("./MediaPlayback.ts").MediaReport)
   /** The operator: the live video to these seconds. */
@@ -94,7 +101,8 @@ export const knownMediaUrl = (path: string) => lastUrl.get(path);
 export const forgetMediaUrl = (path: string) => void lastUrl.delete(path);
 /** Where pictures and videos come from instead of this device's library (the remote: from the operator page, src/remote/). */
 let mediaSource: ((path: string) => Promise<string | undefined>) | undefined;
-export const setMediaSource = (source: (path: string) => Promise<string | undefined>) => void (mediaSource = source);
+export const setMediaSource = (source: (path: string) => Promise<string | undefined>) =>
+  void (mediaSource = source);
 export async function mediaUrl(path: string): Promise<string | undefined> {
   if (mediaSource) {
     const url = await mediaSource(path);
@@ -106,7 +114,11 @@ export async function mediaUrl(path: string): Promise<string | undefined> {
   let url = urls.get(m.hash);
   if (!url) {
     // the type is the record's: a file fetched from the server comes as bytes
-    url = getFile(m.hash).then((blob) => (blob ? URL.createObjectURL(blob.type === m.type ? blob : new Blob([blob], { type: m.type })) : undefined));
+    url = getFile(m.hash).then((blob) =>
+      blob
+        ? URL.createObjectURL(blob.type === m.type ? blob : new Blob([blob], { type: m.type }))
+        : undefined,
+    );
     // not found: asked again next time (it may still be on its way from the server)
     void url.then((u) => u || urls.delete(m.hash));
     urls.set(m.hash, url);
@@ -156,4 +168,6 @@ interface DesktopBridge {
   };
 }
 
-export const desktop: DesktopBridge | undefined = (globalThis as { presenterDesktop?: DesktopBridge }).presenterDesktop;
+export const desktop: DesktopBridge | undefined = (
+  globalThis as { presenterDesktop?: DesktopBridge }
+).presenterDesktop;

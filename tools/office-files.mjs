@@ -29,7 +29,10 @@ export async function officeFiles() {
     const res = await fetch(office.from + name, { headers: { "accept-encoding": "br" } });
     if (!res.ok) throw new Error(`${name}: ${res.status} from ${office.from}`);
     const bytes = new Uint8Array(await res.arrayBuffer());
-    if (sha(bytes) !== want) throw new Error(`${name}: not the pinned file (its SHA-256 differs); see apps/web/office.json`);
+    if (sha(bytes) !== want)
+      throw new Error(
+        `${name}: not the pinned file (its SHA-256 differs); see apps/web/office.json`,
+      );
     writeFileSync(`${file}.part`, bytes);
     renameSync(`${file}.part`, file);
   }
@@ -38,17 +41,29 @@ export async function officeFiles() {
       .map((name) => join(officeDir, name))
       .filter((file) => !existsSync(`${file}.br`))
       .map(async (file) => {
-        process.stderr.write(`compressing ${file.split("/").pop()} (a few minutes for the largest)…\n`);
+        process.stderr.write(
+          `compressing ${file.split("/").pop()} (a few minutes for the largest)…\n`,
+        );
         const bytes = readFileSync(file);
-        const packed = await brotli(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_LGWIN]: 24, [constants.BROTLI_PARAM_SIZE_HINT]: bytes.length } });
+        const packed = await brotli(bytes, {
+          params: {
+            [constants.BROTLI_PARAM_QUALITY]: 11,
+            [constants.BROTLI_PARAM_LGWIN]: 24,
+            [constants.BROTLI_PARAM_SIZE_HINT]: bytes.length,
+          },
+        });
         writeFileSync(`${file}.br.part`, packed);
         renameSync(`${file}.br.part`, `${file}.br`);
       }),
   );
   for (const [name, want] of Object.entries(office.files)) {
     const file = join(officeDir, name);
-    if (sha(readFileSync(file)) !== want) throw new Error(`${file}: changed since it was checked; delete ${dirname(file)} and run this again`);
-    if (sha(brotliDecompressSync(readFileSync(`${file}.br`))) !== want) throw new Error(`${file}.br: doesn't match ${name}`);
+    if (sha(readFileSync(file)) !== want)
+      throw new Error(
+        `${file}: changed since it was checked; delete ${dirname(file)} and run this again`,
+      );
+    if (sha(brotliDecompressSync(readFileSync(`${file}.br`))) !== want)
+      throw new Error(`${file}.br: doesn't match ${name}`);
   }
   return officeDir;
 }

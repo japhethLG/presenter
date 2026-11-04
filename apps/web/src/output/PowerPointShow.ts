@@ -68,7 +68,9 @@ export class PowerPointShow {
     this.drawing = true;
     void createImageBitmap(new Blob([jpeg as BlobPart], { type: "image/jpeg" }))
       .then((picture) => {
-        this.canvas.getContext("2d")?.drawImage(picture, 0, 0, this.canvas.width, this.canvas.height);
+        this.canvas
+          .getContext("2d")
+          ?.drawImage(picture, 0, 0, this.canvas.width, this.canvas.height);
         picture.close();
       })
       .catch(() => {})
@@ -118,7 +120,11 @@ export class PowerPointShow {
   }
   private async goToNow(index: number) {
     if (this.at?.slide === index) return;
-    if (this.at && index === this.at.slide + 1 && this.clicks >= (this.steps[this.at.slide]?.clicks ?? 0)) {
+    if (
+      this.at &&
+      index === this.at.slide + 1 &&
+      this.clicks >= (this.steps[this.at.slide]?.clicks ?? 0)
+    ) {
       await this.state(await this.send({ cmd: "step", doc: this.doc, action: "next" }));
       this.clicks = 0;
       return;
@@ -130,11 +136,14 @@ export class PowerPointShow {
   click(action: "next" | "prev") {
     return this.inTurn(() => this.clickNow(action));
   }
-  private async clickNow(action: "next" | "prev"): Promise<{ index?: number; past?: "end" | "start" }> {
+  private async clickNow(
+    action: "next" | "prev",
+  ): Promise<{ index?: number; past?: "end" | "start" }> {
     const was = this.at ?? (await this.state());
     const step = this.steps[was.slide];
     if (action === "next") {
-      if (this.clicks >= (step?.clicks ?? 0) && was.slide === this.count - 1) return { past: "end" };
+      if (this.clicks >= (step?.clicks ?? 0) && was.slide === this.count - 1)
+        return { past: "end" };
       const r = await this.send({ cmd: "step", doc: this.doc, action: "next" });
       // past its last click after all (one core/pptxShow.ts didn't count): back from PowerPoint's end of the show
       if (r.done) {
@@ -154,9 +163,11 @@ export class PowerPointShow {
     let now = await this.state(await this.send({ cmd: "step", doc: this.doc, action: "prev" }));
     // at its slide's start still: PowerPoint took a step back of the slide's own (an effect begun with it, a float, which it
     // undoes first; no click of the operator's), so once more, onto the slide before
-    if (now.slide === was.slide && this.clicks <= 0 && was.slide > 0) now = await this.state(await this.send({ cmd: "step", doc: this.doc, action: "prev" }));
+    if (now.slide === was.slide && this.clicks <= 0 && was.slide > 0)
+      now = await this.state(await this.send({ cmd: "step", doc: this.doc, action: "prev" }));
     // back onto the slide before: it shows built
-    this.clicks = now.slide !== was.slide ? (this.steps[now.slide]?.clicks ?? 0) : Math.max(0, this.clicks - 1);
+    this.clicks =
+      now.slide !== was.slide ? (this.steps[now.slide]?.clicks ?? 0) : Math.max(0, this.clicks - 1);
     return { index: now.slide };
   }
 

@@ -53,7 +53,10 @@ const find = (app, key) => `set target to missing value
  */
 const mac = {
   root: CONTAINER,
-  kinds: async () => ({ pptx: existsSync("/Applications/Microsoft PowerPoint.app"), docx: existsSync("/Applications/Microsoft Word.app") }),
+  kinds: async () => ({
+    pptx: existsSync("/Applications/Microsoft PowerPoint.app"),
+    docx: existsSync("/Applications/Microsoft Word.app"),
+  }),
   async isOpen(kind, key) {
     const app = APPS[kind];
     if (!(await running(app.app))) return false;
@@ -107,7 +110,8 @@ function windows() {
       const r = await host.call("installed").catch(() => ({}));
       return { pptx: Boolean(r.pptx), docx: Boolean(r.docx) };
     },
-    isOpen: async (kind, key) => Boolean((await host.call("office.isOpen", { kind, key }).catch(() => ({}))).open),
+    isOpen: async (kind, key) =>
+      Boolean((await host.call("office.isOpen", { kind, key }).catch(() => ({}))).open),
     openFront: (kind, path) => host.call("office.edit", { kind, path }),
     pdf: (kind, key, out) => host.call("office.pdf", { kind, key, out }, 300_000),
     closeAsking: (kind, key) => host.call("office.done", { kind, key }),
@@ -119,20 +123,25 @@ function windows() {
 const POLL_MS = 1500;
 
 /** Whether an app is running (asking it whether a file is open would start it). */
-const running = (app) => new Promise((resolve) => execFile("pgrep", ["-x", app], (error) => resolve(!error)));
+const running = (app) =>
+  new Promise((resolve) => execFile("pgrep", ["-x", app], (error) => resolve(!error)));
 
 /** Files left from edits not finished (the website gone, the app quit): those no longer open in their app. */
 async function sweep(office) {
   const root = join(office.root, "Edit");
   for (const id of existsSync(root) ? readdirSync(root) : []) {
-    const name = readdirSync(join(root, id)).find((f) => /\.(pptx|docx)$/i.test(f) && !f.startsWith("~$"));
+    const name = readdirSync(join(root, id)).find(
+      (f) => /\.(pptx|docx)$/i.test(f) && !f.startsWith("~$"),
+    );
     const kind = name?.split(".").pop().toLowerCase();
-    if (!kind || !(await office.isOpen(kind, id))) rmSync(join(root, id), { recursive: true, force: true });
+    if (!kind || !(await office.isOpen(kind, id)))
+      rmSync(join(root, id), { recursive: true, force: true });
   }
 }
 
 export function createEditing() {
-  const office = process.platform === "darwin" ? mac : process.platform === "win32" ? windows() : null;
+  const office =
+    process.platform === "darwin" ? mac : process.platform === "win32" ? windows() : null;
   if (!office) return null;
   let swept = false;
   /** The kinds of file it edits: found once (Windows asks the registry, through the host). */
@@ -231,8 +240,13 @@ export function createEditing() {
           await office.closeAsking(kind, key);
           // its file gone once it is closed: at once, or once the user has answered the app's question about changes
           void (async () => {
-            for (const end = Date.now() + 10 * 60_000; Date.now() < end; await new Promise((r) => setTimeout(r, 2000))) {
-              if (!(await office.isOpen(kind, key))) return rmSync(folder, { recursive: true, force: true });
+            for (
+              const end = Date.now() + 10 * 60_000;
+              Date.now() < end;
+              await new Promise((r) => setTimeout(r, 2000))
+            ) {
+              if (!(await office.isOpen(kind, key)))
+                return rmSync(folder, { recursive: true, force: true });
             }
           })();
         },

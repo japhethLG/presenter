@@ -6,7 +6,23 @@
 //
 // The web version always has an account on its own server. The desktop app
 // keeps its library to itself until it is signed in to one.
-import { cursor, dropUnusedFiles, forgetLibrary, getAll, keepFile, localFile, outbox, queueEverything, receive, sent, setCursor, smallOutbox, whenChanged, type Change, type Store } from "./store.ts";
+import {
+  cursor,
+  dropUnusedFiles,
+  forgetLibrary,
+  getAll,
+  keepFile,
+  localFile,
+  outbox,
+  queueEverything,
+  receive,
+  sent,
+  setCursor,
+  smallOutbox,
+  whenChanged,
+  type Change,
+  type Store,
+} from "./store.ts";
 import type { DocBlock, DocumentPlan, TemplateStyle } from "@ewport/core";
 
 export interface Account {
@@ -16,7 +32,12 @@ export interface Account {
   token: string;
 }
 
-export type SyncStatus = { state: "off" } | { state: "syncing" } | { state: "synced"; at: number } | { state: "offline"; waiting: number } | { state: "signed-out" };
+export type SyncStatus =
+  | { state: "off" }
+  | { state: "syncing" }
+  | { state: "synced"; at: number }
+  | { state: "offline"; waiting: number }
+  | { state: "signed-out" };
 
 const ACCOUNT = "presenter.account";
 /** Which account this device's copy of the library belongs to. */
@@ -46,20 +67,27 @@ class SignedOut extends Error {}
 function renamed(name: string | undefined) {
   const a = account();
   if (!a || !name || name === a.name) return;
-  if (localStorage.getItem(OWNER) === `${a.name}@${a.server}`) localStorage.setItem(OWNER, `${name}@${a.server}`);
+  if (localStorage.getItem(OWNER) === `${a.name}@${a.server}`)
+    localStorage.setItem(OWNER, `${name}@${a.server}`);
   localStorage.setItem(ACCOUNT, JSON.stringify({ ...a, name } satisfies Account));
 }
 
 async function api(path: string, init: RequestInit = {}): Promise<Response> {
   const a = account();
   if (!a) throw new SignedOut();
-  const res = await fetch(new URL(`api/${path}`, a.server), { ...init, headers: { ...init.headers, Authorization: `Bearer ${a.token}` } });
+  const res = await fetch(new URL(`api/${path}`, a.server), {
+    ...init,
+    headers: { ...init.headers, Authorization: `Bearer ${a.token}` },
+  });
   if (res.status === 401) {
     // the password changed, or the account was removed: sign in again
     localStorage.removeItem(ACCOUNT);
     throw new SignedOut();
   }
-  if (!res.ok) throw new Error(`${path}: ${res.status} ${(await res.json().catch(() => ({}))).error ?? ""}`.trim());
+  if (!res.ok)
+    throw new Error(
+      `${path}: ${res.status} ${(await res.json().catch(() => ({}))).error ?? ""}`.trim(),
+    );
   return res;
 }
 
@@ -86,15 +114,27 @@ export function onRemoteChange(listener: (stores: Set<Store>) => void) {
 // ---- signing in and out
 
 /** Signs in; returns an error message, or null. */
-export async function signIn(server: string, name: string, password: string): Promise<string | null> {
+export async function signIn(
+  server: string,
+  name: string,
+  password: string,
+): Promise<string | null> {
   let res;
   try {
-    res = await fetch(new URL("api/login", server), { method: "POST", body: JSON.stringify({ name, password }) });
+    res = await fetch(new URL("api/login", server), {
+      method: "POST",
+      body: JSON.stringify({ name, password }),
+    });
   } catch {
     return "Can't reach the server. Check the address and the connection.";
   }
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) return res.status === 429 ? "Too many wrong passwords. Try again in a few minutes." : res.status === 403 ? "Wrong user name or password." : `The server said: ${body.error ?? res.status}`;
+  if (!res.ok)
+    return res.status === 429
+      ? "Too many wrong passwords. Try again in a few minutes."
+      : res.status === 403
+        ? "Wrong user name or password."
+        : `The server said: ${body.error ?? res.status}`;
   const owner = localStorage.getItem(OWNER);
   const key = `${body.name}@${server}`;
   if (owner !== key) {
@@ -108,7 +148,10 @@ export async function signIn(server: string, name: string, password: string): Pr
     }
     localStorage.setItem(OWNER, key);
   }
-  localStorage.setItem(ACCOUNT, JSON.stringify({ server, name: body.name, token: body.token } satisfies Account));
+  localStorage.setItem(
+    ACCOUNT,
+    JSON.stringify({ server, name: body.name, token: body.token } satisfies Account),
+  );
   setStatus({ state: "syncing" });
   void syncNow();
   return null;
@@ -148,14 +191,25 @@ export function songsPageUrl(): string {
 
 /** One record of the account, whole (the songs page edits a song without losing what it doesn't show). */
 export async function getRecord<T>(store: Store, id: string): Promise<T> {
-  return ((await (await api(`docs/${store}/${encodeURIComponent(id)}`)).json()) as { data: T }).data;
+  return ((await (await api(`docs/${store}/${encodeURIComponent(id)}`)).json()) as { data: T })
+    .data;
 }
 
 /** A song saved straight to the server, with the collections it changed (the songs page, which keeps no library of its own). */
-export async function sendSong(song: import("@ewport/core").Song, collections: { id: string; title: string; songIds: string[] }[] = []): Promise<void> {
+export async function sendSong(
+  song: import("@ewport/core").Song,
+  collections: { id: string; title: string; songIds: string[] }[] = [],
+): Promise<void> {
   const updated = Date.now();
-  const docs = [{ store: "songs", id: song.id, updated, data: song }, ...collections.map((c) => ({ store: "collections", id: c.id, updated, data: c }))];
-  await api("docs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ docs }) });
+  const docs = [
+    { store: "songs", id: song.id, updated, data: song },
+    ...collections.map((c) => ({ store: "collections", id: c.id, updated, data: c })),
+  ];
+  await api("docs", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ docs }),
+  });
 }
 
 export interface AccountInfo {
@@ -180,7 +234,11 @@ export async function accountInfo(): Promise<AccountInfo | null> {
 /** Changes the password; returns an error message, or null. This device stays signed in, the others are signed out. */
 export async function changePassword(current: string, password: string): Promise<string | null> {
   try {
-    await api("password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ current, password }) });
+    await api("password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ current, password }),
+    });
     return null;
   } catch (e) {
     if (e instanceof SignedOut) return "Signed out: sign in again first.";
@@ -206,13 +264,25 @@ export async function signOutOthers(): Promise<boolean> {
 
 /** A picture or video at a link, fetched through the server (signed in only). */
 export async function fetchLink(url: string): Promise<Blob> {
-  return (await api("fetch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) })).blob();
+  return (
+    await api("fetch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url }),
+    })
+  ).blob();
 }
 
 /** A video link's title and still, as its site describes it; nothing when it can't be had. */
 export async function linkInfo(url: string): Promise<{ title?: string; thumbnail?: string }> {
   try {
-    return await (await api("link-info", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) })).json();
+    return await (
+      await api("link-info", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url }),
+      })
+    ).json();
   } catch {
     return {};
   }
@@ -234,22 +304,39 @@ export async function slidesByAi(body: {
   feedback?: string;
 }): Promise<DocumentPlan> {
   try {
-    return await (await api("ai/slides", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+    return await (
+      await api("ai/slides", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      })
+    ).json();
   } catch (e) {
     if (e instanceof SignedOut) throw new Error("Sign in to an account to make slides with AI.");
     if (!navigator.onLine) throw new Error("Making slides with AI needs the internet.");
-    throw new Error((e as Error).message.replace(/^ai\/slides: \d+\s*/, "") || "the server didn't answer");
+    throw new Error(
+      (e as Error).message.replace(/^ai\/slides: \d+\s*/, "") || "the server didn't answer",
+    );
   }
 }
 
 /** A slide template's look from a description, by AI (`/api/ai/template`): colours, the app's fonts and a layout. */
 export async function templateByAi(description: string): Promise<TemplateStyle> {
   try {
-    return await (await api("ai/template", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ description }) })).json();
+    return await (
+      await api("ai/template", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ description }),
+      })
+    ).json();
   } catch (e) {
-    if (e instanceof SignedOut) throw new Error("Sign in to an account to make a template with AI.");
+    if (e instanceof SignedOut)
+      throw new Error("Sign in to an account to make a template with AI.");
     if (!navigator.onLine) throw new Error("Making a template with AI needs the internet.");
-    throw new Error((e as Error).message.replace(/^ai\/template: \d+\s*/, "") || "the server didn't answer");
+    throw new Error(
+      (e as Error).message.replace(/^ai\/template: \d+\s*/, "") || "the server didn't answer",
+    );
   }
 }
 
@@ -292,7 +379,13 @@ async function push() {
   if (!changes.length) return;
   // a record goes after the file it names, so no device ever sees one without the other
   // (a link in the library has no file)
-  const named = changes.flatMap((c) => (c.data && (c.store === "media" || c.store === "bibles") ? [(c.data as { hash: string }).hash] : [])).filter(Boolean);
+  const named = changes
+    .flatMap((c) =>
+      c.data && (c.store === "media" || c.store === "bibles")
+        ? [(c.data as { hash: string }).hash]
+        : [],
+    )
+    .filter(Boolean);
   // asked each time: the server deletes files no record names after a day (apps/server cleanFiles),
   // and asking keeps one it has for the record that follows
   await upload([...new Set(named)]);
@@ -300,7 +393,11 @@ async function push() {
   let size = 0;
   const flush = async () => {
     if (!batch.length) return;
-    await api("docs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ docs: batch }) });
+    await api("docs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ docs: batch }),
+    });
     await sent(batch);
     batch = [];
     size = 0;
@@ -316,7 +413,13 @@ async function push() {
 
 async function upload(hashes: string[]) {
   if (!hashes.length) return;
-  const { missing } = (await (await api("files/missing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hashes }) })).json()) as { missing: string[] };
+  const { missing } = (await (
+    await api("files/missing", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hashes }),
+    })
+  ).json()) as { missing: string[] };
   for (const hash of missing) {
     const blob = await localFile(hash);
     // not here: it came from the server and was never fetched here, so the server had it. It
@@ -328,7 +431,12 @@ async function upload(hashes: string[]) {
 async function pull() {
   const changed = new Set<Store>();
   for (;;) {
-    const page = (await (await api(`changes?since=${cursor()}`)).json()) as { docs: (Change & { seq: number })[]; seq: number; more: boolean; name?: string };
+    const page = (await (await api(`changes?since=${cursor()}`)).json()) as {
+      docs: (Change & { seq: number })[];
+      seq: number;
+      more: boolean;
+      name?: string;
+    };
     renamed(page.name);
     await receive(page.docs);
     for (const d of page.docs) changed.add(d.store);
@@ -369,7 +477,10 @@ export function getFile(hash: string): Promise<Blob | undefined> {
 
 /** Fetches every file the library names that isn't here yet, Bibles first, so a service never waits on one. */
 async function prefetch() {
-  const hashes = [...(await getAll("bibles")).map((b) => b.hash), ...(await getAll("media")).map((m) => m.hash)].filter(Boolean);
+  const hashes = [
+    ...(await getAll("bibles")).map((b) => b.hash),
+    ...(await getAll("media")).map((m) => m.hash),
+  ].filter(Boolean);
   for (const hash of hashes)
     if (!(await localFile(hash))) {
       await getFile(hash);
@@ -394,7 +505,10 @@ export function startSync() {
   void prefetch();
   setInterval(() => document.visibilityState === "visible" && void syncNow(), EVERY_MS);
   addEventListener("online", () => void syncNow());
-  addEventListener("visibilitychange", () => document.visibilityState === "visible" && void syncNow());
+  addEventListener(
+    "visibilitychange",
+    () => document.visibilityState === "visible" && void syncNow(),
+  );
   // a reload or close: what is still waiting goes with keepalive (cut short otherwise)
   addEventListener("pagehide", flushOnExit);
 }
@@ -405,5 +519,10 @@ function flushOnExit() {
   const small = smallOutbox();
   const body = JSON.stringify({ docs: small });
   if (!small.length || body.length > 60_000) return;
-  void fetch(new URL("api/docs", a.server), { method: "POST", keepalive: true, headers: { Authorization: `Bearer ${a.token}`, "Content-Type": "application/json" }, body });
+  void fetch(new URL("api/docs", a.server), {
+    method: "POST",
+    keepalive: true,
+    headers: { Authorization: `Bearer ${a.token}`, "Content-Type": "application/json" },
+    body,
+  });
 }

@@ -32,23 +32,44 @@ export function UpdatesSettings({ live }: { live: boolean }) {
   useEffect(() => {
     void desktop?.updates?.version?.().then(setVersion);
     // one found already (by itself, since this app started): said as a check would
-    void desktop?.updates?.status().then((u) => u && setCheck((c) => c ?? { state: u.manual ? "manual" : "ready", current: "", version: u.version }));
+    void desktop?.updates
+      ?.status()
+      .then(
+        (u) =>
+          u &&
+          setCheck(
+            (c) => c ?? { state: u.manual ? "manual" : "ready", current: "", version: u.version },
+          ),
+      );
     // one found meanwhile (this check's download done, or found by itself): ready, or to download by hand
-    return desktop?.updates?.onReady((u: DesktopUpdate) => setCheck((c) => ({ state: u.manual ? "manual" : "ready", current: c && c !== "checking" ? c.current : "", version: u.version })));
+    return desktop?.updates?.onReady((u: DesktopUpdate) =>
+      setCheck((c) => ({
+        state: u.manual ? "manual" : "ready",
+        current: c && c !== "checking" ? c.current : "",
+        version: u.version,
+      })),
+    );
   }, []);
   const look = async () => {
     setCheck("checking");
     try {
       setCheck((await desktop!.updates!.check!()) ?? null);
     } catch (e) {
-      setCheck({ state: "error", current: version ?? "", message: `Couldn't check: ${e instanceof Error ? e.message : e}` });
+      setCheck({
+        state: "error",
+        current: version ?? "",
+        message: `Couldn't check: ${e instanceof Error ? e.message : e}`,
+      });
     }
   };
   const done = check && check !== "checking" ? check : null;
   return (
     <section className="settings-section" aria-label="Updates">
       <h3>Presenter {version}</h3>
-      <p className="muted">It looks for a newer version on the website by itself every few hours, and downloads it in the background. Restart to use it; quitting puts it in too.</p>
+      <p className="muted">
+        It looks for a newer version on the website by itself every few hours, and downloads it in
+        the background. Restart to use it; quitting puts it in too.
+      </p>
       <p className="update-status" role="status" data-testid="update-status">
         {check === "checking" ? "Checking…" : done ? said(done) : ""}
       </p>
@@ -57,7 +78,17 @@ export function UpdatesSettings({ live }: { live: boolean }) {
           Check for updates
         </button>
         {done?.state === "ready" && (
-          <button type="button" className="primary" onClick={() => (!live || confirm("Restarting takes what is live off the output for a moment. Restart now?")) && void desktop?.updates?.install()}>
+          <button
+            type="button"
+            className="primary"
+            onClick={() =>
+              (!live ||
+                confirm(
+                  "Restarting takes what is live off the output for a moment. Restart now?",
+                )) &&
+              void desktop?.updates?.install()
+            }
+          >
             Restart to update
           </button>
         )}

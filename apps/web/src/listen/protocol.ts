@@ -45,7 +45,12 @@ export const BOTH: ListenModel = (() => {
     name: "Omnilingual 1B and Nemotron, together",
     folder: "",
     languages: "Nemotron hears English as it's said; the 1B, Cebuano and English, a moment later",
-    files: Object.assign({}, ...parts.map((m) => Object.fromEntries(Object.entries(m.files).map(([name, f]) => [`${m.folder}/${name}`, f])))),
+    files: Object.assign(
+      {},
+      ...parts.map((m) =>
+        Object.fromEntries(Object.entries(m.files).map(([name, f]) => [`${m.folder}/${name}`, f])),
+      ),
+    ),
     m4: { perSecond: sum((m) => m.m4.perSecond), memoryGB: sum((m) => m.m4.memoryGB) },
     parts: parts.map((m) => m.id),
   };
@@ -54,7 +59,8 @@ export const BOTH: ListenModel = (() => {
 export const CHOICES = [...MODELS, BOTH];
 /** The models a choice is: itself, or the two of "both". */
 export const partsOf = (m: ListenModel): ListenModel[] => (m.parts ? m.parts.map(byId) : [m]);
-export const modelBytes = (m: ListenModel) => Object.values(m.files).reduce((n, f) => n + f.bytes, 0);
+export const modelBytes = (m: ListenModel) =>
+  Object.values(m.files).reduce((n, f) => n + f.bytes, 0);
 
 /** What a worker asks of the companion, by way of the operator window (which holds its connections): its `cmd`s, apps/companion/companion.js. */
 export type CompanionAsk =
@@ -95,7 +101,17 @@ export type ListenReply =
    * since listening began; `took` how long the model took, in seconds.
    * `settled`: of what was heard so far, the words two readings agreed on.
    */
-  | { type: "heard"; model: string; text: string; at: number; final: boolean; took: number; seconds: number; settled?: string; sure?: string }
+  | {
+      type: "heard";
+      model: string;
+      text: string;
+      at: number;
+      final: boolean;
+      took: number;
+      seconds: number;
+      settled?: string;
+      sure?: string;
+    }
   /** Pieces came faster than this computer could read them; some were skipped. */
   | { type: "behind" }
   /** A model the companion runs: what to ask it (the operator window passes it on; its answer comes back as `companion-answer`). */

@@ -31,7 +31,13 @@ function readName(buf, at) {
   return null;
 }
 
-const encodeName = (name) => Buffer.concat([...name.split(".").map((l) => Buffer.concat([Buffer.from([Buffer.byteLength(l)]), Buffer.from(l)])), Buffer.from([0])]);
+const encodeName = (name) =>
+  Buffer.concat([
+    ...name
+      .split(".")
+      .map((l) => Buffer.concat([Buffer.from([Buffer.byteLength(l)]), Buffer.from(l)])),
+    Buffer.from([0]),
+  ]);
 
 /** The questions of a query: [{ name, type }]; null for a response or something else. */
 export function questions(buf) {
@@ -62,14 +68,26 @@ export function answer(name, address, { id = 0, echo = false } = {}) {
   record.writeUInt16BE(echo ? 1 : 0x8001, 2); // IN, the cache-flush bit on multicast
   record.writeUInt32BE(120, 4); // seconds to keep it
   record.writeUInt16BE(4, 8);
-  return Buffer.concat([head, question, encoded, record, Buffer.from(address.split(".").map(Number))]);
+  return Buffer.concat([
+    head,
+    question,
+    encoded,
+    record,
+    Buffer.from(address.split(".").map(Number)),
+  ]);
 }
 
 /**
  * Answers for `<name>.local` with `address()` (this computer's, on the network). `port`
  * and `group`: the tests', else mDNS's own.
  */
-export function createMdns({ name = "presenter", address, port = MDNS_PORT, group = GROUP, log = () => {} }) {
+export function createMdns({
+  name = "presenter",
+  address,
+  port = MDNS_PORT,
+  group = GROUP,
+  log = () => {},
+}) {
   const full = `${name}.local`;
   let socket = null;
   const say = (to = { port, address: group }, opts) => {

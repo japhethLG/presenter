@@ -4,16 +4,25 @@ import { forSlideshow, liftAutomatic, slideshowSteps } from "../src/index.ts";
 import { animatedDeck } from "./animatedDeck.ts";
 import { deck } from "./pptxDeck.ts";
 
-const slide = (bytes: Uint8Array, n: number) => strFromU8(unzipSync(bytes)[`ppt/slides/slide${n}.xml`]!);
+const slide = (bytes: Uint8Array, n: number) =>
+  strFromU8(unzipSync(bytes)[`ppt/slides/slide${n}.xml`]!);
 /** The starts of a main sequence's groups, in order; and of the groups beside it. */
 const groups = (xml: string) => {
   const main = /nodeType="mainSeq">([\s\S]*?)<\/p:seq>/.exec(xml)![1]!;
   const beside = xml.slice(xml.indexOf("</p:seq>"));
   const starts = (s: string) =>
-    [...s.matchAll(/<p:par><p:cTn id="\d+" fill="hold"><p:stCondLst>(.*?)<\/p:stCondLst>/g)].map((m) =>
-      m[1]!.includes("onBegin") ? "with the slide" : m[1]!.includes("indefinite") ? "a click" : m[1],
+    [...s.matchAll(/<p:par><p:cTn id="\d+" fill="hold"><p:stCondLst>(.*?)<\/p:stCondLst>/g)].map(
+      (m) =>
+        m[1]!.includes("onBegin")
+          ? "with the slide"
+          : m[1]!.includes("indefinite")
+            ? "a click"
+            : m[1],
     );
-  return { main: starts(main).filter((s) => s !== '<p:cond delay="0"/>'), beside: starts(beside).slice(0, 1) };
+  return {
+    main: starts(main).filter((s) => s !== '<p:cond delay="0"/>'),
+    beside: starts(beside).slice(0, 1),
+  };
 };
 
 describe("a PowerPoint file for LibreOffice's slideshow", () => {
@@ -23,7 +32,9 @@ describe("a PowerPoint file for LibreOffice's slideshow", () => {
     const lifted = liftAutomatic(xml);
     expect(groups(lifted)).toEqual({ main: ["a click"], beside: ['<p:cond delay="0"/>'] });
     // the same effects, only moved: the float and the box's fade both still there
-    expect(lifted.match(/presetClass="\w+"/g)!.sort()).toEqual(xml.match(/presetClass="\w+"/g)!.sort());
+    expect(lifted.match(/presetClass="\w+"/g)!.sort()).toEqual(
+      xml.match(/presetClass="\w+"/g)!.sort(),
+    );
     expect(liftAutomatic(lifted)).toBe(lifted);
   });
 
@@ -38,7 +49,9 @@ describe("a PowerPoint file for LibreOffice's slideshow", () => {
     const played = forSlideshow(deck);
     const [a, b] = [unzipSync(deck), unzipSync(played)];
     expect(Object.keys(b)).toEqual(Object.keys(a));
-    expect(Object.keys(a).filter((n) => strFromU8(a[n]!) !== strFromU8(b[n]!))).toEqual(["ppt/slides/slide2.xml"]);
+    expect(Object.keys(a).filter((n) => strFromU8(a[n]!) !== strFromU8(b[n]!))).toEqual([
+      "ppt/slides/slide2.xml",
+    ]);
     expect(forSlideshow(played)).toBe(played);
   });
 });

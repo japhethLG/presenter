@@ -4,7 +4,21 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addUser, cleanFiles, createApi, FILE_GRACE_MS, openData, removeUser, renameUser, SLIDES_SCHEMA, TEMPLATE_SCHEMA, setPassword, setSongsAccount, socketAi, songsAccount } from "./server.js";
+import {
+  addUser,
+  cleanFiles,
+  createApi,
+  FILE_GRACE_MS,
+  openData,
+  removeUser,
+  renameUser,
+  SLIDES_SCHEMA,
+  TEMPLATE_SCHEMA,
+  setPassword,
+  setSongsAccount,
+  socketAi,
+  songsAccount,
+} from "./server.js";
 
 let dir, data, server, base;
 
@@ -29,15 +43,26 @@ const call = (path, { token, method = "GET", body, headers = {} } = {}) =>
     headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
     body: body === undefined || body instanceof Uint8Array ? body : JSON.stringify(body),
   });
-const login = async (name, password) => (await (await call("/login", { method: "POST", body: { name, password } })).json()).token;
+const login = async (name, password) =>
+  (await (await call("/login", { method: "POST", body: { name, password } })).json()).token;
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 describe("server", () => {
   it("signs in with the right password only", async () => {
-    expect((await call("/login", { method: "POST", body: { name: "alice", password: "wrong-password" } })).status).toBe(403);
+    expect(
+      (
+        await call("/login", {
+          method: "POST",
+          body: { name: "alice", password: "wrong-password" },
+        })
+      ).status,
+    ).toBe(403);
     expect((await call("/me")).status).toBe(401);
     const token = await login("alice", "alice-password");
-    expect(await (await call("/me", { token })).json()).toMatchObject({ name: "alice", devices: 1 });
+    expect(await (await call("/me", { token })).json()).toMatchObject({
+      name: "alice",
+      devices: 1,
+    });
     expect((await call("/logout", { token, method: "POST" })).status).toBe(200);
     expect((await call("/me", { token })).status).toBe(401);
   });
@@ -46,20 +71,42 @@ describe("server", () => {
     const alice = await login("alice", "alice-password");
     const bob = await login("bob", "bob-password");
     const song = { id: "s1", title: "Amazing Grace" };
-    await call("/docs", { token: alice, method: "POST", body: { docs: [{ store: "songs", id: "s1", updated: 100, data: song }] } });
+    await call("/docs", {
+      token: alice,
+      method: "POST",
+      body: { docs: [{ store: "songs", id: "s1", updated: 100, data: song }] },
+    });
     const first = await (await call("/changes?since=0", { token: alice })).json();
     expect(first.docs.map((d) => d.data)).toEqual([song]);
     expect((await (await call("/changes?since=0", { token: bob })).json()).docs).toEqual([]);
 
     // an older change (a device that was offline) does not overwrite a newer one
-    await call("/docs", { token: alice, method: "POST", body: { docs: [{ store: "songs", id: "s1", updated: 50, data: { ...song, title: "old" } }] } });
-    expect((await (await call(`/changes?since=${first.seq}`, { token: alice })).json()).docs).toEqual([]);
+    await call("/docs", {
+      token: alice,
+      method: "POST",
+      body: { docs: [{ store: "songs", id: "s1", updated: 50, data: { ...song, title: "old" } }] },
+    });
+    expect(
+      (await (await call(`/changes?since=${first.seq}`, { token: alice })).json()).docs,
+    ).toEqual([]);
     // a newer one does, and a delete is a record with no data
-    await call("/docs", { token: alice, method: "POST", body: { docs: [{ store: "songs", id: "s1", updated: 200, data: null }] } });
+    await call("/docs", {
+      token: alice,
+      method: "POST",
+      body: { docs: [{ store: "songs", id: "s1", updated: 200, data: null }] },
+    });
     const after = await (await call(`/changes?since=${first.seq}`, { token: alice })).json();
     expect(after.docs).toMatchObject([{ store: "songs", id: "s1", data: null, updated: 200 }]);
 
-    expect((await call("/docs", { token: alice, method: "POST", body: { docs: [{ store: "nope", id: "x", updated: 1 }] } })).status).toBe(400);
+    expect(
+      (
+        await call("/docs", {
+          token: alice,
+          method: "POST",
+          body: { docs: [{ store: "nope", id: "x", updated: 1 }] },
+        })
+      ).status,
+    ).toBe(400);
   });
 
   it("stores files by their hash, readable by the account that uploaded them", async () => {
@@ -67,11 +114,32 @@ describe("server", () => {
     const bob = await login("bob", "bob-password");
     const bytes = new TextEncoder().encode("a picture");
     const hash = sha(bytes);
-    const missing = async (token) => (await (await call("/files/missing", { token, method: "POST", body: { hashes: [hash, "nonsense"] } })).json()).missing;
+    const missing = async (token) =>
+      (
+        await (
+          await call("/files/missing", {
+            token,
+            method: "POST",
+            body: { hashes: [hash, "nonsense"] },
+          })
+        ).json()
+      ).missing;
     expect(await missing(alice)).toEqual([hash]);
-    expect((await call(`/files/${sha(new Uint8Array([1]))}`, { token: alice, method: "PUT", body: bytes })).status).toBe(400);
-    expect((await call(`/files/${hash}`, { token: alice, method: "PUT", body: bytes })).status).toBe(200);
-    expect(new Uint8Array(await (await call(`/files/${hash}`, { token: alice })).arrayBuffer())).toEqual(bytes);
+    expect(
+      (
+        await call(`/files/${sha(new Uint8Array([1]))}`, {
+          token: alice,
+          method: "PUT",
+          body: bytes,
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (await call(`/files/${hash}`, { token: alice, method: "PUT", body: bytes })).status,
+    ).toBe(200);
+    expect(
+      new Uint8Array(await (await call(`/files/${hash}`, { token: alice })).arrayBuffer()),
+    ).toEqual(bytes);
     expect(await missing(alice)).toEqual([]);
     expect(await missing(bob)).toEqual([hash]);
     // bob has not uploaded it, so it isn't his to read
@@ -93,13 +161,16 @@ describe("server", () => {
     const me = await (await call("/me", { token: here })).json();
     expect(me).toMatchObject({ name: "frank", devices: 3 });
     expect(me.created).toBeGreaterThan(0);
-    const change = (body, ip = "203.0.113.20") => call("/password", { token: here, method: "POST", body, headers: { "X-Forwarded-For": ip } });
+    const change = (body, ip = "203.0.113.20") =>
+      call("/password", { token: here, method: "POST", body, headers: { "X-Forwarded-For": ip } });
 
     expect((await change({ current: "frank-password", password: "short" })).status).toBe(400);
     const wrong = await change({ current: "not-it", password: "frank-new-password" });
     expect(wrong.status).toBe(403);
     expect((await wrong.json()).error).toBe("the current password is wrong");
-    expect((await change({ current: "frank-password", password: "frank-new-password" })).status).toBe(200);
+    expect(
+      (await change({ current: "frank-password", password: "frank-new-password" })).status,
+    ).toBe(200);
     expect((await call("/me", { token: here })).status).toBe(200);
     expect((await call("/me", { token: there })).status).toBe(401);
     expect((await call("/me", { token: elsewhere })).status).toBe(401);
@@ -112,16 +183,41 @@ describe("server", () => {
     expect(await (await call("/me", { token: here })).json()).toMatchObject({ devices: 1 });
 
     // wrong current passwords count toward the lockout, as wrong sign-ins do
-    for (let i = 0; i < 10; i++) expect((await change({ current: "guess", password: "frank-third-password" }, "203.0.113.21")).status).toBe(403);
-    expect((await change({ current: "frank-new-password", password: "frank-third-password" }, "203.0.113.21")).status).toBe(429);
+    for (let i = 0; i < 10; i++)
+      expect(
+        (await change({ current: "guess", password: "frank-third-password" }, "203.0.113.21"))
+          .status,
+      ).toBe(403);
+    expect(
+      (
+        await change(
+          { current: "frank-new-password", password: "frank-third-password" },
+          "203.0.113.21",
+        )
+      ).status,
+    ).toBe(429);
   });
 
   it("the songs page: every song of the church's account, with only their words, credits and links, without signing in", async () => {
     addUser(data, "grace", "grace-password");
     const token = await login("grace", "grace-password");
-    const song = (id, title, extra = {}) => ({ id, title, author: "A", copyright: "PD", administrator: "secret admin", ccli: "1", tags: "x", sections: [{ label: "Verse 1", lines: [title] }], ...extra });
+    const song = (id, title, extra = {}) => ({
+      id,
+      title,
+      author: "A",
+      copyright: "PD",
+      administrator: "secret admin",
+      ccli: "1",
+      tags: "x",
+      sections: [{ label: "Verse 1", lines: [title] }],
+      ...extra,
+    });
     const docs = [
-      ["songs", "s1", song("s1", "Shared", { links: [{ label: "Recording", url: "https://example.org/r" }] })],
+      [
+        "songs",
+        "s1",
+        song("s1", "Shared", { links: [{ label: "Recording", url: "https://example.org/r" }] }),
+      ],
       ["songs", "s2", song("s2", "Also shared")],
       ["collections", "choir", { id: "choir", title: "Choir", songIds: ["s1", "s2", "gone"] }],
       ["collections", "empty", { id: "empty", title: "Empty", songIds: ["gone"] }],
@@ -136,19 +232,36 @@ describe("server", () => {
     const page = await res.json();
     expect(page.account).toBe("grace");
     // an empty collection too: a song can be put in it
-    expect(page.collections).toEqual([{ id: "choir", title: "Choir", songIds: ["s1", "s2"] }, { id: "empty", title: "Empty", songIds: [] }]);
+    expect(page.collections).toEqual([
+      { id: "choir", title: "Choir", songIds: ["s1", "s2"] },
+      { id: "empty", title: "Empty", songIds: [] },
+    ]);
     expect(page.songs.map((s) => s.title)).toEqual(["Also shared", "Shared"]);
-    expect(page.songs[1]).toEqual({ id: "s1", title: "Shared", author: "A", copyright: "PD", sections: [{ label: "Verse 1", lines: ["Shared"] }], links: [{ label: "Recording", url: "https://example.org/r" }] });
+    expect(page.songs[1]).toEqual({
+      id: "s1",
+      title: "Shared",
+      author: "A",
+      copyright: "PD",
+      sections: [{ label: "Verse 1", lines: ["Shared"] }],
+      links: [{ label: "Recording", url: "https://example.org/r" }],
+    });
     expect(JSON.stringify(page)).not.toContain("secret admin");
     expect(JSON.stringify(page)).not.toContain("Sunday");
     // one record, whole, for the account only
-    expect(await (await call("/docs/songs/s1", { token })).json()).toEqual({ data: song("s1", "Shared", { links: [{ label: "Recording", url: "https://example.org/r" }] }), updated: 1 });
-    expect((await call("/docs/songs/s1", { token: await login("alice", "alice-password") })).status).toBe(404);
+    expect(await (await call("/docs/songs/s1", { token })).json()).toEqual({
+      data: song("s1", "Shared", { links: [{ label: "Recording", url: "https://example.org/r" }] }),
+      updated: 1,
+    });
+    expect(
+      (await call("/docs/songs/s1", { token: await login("alice", "alice-password") })).status,
+    ).toBe(404);
     expect((await call("/docs/songs/s1")).status).toBe(401);
     expect((await call("/docs/nope/s1", { token })).status).toBe(404);
     // the account knows it is the one shown
     expect(await (await call("/me", { token })).json()).toMatchObject({ songsPage: true });
-    expect(await (await call("/me", { token: await login("alice", "alice-password") })).json()).toMatchObject({ songsPage: false });
+    expect(
+      await (await call("/me", { token: await login("alice", "alice-password") })).json(),
+    ).toMatchObject({ songsPage: false });
     expect(() => setSongsAccount(data, "nobody")).toThrow("no user nobody");
     setSongsAccount(data, null);
     expect(songsAccount(data)).toBeUndefined();
@@ -171,26 +284,43 @@ describe("server", () => {
 
   it("fetches a link for an account: never a private address, also behind a redirect or a name", async () => {
     const token = await login("alice", "alice-password");
-    const fetchLink = (url, t = token) => call("/fetch", { token: t, method: "POST", body: { url } });
+    const fetchLink = (url, t = token) =>
+      call("/fetch", { token: t, method: "POST", body: { url } });
     // a site on this machine: private, so refused however it is named
-    const site = createServer((req, res) => (req.url === "/away" ? res.writeHead(302, { Location: `http://127.0.0.1:${site.address().port}/pic.png` }).end() : res.writeHead(200, { "Content-Type": "image/png" }).end("PNG bytes")));
+    const site = createServer((req, res) =>
+      req.url === "/away"
+        ? res.writeHead(302, { Location: `http://127.0.0.1:${site.address().port}/pic.png` }).end()
+        : res.writeHead(200, { "Content-Type": "image/png" }).end("PNG bytes"),
+    );
     await new Promise((r) => site.listen(0, "127.0.0.1", r));
     const port = site.address().port;
     try {
-      for (const url of [`http://127.0.0.1:${port}/pic.png`, `http://localhost:${port}/pic.png`, `http://[::1]:${port}/pic.png`, "http://10.0.0.1/x", "http://169.254.169.254/latest/meta-data/"]) {
+      for (const url of [
+        `http://127.0.0.1:${port}/pic.png`,
+        `http://localhost:${port}/pic.png`,
+        `http://[::1]:${port}/pic.png`,
+        "http://10.0.0.1/x",
+        "http://169.254.169.254/latest/meta-data/",
+      ]) {
         const res = await fetchLink(url);
         expect(res.status, url).toBe(400);
         expect((await res.json()).error).toBe("a private address");
       }
       expect((await fetchLink("file:///etc/passwd")).status).toBe(400);
       expect((await fetchLink("ftp://example.org/x")).status).toBe(400);
-      expect((await call("/fetch", { method: "POST", body: { url: "https://example.org" } })).status).toBe(401);
+      expect(
+        (await call("/fetch", { method: "POST", body: { url: "https://example.org" } })).status,
+      ).toBe(401);
 
       // where private addresses are allowed (the tests' own pictures), it passes the file on, after a redirect too
       const open = createServer(createApi(data, { allowPrivateFetch: true }));
       await new Promise((r) => open.listen(0, "127.0.0.1", r));
       try {
-        const res = await fetch(`http://127.0.0.1:${open.address().port}/api/fetch`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ url: `http://localhost:${port}/away` }) });
+        const res = await fetch(`http://127.0.0.1:${open.address().port}/api/fetch`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ url: `http://localhost:${port}/away` }),
+        });
         expect(res.status).toBe(200);
         expect(res.headers.get("content-type")).toBe("image/png");
         expect(await res.text()).toBe("PNG bytes");
@@ -209,7 +339,12 @@ describe("server", () => {
     const api = createServer(createApi(data, { ai }));
     await new Promise((r) => api.listen(0, "127.0.0.1", r));
     const token = await login("alice", "alice-password");
-    const slides = (body) => fetch(`http://127.0.0.1:${api.address().port}/api/ai/slides`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+    const slides = (body) =>
+      fetch(`http://127.0.0.1:${api.address().port}/api/ai/slides`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify(body),
+      });
     const blocks = [
       { id: 1, text: "Saved by Grace", kind: "heading" },
       { id: 2, text: "Transition: read Ephesians 2.", kind: "text" },
@@ -218,7 +353,14 @@ describe("server", () => {
       { id: 5, text: "(2) Not by works.", kind: "bold" },
       { id: 6, text: "[Pause here.]", kind: "text" },
     ];
-    const library = [{ id: "s1", title: "Amazing Grace", tags: "Hymn", first: "Amazing grace how sweet the sound" }];
+    const library = [
+      {
+        id: "s1",
+        title: "Amazing Grace",
+        tags: "Hymn",
+        first: "Amazing grace how sweet the sound",
+      },
+    ];
     try {
       answer = {
         title: "Grace",
@@ -234,9 +376,18 @@ describe("server", () => {
           { kind: "text", heading: null, section: null, from: 6, to: 5 },
           { kind: "text", heading: null, section: null, from: 5, to: 40 },
         ],
-        left: [{ from: 2, to: 2, why: "cue" }, { from: 9, to: 9, why: "note" }],
-        passages: [{ ref: "Romans 8:28", at: 4, how: "cited" }, { ref: "John 3:16", at: 99, how: "quoted" }],
-        songs: [{ id: "s1", when: "opening", reason: "About grace" }, { id: "made-up", when: "closing", reason: "x" }],
+        left: [
+          { from: 2, to: 2, why: "cue" },
+          { from: 9, to: 9, why: "note" },
+        ],
+        passages: [
+          { ref: "Romans 8:28", at: 4, how: "cited" },
+          { ref: "John 3:16", at: 99, how: "quoted" },
+        ],
+        songs: [
+          { id: "s1", when: "opening", reason: "About grace" },
+          { id: "made-up", when: "closing", reason: "x" },
+        ],
       };
       const res = await slides({ blocks, songs: library });
       expect(res.status).toBe(200);
@@ -259,14 +410,30 @@ describe("server", () => {
         songs: [{ id: "s1", when: "opening", reason: "About grace" }],
       });
       expect(asked[0].schema).toEqual(SLIDES_SCHEMA);
-      expect(asked[0].prompt).toContain("<document>\n[1] (heading) Saved by Grace\n[2] Transition: read Ephesians 2.\n[3] (bold) I. We are saved through faith.\n[4] (bold) (1) Sama sa giingon sa Roma 8:28.");
-      expect(asked[0].prompt).toContain("s1 | Amazing Grace | Hymn | Amazing grace how sweet the sound");
+      expect(asked[0].prompt).toContain(
+        "<document>\n[1] (heading) Saved by Grace\n[2] Transition: read Ephesians 2.\n[3] (bold) I. We are saved through faith.\n[4] (bold) (1) Sama sa giingon sa Roma 8:28.",
+      );
+      expect(asked[0].prompt).toContain(
+        "s1 | Amazing Grace | Hymn | Amazing grace how sweet the sound",
+      );
       expect(asked[0].prompt).not.toContain("<feedback>");
 
       // feedback on it: the previous answer goes back checked again (a block the document hasn't, gone), with the feedback
-      const tampered = { ...plan, slides: [...plan.slides, { kind: "text", heading: null, section: null, from: 50, to: 60 }] };
+      const tampered = {
+        ...plan,
+        slides: [...plan.slides, { kind: "text", heading: null, section: null, from: 50, to: 60 }],
+      };
       answer = { ...answer, note: "Revised." };
-      expect((await slides({ blocks, songs: library, previous: tampered, feedback: "Put the pause on a slide." })).status).toBe(200);
+      expect(
+        (
+          await slides({
+            blocks,
+            songs: library,
+            previous: tampered,
+            feedback: "Put the pause on a slide.",
+          })
+        ).status,
+      ).toBe(200);
       const revision = asked.at(-1).prompt;
       expect(revision).toContain("<feedback>\nPut the pause on a slide.\n</feedback>");
       const previous = JSON.parse(/<previous_answer>\n(.*)\n<\/previous_answer>/.exec(revision)[1]);
@@ -289,10 +456,28 @@ describe("server", () => {
       api.close();
     }
     // without AI on the server, and with its helper not running
-    expect((await call("/ai/slides", { token: await login("bob", "new-bob-password"), method: "POST", body: { blocks } })).status).toBe(503);
-    await expect(socketAi(join(dir, "no-helper.sock"))({ system: "", prompt: "", schema: {} })).rejects.toThrow("AI isn't set up on this server");
+    expect(
+      (
+        await call("/ai/slides", {
+          token: await login("bob", "new-bob-password"),
+          method: "POST",
+          body: { blocks },
+        })
+      ).status,
+    ).toBe(503);
+    await expect(
+      socketAi(join(dir, "no-helper.sock"))({ system: "", prompt: "", schema: {} }),
+    ).rejects.toThrow("AI isn't set up on this server");
     // the old request, which let Claude write the slides, is gone
-    expect((await call("/ai/plan", { token: await login("bob", "new-bob-password"), method: "POST", body: { sermon: "x" } })).status).toBe(404);
+    expect(
+      (
+        await call("/ai/plan", {
+          token: await login("bob", "new-bob-password"),
+          method: "POST",
+          body: { sermon: "x" },
+        })
+      ).status,
+    ).toBe(404);
   });
 
   it("a template's look from a description: only a design family, colours and the app's fonts", async () => {
@@ -301,9 +486,22 @@ describe("server", () => {
     const api = createServer(createApi(data, { ai: async (job) => (asked.push(job), answer) }));
     await new Promise((r) => api.listen(0, "127.0.0.1", r));
     const token = await login("alice", "alice-password");
-    const make = (body) => fetch(`http://127.0.0.1:${api.address().port}/api/ai/template`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+    const make = (body) =>
+      fetch(`http://127.0.0.1:${api.address().port}/api/ai/template`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify(body),
+      });
     try {
-      answer = { title: "Advent", design: "baroque", background: "#1B2A4A", accent: "gold", heading: { font: "Source Serif 4", color: "#F4D6A0" }, body: { font: "Comic Sans", color: "red" }, muted: "#8899AA" };
+      answer = {
+        title: "Advent",
+        design: "baroque",
+        background: "#1B2A4A",
+        accent: "gold",
+        heading: { font: "Source Serif 4", color: "#F4D6A0" },
+        body: { font: "Comic Sans", color: "red" },
+        muted: "#8899AA",
+      };
       const res = await make({ description: "dark blue, calm, for Advent" });
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({
@@ -331,8 +529,17 @@ describe("server", () => {
     const dave = await login("dave", "dave-password");
     const only = new TextEncoder().encode("carol's only");
     const shared = new TextEncoder().encode("both have this");
-    for (const [token, bytes] of [[carol, only], [carol, shared], [dave, shared]]) await call(`/files/${sha(bytes)}`, { token, method: "PUT", body: bytes });
-    await call("/docs", { token: carol, method: "POST", body: { docs: [{ store: "songs", id: "c1", updated: 1, data: { id: "c1" } }] } });
+    for (const [token, bytes] of [
+      [carol, only],
+      [carol, shared],
+      [dave, shared],
+    ])
+      await call(`/files/${sha(bytes)}`, { token, method: "PUT", body: bytes });
+    await call("/docs", {
+      token: carol,
+      method: "POST",
+      body: { docs: [{ store: "songs", id: "c1", updated: 1, data: { id: "c1" } }] },
+    });
     expect(removeUser(data, "carol")).toBe(true);
     expect(existsSync(join(dir, "files", sha(only)))).toBe(false);
     expect(existsSync(join(dir, "files", sha(shared)))).toBe(true);
@@ -352,7 +559,13 @@ describe("server", () => {
   it("renames an account: its sign-ins, library and songs page stay, and a device learns the new name", async () => {
     addUser(data, "ivy", "ivy-password");
     const ivy = await login("ivy", "ivy-password");
-    await call("/docs", { token: ivy, method: "POST", body: { docs: [{ store: "songs", id: "i1", updated: 1, data: { id: "i1", title: "Ivy's" } }] } });
+    await call("/docs", {
+      token: ivy,
+      method: "POST",
+      body: {
+        docs: [{ store: "songs", id: "i1", updated: 1, data: { id: "i1", title: "Ivy's" } }],
+      },
+    });
     const before = songsAccount(data);
     setSongsAccount(data, "ivy");
     expect(() => renameUser(data, "ivy", "alice")).toThrow(/taken/);
@@ -363,13 +576,21 @@ describe("server", () => {
     expect(page.name).toBe("admin-ivy");
     expect(page.docs.map((d) => d.id)).toEqual(["i1"]);
     expect(songsAccount(data).name).toBe("admin-ivy");
-    expect((await call("/login", { method: "POST", body: { name: "ivy", password: "ivy-password" } })).status).toBe(403);
+    expect(
+      (await call("/login", { method: "POST", body: { name: "ivy", password: "ivy-password" } }))
+        .status,
+    ).toBe(403);
     expect(await login("admin-ivy", "ivy-password")).toBeTruthy();
     setSongsAccount(data, before?.name ?? null);
   });
 
   it("locks an address out after ten wrong passwords", async () => {
-    const wrong = () => call("/login", { method: "POST", body: { name: "alice", password: "nope" }, headers: { "X-Forwarded-For": "203.0.113.9" } });
+    const wrong = () =>
+      call("/login", {
+        method: "POST",
+        body: { name: "alice", password: "nope" },
+        headers: { "X-Forwarded-For": "203.0.113.9" },
+      });
     for (let i = 0; i < 10; i++) expect((await wrong()).status).toBe(403);
     expect((await wrong()).status).toBe(429);
   });
@@ -378,10 +599,29 @@ describe("server", () => {
 describe("cleaning up files no record names", () => {
   const DAY = FILE_GRACE_MS;
   let cdir, cdata, cserver, cbase, clock;
-  const at = (path, opts = {}) => fetch(`${cbase}${path}`, { method: opts.method ?? "GET", headers: { ...(opts.token ? { Authorization: `Bearer ${opts.token}` } : {}) }, body: opts.body === undefined || opts.body instanceof Uint8Array ? opts.body : JSON.stringify(opts.body) });
-  const signIn = async (name) => (await (await at("/login", { method: "POST", body: { name, password: `${name}-password` } })).json()).token;
-  const upload = (token, bytes) => at(`/files/${sha(bytes)}`, { token, method: "PUT", body: bytes });
-  const record = (token, id, data) => at("/docs", { token, method: "POST", body: { docs: [{ store: "media", id, updated: clock, data }] } });
+  const at = (path, opts = {}) =>
+    fetch(`${cbase}${path}`, {
+      method: opts.method ?? "GET",
+      headers: { ...(opts.token ? { Authorization: `Bearer ${opts.token}` } : {}) },
+      body:
+        opts.body === undefined || opts.body instanceof Uint8Array
+          ? opts.body
+          : JSON.stringify(opts.body),
+    });
+  const signIn = async (name) =>
+    (
+      await (
+        await at("/login", { method: "POST", body: { name, password: `${name}-password` } })
+      ).json()
+    ).token;
+  const upload = (token, bytes) =>
+    at(`/files/${sha(bytes)}`, { token, method: "PUT", body: bytes });
+  const record = (token, id, data) =>
+    at("/docs", {
+      token,
+      method: "POST",
+      body: { docs: [{ store: "media", id, updated: clock, data }] },
+    });
   const onDisk = (bytes) => existsSync(join(cdir, "files", sha(bytes)));
   const bytes = (s) => new TextEncoder().encode(s);
 
@@ -403,7 +643,10 @@ describe("cleaning up files no record names", () => {
 
   it("keeps what a record names and what was used within a day; takes the rest; reports first when asked", async () => {
     const fay = await signIn("fay");
-    const named = bytes("named"), unnamed = bytes("unnamed"), recent = bytes("recent"), deleted = bytes("deleted");
+    const named = bytes("named"),
+      unnamed = bytes("unnamed"),
+      recent = bytes("recent"),
+      deleted = bytes("deleted");
     for (const b of [named, unnamed, deleted]) await upload(fay, b);
     await record(fay, "Images/a.png", { path: "Images/a.png", hash: sha(named) });
     await record(fay, "Images/b.png", { path: "Images/b.png", hash: sha(deleted) });
@@ -415,7 +658,12 @@ describe("cleaning up files no record names", () => {
     expect([onDisk(unnamed), onDisk(deleted)]).toEqual([true, true]);
     const done = cleanFiles(cdata, { now: clock });
     expect(done).toEqual(dry);
-    expect([onDisk(named), onDisk(recent), onDisk(unnamed), onDisk(deleted)]).toEqual([true, true, false, false]);
+    expect([onDisk(named), onDisk(recent), onDisk(unnamed), onDisk(deleted)]).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
     // and the account can no longer fetch what went
     expect((await at(`/files/${sha(unnamed)}`, { token: fay })).status).toBe(404);
   });
@@ -426,7 +674,11 @@ describe("cleaning up files no record names", () => {
     await upload(fay, again);
     clock += 2 * DAY;
     // the same picture added again: the server has it, so it isn't sent; then the record comes
-    expect(await (await at("/files/missing", { token: fay, method: "POST", body: { hashes: [sha(again)] } })).json()).toEqual({ missing: [] });
+    expect(
+      await (
+        await at("/files/missing", { token: fay, method: "POST", body: { hashes: [sha(again)] } })
+      ).json(),
+    ).toEqual({ missing: [] });
     cleanFiles(cdata, { now: clock });
     expect(onDisk(again)).toBe(true);
     await record(fay, "Images/again.png", { path: "Images/again.png", hash: sha(again) });
@@ -453,12 +705,19 @@ describe("cleaning up files no record names", () => {
   it("older data gets the column, and its files count as long unused", () => {
     const old = mkdtempSync(join(tmpdir(), "presenter-old-"));
     const first = openData(old);
-    first.db.exec("DROP TABLE files; CREATE TABLE files (user_id INTEGER NOT NULL REFERENCES users ON DELETE CASCADE, hash TEXT NOT NULL, PRIMARY KEY (user_id, hash))");
+    first.db.exec(
+      "DROP TABLE files; CREATE TABLE files (user_id INTEGER NOT NULL REFERENCES users ON DELETE CASCADE, hash TEXT NOT NULL, PRIMARY KEY (user_id, hash))",
+    );
     addUser(first, "hal", "hal-password");
     first.db.prepare("INSERT INTO files (user_id, hash) VALUES (1, ?)").run("a".repeat(64));
     first.db.close();
     const again = openData(old);
-    expect(again.db.prepare("PRAGMA table_info(files)").all().map((c) => c.name)).toContain("touched");
+    expect(
+      again.db
+        .prepare("PRAGMA table_info(files)")
+        .all()
+        .map((c) => c.name),
+    ).toContain("touched");
     expect(cleanFiles(again, { now: Date.now(), dryRun: true }).byAccount.hal.files).toBe(1);
     again.db.close();
     rmSync(old, { recursive: true, force: true });

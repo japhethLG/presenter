@@ -3,15 +3,40 @@
 // and Word are Presenter Companion's (apps/companion), as for the website: this
 // app carries a copy, installs it, and starts it (companion-install.js).
 import { execFileSync } from "node:child_process";
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, screen, session, shell, systemPreferences } from "electron";
-import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  net,
+  protocol,
+  screen,
+  session,
+  shell,
+  systemPreferences,
+} from "electron";
+import {
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { join, normalize } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ensureCompanion, startCompanion } from "./companion-install.js";
-import { COMPANION_ID, COMPANION_NAME, forgetStaleCopies, oldCompanion, passing, stopProcess } from "./housekeeping.js";
+import {
+  COMPANION_ID,
+  COMPANION_NAME,
+  forgetStaleCopies,
+  oldCompanion,
+  passing,
+  stopProcess,
+} from "./housekeeping.js";
 import { createUpdater } from "./updates.js";
 // shared with the web version; in the packaged app it sits next to this file
 import { placeWindow, realScreens } from "./screens.ts";
@@ -19,7 +44,9 @@ import { placeWindow, realScreens } from "./screens.ts";
 // The web build: next to this file in the packaged app (tools/package-desktop.mjs),
 // in apps/web/dist when run from the repository.
 const packaged = fileURLToPath(new URL("./web/", import.meta.url));
-const web = existsSync(packaged) ? packaged : fileURLToPath(new URL("../web/dist/", import.meta.url));
+const web = existsSync(packaged)
+  ? packaged
+  : fileURLToPath(new URL("../web/dist/", import.meta.url));
 
 // PRESENTER_TEST=1 (the e2e tests): windows stay hidden and sound is muted.
 const testing = process.env.PRESENTER_TEST === "1";
@@ -45,11 +72,23 @@ if (!first)
 
 // Serve the build from app://presenter/ rather than file://, so both windows
 // share one real origin (IndexedDB and BroadcastChannel are per origin).
-protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: "app",
+    privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
+  },
+]);
 
 /** The displays as packages/core/src/screens.ts knows screens, with the one the operator window is on. */
 function screens(operatorWindow) {
-  const info = (d) => ({ label: d.label || "", left: d.bounds.x, top: d.bounds.y, width: d.bounds.width, height: d.bounds.height, primary: d.id === screen.getPrimaryDisplay().id });
+  const info = (d) => ({
+    label: d.label || "",
+    left: d.bounds.x,
+    top: d.bounds.y,
+    width: d.bounds.width,
+    height: d.bounds.height,
+    primary: d.id === screen.getPrimaryDisplay().id,
+  });
   const all = realScreens(screen.getAllDisplays());
   const mine = screen.getDisplayMatching(operatorWindow.getBounds());
   return { screens: all.map(info), operator: info(mine), mine };
@@ -63,7 +102,10 @@ function windowBounds(which, choice, operatorWindow) {
   const { screens: all, operator, mine } = screens(operatorWindow);
   const target = placeWindow(which, all, operator, { [which]: choice || undefined });
   return target
-    ? { bounds: { x: target.left, y: target.top, width: target.width, height: target.height }, fullscreen: true }
+    ? {
+        bounds: { x: target.left, y: target.top, width: target.width, height: target.height },
+        fullscreen: true,
+      }
     : { bounds: { ...mine.workArea, width: 960, height: 540 }, fullscreen: false };
 }
 
@@ -71,7 +113,11 @@ function windowBounds(which, choice, operatorWindow) {
 // app: it is downloaded from the website the first time a document is drawn as
 // pages, and kept in the profile. PRESENTER_OFFICE_DIR (the tests) has it already.
 const SITE = "https://bigclawdprojects.crabdance.com/presenter/";
-const OFFICE_TYPES = { js: "text/javascript", wasm: "application/wasm", metadata: "application/json" };
+const OFFICE_TYPES = {
+  js: "text/javascript",
+  wasm: "application/wasm",
+  metadata: "application/json",
+};
 const downloading = new Map();
 /**
  * A file of the site's kept in the profile (LibreOffice's): its path,
@@ -106,7 +152,10 @@ async function officeFile(version, name, folder = "office") {
     return new Response(`LibreOffice couldn't be downloaded: ${e.message}`, { status: 502 });
   }
   const res = await net.fetch(pathToFileURL(file).toString());
-  return new Response(res.body, { status: res.status, headers: { "Content-Type": OFFICE_TYPES[name.split(".").pop()] ?? "application/octet-stream" } });
+  return new Response(res.body, {
+    status: res.status,
+    headers: { "Content-Type": OFFICE_TYPES[name.split(".").pop()] ?? "application/octet-stream" },
+  });
 }
 
 // ---- what this app of before 0.5 left: it was the website's companion
@@ -122,7 +171,9 @@ function forgetBeingTheCompanion() {
     const agent = join(homedir(), "Library", "LaunchAgents", `${COMPANION_ID}.plist`);
     if (existsSync(agent) && !readFileSync(agent, "utf8").includes(`/${COMPANION_NAME}.app/`)) {
       try {
-        execFileSync("launchctl", ["bootout", `gui/${process.getuid()}/${COMPANION_ID}`], { stdio: "ignore" });
+        execFileSync("launchctl", ["bootout", `gui/${process.getuid()}/${COMPANION_ID}`], {
+          stdio: "ignore",
+        });
       } catch {}
       rmSync(agent, { force: true });
     }
@@ -130,7 +181,8 @@ function forgetBeingTheCompanion() {
     app.setLoginItemSettings({ openAtLogin: false, path: process.execPath, args: ["--companion"] });
     app.removeAsDefaultProtocolClient("presenter");
   }
-  for (const marker of ["companion-off", "hidden-screen-off"]) rmSync(join(app.getPath("userData"), marker), { force: true });
+  for (const marker of ["companion-off", "hidden-screen-off"])
+    rmSync(join(app.getPath("userData"), marker), { force: true });
 }
 
 let openWindow = () => {};
@@ -145,11 +197,26 @@ app.on("activate", () => openWindow());
 async function companionReady() {
   const home = process.env.PRESENTER_COMPANION_HOME;
   if ((!app.isPackaged || testing) && !home) return;
-  const appPath = process.platform === "darwin" ? join(process.execPath, "..", "..", "..") : join(process.execPath, "..");
-  const path = await ensureCompanion({ resources: process.resourcesPath, appPath, port: COMPANION_PORT, home });
+  const appPath =
+    process.platform === "darwin"
+      ? join(process.execPath, "..", "..", "..")
+      : join(process.execPath, "..");
+  const path = await ensureCompanion({
+    resources: process.resourcesPath,
+    appPath,
+    port: COMPANION_PORT,
+    home,
+  });
   if (!path) return;
   const env = Object.fromEntries(
-    ["PRESENTER_TEST", "PRESENTER_COMPANION_PORT", "PRESENTER_COMPANION_USER_DATA", "PRESENTER_COMPANION_ORIGINS", "PRESENTER_COMPANION_TRACE", "PRESENTER_COMPANION_NO_OFFICE"]
+    [
+      "PRESENTER_TEST",
+      "PRESENTER_COMPANION_PORT",
+      "PRESENTER_COMPANION_USER_DATA",
+      "PRESENTER_COMPANION_ORIGINS",
+      "PRESENTER_COMPANION_TRACE",
+      "PRESENTER_COMPANION_NO_OFFICE",
+    ]
       .filter((k) => process.env[k])
       .map((k) => [k, process.env[k]]),
   );
@@ -204,18 +271,26 @@ app.whenReady().then(() => {
   }
   // YouTube refuses to play in a page that doesn't say where it is (its error 153), and
   // app:// pages send no Referer: its requests say they come from the app's website
-  session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ["https://www.youtube.com/*", "https://www.youtube-nocookie.com/*"] }, (details, callback) => {
-    if (!details.requestHeaders.Referer) details.requestHeaders.Referer = "https://bigclawdprojects.crabdance.com/";
-    callback({ requestHeaders: details.requestHeaders });
-  });
+  session.defaultSession.webRequest.onBeforeSendHeaders(
+    { urls: ["https://www.youtube.com/*", "https://www.youtube-nocookie.com/*"] },
+    (details, callback) => {
+      if (!details.requestHeaders.Referer)
+        details.requestHeaders.Referer = "https://bigclawdprojects.crabdance.com/";
+      callback({ requestHeaders: details.requestHeaders });
+    },
+  );
   // the microphone (listening for verses): on a Mac, macOS asks the user first (Info.plist says why); the rest is allowed as before
   session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
     const microphone = permission === "media" && (details.mediaTypes ?? []).includes("audio");
-    if (microphone && process.platform === "darwin") void systemPreferences.askForMediaAccess("microphone").then(callback, () => callback(false));
+    if (microphone && process.platform === "darwin")
+      void systemPreferences.askForMediaAccess("microphone").then(callback, () => callback(false));
     else callback(true);
   });
   protocol.handle("app", async (request) => {
-    const path = normalize(decodeURIComponent(new URL(request.url).pathname)).replace(/^([/\\])+/, "");
+    const path = normalize(decodeURIComponent(new URL(request.url).pathname)).replace(
+      /^([/\\])+/,
+      "",
+    );
     if (path.startsWith("..")) return new Response("not found", { status: 404 });
     const office = /^office[/\\]([\w.-]+)[/\\](soffice\.[\w.]+)$/.exec(path);
     if (office) return officeFile(office[1], office[2]);
@@ -233,9 +308,15 @@ app.whenReady().then(() => {
   // the companion: its own app, installed and started from here; this app's pages reach it as the website does
   if (app.isPackaged && !testing) {
     forgetBeingTheCompanion();
-    void forgetStaleCopies("io.github.japhethlg.presenter", join(process.execPath, "..", "..", ".."), app.getVersion());
+    void forgetStaleCopies(
+      "io.github.japhethlg.presenter",
+      join(process.execPath, "..", "..", ".."),
+      app.getVersion(),
+    );
   }
-  const companionStarted = companionReady().catch((e) => console.warn(`Presenter Companion couldn't be installed: ${e.message}`));
+  const companionStarted = companionReady().catch((e) =>
+    console.warn(`Presenter Companion couldn't be installed: ${e.message}`),
+  );
   ipcMain.handle("companion:port", () => COMPANION_PORT);
 
   ipcMain.handle("companion:start", () => companionStarted.then(() => companionReady()));

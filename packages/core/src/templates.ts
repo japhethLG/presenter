@@ -6,12 +6,38 @@
 // its caption box as the heading and its text box as the body. The slides are
 // then written as a PowerPoint file (pptxWrite.ts), whose look LibreOffice
 // changes from there.
-import { designFrame, designLayout, designSlide, frameSlide, readableLook, type DesignFrame, type DesignLayout, type TemplateDesign, type TemplateLook } from "./designs.ts";
-import type { Fill, Presentation, PresentationSlide, Rect, SlideKind, TextBox, Theme } from "./model.ts";
+import {
+  designFrame,
+  designLayout,
+  designSlide,
+  frameSlide,
+  readableLook,
+  type DesignFrame,
+  type DesignLayout,
+  type TemplateDesign,
+  type TemplateLook,
+} from "./designs.ts";
+import type {
+  Fill,
+  Presentation,
+  PresentationSlide,
+  Rect,
+  SlideKind,
+  TextBox,
+  Theme,
+} from "./model.ts";
 import { defaultTheme } from "./slides.ts";
 
 const BASE = defaultTheme("song").text!;
-const box = (rect: Rect, fontSize: number, bold: boolean, look: Partial<TextBox>): TextBox => ({ ...BASE, rect, fontSize, bold, autoFit: true, outline: false, ...look });
+const box = (rect: Rect, fontSize: number, bold: boolean, look: Partial<TextBox>): TextBox => ({
+  ...BASE,
+  rect,
+  fontSize,
+  bold,
+  autoFit: true,
+  outline: false,
+  ...look,
+});
 const HEADING: Rect = { x: 0.06, y: 0.07, width: 0.88, height: 0.24 };
 const BODY: Rect = { x: 0.06, y: 0.34, width: 0.88, height: 0.58 };
 
@@ -33,7 +59,14 @@ export function templateOfLook(id: string, title: string, look: TemplateLook): T
   };
 }
 
-const look = (design: TemplateDesign, background: string, accent: string, heading: [string, string], body: [string, string], muted: string): TemplateLook => ({
+const look = (
+  design: TemplateDesign,
+  background: string,
+  accent: string,
+  heading: [string, string],
+  body: [string, string],
+  muted: string,
+): TemplateLook => ({
   design,
   background: { kind: "color", color: background },
   accent,
@@ -44,10 +77,40 @@ const look = (design: TemplateDesign, background: string, accent: string, headin
 
 /** The templates every library has (the ids are older than their looks); an edited one is kept in the library under the same id (themeEdit.ts). */
 export const BUILT_IN_TEMPLATES: Theme[] = [
-  templateOfLook("template-plain", "Charcoal", look("modern", "#16181d", "#d9a441", ["Inter", "#ffffff"], ["Inter", "#d6dae1"], "#9aa3b2")),
-  templateOfLook("template-light", "Paper", look("minimal", "#f6f4ef", "#a8442e", ["Source Serif 4", "#1b1e23"], ["Inter", "#2c3038"], "#6a6f78")),
-  templateOfLook("template-blue", "Midnight", look("classic", "#0d1a2c", "#c9a75e", ["Source Serif 4", "#f4eee1"], ["Inter", "#d5dce6"], "#93a0b3")),
-  templateOfLook("template-warm", "Ember", look("bold", "#17120f", "#b3461f", ["Inter", "#ffffff"], ["Inter", "#ece2d9"], "#a99a8e")),
+  templateOfLook(
+    "template-plain",
+    "Charcoal",
+    look("modern", "#16181d", "#d9a441", ["Inter", "#ffffff"], ["Inter", "#d6dae1"], "#9aa3b2"),
+  ),
+  templateOfLook(
+    "template-light",
+    "Paper",
+    look(
+      "minimal",
+      "#f6f4ef",
+      "#a8442e",
+      ["Source Serif 4", "#1b1e23"],
+      ["Inter", "#2c3038"],
+      "#6a6f78",
+    ),
+  ),
+  templateOfLook(
+    "template-blue",
+    "Midnight",
+    look(
+      "classic",
+      "#0d1a2c",
+      "#c9a75e",
+      ["Source Serif 4", "#f4eee1"],
+      ["Inter", "#d5dce6"],
+      "#93a0b3",
+    ),
+  ),
+  templateOfLook(
+    "template-warm",
+    "Ember",
+    look("bold", "#17120f", "#b3461f", ["Inter", "#ffffff"], ["Inter", "#ece2d9"], "#a99a8e"),
+  ),
 ];
 
 export const DEFAULT_TEMPLATE_ID = "template-plain";
@@ -69,7 +132,8 @@ export function templateParts(t: Theme): { heading: TextBox; body: TextBox } {
   };
 }
 
-const scaled = (b: TextBox, by: number): TextBox => (b.fontSize ? { ...b, fontSize: Math.round(b.fontSize * by) } : b);
+const scaled = (b: TextBox, by: number): TextBox =>
+  b.fontSize ? { ...b, fontSize: Math.round(b.fontSize * by) } : b;
 
 /**
  * Where a slide's heading and body go, by its kind: a point has them where the
@@ -77,15 +141,37 @@ const scaled = (b: TextBox, by: number): TextBox => (b.fontSize ? { ...b, fontSi
  * the middle, the body under it; text alone, or a heading alone, takes the
  * room of both; a quotation is its text, in italics.
  */
-export function slideBoxes(t: Theme, kind: SlideKind, hasHeading: boolean, hasBody: boolean): { heading: TextBox; body: TextBox } {
+export function slideBoxes(
+  t: Theme,
+  kind: SlideKind,
+  hasHeading: boolean,
+  hasBody: boolean,
+): { heading: TextBox; body: TextBox } {
   const { heading, body } = templateParts(t);
   const top = Math.min(heading.rect.y, body.rect.y);
   const bottom = Math.max(heading.rect.y + heading.rect.height, body.rect.y + body.rect.height);
-  const whole: Rect = { x: Math.min(heading.rect.x, body.rect.x), y: top, width: Math.max(heading.rect.width, body.rect.width), height: bottom - top };
+  const whole: Rect = {
+    x: Math.min(heading.rect.x, body.rect.x),
+    y: top,
+    width: Math.max(heading.rect.width, body.rect.width),
+    height: bottom - top,
+  };
   if (kind === "title" || kind === "section" || kind === "closing")
     return {
-      heading: scaled({ ...heading, rect: { ...whole, y: top + (bottom - top) * 0.2, height: (bottom - top) * 0.36 } }, 1.2),
-      body: scaled({ ...body, rect: { ...whole, y: top + (bottom - top) * 0.6, height: (bottom - top) * 0.3 } }, 0.85),
+      heading: scaled(
+        {
+          ...heading,
+          rect: { ...whole, y: top + (bottom - top) * 0.2, height: (bottom - top) * 0.36 },
+        },
+        1.2,
+      ),
+      body: scaled(
+        {
+          ...body,
+          rect: { ...whole, y: top + (bottom - top) * 0.6, height: (bottom - top) * 0.3 },
+        },
+        0.85,
+      ),
     };
   const italic = kind === "quote" ? { italic: true } : {};
   if (!hasBody) return { heading: scaled({ ...heading, rect: whole }, 1.15), body };
@@ -99,14 +185,31 @@ export function templateFrame(t: Theme, layout: DesignLayout): DesignFrame | und
 }
 
 /** A slide of a kind, its heading and body laid out by the template, and the section it is under in small type above. */
-export function templateSlide(t: Theme, kind: SlideKind, heading: string[], body: string[], section?: string): PresentationSlide {
+export function templateSlide(
+  t: Theme,
+  kind: SlideKind,
+  heading: string[],
+  body: string[],
+  section?: string,
+): PresentationSlide {
   const frame = templateFrame(t, designLayout(kind, heading.length > 0, body.length > 0));
-  if (frame) return { label: (heading[0] ?? body[0] ?? "").slice(0, 40), ...frameSlide(frame, kind, heading, body, section) };
+  if (frame)
+    return {
+      label: (heading[0] ?? body[0] ?? "").slice(0, 40),
+      ...frameSlide(frame, kind, heading, body, section),
+    };
   const boxes = slideBoxes(t, kind, heading.length > 0, body.length > 0);
   const texts: PresentationSlide["texts"] = [];
   if (section && heading.length) {
     const r = boxes.heading.rect;
-    const small: TextBox = { ...boxes.body, bold: true, italic: false, fontSize: Math.round((boxes.body.fontSize ?? 84) * 0.55), valign: "bottom", rect: { ...r, y: Math.max(0, r.y - 0.07), height: 0.065 } };
+    const small: TextBox = {
+      ...boxes.body,
+      bold: true,
+      italic: false,
+      fontSize: Math.round((boxes.body.fontSize ?? 84) * 0.55),
+      valign: "bottom",
+      rect: { ...r, y: Math.max(0, r.y - 0.07), height: 0.065 },
+    };
     texts.push({ box: small, lines: [section], role: "section" });
   }
   if (heading.length) texts.push({ box: boxes.heading, lines: heading, role: "heading" });
@@ -121,7 +224,11 @@ export function templateSlide(t: Theme, kind: SlideKind, heading: string[], body
 }
 
 /** A font by its family alone: `"Georgia", sans-serif`, as PowerPoint files give it, is Georgia. */
-const family = (font: string | undefined) => font?.split(",")[0]!.trim().replace(/^["']|["']$/g, "") || undefined;
+const family = (font: string | undefined) =>
+  font
+    ?.split(",")[0]!
+    .trim()
+    .replace(/^["']|["']$/g, "") || undefined;
 
 /**
  * A template from a presentation's look (a church's own PowerPoint): the
@@ -135,15 +242,22 @@ export function templateFromSlides(p: Presentation, id: string): Theme | null {
   const area = (b: TextBox) => b.rect.width * b.rect.height;
   const byTop = [...slide.texts].sort((a, b) => a.box.rect.y - b.box.rect.y);
   const heading = byTop[0]?.box;
-  const body = [...slide.texts].filter((x) => x.box !== heading).sort((a, b) => area(b.box) - area(a.box))[0]?.box ?? heading;
+  const body =
+    [...slide.texts].filter((x) => x.box !== heading).sort((a, b) => area(b.box) - area(a.box))[0]
+      ?.box ?? heading;
   const plain = BUILT_IN_TEMPLATES[0]!.look!;
-  const background = slide.background && slide.background.kind !== "video" ? slide.background : plain.background;
-  const color = (b: TextBox | undefined, fallback: string) => (b?.color && /^#[0-9a-f]{6}$/i.test(b.color) ? b.color.toLowerCase() : fallback);
+  const background =
+    slide.background && slide.background.kind !== "video" ? slide.background : plain.background;
+  const color = (b: TextBox | undefined, fallback: string) =>
+    b?.color && /^#[0-9a-f]{6}$/i.test(b.color) ? b.color.toLowerCase() : fallback;
   const look: TemplateLook = readableLook({
     design: "modern",
     background,
     accent: color(heading, plain.accent),
-    heading: { font: family(heading?.font) ?? plain.heading.font, color: color(heading, plain.heading.color) },
+    heading: {
+      font: family(heading?.font) ?? plain.heading.font,
+      color: color(heading, plain.heading.color),
+    },
     body: { font: family(body?.font) ?? plain.body.font, color: color(body, plain.body.color) },
     muted: color(body, plain.muted),
   });
@@ -155,19 +269,34 @@ export function lookOfTemplate(t: Theme): TemplateLook {
   if (t.look) return t.look;
   const { heading, body } = templateParts(t);
   const plain = BUILT_IN_TEMPLATES[0]!.look!;
-  const color = (b: TextBox, fallback: string) => (b.color && /^#[0-9a-f]{6}$/i.test(b.color) ? b.color.toLowerCase() : fallback);
+  const color = (b: TextBox, fallback: string) =>
+    b.color && /^#[0-9a-f]{6}$/i.test(b.color) ? b.color.toLowerCase() : fallback;
   return {
     design: "modern",
     background: t.background && t.background.kind !== "video" ? t.background : plain.background,
     accent: color(heading, plain.accent),
-    heading: { font: family(heading.font) ?? plain.heading.font, color: color(heading, plain.heading.color) },
+    heading: {
+      font: family(heading.font) ?? plain.heading.font,
+      color: color(heading, plain.heading.color),
+    },
     body: { font: family(body.font) ?? plain.body.font, color: color(body, plain.body.color) },
     muted: color(body, plain.muted),
   };
 }
 
 /** The fonts a template may use: the two the app carries (on every screen and offline), then common ones. The AI chooses from these too. */
-export const TEMPLATE_FONTS = ["Inter", "Source Serif 4", "Arial", "Verdana", "Georgia", "Times New Roman", "Helvetica", "Trebuchet MS", "Gill Sans", "Tahoma"];
+export const TEMPLATE_FONTS = [
+  "Inter",
+  "Source Serif 4",
+  "Arial",
+  "Verdana",
+  "Georgia",
+  "Times New Roman",
+  "Helvetica",
+  "Trebuchet MS",
+  "Gill Sans",
+  "Tahoma",
+];
 
 /** A template's look as the AI gives it (`/api/ai/template`): a design, colours and fonts from the list, never anything else. */
 export interface TemplateStyle {
@@ -182,6 +311,13 @@ export interface TemplateStyle {
 
 /** The template a style describes, its colours made readable where they weren't. */
 export function templateFromStyle(style: TemplateStyle, id: string): Theme {
-  const look = readableLook({ design: style.design, background: { kind: "color", color: style.background }, accent: style.accent, heading: style.heading, body: style.body, muted: style.muted });
+  const look = readableLook({
+    design: style.design,
+    background: { kind: "color", color: style.background },
+    accent: style.accent,
+    heading: style.heading,
+    body: style.body,
+    muted: style.muted,
+  });
   return { ...templateOfLook(id, style.title, look), edited: true };
 }

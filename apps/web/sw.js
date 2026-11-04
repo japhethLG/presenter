@@ -22,8 +22,15 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("presenter-") && k !== CACHE && k !== OFFICE_CACHE).map((k) => caches.delete(k))))
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k.startsWith("presenter-") && k !== CACHE && k !== OFFICE_CACHE)
+            .map((k) => caches.delete(k)),
+        ),
+      )
       .then(() => self.clients.claim()),
   );
 });
@@ -35,7 +42,12 @@ self.addEventListener("message", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   // the sync server's answers are never kept here
-  if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.includes("/api/")) return;
+  if (
+    e.request.method !== "GET" ||
+    url.origin !== location.origin ||
+    url.pathname.includes("/api/")
+  )
+    return;
   // the speech model (about 350 MB) is kept by the listening frame's worker, in a cache of its own
   if (url.pathname.startsWith(new URL("listen/", self.registration.scope).pathname)) return;
   if (url.pathname.startsWith(new URL(`office/${OFFICE}/`, self.registration.scope).pathname)) {
@@ -56,7 +68,15 @@ self.addEventListener("fetch", (e) => {
   // the stored copy may vary on.
   const key = e.request.mode === "navigate" ? pageOf(url) : fileOf(url);
   e.respondWith(
-    caches.open(CACHE).then(async (cache) => (await cache.match(key, { ignoreSearch: e.request.mode === "navigate", ignoreVary: true })) ?? fetch(e.request)),
+    caches
+      .open(CACHE)
+      .then(
+        async (cache) =>
+          (await cache.match(key, {
+            ignoreSearch: e.request.mode === "navigate",
+            ignoreVary: true,
+          })) ?? fetch(e.request),
+      ),
   );
 });
 
@@ -72,6 +92,8 @@ function pageOf(url) {
 /** A file of this build, also when asked for one folder down from a routed page (/songs/assets/… is /assets/…). */
 function fileOf(url) {
   const scope = new URL(self.registration.scope);
-  const nested = /^(?:songs|plan)\/((?:assets\/|icon|manifest\.webmanifest).*)$/.exec(url.pathname.slice(scope.pathname.length));
+  const nested = /^(?:songs|plan)\/((?:assets\/|icon|manifest\.webmanifest).*)$/.exec(
+    url.pathname.slice(scope.pathname.length),
+  );
   return nested ? new URL(nested[1], scope).href : url.href;
 }

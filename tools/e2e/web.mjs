@@ -16,7 +16,21 @@ import { deck } from "../../packages/core/test/pptxDeck.ts";
 import { animatedDeck } from "../../packages/core/test/animatedDeck.ts";
 import { ZEFANIA } from "../../packages/core/test/zefaniaSample.ts";
 import { docx, pdf } from "../../packages/core/test/documentSamples.ts";
-import { expect, expectEqual, Failure, out, outputState, overflowingText, ref, root, run, signInIfAsked, startApi, TEST_PASSWORD, watchErrors } from "./lib.mjs";
+import {
+  expect,
+  expectEqual,
+  Failure,
+  out,
+  outputState,
+  overflowingText,
+  ref,
+  root,
+  run,
+  signInIfAsked,
+  startApi,
+  TEST_PASSWORD,
+  watchErrors,
+} from "./lib.mjs";
 import { lookAt } from "./look.mjs";
 
 const PORT = 4317;
@@ -28,22 +42,40 @@ const URL = process.env.E2E_URL ?? `http://localhost:${PORT}/`;
 const stopApi = process.env.E2E_URL ? null : await startApi(API_PORT);
 const server = process.env.E2E_URL
   ? null
-  : spawn("npx", ["vite", ...(process.env.E2E_DEV ? [] : ["preview"]), "--port", String(PORT), "--strictPort"], {
-      cwd: `${root}apps/web`,
-      stdio: "ignore",
-      env: { ...process.env, PRESENTER_API_PORT: String(API_PORT) },
-    });
+  : spawn(
+      "npx",
+      ["vite", ...(process.env.E2E_DEV ? [] : ["preview"]), "--port", String(PORT), "--strictPort"],
+      {
+        cwd: `${root}apps/web`,
+        stdio: "ignore",
+        env: { ...process.env, PRESENTER_API_PORT: String(API_PORT) },
+      },
+    );
 // The microphone, for listening for verses: Chrome's stand-in, saying a reference (macOS's say), again and again.
 const SAID = "Please turn with me to the gospel of John, chapter three, verse sixteen.";
 const microphone = join(mkdtempSync(join(tmpdir(), "presenter-e2e-")), "said.wav");
 execFileSync("say", ["-o", `${microphone}.aiff`, SAID]);
-execFileSync("afconvert", ["-f", "WAVE", "-d", "LEI16@16000", "-c", "1", `${microphone}.aiff`, microphone]);
+execFileSync("afconvert", [
+  "-f",
+  "WAVE",
+  "-d",
+  "LEI16@16000",
+  "-c",
+  "1",
+  `${microphone}.aiff`,
+  microphone,
+]);
 // Muted: these runs must never play sound. Chrome's default autoplay policy is
 // kept on purpose; the output window has to work under it.
 const browser = await chromium.launch({
   channel: "chrome",
   headless: true,
-  args: ["--mute-audio", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--use-file-for-fake-audio-capture=${microphone}`],
+  args: [
+    "--mute-audio",
+    "--use-fake-ui-for-media-stream",
+    "--use-fake-device-for-media-stream",
+    `--use-file-for-fake-audio-capture=${microphone}`,
+  ],
 });
 await lookAt(browser);
 const errors = [];
@@ -73,10 +105,16 @@ async function open(context, account, { refusals = false, path = "" } = {}) {
 
 /** A PDF of 16:9 pages, each one colour ([r, g, b], 0 to 1): as PowerPoint would draw a deck. */
 function pdfOf(colours) {
-  const objects = ["<</Type/Catalog/Pages 2 0 R>>", `<</Type/Pages/Kids[${colours.map((_, i) => `${3 + 2 * i} 0 R`).join(" ")}]/Count ${colours.length}>>`];
+  const objects = [
+    "<</Type/Catalog/Pages 2 0 R>>",
+    `<</Type/Pages/Kids[${colours.map((_, i) => `${3 + 2 * i} 0 R`).join(" ")}]/Count ${colours.length}>>`,
+  ];
   for (const [i, [r, g, b]] of colours.entries()) {
     const content = `${r} ${g} ${b} rg 0 0 960 540 re f`;
-    objects.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 960 540]/Contents ${4 + 2 * i} 0 R>>`, `<</Length ${content.length}>>\nstream\n${content}\nendstream`);
+    objects.push(
+      `<</Type/Page/Parent 2 0 R/MediaBox[0 0 960 540]/Contents ${4 + 2 * i} 0 R>>`,
+      `<</Length ${content.length}>>\nstream\n${content}\nendstream`,
+    );
   }
   let out = "%PDF-1.4\n";
   const at = objects.map((o, i) => {
@@ -105,17 +143,28 @@ function png([r, g, b], w = 32, h = 18) {
   ihdr[8] = 8; // bits per channel
   ihdr[9] = 2; // RGB
   const row = Buffer.from([0, ...Array.from({ length: w }, () => [r, g, b]).flat()]);
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(Buffer.concat(Array(h).fill(row)))), chunk("IEND", Buffer.alloc(0))]);
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(Buffer.concat(Array(h).fill(row)))),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
 }
 const RED = [200, 30, 30],
   BLUE = [30, 60, 200],
   GREEN = [30, 160, 60];
-const picture = (name, colour, w, h) => ({ name, mimeType: "image/png", buffer: png(colour, w, h) });
+const picture = (name, colour, w, h) => ({
+  name,
+  mimeType: "image/png",
+  buffer: png(colour, w, h),
+});
 /** The colour in the middle of the first picture shown inside an element (a card, a monitor, the output). */
 async function colourIn(locator) {
   for (let i = 0; ; i++) {
     const c = await locator.evaluate(async (el) => {
-      const layer = [...el.querySelectorAll(".layer")].find((l) => getComputedStyle(l).backgroundImage.startsWith("url("));
+      const layer = [...el.querySelectorAll(".layer")].find((l) =>
+        getComputedStyle(l).backgroundImage.startsWith("url("),
+      );
       const url = layer && /url\("(.*)"\)/.exec(getComputedStyle(layer).backgroundImage)?.[1];
       if (!url) return null;
       const img = new Image();
@@ -132,8 +181,10 @@ async function colourIn(locator) {
   }
 }
 /** Waits for a confirmation, answers yes, and returns what it asked. */
-const confirmed = (page) => new Promise((resolve) => page.once("dialog", (d) => (resolve(d.message()), void d.accept())));
-const declined = (page) => new Promise((resolve) => page.once("dialog", (d) => (resolve(d.message()), void d.dismiss())));
+const confirmed = (page) =>
+  new Promise((resolve) => page.once("dialog", (d) => (resolve(d.message()), void d.accept())));
+const declined = (page) =>
+  new Promise((resolve) => page.once("dialog", (d) => (resolve(d.message()), void d.dismiss())));
 const LIVE_NOTE = "It is live: deleting it takes it off the output.";
 /** Whether closing the tab would ask first (the browser's "Leave site?"): the app cancels its beforeunload. */
 const leaveAsks = (p) =>
@@ -150,7 +201,10 @@ const syncNow = async (q) => {
 };
 
 /** Waits for a button to be enabled. */
-const expectEnabled = async (button, timeout = 30_000) => button.page().waitForFunction((el) => !el.disabled, await button.elementHandle({ timeout }), { timeout });
+const expectEnabled = async (button, timeout = 30_000) =>
+  button
+    .page()
+    .waitForFunction((el) => !el.disabled, await button.elementHandle({ timeout }), { timeout });
 const tab = (page, name) => page.getByRole("tab", { name, exact: true }).click();
 const songRows = (page) => page.getByTestId("song-row");
 const songTitles = (page) => songRows(page).getByTestId("song-title").allInnerTexts();
@@ -165,10 +219,18 @@ async function drawnBy(page, title, timeout = 300_000) {
   for (const end = Date.now() + timeout; Date.now() < end; await page.waitForTimeout(500)) {
     if (await why.isVisible()) throw new Failure(await why.innerText());
     const done = await page.evaluate(async (title) => {
-      const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));
-      const all = await new Promise((r) => (db.transaction("presentations").objectStore("presentations").getAll().onsuccess = (e) => r(e.target.result)));
+      const db = await new Promise(
+        (r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)),
+      );
+      const all = await new Promise(
+        (r) =>
+          (db.transaction("presentations").objectStore("presentations").getAll().onsuccess = (e) =>
+            r(e.target.result)),
+      );
       const p = all.find((x) => x.title === title);
-      return Boolean(p?.slides.length && p.slides.every((s) => s.drawn || s.background?.kind === "video"));
+      return Boolean(
+        p?.slides.length && p.slides.every((s) => s.drawn || s.background?.kind === "video"),
+      );
     }, title);
     if (done) return;
   }
@@ -180,27 +242,46 @@ async function drawnBy(page, title, timeout = 300_000) {
  */
 async function savedDeck(page, title, slides, timeout = 60_000) {
   const said = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  await page.getByText(new RegExp(`^((Added|Saved) the presentation "${said(title)}"|LibreOffice drew the slides of "${said(title)}")`)).waitFor({ timeout });
+  await page
+    .getByText(
+      new RegExp(
+        `^((Added|Saved) the presentation "${said(title)}"|LibreOffice drew the slides of "${said(title)}")`,
+      ),
+    )
+    .waitFor({ timeout });
   await drawnBy(page, title, timeout);
   const count = await page.evaluate(async (title) => {
-    const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));
-    const all = await new Promise((r) => (db.transaction("presentations").objectStore("presentations").getAll().onsuccess = (e) => r(e.target.result)));
+    const db = await new Promise(
+      (r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)),
+    );
+    const all = await new Promise(
+      (r) =>
+        (db.transaction("presentations").objectStore("presentations").getAll().onsuccess = (e) =>
+          r(e.target.result)),
+    );
     return all.find((x) => x.title === title)?.slides.length;
   }, title);
   expectEqual(count, slides, `the slides of "${title}"`);
 }
 const thumbLabels = (page, name) => thumbs(page, name).getByTestId("slide-label").allInnerTexts();
 /** The selected slide's label in Preview or Live. */
-const currentLabel = (page, name) => thumbs(page, name).and(page.locator("[aria-current=true]")).getByTestId("slide-label").innerText();
-const pressedModes = (page) => page.getByRole("button", { name: /^(Black|Clear|Logo)/, pressed: true });
-const themeCard = (page, title) => page.getByTestId("theme-card").filter({ hasText: title }).first();
+const currentLabel = (page, name) =>
+  thumbs(page, name)
+    .and(page.locator("[aria-current=true]"))
+    .getByTestId("slide-label")
+    .innerText();
+const pressedModes = (page) =>
+  page.getByRole("button", { name: /^(Black|Clear|Logo)/, pressed: true });
+const themeCard = (page, title) =>
+  page.getByTestId("theme-card").filter({ hasText: title }).first();
 /** A theme card's action: Set as default, Apply to selected item, Edit, Duplicate. */
 const themeAction = async (page, title, action) => {
   await themeCard(page, title).getByRole("button", { name: "Theme actions" }).click();
   await page.getByRole("menuitem", { name: action, exact: true }).click();
 };
 const bibleSelect = (page) => page.getByLabel("Bible", { exact: true });
-const mediaCard = (page, name) => page.getByTestId("media-item").filter({ has: page.getByText(name, { exact: true }) });
+const mediaCard = (page, name) =>
+  page.getByTestId("media-item").filter({ has: page.getByText(name, { exact: true }) });
 /** A media card's action: Set as logo, New song theme with it, New scripture theme with it, Delete. */
 const mediaAction = async (page, name, action) => {
   await mediaCard(page, name)
@@ -260,7 +341,10 @@ async function standInPowerPoint() {
     await page.evaluate(
       (colours) =>
         colours.map((c) => {
-          const canvas = Object.assign(document.createElement("canvas"), { width: 160, height: 90 });
+          const canvas = Object.assign(document.createElement("canvas"), {
+            width: 160,
+            height: 90,
+          });
           const g = canvas.getContext("2d");
           g.fillStyle = c;
           g.fillRect(0, 0, 160, 90);
@@ -284,7 +368,11 @@ async function standInPowerPoint() {
         [0, 0, 0.8],
       ])
     ),
-    show: async (id, from) => (asked.push(`show from ${from}`), (at = { slide: from, click: 0, from, done: false }), "PowerPoint Slide Show - [deck]"),
+    show: async (id, from) => (
+      asked.push(`show from ${from}`),
+      (at = { slide: from, click: 0, from, done: false }),
+      "PowerPoint Slide Show - [deck]"
+    ),
     async step(id, action) {
       asked.push(action);
       if (action === "next") {
@@ -309,7 +397,10 @@ async function standInPowerPoint() {
   /** The colour at the middle of the output's PowerPoint layer: its slide. */
   const shown = () =>
     output.evaluate(() => {
-      const [r, g, b] = document.querySelector("canvas.slideshow").getContext("2d").getImageData(960, 540, 1, 1).data;
+      const [r, g, b] = document
+        .querySelector("canvas.slideshow")
+        .getContext("2d")
+        .getImageData(960, 540, 1, 1).data;
       return ["red", "green", "blue"][[r, g, b].indexOf(Math.max(r, g, b))];
     });
   return { powerpoint, capture, asked, shown, at: () => at };
@@ -321,9 +412,15 @@ const ok = await run("web e2e", [
     async () => {
       const empty = await browser.newContext();
       const p = await open(empty);
-      expect(await p.getByText("No songs yet").isVisible(), "the empty song library explains how to import");
+      expect(
+        await p.getByText("No songs yet").isVisible(),
+        "the empty song library explains how to import",
+      );
       await tab(p, "Scripture");
-      expect(await p.getByText("No Bibles yet").isVisible(), "the empty scripture tab explains how to import");
+      expect(
+        await p.getByText("No Bibles yet").isVisible(),
+        "the empty scripture tab explains how to import",
+      );
       expectEqual(await leaveAsks(p), false, "closing the tab with nothing live doesn't ask");
       await empty.close();
     },
@@ -332,16 +429,25 @@ const ok = await run("web e2e", [
   [
     "imports an EasyWorship profile folder",
     async () => {
-      if (!existsSync(ref.profile)) return console.log("      (skipped: no reference/profile snapshot)");
+      if (!existsSync(ref.profile))
+        return console.log("      (skipped: no reference/profile snapshot)");
       const fresh = await browser.newContext();
       const p = await open(fresh);
       await p.setInputFiles('input[aria-label="Import profile folder"]', ref.profile);
       await p.getByText(/^Default: 223 songs/).waitFor({ timeout: 90_000 });
       expectEqual(await songRows(p).count(), 223, "songs listed");
       await tab(p, "Media");
-      expectEqual(await p.getByTestId("media-item").count(), PROFILE_MEDIA, "images and videos listed");
+      expectEqual(
+        await p.getByTestId("media-item").count(),
+        PROFILE_MEDIA,
+        "images and videos listed",
+      );
       await tab(p, "Themes");
-      expectEqual(await p.getByTestId("theme-card").count(), PROFILE_THEMES + 2, "song and scripture themes, plus the two defaults");
+      expectEqual(
+        await p.getByTestId("theme-card").count(),
+        PROFILE_THEMES + 2,
+        "song and scripture themes, plus the two defaults",
+      );
       await fresh.close();
     },
   ],
@@ -352,9 +458,18 @@ const ok = await run("web e2e", [
       const old = await browser.newContext();
       // the earlier layout, written from a blank page of the same origin (the app must not run first)
       const pkg = unzipSync(readFileSync(ref.pkg));
-      await old.route(`${URL}seed.html`, (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>seed</title>" }));
-      await old.route(`${URL}seed/kjv.ewb`, (r) => r.fulfill({ body: readFileSync(ref.bibles[0]) }));
-      await old.route(`${URL}seed/old.jpg`, (r) => r.fulfill({ contentType: "image/jpeg", body: Buffer.from(pkg["Resources/Images/Vivid Gradient Still.jpg"]) }));
+      await old.route(`${URL}seed.html`, (r) =>
+        r.fulfill({ contentType: "text/html", body: "<!doctype html><title>seed</title>" }),
+      );
+      await old.route(`${URL}seed/kjv.ewb`, (r) =>
+        r.fulfill({ body: readFileSync(ref.bibles[0]) }),
+      );
+      await old.route(`${URL}seed/old.jpg`, (r) =>
+        r.fulfill({
+          contentType: "image/jpeg",
+          body: Buffer.from(pkg["Resources/Images/Vivid Gradient Still.jpg"]),
+        }),
+      );
       const seed = await old.newPage();
       await seed.goto(`${URL}seed.html`);
       await seed.evaluate(async () => {
@@ -387,7 +502,12 @@ const ok = await run("web e2e", [
           tags: "",
           sections: [{ label: "Verse 1", lines: ["Kept from before accounts"] }],
         });
-        tx.objectStore("bibles").put({ id: "KJV", name: "King James Version", abbrev: "KJV", bytes });
+        tx.objectStore("bibles").put({
+          id: "KJV",
+          name: "King James Version",
+          abbrev: "KJV",
+          bytes,
+        });
         tx.objectStore("media").put({ path: "Images/Old.jpg", blob });
         await new Promise((r) => (tx.oncomplete = r));
         db.close();
@@ -397,7 +517,13 @@ const ok = await run("web e2e", [
             title: "Old Plan",
             items: [
               { id: "o1", type: "song", songId: "old-song", title: "Old Hymn" },
-              { id: "o2", type: "scripture", bibleId: "KJV", passage: "Jn 3:16", title: "Jn 3:16 (KJV)" },
+              {
+                id: "o2",
+                type: "scripture",
+                bibleId: "KJV",
+                passage: "Jn 3:16",
+                title: "Jn 3:16 (KJV)",
+              },
               { id: "o3", type: "media", path: "Images/Old.jpg", title: "Old.jpg" },
             ],
           }),
@@ -407,28 +533,61 @@ const ok = await run("web e2e", [
       await seed.close();
 
       const p = await open(old);
-      expectEqual(await p.getByLabel("Schedule title").inputValue(), "Old Plan", "the schedule it had open");
+      expectEqual(
+        await p.getByLabel("Schedule title").inputValue(),
+        "Old Plan",
+        "the schedule it had open",
+      );
       expectEqual(await scheduleTitles(p), ["Old Hymn", "Jn 3:16 (KJV)", "Old.jpg"], "its items");
       // (items show as missing until the library has loaded)
-      await p.waitForFunction(() => !document.querySelector("[data-missing]"), null, { timeout: 30_000 });
+      await p.waitForFunction(() => !document.querySelector("[data-missing]"), null, {
+        timeout: 30_000,
+      });
       await scheduleItem(p, "Jn 3:16").click();
       expectEqual(await thumbLabels(p, "Preview"), ["John 3:16"], "the Bible works");
       await scheduleItem(p, "Old.jpg").click();
-      await p.waitForFunction(() => [...document.querySelectorAll("[aria-label=Preview] [data-testid=monitor] .layer")].some((l) => getComputedStyle(l).backgroundImage.startsWith('url("blob:')));
+      await p.waitForFunction(() =>
+        [...document.querySelectorAll("[aria-label=Preview] [data-testid=monitor] .layer")].some(
+          (l) => getComputedStyle(l).backgroundImage.startsWith('url("blob:'),
+        ),
+      );
       expectEqual(await songTitles(p), ["Old Hymn"], "the song");
       await tab(p, "Media");
-      await p.getByTestId("media-item").filter({ hasText: "Old.jpg" }).getByText("Logo", { exact: true }).waitFor(); // the logo setting
+      await p
+        .getByTestId("media-item")
+        .filter({ hasText: "Old.jpg" })
+        .getByText("Logo", { exact: true })
+        .waitFor(); // the logo setting
       // and the server has it all now
       await p.getByRole("button", { name: "Sync: Synced" }).waitFor({ timeout: 30_000 });
-      const { token } = await (await fetch(`${URL}api/login`, { method: "POST", body: JSON.stringify({ name: accounts.get(old), password: TEST_PASSWORD }) })).json();
-      const { docs } = await (await fetch(`${URL}api/changes?since=0`, { headers: { Authorization: `Bearer ${token}` } })).json();
+      const { token } = await (
+        await fetch(`${URL}api/login`, {
+          method: "POST",
+          body: JSON.stringify({ name: accounts.get(old), password: TEST_PASSWORD }),
+        })
+      ).json();
+      const { docs } = await (
+        await fetch(`${URL}api/changes?since=0`, { headers: { Authorization: `Bearer ${token}` } })
+      ).json();
       const stores = docs
         .filter((d) => d.data)
         .map((d) => d.store)
         .sort();
-      expectEqual(stores, ["bibles", "media", "schedules", "settings", "songs"], "records on the server");
-      const hashes = docs.filter((d) => d.store === "bibles" || d.store === "media").map((d) => d.data.hash);
-      const { missing } = await (await fetch(`${URL}api/files/missing`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ hashes }) })).json();
+      expectEqual(
+        stores,
+        ["bibles", "media", "schedules", "settings", "songs"],
+        "records on the server",
+      );
+      const hashes = docs
+        .filter((d) => d.store === "bibles" || d.store === "media")
+        .map((d) => d.data.hash);
+      const { missing } = await (
+        await fetch(`${URL}api/files/missing`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ hashes }),
+        })
+      ).json();
       expectEqual(missing, [], "files the server lacks");
       await old.close();
     },
@@ -439,10 +598,16 @@ const ok = await run("web e2e", [
     async () => {
       context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
       // the live site reaching the companion on this computer: Chrome's "local network access", allowed as a user would
-      if (process.env.E2E_URL) await context.grantPermissions(["local-network-access"], { origin: new globalThis.URL(process.env.E2E_URL).origin });
+      if (process.env.E2E_URL)
+        await context.grantPermissions(["local-network-access"], {
+          origin: new globalThis.URL(process.env.E2E_URL).origin,
+        });
       page = await open(context);
       // never a companion this computer may be running (it would play presentations in its PowerPoint): one scenario runs its own
-      await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), NO_COMPANION);
+      await page.evaluate(
+        (port) => localStorage.setItem("presenter.companionPort", String(port)),
+        NO_COMPANION,
+      );
       await page.setInputFiles('input[aria-label="Import files"]', [ref.pkg, ...ref.bibles]);
       await page.getByText("RVA.ewb:").waitFor({ timeout: 90_000 });
       await songRows(page).first().waitFor();
@@ -453,19 +618,34 @@ const ok = await run("web e2e", [
       expectEqual(await page.getByTestId("media-item").count(), 9, "images and videos listed");
       await tab(page, "Themes");
       // 25 song + 25 scripture themes from the package, plus the built-in default of each
-      expectEqual(await page.getByTestId("theme-card").count(), 52, "song and scripture themes listed");
+      expectEqual(
+        await page.getByTestId("theme-card").count(),
+        52,
+        "song and scripture themes listed",
+      );
       await tab(page, "Scripture");
       const bibles = await bibleSelect(page).locator("option").allInnerTexts();
       expectEqual(bibles.length, 3, "Bible count");
-      expect(bibles.includes("King James Version") && bibles.includes("Reina-Valera Antigua"), `Bibles offered: ${bibles}`);
+      expect(
+        bibles.includes("King James Version") && bibles.includes("Reina-Valera Antigua"),
+        `Bibles offered: ${bibles}`,
+      );
     },
   ],
 
   [
     "rejects files it can't import",
     async () => {
-      await page.setInputFiles('input[aria-label="Import files"]', { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hi") });
-      await page.getByText("notes.txt: not a picture, video, Word or PDF document, PowerPoint file (.pptx), EasyWorship package (.ewpck) or Bible (.ewb, Zefania .xml)").waitFor();
+      await page.setInputFiles('input[aria-label="Import files"]', {
+        name: "notes.txt",
+        mimeType: "text/plain",
+        buffer: Buffer.from("hi"),
+      });
+      await page
+        .getByText(
+          "notes.txt: not a picture, video, Word or PDF document, PowerPoint file (.pptx), EasyWorship package (.ewpck) or Bible (.ewb, Zefania .xml)",
+        )
+        .waitFor();
     },
   ],
 
@@ -477,7 +657,10 @@ const ok = await run("web e2e", [
       await search.fill("mighty fortress");
       expectEqual(await songTitles(page), ["A Mighty Fortress Is Our God"], "title search");
       await search.fill("blessed jesus");
-      expect((await songTitles(page)).includes("A Heart Like Thine"), "lyrics search finds A Heart Like Thine");
+      expect(
+        (await songTitles(page)).includes("A Heart Like Thine"),
+        "lyrics search finds A Heart Like Thine",
+      );
       // punctuation doesn't matter, in the search or the song
       await search.fill("A heart, like thine!");
       expectEqual(await songTitles(page), ["A Heart Like Thine"], "search without punctuation");
@@ -499,19 +682,40 @@ const ok = await run("web e2e", [
       await page.getByPlaceholder("Reference (Jn 3:16-18) or words of a verse").fill("Jn 3:16-18");
       await page.keyboard.press("Enter");
       await tab(page, "Media");
-      await page.getByTestId("media-item").filter({ hasText: "Vivid Gradient Still.jpg" }).dblclick();
-      expectEqual(await scheduleTitles(page), ["Amazing Grace", "A Mighty Fortress Is Our God", "A Heart Like Thine", "Jn 3:16-18 (KJV)", "Vivid Gradient Still.jpg"], "schedule");
+      await page
+        .getByTestId("media-item")
+        .filter({ hasText: "Vivid Gradient Still.jpg" })
+        .dblclick();
+      expectEqual(
+        await scheduleTitles(page),
+        [
+          "Amazing Grace",
+          "A Mighty Fortress Is Our God",
+          "A Heart Like Thine",
+          "Jn 3:16-18 (KJV)",
+          "Vivid Gradient Still.jpg",
+        ],
+        "schedule",
+      );
 
       const item = (title) => scheduleItem(page, title);
       await item("A Heart Like Thine").hover();
       await item("A Heart Like Thine").getByTitle("Move up").click();
       await item("A Mighty Fortress").hover();
       await item("A Mighty Fortress").getByTitle("Remove").click();
-      expectEqual(await scheduleTitles(page), ["Amazing Grace", "A Heart Like Thine", "Jn 3:16-18 (KJV)", "Vivid Gradient Still.jpg"], "after move and remove");
+      expectEqual(
+        await scheduleTitles(page),
+        ["Amazing Grace", "A Heart Like Thine", "Jn 3:16-18 (KJV)", "Vivid Gradient Still.jpg"],
+        "after move and remove",
+      );
 
       await page.reload();
       await scheduleItems(page).first().waitFor();
-      expectEqual(await scheduleTitles(page), ["Amazing Grace", "A Heart Like Thine", "Jn 3:16-18 (KJV)", "Vivid Gradient Still.jpg"], "after reload");
+      expectEqual(
+        await scheduleTitles(page),
+        ["Amazing Grace", "A Heart Like Thine", "Jn 3:16-18 (KJV)", "Vivid Gradient Still.jpg"],
+        "after reload",
+      );
     },
   ],
 
@@ -519,9 +723,17 @@ const ok = await run("web e2e", [
     "previews an item's slides with labels",
     async () => {
       await scheduleItem(page, "A Heart Like Thine").click();
-      expectEqual(await thumbLabels(page, "Preview"), ["Chorus 1", "Verse 1", "Verse 2", "Verse 3", "Verse 4"], "slide labels");
+      expectEqual(
+        await thumbLabels(page, "Preview"),
+        ["Chorus 1", "Verse 1", "Verse 2", "Verse 3", "Verse 4"],
+        "slide labels",
+      );
       await scheduleItem(page, "Jn 3:16-18").click();
-      expectEqual(await thumbLabels(page, "Preview"), ["John 3:16", "John 3:17", "John 3:18"], "verse labels");
+      expectEqual(
+        await thumbLabels(page, "Preview"),
+        ["John 3:16", "John 3:17", "John 3:18"],
+        "verse labels",
+      );
     },
   ],
 
@@ -542,7 +754,14 @@ const ok = await run("web e2e", [
         .filter({ hasText: "Fall Skies 1" })
         .waitFor({ timeout: 10_000 })
         .catch(() => {});
-      expect((await page.getByTestId("theme-card").and(page.locator("[data-default]")).filter({ hasText: "Fall Skies 1" }).count()) === 1, "default song theme survives a reload");
+      expect(
+        (await page
+          .getByTestId("theme-card")
+          .and(page.locator("[data-default]"))
+          .filter({ hasText: "Fall Skies 1" })
+          .count()) === 1,
+        "default song theme survives a reload",
+      );
     },
   ],
 
@@ -551,11 +770,18 @@ const ok = await run("web e2e", [
     async () => {
       await scheduleItem(page, "Amazing Grace").click();
       // Go live opens the output (Settings, Screens), its first time
-      [output] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Go live", exact: true }).click()]);
+      [output] = await Promise.all([
+        page.waitForEvent("popup"),
+        page.getByRole("button", { name: "Go live", exact: true }).click(),
+      ]);
       watchErrors(output, errors);
       await output.setViewportSize({ width: 960, height: 540 });
       await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
-      expectEqual(await leaveAsks(page), true, "closing the tab while something is live asks first");
+      expectEqual(
+        await leaveAsks(page),
+        true,
+        "closing the tab while something is live asks first",
+      );
       await output.waitForFunction(
         () => {
           const v = document.querySelector("video");
@@ -565,7 +791,10 @@ const ok = await run("web e2e", [
         { timeout: 30_000 },
       );
       const s = await outputState(output);
-      expect(s.text.startsWith("Amazing grace how sweet the sound"), `first slide shown, got ${JSON.stringify(s.text)}`);
+      expect(
+        s.text.startsWith("Amazing grace how sweet the sound"),
+        `first slide shown, got ${JSON.stringify(s.text)}`,
+      );
       expect(s.caption.includes("John Newton"), "credit caption on the first slide");
       expect(s.videoPlaying, "theme video plays (muted) under the default autoplay policy");
       expectEqual(s.textOnTop, true, "the text is visible, not covered by the background");
@@ -587,12 +816,26 @@ const ok = await run("web e2e", [
       await press(page, "ArrowRight");
       await output.getByText("Come to my soul, blessed Jesus.").waitFor();
       expectEqual(await currentLabel(page, "Live"), "Chorus 1", "first slide of the next item");
-      expect(!(await outputState(output)).video, "the item's own theme (a gradient) replaced the default video theme");
-      expectEqual(await scheduleItems(page).and(page.locator("[data-live]")).getByTestId("item-title").innerText(), "A Heart Like Thine", "live item marked in the schedule");
+      expect(
+        !(await outputState(output)).video,
+        "the item's own theme (a gradient) replaced the default video theme",
+      );
+      expectEqual(
+        await scheduleItems(page)
+          .and(page.locator("[data-live]"))
+          .getByTestId("item-title")
+          .innerText(),
+        "A Heart Like Thine",
+        "live item marked in the schedule",
+      );
       // and back: the previous item's last slide
       await press(page, "ArrowLeft");
       await scheduleItem(page, "Amazing Grace").and(page.locator("[data-live]")).waitFor();
-      expectEqual(await currentLabel(page, "Live"), lastSlide, "back on the last slide of Amazing Grace");
+      expectEqual(
+        await currentLabel(page, "Live"),
+        lastSlide,
+        "back on the last slide of Amazing Grace",
+      );
     },
   ],
 
@@ -608,7 +851,9 @@ const ok = await run("web e2e", [
       await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
 
       await press(page, "b");
-      await output.waitForFunction(() => !document.querySelector(".stage .layer, .stage .text-box"));
+      await output.waitForFunction(
+        () => !document.querySelector(".stage .layer, .stage .text-box"),
+      );
       await output.screenshot({ path: `${out}/output-black.png` });
       await press(page, "b");
       await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
@@ -616,7 +861,11 @@ const ok = await run("web e2e", [
       await tab(page, "Media");
       await mediaAction(page, "Echo Morph Still.jpg", "Set as logo");
       await press(page, "l");
-      await output.waitForFunction(() => [...document.querySelectorAll(".layer")].some((l) => getComputedStyle(l).backgroundImage.startsWith("url(")));
+      await output.waitForFunction(() =>
+        [...document.querySelectorAll(".layer")].some((l) =>
+          getComputedStyle(l).backgroundImage.startsWith("url("),
+        ),
+      );
       expectEqual((await outputState(output)).text, null, "Logo hides the text");
       await output.screenshot({ path: `${out}/output-logo.png` });
       await press(page, "l");
@@ -624,9 +873,14 @@ const ok = await run("web e2e", [
 
       // Take off: Live is empty and the output shows nothing, without showing something else first
       await panel(page, "Live").getByRole("button", { name: "Take off" }).click();
-      await output.waitForFunction(() => !document.querySelector(".track-layer:not(.leaving) .text-box"));
+      await output.waitForFunction(
+        () => !document.querySelector(".track-layer:not(.leaving) .text-box"),
+      );
       expectEqual(await thumbs(page, "Live").count(), 0, "Live is empty");
-      expect(await panel(page, "Live").getByRole("button", { name: "Take off" }).isDisabled(), "nothing left to take off");
+      expect(
+        await panel(page, "Live").getByRole("button", { name: "Take off" }).isDisabled(),
+        "nothing left to take off",
+      );
     },
   ],
 
@@ -641,7 +895,11 @@ const ok = await run("web e2e", [
       await output.getByText("T'was grace that taught").waitFor();
       await panel(page, "Live").getByRole("button", { name: "Black", exact: true }).click();
       await page.keyboard.press("Space");
-      expectEqual(await pressedModes(page).count(), 1, "Space after clicking Black steps on; Black stays on");
+      expectEqual(
+        await pressedModes(page).count(),
+        1,
+        "Space after clicking Black steps on; Black stays on",
+      );
       expectEqual(await currentLabel(page, "Live"), "Verse 3", "stepped under Black");
       await panel(page, "Live").getByRole("button", { name: "Black", exact: true }).click();
       // arrowing through a menu leaves Live alone
@@ -649,24 +907,41 @@ const ok = await run("web e2e", [
       await page.keyboard.press("ArrowDown");
       await page.keyboard.press("ArrowDown");
       await page.keyboard.press("Escape");
-      expectEqual(await currentLabel(page, "Live"), "Verse 3", "Live after arrowing through the menu");
+      expectEqual(
+        await currentLabel(page, "Live"),
+        "Verse 3",
+        "Live after arrowing through the menu",
+      );
       // Output, clicked while its window is open, closes it; what is live stays live, and shows when it opens again
-      await Promise.all([output.waitForEvent("close"), page.getByRole("button", { name: "Close output" }).click()]);
+      await Promise.all([
+        output.waitForEvent("close"),
+        page.getByRole("button", { name: "Close output" }).click(),
+      ]);
       await page.getByRole("button", { name: "Open output" }).waitFor();
       expectEqual(await currentLabel(page, "Live"), "Verse 3", "still live");
-      [output] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Open output" }).click()]);
+      [output] = await Promise.all([
+        page.waitForEvent("popup"),
+        page.getByRole("button", { name: "Open output" }).click(),
+      ]);
       watchErrors(output, errors);
       await output.setViewportSize({ width: 960, height: 540 });
       await output.getByText("Through many dangers").waitFor();
       // a message goes after its few seconds, though the window redraws all the while
-      const [download] = await Promise.all([page.waitForEvent("download"), mainMenu(page, "Export schedule file…")]);
+      const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        mainMenu(page, "Export schedule file…"),
+      ]);
       await download.cancel();
       await page.getByRole("status").waitFor();
       for (let i = 0; i < 14; i++) {
         await page.locator("body").press(i % 2 ? "ArrowLeft" : "ArrowRight");
         await page.waitForTimeout(500);
       }
-      expectEqual(await page.getByRole("status").count(), 0, "the message is gone after 7 s of stepping");
+      expectEqual(
+        await page.getByRole("status").count(),
+        0,
+        "the message is gone after 7 s of stepping",
+      );
     },
   ],
 
@@ -685,17 +960,35 @@ const ok = await run("web e2e", [
       await press(page, "ArrowRight");
       await output.locator(".track-text .track-layer.leaving").waitFor();
       expectEqual(await textLayers(), 2, "text layers mid-transition");
-      expectEqual(await output.locator(".track-background .track-layer").count(), 1, "background layers (same theme: not animated)");
+      expectEqual(
+        await output.locator(".track-background .track-layer").count(),
+        1,
+        "background layers (same theme: not animated)",
+      );
       // about halfway through a push to the left: the old text has moved left, the new is still coming in from the right
       await output.waitForTimeout(600);
       const shift = await output.evaluate(() => {
         const x = (el) => new DOMMatrix(getComputedStyle(el).transform).m41;
-        return { leaving: x(document.querySelector(".track-text .track-layer.leaving")), incoming: x(document.querySelector(".track-text .track-layer:not(.leaving)")) };
+        return {
+          leaving: x(document.querySelector(".track-text .track-layer.leaving")),
+          incoming: x(document.querySelector(".track-text .track-layer:not(.leaving)")),
+        };
       });
-      expect(shift.leaving < -200 && shift.incoming > 200, `layers moving mid-push, got ${JSON.stringify(shift)}`);
+      expect(
+        shift.leaving < -200 && shift.incoming > 200,
+        `layers moving mid-push, got ${JSON.stringify(shift)}`,
+      );
       await output.screenshot({ path: `${out}/output-transition.png` });
-      await output.waitForFunction(() => document.querySelectorAll(".track-text .track-layer").length === 1, null, { timeout: 5000 });
-      expectEqual(await output.evaluate(() => document.querySelector("video")?.dataset.mark), "kept", "the video background was not restarted");
+      await output.waitForFunction(
+        () => document.querySelectorAll(".track-text .track-layer").length === 1,
+        null,
+        { timeout: 5000 },
+      );
+      expectEqual(
+        await output.evaluate(() => document.querySelector("video")?.dataset.mark),
+        "kept",
+        "the video background was not restarted",
+      );
       expect((await outputState(output)).text.startsWith("T'was grace"), "second slide shown");
       expectEqual((await outputState(output)).textOnTop, true, "text visible after the transition");
 
@@ -706,12 +999,20 @@ const ok = await run("web e2e", [
         most = Math.max(most, await textLayers());
       }
       expect(most <= 2, `at most two text layers, saw ${most}`);
-      await output.waitForFunction(() => document.querySelectorAll(".track-text .track-layer").length === 1, null, { timeout: 5000 });
+      await output.waitForFunction(
+        () => document.querySelectorAll(".track-text .track-layer").length === 1,
+        null,
+        { timeout: 5000 },
+      );
 
       // Black fades the background out too, then nothing is left
       await press(page, "b");
       await output.locator(".track-background .track-layer.leaving").waitFor();
-      await output.waitForFunction(() => !document.querySelector(".stage .layer, .stage .text-box"), null, { timeout: 5000 });
+      await output.waitForFunction(
+        () => !document.querySelector(".stage .layer, .stage .text-box"),
+        null,
+        { timeout: 5000 },
+      );
       await press(page, "b");
       await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
       await page.getByLabel("Transition", { exact: true }).selectOption("none:");
@@ -723,7 +1024,21 @@ const ok = await run("web e2e", [
     async () => {
       // Amazing Grace (the default video theme) → A Heart Like Thine (its own gradient theme):
       // both tracks change. The old background must stay until the new one has arrived.
-      const kinds = ["blend:", "push:left", "cover:left", "reveal:left", "wipe:left", "iris:out", "iris:in", "drop:", "cube:left", "cube:up", "hextile:", "pageflip:left", "pageflip:right"];
+      const kinds = [
+        "blend:",
+        "push:left",
+        "cover:left",
+        "reveal:left",
+        "wipe:left",
+        "iris:out",
+        "iris:in",
+        "drop:",
+        "cube:left",
+        "cube:up",
+        "hextile:",
+        "pageflip:left",
+        "pageflip:right",
+      ];
       // the 3D and clip-path effects, checked partway through: the layer that moves and what moves it
       const midway = {
         "cube:left": [".track-text .track-layer:not(.leaving)", "transform", /^matrix3d/],
@@ -743,7 +1058,9 @@ const ok = await run("web e2e", [
         try {
           await output.locator(".track-background .track-layer.leaving").waitFor({ timeout: 300 });
         } catch {
-          throw new Failure(`${kind}: the old background vanished at once instead of staying during the transition`);
+          throw new Failure(
+            `${kind}: the old background vanished at once instead of staying during the transition`,
+          );
         }
         if (midway[kind]) {
           const [selector, property, pattern] = midway[kind];
@@ -764,13 +1081,19 @@ const ok = await run("web e2e", [
                       (el) =>
                         `${el.className}: ${el
                           .getAnimations()
-                          .map((a) => `${a.playState} ${a.currentTime?.toFixed?.(0)} ${JSON.stringify(a.effect.getKeyframes().map((k) => k.transform))}`)
+                          .map(
+                            (a) =>
+                              `${a.playState} ${a.currentTime?.toFixed?.(0)} ${JSON.stringify(a.effect.getKeyframes().map((k) => k.transform))}`,
+                          )
                           .join(" | ")}`,
                     )
                     .join(" || "),
                 selector,
               );
-          expect(pattern.test(value), `${kind}: ${property} partway through is ${value.slice(0, 40)} ${debug}`);
+          expect(
+            pattern.test(value),
+            `${kind}: ${property} partway through is ${value.slice(0, 40)} ${debug}`,
+          );
           if (kind.startsWith("cube:")) {
             // both faces turn away from the viewer: neither grows past the screen across the turn
             // (a face turning toward the viewer, as a sign error once made them, does)
@@ -779,15 +1102,28 @@ const ok = await run("web e2e", [
               const stage = document.querySelector(".stage-frame").getBoundingClientRect();
               return [...document.querySelectorAll(".track-text .track-layer")].map((el) => {
                 const r = el.getBoundingClientRect();
-                return horizontal ? r.top >= stage.top - 2 && r.bottom <= stage.bottom + 2 : r.left >= stage.left - 2 && r.right <= stage.right + 2;
+                return horizontal
+                  ? r.top >= stage.top - 2 && r.bottom <= stage.bottom + 2
+                  : r.left >= stage.left - 2 && r.right <= stage.right + 2;
               });
             }, sideways);
-            expectEqual(faces, [true, true], `${kind}: both cube faces turned away from the viewer`);
+            expectEqual(
+              faces,
+              [true, true],
+              `${kind}: both cube faces turned away from the viewer`,
+            );
           }
-          if (kind === "hextile:") await output.screenshot({ path: `${out}/transition-hextile.png` });
+          if (kind === "hextile:")
+            await output.screenshot({ path: `${out}/transition-hextile.png` });
           if (kind === "cube:left") await output.screenshot({ path: `${out}/transition-cube.png` });
         }
-        await output.waitForFunction(() => document.querySelectorAll(".track-background .track-layer, .track-text .track-layer").length === 2, null, { timeout: 3000 });
+        await output.waitForFunction(
+          () =>
+            document.querySelectorAll(".track-background .track-layer, .track-text .track-layer")
+              .length === 2,
+          null,
+          { timeout: 3000 },
+        );
         const s = await outputState(output);
         expect(s.text?.startsWith("Come to my soul"), `${kind}: new text shown`);
         expectEqual(s.textOnTop, true, `${kind}: text visible after the transition`);
@@ -807,7 +1143,13 @@ const ok = await run("web e2e", [
       await press(page, "ArrowRight");
       await output.getByText("17 For God sent not his Son").waitFor();
       await scheduleItem(page, "Vivid Gradient Still.jpg").dblclick();
-      await output.waitForFunction(() => !document.querySelector(".text-box") && [...document.querySelectorAll(".layer")].some((l) => getComputedStyle(l).backgroundImage.startsWith("url(")));
+      await output.waitForFunction(
+        () =>
+          !document.querySelector(".text-box") &&
+          [...document.querySelectorAll(".layer")].some((l) =>
+            getComputedStyle(l).backgroundImage.startsWith("url("),
+          ),
+      );
       await output.screenshot({ path: `${out}/output-media.png` });
     },
   ],
@@ -821,9 +1163,15 @@ const ok = await run("web e2e", [
         buffer: Buffer.from(deck()),
       });
       let dialog = page.getByRole("dialog", { name: "Import Sunday.pptx" });
-      expectEqual(await dialog.getByRole("radio").count(), 0, "a PowerPoint file is its slides: nothing to choose");
+      expectEqual(
+        await dialog.getByRole("radio").count(),
+        0,
+        "a PowerPoint file is its slides: nothing to choose",
+      );
       await dialog.getByRole("button", { name: "Add the presentation" }).click();
-      await page.getByText('Added the presentation "Sunday": 2 slides; LibreOffice is drawing them…').waitFor();
+      await page
+        .getByText('Added the presentation "Sunday": 2 slides; LibreOffice is drawing them…')
+        .waitFor();
       // till LibreOffice has drawn them, the app does
       await tab(page, "Presentations");
       await page.getByTestId("presentation-item").filter({ hasText: "Sunday" }).click();
@@ -831,17 +1179,30 @@ const ok = await run("web e2e", [
       await page.getByRole("button", { name: "Go live", exact: true }).click();
       await output.getByText("Welcome & Worship").waitFor();
       const look = await output.evaluate(() => {
-        const title = [...document.querySelectorAll(".track-layer:not(.leaving) .text-fit")].find((e) => e.innerText === "Welcome & Worship");
+        const title = [...document.querySelectorAll(".track-layer:not(.leaving) .text-fit")].find(
+          (e) => e.innerText === "Welcome & Worship",
+        );
         const s = getComputedStyle(title);
-        return { color: s.color, font: s.fontFamily, weight: s.fontWeight, pictures: document.querySelectorAll(".track-layer:not(.leaving) .slide-image").length };
+        return {
+          color: s.color,
+          font: s.fontFamily,
+          weight: s.fontWeight,
+          pictures: document.querySelectorAll(".track-layer:not(.leaving) .slide-image").length,
+        };
       });
-      expectEqual(look, { color: "rgb(31, 42, 68)", font: "Georgia, sans-serif", weight: "400", pictures: 1 }, "the title as the deck styles it, and its picture");
+      expectEqual(
+        look,
+        { color: "rgb(31, 42, 68)", font: "Georgia, sans-serif", weight: "400", pictures: 1 },
+        "the title as the deck styles it, and its picture",
+      );
       expect(await output.getByText("• First point").isVisible(), "the bulleted body");
       await output.waitForFunction(() => !document.querySelector(".leaving"));
       await output.screenshot({ path: `${out}/output-pptx.png` });
       // what is actually on top in the middle of the title (the DOM can hold text that is covered)
       const onTop = await output.evaluate(() => {
-        const title = [...document.querySelectorAll(".track-layer:not(.leaving) .text-fit > div")].find((e) => e.innerText === "Welcome & Worship");
+        const title = [
+          ...document.querySelectorAll(".track-layer:not(.leaving) .text-fit > div"),
+        ].find((e) => e.innerText === "Welcome & Worship");
         const r = title.getBoundingClientRect();
         return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.innerText;
       });
@@ -850,15 +1211,27 @@ const ok = await run("web e2e", [
       await drawnBy(page, "Sunday");
       await output.locator("[data-testid=drawn-slide]").waitFor();
       await output.waitForFunction(() => !document.querySelector(".leaving"));
-      expectEqual(await output.getByText("Welcome & Worship").count(), 0, "the title is in LibreOffice's picture now, not the app's text");
+      expectEqual(
+        await output.getByText("Welcome & Worship").count(),
+        0,
+        "the title is in LibreOffice's picture now, not the app's text",
+      );
       await output.screenshot({ path: `${out}/output-pptx-drawn-sunday.png` });
       // importing the same file again replaces it
-      await page.setInputFiles('input[aria-label="Import files"]', { name: "Sunday.pptx", mimeType: "application/octet-stream", buffer: Buffer.from(deck()) });
+      await page.setInputFiles('input[aria-label="Import files"]', {
+        name: "Sunday.pptx",
+        mimeType: "application/octet-stream",
+        buffer: Buffer.from(deck()),
+      });
       dialog = page.getByRole("dialog", { name: "Import Sunday.pptx" });
       await dialog.getByRole("button", { name: "Add the presentation" }).click();
       await page.getByText('Added the presentation "Sunday": 2 slides', { exact: false }).waitFor();
       await drawnBy(page, "Sunday");
-      expectEqual(await page.getByTestId("presentation-item").filter({ hasText: "Sunday" }).count(), 1, "one copy");
+      expectEqual(
+        await page.getByTestId("presentation-item").filter({ hasText: "Sunday" }).count(),
+        1,
+        "one copy",
+      );
       await tab(page, "Songs");
     },
   ],
@@ -870,30 +1243,54 @@ const ok = await run("web e2e", [
       const elsewhere = await browser.newContext({ serviceWorkers: "block" });
       try {
         const p = await open(elsewhere);
-        await p.route("**/office.html*", (r) => r.fulfill({ contentType: "text/html", body: `<script>parent.postMessage({ type: "office", state: "unsupported" }, location.origin)</script>` }));
+        await p.route("**/office.html*", (r) =>
+          r.fulfill({
+            contentType: "text/html",
+            body: `<script>parent.postMessage({ type: "office", state: "unsupported" }, location.origin)</script>`,
+          }),
+        );
         await p.setInputFiles('input[aria-label="Import files"]', {
           name: "Later.pptx",
           mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
           buffer: readFileSync(`${root}tools/e2e/fixtures/Welcome.pptx`),
         });
-        await p.getByRole("dialog", { name: "Import Later.pptx" }).getByRole("button", { name: "Add the presentation" }).click();
-        await p.getByText(`"Later" is shown as the app draws it: this browser can't run LibreOffice`, { exact: false }).waitFor({ timeout: 60_000 });
+        await p
+          .getByRole("dialog", { name: "Import Later.pptx" })
+          .getByRole("button", { name: "Add the presentation" })
+          .click();
+        await p
+          .getByText(`"Later" is shown as the app draws it: this browser can't run LibreOffice`, {
+            exact: false,
+          })
+          .waitFor({ timeout: 60_000 });
         await p.unroute("**/office.html*");
         await tab(p, "Presentations");
         const later = p.getByTestId("presentation-item").filter({ hasText: "Later" });
         await later.click();
         await p.locator("[aria-label=Preview] [data-testid=monitor] .text-box").first().waitFor();
-        expectEqual(await p.locator("[aria-label=Preview] [data-testid=monitor] [data-testid=drawn-slide]").count(), 0, "the app's own drawing");
+        expectEqual(
+          await p
+            .locator("[aria-label=Preview] [data-testid=monitor] [data-testid=drawn-slide]")
+            .count(),
+          0,
+          "the app's own drawing",
+        );
         // where it can: drawn when asked, and then not offered
         await later.hover();
         await later.getByRole("button", { name: "Actions for Later" }).click();
         await p.getByRole("menuitem", { name: "Draw with LibreOffice" }).click();
         await p.getByText('LibreOffice is drawing the slides of "Later"…').waitFor();
         await drawnBy(p, "Later");
-        await p.locator("[aria-label=Preview] [data-testid=monitor] [data-testid=drawn-slide]").waitFor();
+        await p
+          .locator("[aria-label=Preview] [data-testid=monitor] [data-testid=drawn-slide]")
+          .waitFor();
         await later.hover();
         await later.getByRole("button", { name: "Actions for Later" }).click();
-        expectEqual(await p.getByRole("menuitem", { name: "Draw with LibreOffice" }).count(), 0, "not offered once drawn");
+        expectEqual(
+          await p.getByRole("menuitem", { name: "Draw with LibreOffice" }).count(),
+          0,
+          "not offered once drawn",
+        );
       } finally {
         await elsewhere.close();
       }
@@ -904,7 +1301,10 @@ const ok = await run("web e2e", [
     "a PowerPoint presentation with animations, live, without the companion: LibreOffice plays it on the output when chosen, a click at a time, opened ahead while in Preview; Live follows its slides; Black over it; off in Settings",
     async () => {
       await page.getByRole("button", { name: "Settings" }).click();
-      await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Screens", exact: true }).click();
+      await page
+        .getByRole("dialog", { name: "Settings" })
+        .getByRole("button", { name: "Screens", exact: true })
+        .click();
       await page.getByLabel("Play them in LibreOffice where PowerPoint can't").check();
       await page.keyboard.press("Escape");
       await page.setInputFiles('input[aria-label="Import files"]', {
@@ -912,20 +1312,36 @@ const ok = await run("web e2e", [
         mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         buffer: Buffer.from(animatedDeck()),
       });
-      await page.getByRole("dialog", { name: "Import Animated.pptx" }).getByRole("button", { name: "Add the presentation" }).click();
+      await page
+        .getByRole("dialog", { name: "Import Animated.pptx" })
+        .getByRole("button", { name: "Add the presentation" })
+        .click();
       await drawnBy(page, "Animated");
       await tab(page, "Presentations");
       // in Preview, with no other presentation live (the output has one LibreOffice): opened ahead, unseen; live, played at once, over a black stage
-      if (await panel(page, "Live").getByRole("button", { name: "Take off" }).isEnabled()) await panel(page, "Live").getByRole("button", { name: "Take off" }).click();
+      if (await panel(page, "Live").getByRole("button", { name: "Take off" }).isEnabled())
+        await panel(page, "Live").getByRole("button", { name: "Take off" }).click();
       await page.getByTestId("presentation-item").filter({ hasText: "Animated" }).click();
-      await output.locator('iframe.slideshow.ready[data-file$="/Animated.pptx"]').waitFor({ state: "attached", timeout: 120_000 });
-      expectEqual(await output.locator("iframe.slideshow.covering").count(), 0, "unseen while in Preview");
+      await output
+        .locator('iframe.slideshow.ready[data-file$="/Animated.pptx"]')
+        .waitFor({ state: "attached", timeout: 120_000 });
+      expectEqual(
+        await output.locator("iframe.slideshow.covering").count(),
+        0,
+        "unseen while in Preview",
+      );
       await page.getByRole("button", { name: "Go live", exact: true }).click();
-      const tag = page.getByRole("region", { name: "Live" }).getByRole("img", { name: "Slideshow" });
+      const tag = page
+        .getByRole("region", { name: "Live" })
+        .getByRole("img", { name: "Slideshow" });
       await tag.waitFor({ timeout: 120_000 });
       await output.locator("iframe.slideshow.covering").waitFor();
       await output.waitForFunction(() => !document.querySelector(".leaving"));
-      expectEqual(await output.locator("[data-testid=drawn-slide]").count(), 0, "the app's picture of the slide gone from under it");
+      expectEqual(
+        await output.locator("[data-testid=drawn-slide]").count(),
+        0,
+        "the app's picture of the slide gone from under it",
+      );
       /** Next or Previous at a presenter's pace (a press a second, during transitions too), and the Live slide then. */
       const press = async (key, want, what) => {
         await page.keyboard.press(key);
@@ -942,7 +1358,11 @@ const ok = await run("web e2e", [
       await press("ArrowRight", "Slide 3", "the last slide");
       // past its end, with nothing after it: it stays, without LibreOffice's end of the show
       await press("ArrowRight", "Slide 3", "past the end: nothing after it");
-      expectEqual(await output.locator("iframe.slideshow.covering").count(), 1, "still the slideshow on the output");
+      expectEqual(
+        await output.locator("iframe.slideshow.covering").count(),
+        1,
+        "still the slideshow on the output",
+      );
       // back: the slide before, built; then a click back at a time
       await press("ArrowLeft", "Slide 2", "back: the slide before");
       await press("ArrowLeft", "Slide 2", "its box taken off");
@@ -992,24 +1412,44 @@ const ok = await run("web e2e", [
           return { stop() {}, done: async () => void asked.push("done") };
         },
       };
-      const companion = createCompanion({ version: "9.9.9", port, origins: [new globalThis.URL(page.url()).origin], powerpoint, capture, editing });
+      const companion = createCompanion({
+        version: "9.9.9",
+        port,
+        origins: [new globalThis.URL(page.url()).origin],
+        powerpoint,
+        capture,
+        editing,
+      });
       await companion.start();
-      await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), port);
+      await page.evaluate(
+        (port) => localStorage.setItem("presenter.companionPort", String(port)),
+        port,
+      );
       const press = async (key, want, colour, what) => {
         await page.keyboard.press(key);
         await page.waitForTimeout(500);
         expectEqual([await currentLabel(page, "Live"), await shown()], [want, colour], what);
       };
       try {
-        if (await panel(page, "Live").getByRole("button", { name: "Take off" }).isEnabled()) await panel(page, "Live").getByRole("button", { name: "Take off" }).click();
+        if (await panel(page, "Live").getByRole("button", { name: "Take off" }).isEnabled())
+          await panel(page, "Live").getByRole("button", { name: "Take off" }).click();
         await tab(page, "Presentations");
         await page.getByTestId("presentation-item").filter({ hasText: "Animated" }).click();
         // opened ahead in PowerPoint, unseen
-        await output.locator('canvas.slideshow.ready[data-file$="/Animated.pptx"]').waitFor({ state: "attached", timeout: 30_000 });
-        expectEqual(await output.locator(".slideshow.covering").count(), 0, "unseen while in Preview");
+        await output
+          .locator('canvas.slideshow.ready[data-file$="/Animated.pptx"]')
+          .waitFor({ state: "attached", timeout: 30_000 });
+        expectEqual(
+          await output.locator(".slideshow.covering").count(),
+          0,
+          "unseen while in Preview",
+        );
         expectEqual(await output.locator("iframe.slideshow").count(), 0, "no LibreOffice");
         await page.getByRole("button", { name: "Go live", exact: true }).click();
-        await page.getByRole("region", { name: "Live" }).getByRole("img", { name: "Slideshow" }).waitFor();
+        await page
+          .getByRole("region", { name: "Live" })
+          .getByRole("img", { name: "Slideshow" })
+          .waitFor();
         await output.locator("canvas.slideshow.covering").waitFor();
         expectEqual(await shown(), "red", "its first slide, as PowerPoint shows it");
         await output.screenshot({ path: `${out}/output-powerpoint.png` });
@@ -1026,7 +1466,11 @@ const ok = await run("web e2e", [
         // a slide chosen in Live: PowerPoint's show starts again there, and back from it, from the slide before
         await thumbs(page, "Live").nth(2).click();
         await page.waitForTimeout(500);
-        expectEqual([await currentLabel(page, "Live"), await shown()], ["Slide 3", "blue"], "the chosen slide");
+        expectEqual(
+          [await currentLabel(page, "Live"), await shown()],
+          ["Slide 3", "blue"],
+          "the chosen slide",
+        );
         await press("ArrowLeft", "Slide 2", "green", "back from where its show started");
         expectEqual(
           asked.filter((a) => a.startsWith("show") || a.startsWith("open")),
@@ -1042,10 +1486,17 @@ const ok = await run("web e2e", [
           mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
           buffer: Buffer.from(animatedDeck()),
         });
-        await page.getByRole("dialog", { name: "Import Drawn.pptx" }).getByRole("button", { name: "Add the presentation" }).click();
+        await page
+          .getByRole("dialog", { name: "Import Drawn.pptx" })
+          .getByRole("button", { name: "Add the presentation" })
+          .click();
         await page.getByText('PowerPoint drew the slides of "Drawn"').waitFor({ timeout: 30_000 });
         await drawnBy(page, "Drawn");
-        expectEqual(asked.slice(-3), ["open true", "pdf", "close"], "PowerPoint asked for its PDF, and closed it");
+        expectEqual(
+          asked.slice(-3),
+          ["open true", "pdf", "close"],
+          "PowerPoint asked for its PDF, and closed it",
+        );
         // edited: in PowerPoint, not LibreOffice; each save there is kept, its pictures PowerPoint's PDF
         const drawn = page.getByTestId("presentation-item").filter({ hasText: "Drawn" });
         // in Preview meanwhile: its first slide's picture, as PowerPoint drew it
@@ -1055,7 +1506,9 @@ const ok = await run("web e2e", [
             .locator("[aria-label=Preview] [data-testid=monitor] [data-testid=drawn-slide] .layer")
             .first()
             .evaluate((l) => l.style.background);
-        await page.locator("[aria-label=Preview] [data-testid=monitor] [data-testid=drawn-slide]").waitFor();
+        await page
+          .locator("[aria-label=Preview] [data-testid=monitor] [data-testid=drawn-slide]")
+          .waitFor();
         const before = await picture();
         await drawn.hover();
         await drawn.getByRole("button", { name: "Actions for Drawn" }).click();
@@ -1063,7 +1516,11 @@ const ok = await run("web e2e", [
         const ed = page.getByRole("dialog", { name: "Edit Drawn.pptx" });
         await ed.getByText("is open in PowerPoint", { exact: false }).waitFor();
         await ed.getByTestId("office-app-state").getByText("Not saved yet.").waitFor();
-        expectEqual(asked.at(-1), "edit Drawn.pptx with its PDF", "opened there, with its PDF asked for");
+        expectEqual(
+          asked.at(-1),
+          "edit Drawn.pptx with its PDF",
+          "opened there, with its PDF asked for",
+        );
         expectEqual(await page.locator(".office-editor").count(), 0, "not LibreOffice's editor");
         await page.screenshot({ path: `${out}/edit-in-powerpoint.png` });
         // saved there as two slides
@@ -1074,24 +1531,49 @@ const ok = await run("web e2e", [
             [0, 0.9, 0.9],
           ]),
         );
-        await ed.getByTestId("office-app-state").getByText("Saved at", { exact: false }).waitFor({ timeout: 30_000 });
+        await ed
+          .getByTestId("office-app-state")
+          .getByText("Saved at", { exact: false })
+          .waitFor({ timeout: 30_000 });
         const slides = () =>
           page.evaluate(async () => {
-            const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));
-            const all = await new Promise((r) => (db.transaction("presentations").objectStore("presentations").getAll().onsuccess = (e) => r(e.target.result)));
+            const db = await new Promise(
+              (r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)),
+            );
+            const all = await new Promise(
+              (r) =>
+                (db.transaction("presentations").objectStore("presentations").getAll().onsuccess = (
+                  e,
+                ) => r(e.target.result)),
+            );
             return all.find((x) => x.title === "Drawn").slides.map((s) => Boolean(s.drawn));
           });
-        for (const end = Date.now() + 30_000; JSON.stringify(await slides()) !== "[true,true]" && Date.now() < end; await page.waitForTimeout(250));
-        expectEqual(await slides(), [true, true], "its two slides, drawn from the PDF PowerPoint saved with it");
+        for (
+          const end = Date.now() + 30_000;
+          JSON.stringify(await slides()) !== "[true,true]" && Date.now() < end;
+          await page.waitForTimeout(250)
+        );
+        expectEqual(
+          await slides(),
+          [true, true],
+          "its two slides, drawn from the PDF PowerPoint saved with it",
+        );
         expectEqual(asked.filter((a) => a === "pdf").length, 1, "not drawn again by opening it");
         // Preview shows the new picture under the same path
-        for (const end = Date.now() + 10_000; (await picture()) === before && Date.now() < end; await page.waitForTimeout(200));
+        for (
+          const end = Date.now() + 10_000;
+          (await picture()) === before && Date.now() < end;
+          await page.waitForTimeout(200)
+        );
         expect((await picture()) !== before, "Preview's picture is the slide as saved");
         await ed.getByRole("button", { name: "Done" }).click();
         await ed.waitFor({ state: "detached" });
         expectEqual(asked.at(-1), "done", "closed there");
       } finally {
-        await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), NO_COMPANION);
+        await page.evaluate(
+          (port) => localStorage.setItem("presenter.companionPort", String(port)),
+          NO_COMPANION,
+        );
         await companion.stop();
         // the operator looks for it again when its window is focused, as a user's coming back to it does
         await page.evaluate(() => dispatchEvent(new Event("focus")));
@@ -1107,12 +1589,29 @@ const ok = await run("web e2e", [
       const { createCompanion } = await import("../../apps/companion/companion.js");
       const port = 47394;
       const { powerpoint, capture, asked, shown } = await standInPowerPoint();
-      const companion = createCompanion({ version: "9.9.9", port, origins: [new globalThis.URL(page.url()).origin], powerpoint, capture });
+      const companion = createCompanion({
+        version: "9.9.9",
+        port,
+        origins: [new globalThis.URL(page.url()).origin],
+        powerpoint,
+        capture,
+      });
       await companion.start();
-      await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), port);
+      await page.evaluate(
+        (port) => localStorage.setItem("presenter.companionPort", String(port)),
+        port,
+      );
       const live = panel(page, "Live");
       /** Live's tabs, as their names say, the one on the output marked with *. */
-      const liveTabs = () => live.getByRole("tab").evaluateAll((ts) => ts.map((t) => `${t.getAttribute("aria-selected") === "true" ? "*" : ""}${t.getAttribute("aria-label")}`));
+      const liveTabs = () =>
+        live
+          .getByRole("tab")
+          .evaluateAll((ts) =>
+            ts.map(
+              (t) =>
+                `${t.getAttribute("aria-selected") === "true" ? "*" : ""}${t.getAttribute("aria-label")}`,
+            ),
+          );
       const press = async (key, want, colour, what) => {
         await page.keyboard.press(key);
         await page.waitForTimeout(500);
@@ -1121,7 +1620,8 @@ const ok = await run("web e2e", [
       const opened = () => asked.filter((a) => a.startsWith("show") || a.startsWith("open"));
       try {
         // Live empty, its tabs too
-        if (await live.getByRole("button", { name: "Take off" }).isEnabled()) await live.getByRole("button", { name: "Take off" }).click();
+        if (await live.getByRole("button", { name: "Take off" }).isEnabled())
+          await live.getByRole("button", { name: "Take off" }).click();
         while (await live.getByRole("tab").count()) {
           // (a tab's × shows on the one on the output, and on one pointed at)
           await live.locator(".live-tab").first().hover();
@@ -1135,7 +1635,9 @@ const ok = await run("web e2e", [
         // the sermon: PowerPoint plays it, two clicks in
         await tab(page, "Presentations");
         await page.getByTestId("presentation-item").filter({ hasText: "Animated" }).click();
-        await output.locator('canvas.slideshow.ready[data-file$="/Animated.pptx"]').waitFor({ state: "attached", timeout: 30_000 });
+        await output
+          .locator('canvas.slideshow.ready[data-file$="/Animated.pptx"]')
+          .waitFor({ state: "attached", timeout: 30_000 });
         await page.getByRole("button", { name: "Go live", exact: true }).click();
         await output.locator("canvas.slideshow.covering").waitFor();
         await press("ArrowRight", "Slide 1", "red", "its first bullet");
@@ -1146,21 +1648,46 @@ const ok = await run("web e2e", [
         await scheduleItem(page, "Jn 3:16-18").dblclick();
         await output.getByText("For God so loved the world", { exact: false }).first().waitFor();
         await output.waitForFunction(() => !document.querySelector(".slideshow.covering"));
-        expectEqual(await liveTabs(), ["*Words tab: Jn 3:16-18 (KJV), 1/3", "Presentations tab: Animated, 1/3 · click 2"], "two tabs: the verse on the output, the sermon where it was left");
-        expectEqual(await output.locator('canvas.slideshow[data-file$="/Animated.pptx"]').count(), 1, "the sermon's show kept, unseen");
+        expectEqual(
+          await liveTabs(),
+          ["*Words tab: Jn 3:16-18 (KJV), 1/3", "Presentations tab: Animated, 1/3 · click 2"],
+          "two tabs: the verse on the output, the sermon where it was left",
+        );
+        expectEqual(
+          await output.locator('canvas.slideshow[data-file$="/Animated.pptx"]').count(),
+          1,
+          "the sermon's show kept, unseen",
+        );
         await page.screenshot({ path: `${out}/live-tabs.png` });
         // another deck in Preview meanwhile: the output keeps the sermon's show rather than opening that one ahead
         await tab(page, "Presentations");
         await page.getByTestId("presentation-item").filter({ hasText: "Drawn" }).click();
         await page.waitForTimeout(800);
-        expectEqual(await output.locator('canvas.slideshow[data-file$="/Animated.pptx"]').count(), 1, "still the sermon's show");
+        expectEqual(
+          await output.locator('canvas.slideshow[data-file$="/Animated.pptx"]').count(),
+          1,
+          "still the sermon's show",
+        );
 
         // Back: the sermon, at its slide and click, its show as it was (not opened or started again)
         await page.keyboard.press("Backspace");
         await output.locator("canvas.slideshow.covering").waitFor();
-        expectEqual([await currentLabel(page, "Live"), await shown()], ["Slide 1", "red"], "back at its first slide");
-        expectEqual(await liveTabs(), ["Words tab: Jn 3:16-18 (KJV), 1/3", "*Presentations tab: Animated, 1/3 · click 2"], "the sermon's tab on the output");
-        await press("ArrowRight", "Slide 1", "red", "its third bullet: the click after the two before the verse");
+        expectEqual(
+          [await currentLabel(page, "Live"), await shown()],
+          ["Slide 1", "red"],
+          "back at its first slide",
+        );
+        expectEqual(
+          await liveTabs(),
+          ["Words tab: Jn 3:16-18 (KJV), 1/3", "*Presentations tab: Animated, 1/3 · click 2"],
+          "the sermon's tab on the output",
+        );
+        await press(
+          "ArrowRight",
+          "Slide 1",
+          "red",
+          "its third bullet: the click after the two before the verse",
+        );
         await press("ArrowRight", "Slide 2", "green", "then its next slide");
         expectEqual(opened(), before, "PowerPoint wasn't asked to open or start it again");
         // Back again: the verse, where it was
@@ -1175,13 +1702,29 @@ const ok = await run("web e2e", [
         // a picture: Media, a tab of its own, after the others
         await scheduleItem(page, "Vivid Gradient Still.jpg").dblclick();
         await output.waitForFunction(() => !document.querySelector(".slideshow.covering"));
-        expectEqual(await liveTabs(), ["Words tab: Jn 3:16-18 (KJV), 1/3", "Presentations tab: Animated, 2/3", "*Media tab: Vivid Gradient Still.jpg"], "Words, Presentations, Media, in that order");
+        expectEqual(
+          await liveTabs(),
+          [
+            "Words tab: Jn 3:16-18 (KJV), 1/3",
+            "Presentations tab: Animated, 2/3",
+            "*Media tab: Vivid Gradient Still.jpg",
+          ],
+          "Words, Presentations, Media, in that order",
+        );
         // its tab closed: the one before it (the sermon) on the output again
         await live.getByRole("button", { name: "Close the Media tab" }).click();
         await output.locator("canvas.slideshow.covering").waitFor();
-        expectEqual(await liveTabs(), ["Words tab: Jn 3:16-18 (KJV), 1/3", "*Presentations tab: Animated, 2/3"], "Media closed");
+        expectEqual(
+          await liveTabs(),
+          ["Words tab: Jn 3:16-18 (KJV), 1/3", "*Presentations tab: Animated, 2/3"],
+          "Media closed",
+        );
         // the Back button says where it goes
-        expectEqual(await live.getByRole("button", { name: /^Back/ }).getAttribute("aria-label"), "Back to Jn 3:16-18 (KJV), as it was left (Backspace)", "Back names the verse");
+        expectEqual(
+          await live.getByRole("button", { name: /^Back/ }).getAttribute("aria-label"),
+          "Back to Jn 3:16-18 (KJV), as it was left (Backspace)",
+          "Back names the verse",
+        );
 
         // a strip of slides wider than its panel scrolls sideways with a mouse's wheel (0.22)
         // (its slides, few here, made to overflow it: the strip narrowed)
@@ -1193,43 +1736,91 @@ const ok = await run("web e2e", [
           el.style.maxWidth = "120px";
           el.scrollLeft = 0;
         });
-        expect(await strip.evaluate((el) => el.scrollWidth > el.clientWidth), "the strip narrower than its slides");
+        expect(
+          await strip.evaluate((el) => el.scrollWidth > el.clientWidth),
+          "the strip narrower than its slides",
+        );
         await strip.hover();
         await page.mouse.wheel(0, 240);
         await page.waitForTimeout(300);
-        expect((await strip.evaluate((el) => el.scrollLeft)) > 0, "the wheel scrolled the strip sideways");
+        expect(
+          (await strip.evaluate((el) => el.scrollLeft)) > 0,
+          "the wheel scrolled the strip sideways",
+        );
         await strip.evaluate((el) => (el.style.maxWidth = ""));
 
         // History: one entry for the sermon, through the verse in its middle; by tab, under Words, Presentations, Media
         const history = page.getByRole("region", { name: "History" });
-        if ((await history.getByRole("button", { name: /^History/ }).getAttribute("aria-expanded")) !== "true") await history.getByRole("button", { name: /^History/ }).click();
+        if (
+          (await history
+            .getByRole("button", { name: /^History/ })
+            .getAttribute("aria-expanded")) !== "true"
+        )
+          await history.getByRole("button", { name: /^History/ }).click();
         await history.getByRole("radio", { name: "By tab" }).click();
-        const groups = await history.locator(".history-tab > span:not(.filter-count)").allInnerTexts();
+        const groups = await history
+          .locator(".history-tab > span:not(.filter-count)")
+          .allInnerTexts();
         expectEqual(
           groups.map((g) => g.toLowerCase()),
           ["words", "presentations", "media"],
           "grouped under Live's tabs",
         );
-        const sermon = history.getByRole("group", { name: "Presentations" }).getByTestId("history-entry").filter({ hasText: "Animated" });
-        expectEqual((await sermon.first().getByTestId("history-slides").innerText()).split(" · ").slice(0, 2), ["Slide 1", "Slide 2"], "the sermon's entry goes on through the verse");
+        const sermon = history
+          .getByRole("group", { name: "Presentations" })
+          .getByTestId("history-entry")
+          .filter({ hasText: "Animated" });
+        expectEqual(
+          (await sermon.first().getByTestId("history-slides").innerText()).split(" · ").slice(0, 2),
+          ["Slide 1", "Slide 2"],
+          "the sermon's entry goes on through the verse",
+        );
         // each tab folds away (0.22), and stays so
         const presentations = history.getByRole("button", { name: /^Presentations/ });
         await presentations.click();
-        expectEqual(await presentations.getAttribute("aria-expanded"), "false", "Presentations folded");
-        expectEqual(await history.getByRole("group", { name: "Presentations" }).getByTestId("history-entry").count(), 0, "its entries hidden");
-        expect((await history.getByRole("group", { name: "Words" }).getByTestId("history-entry").count()) > 0, "Words still open");
-        expect((await page.evaluate(() => JSON.parse(localStorage.getItem("presenter.device") ?? "{}").historyFolded))?.includes("presentations"), "kept on this computer");
+        expectEqual(
+          await presentations.getAttribute("aria-expanded"),
+          "false",
+          "Presentations folded",
+        );
+        expectEqual(
+          await history
+            .getByRole("group", { name: "Presentations" })
+            .getByTestId("history-entry")
+            .count(),
+          0,
+          "its entries hidden",
+        );
+        expect(
+          (await history
+            .getByRole("group", { name: "Words" })
+            .getByTestId("history-entry")
+            .count()) > 0,
+          "Words still open",
+        );
+        expect(
+          (
+            await page.evaluate(
+              () => JSON.parse(localStorage.getItem("presenter.device") ?? "{}").historyFolded,
+            )
+          )?.includes("presentations"),
+          "kept on this computer",
+        );
         await presentations.click();
         await history.getByRole("radio", { name: "One list" }).click();
         expectEqual(await history.locator(".history-tab").count(), 0, "one list again");
         await history.getByRole("button", { name: /^History/ }).click();
       } finally {
-        await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), NO_COMPANION);
+        await page.evaluate(
+          (port) => localStorage.setItem("presenter.companionPort", String(port)),
+          NO_COMPANION,
+        );
         await companion.stop();
         await page.evaluate(() => dispatchEvent(new Event("focus")));
         await page.waitForTimeout(500);
         // Live's tabs left empty for what follows
-        if (await panel(page, "Live").getByRole("button", { name: "Take off" }).isEnabled()) await panel(page, "Live").getByRole("button", { name: "Take off" }).click();
+        if (await panel(page, "Live").getByRole("button", { name: "Take off" }).isEnabled())
+          await panel(page, "Live").getByRole("button", { name: "Take off" }).click();
         while (await panel(page, "Live").getByRole("tab").count()) {
           // (a tab's × shows on the one on the output, and on one pointed at)
           await panel(page, "Live").locator(".live-tab").first().hover();
@@ -1248,14 +1839,28 @@ const ok = await run("web e2e", [
     async () => {
       await tab(page, "Themes");
       const section = page.getByRole("region", { name: "Slide templates" });
-      const titles = () => section.getByTestId("template-card").locator(".card-title").allInnerTexts();
-      expectEqual((await titles()).slice(0, 4), ["Charcoal", "Paper", "Midnight", "Ember"], "the built-in ones");
+      const titles = () =>
+        section.getByTestId("template-card").locator(".card-title").allInnerTexts();
+      expectEqual(
+        (await titles()).slice(0, 4),
+        ["Charcoal", "Paper", "Midnight", "Ember"],
+        "the built-in ones",
+      );
       const stored = (store) =>
         page.evaluate(async (store) => {
-          const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));
-          return new Promise((r) => (db.transaction(store).objectStore(store).getAll().onsuccess = (e) => r(e.target.result)));
+          const db = await new Promise(
+            (r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)),
+          );
+          return new Promise(
+            (r) =>
+              (db.transaction(store).objectStore(store).getAll().onsuccess = (e) =>
+                r(e.target.result)),
+          );
         }, store);
-      const card = (title) => section.getByTestId("template-card").filter({ has: page.getByText(title, { exact: true }) });
+      const card = (title) =>
+        section
+          .getByTestId("template-card")
+          .filter({ has: page.getByText(title, { exact: true }) });
       const menu = async (title, entry) => {
         await card(title).hover();
         await card(title)
@@ -1272,20 +1877,35 @@ const ok = await run("web e2e", [
         await save.click();
         await ed.waitFor({ state: "detached", timeout: 60_000 });
       };
-      const templateFilesOf = async (id) => (await stored("media")).filter((m) => m.path.startsWith(`Templates/${id}/`)).map((m) => m.path);
+      const templateFilesOf = async (id) =>
+        (await stored("media"))
+          .filter((m) => m.path.startsWith(`Templates/${id}/`))
+          .map((m) => m.path);
       // a template is a PowerPoint file, an example of each kind of slide, edited in LibreOffice; through it, Ember is as it was
       await menu("Ember", "Edit in LibreOffice");
       await saveInOffice("Ember.pptx", "office-template");
       await page.getByText('Saved the template "Ember"', { exact: true }).waitFor();
       await card("Ember").getByText("Built in, edited").waitFor();
       const ember = (await stored("themes")).find((t) => t.id === "template-warm");
-      expectEqual(Object.keys(ember.frames).sort(), ["closing", "point", "quote", "section", "text", "title"], "a frame for every kind of slide, from the file");
       expectEqual(
-        [ember.frames.point.heading.color, ember.frames.point.heading.font.split(",")[0].replace(/"/g, ""), ember.frames.point.body.color],
+        Object.keys(ember.frames).sort(),
+        ["closing", "point", "quote", "section", "text", "title"],
+        "a frame for every kind of slide, from the file",
+      );
+      expectEqual(
+        [
+          ember.frames.point.heading.color,
+          ember.frames.point.heading.font.split(",")[0].replace(/"/g, ""),
+          ember.frames.point.body.color,
+        ],
         ["#ffffff", "Inter", "#ece2d9"],
         "its heading and text as designed",
       );
-      expectEqual(await templateFilesOf("template-warm"), ["Templates/template-warm/template.pptx"], "its file kept");
+      expectEqual(
+        await templateFilesOf("template-warm"),
+        ["Templates/template-warm/template.pptx"],
+        "its file kept",
+      );
       // reset: the design again, its file gone
       page.once("dialog", (d) => d.accept());
       await menu("Ember", "Reset to original");
@@ -1298,8 +1918,16 @@ const ok = await run("web e2e", [
         await dialog.getByLabel("Describe the look").fill("Gold on maroon, like our banner");
         await dialog.getByRole("button", { name: "Make it" }).click();
         await dialog.getByLabel("Template name").waitFor();
-        expectEqual(await dialog.getByLabel("Template name").inputValue(), "Maroon and gold", "named");
-        expectEqual(await dialog.locator(".document-slides li").count(), 6, "shown on every kind of slide");
+        expectEqual(
+          await dialog.getByLabel("Template name").inputValue(),
+          "Maroon and gold",
+          "named",
+        );
+        expectEqual(
+          await dialog.locator(".document-slides li").count(),
+          6,
+          "shown on every kind of slide",
+        );
         await page.screenshot({ path: `${out}/template-ai.png` });
         await dialog.getByRole("button", { name: "Keep the template" }).click();
         await page.getByText('Saved the template "Maroon and gold"').waitFor();
@@ -1320,10 +1948,16 @@ const ok = await run("web e2e", [
       await ed.waitFor({ state: "detached" });
       await page.getByTestId("presentation-item").filter({ hasText: "New presentation" }).click();
       // in the default template, and shown as LibreOffice drew it (from the PDF saved with it)
-      await page.locator("[aria-label=Preview] [data-testid=monitor] [data-testid=drawn-slide]").waitFor();
+      await page
+        .locator("[aria-label=Preview] [data-testid=monitor] [data-testid=drawn-slide]")
+        .waitFor();
       if (!process.env.E2E_URL) {
         const made = (await stored("presentations")).find((p) => p.title === "New presentation");
-        expectEqual([made.slides[0].background?.color, Boolean(made.slides[0].drawn)], ["#5a1020", true], "Maroon and gold's title, drawn");
+        expectEqual(
+          [made.slides[0].background?.color, Boolean(made.slides[0].drawn)],
+          ["#5a1020", true],
+          "Maroon and gold's title, drawn",
+        );
       }
       // a PowerPoint deck's look, as a template, finished in LibreOffice
       const sunday = page.getByTestId("presentation-item").filter({ hasText: "Sunday" });
@@ -1333,7 +1967,11 @@ const ok = await run("web e2e", [
       await saveInOffice("Sunday look.pptx");
       await page.getByText('Added the template "Sunday look"', { exact: true }).waitFor();
       const look = (await stored("themes")).find((t) => t.title === "Sunday look");
-      expectEqual(look.frames.point.heading.font.split(",")[0].replace(/"/g, ""), "Georgia", "its title's font, for the heading");
+      expectEqual(
+        look.frames.point.heading.font.split(",")[0].replace(/"/g, ""),
+        "Georgia",
+        "its title's font, for the heading",
+      );
       await tab(page, "Themes");
       expect((await titles()).includes("Sunday look"), "kept with the templates");
       // a new template: the default one's copy, in LibreOffice; renamed, then deleted with its file
@@ -1360,7 +1998,10 @@ const ok = await run("web e2e", [
     async () => {
       await scheduleItem(page, "Amazing Grace").dblclick();
       await output.close();
-      const [late] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Open output" }).click()]);
+      const [late] = await Promise.all([
+        page.waitForEvent("popup"),
+        page.getByRole("button", { name: "Open output" }).click(),
+      ]);
       watchErrors(late, errors);
       await late.getByText("Amazing grace how sweet the sound").waitFor();
       output = late;
@@ -1376,7 +2017,11 @@ const ok = await run("web e2e", [
         return { text, caption, layers };
       };
       // settled first: no transition running, and the same twice in a row
-      await output.waitForFunction(() => !document.querySelector(".leaving") && [...document.querySelectorAll("video")].every((v) => v.readyState >= 2));
+      await output.waitForFunction(
+        () =>
+          !document.querySelector(".leaving") &&
+          [...document.querySelectorAll("video")].every((v) => v.readyState >= 2),
+      );
       let before = await shown();
       for (let i = 0; i < 20; i++) {
         await output.waitForTimeout(250);
@@ -1391,16 +2036,28 @@ const ok = await run("web e2e", [
       await editor.getByLabel("Author").fill("Test Author");
       const lyrics = editor.locator("textarea");
       // b, c, l, space and Enter are live-output shortcuts everywhere else
-      await lyrics.pressSequentially("Verse 1\nbe clear, let it be\nline two\n\nChorus\nsing it loud\n\nsecond chorus slide");
+      await lyrics.pressSequentially(
+        "Verse 1\nbe clear, let it be\nline two\n\nChorus\nsing it loud\n\nsecond chorus slide",
+      );
       expectEqual(await shown(), before, "output after typing in the lyrics box");
       expectEqual(await pressedModes(page).count(), 0, "no Black/Clear/Logo toggled");
-      expectEqual(await editor.getByTestId("slide-label").allInnerTexts(), ["Verse 1", "Chorus", "Chorus"], "editor preview slides");
+      expectEqual(
+        await editor.getByTestId("slide-label").allInnerTexts(),
+        ["Verse 1", "Chorus", "Chorus"],
+        "editor preview slides",
+      );
       // the editor takes the library's place: Live stays in view, and the shortcuts
       // work there too once the focus is out of the fields
-      expect((await panel(page, "Live").isVisible()) && (await page.getByTestId("schedule-list").isVisible()), "Live and the schedule in view while editing");
+      expect(
+        (await panel(page, "Live").isVisible()) &&
+          (await page.getByTestId("schedule-list").isVisible()),
+        "Live and the schedule in view while editing",
+      );
       await page.evaluate(() => document.activeElement?.blur());
       await press(page, "b");
-      await output.waitForFunction(() => !document.querySelector(".stage .layer, .stage .text-box"));
+      await output.waitForFunction(
+        () => !document.querySelector(".stage .layer, .stage .text-box"),
+      );
       await press(page, "b");
       await output.locator(".track-layer:not(.leaving) .text-box.main").waitFor();
       await page.screenshot({ path: `${out}/song-editor.png` });
@@ -1432,9 +2089,15 @@ const ok = await run("web e2e", [
       await page.getByPlaceholder("Search titles and lyrics").fill("Mighty Fortress");
       await page.getByText("A Mighty Fortress (edited)").waitFor();
       await page.setInputFiles('input[aria-label="Import files"]', [ref.pkg]);
-      await page.getByText("demo.v5.ewpck: 223 songs (1 edited here kept)").waitFor({ timeout: 60_000 });
+      await page
+        .getByText("demo.v5.ewpck: 223 songs (1 edited here kept)")
+        .waitFor({ timeout: 60_000 });
       await page.getByPlaceholder("Search titles and lyrics").fill("Mighty Fortress");
-      expectEqual(await songTitles(page), ["A Mighty Fortress (edited)"], "the edit survived the re-import");
+      expectEqual(
+        await songTitles(page),
+        ["A Mighty Fortress (edited)"],
+        "the edit survived the re-import",
+      );
     },
   ],
 
@@ -1464,7 +2127,10 @@ const ok = await run("web e2e", [
     async () => {
       await page.getByLabel("Schedule title").fill("Sunday Service");
       const before = await scheduleTitles(page);
-      const [download] = await Promise.all([page.waitForEvent("download"), mainMenu(page, "Export schedule file…")]);
+      const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        mainMenu(page, "Export schedule file…"),
+      ]);
       expectEqual(download.suggestedFilename(), "Sunday Service.schedule.json", "file name");
       const file = `${out}/Sunday Service.schedule.json`;
       await download.saveAs(file);
@@ -1475,16 +2141,28 @@ const ok = await run("web e2e", [
         "items in the file",
       );
       // the deleted E2E Test Song is not in the library, so its copy can't be in the file
-      expect(saved.songs.some((s) => s.title === "Amazing Grace") && !saved.songs.some((s) => s.title === "E2E Test Song"), "songs carried in the file");
+      expect(
+        saved.songs.some((s) => s.title === "Amazing Grace") &&
+          !saved.songs.some((s) => s.title === "E2E Test Song"),
+        "songs carried in the file",
+      );
 
       await page.getByRole("button", { name: "New schedule" }).click();
       expectEqual(await scheduleTitles(page), [], "a new schedule is empty");
-      expectEqual(await page.getByLabel("Schedule title").inputValue(), "Untitled schedule", "new title");
+      expectEqual(
+        await page.getByLabel("Schedule title").inputValue(),
+        "Untitled schedule",
+        "new title",
+      );
 
       await page.setInputFiles('input[aria-label="Open schedule file"]', file);
       await page.getByText('Opened "Sunday Service"').waitFor();
       expectEqual(await scheduleTitles(page), before, "items after opening");
-      expectEqual(await page.getByLabel("Schedule title").inputValue(), "Sunday Service", "title after opening");
+      expectEqual(
+        await page.getByLabel("Schedule title").inputValue(),
+        "Sunday Service",
+        "title after opening",
+      );
 
       const bad = `${out}/damaged.schedule.json`;
       writeFileSync(bad, "{ not json");
@@ -1500,26 +2178,48 @@ const ok = await run("web e2e", [
       // main.db with the presentation schema plus media/, as the binary describes EasyWorship's schedule files
       const pkg = unzipSync(readFileSync(ref.pkg));
       const file = `${out}/From EasyWorship.ewsx`;
-      writeFileSync(file, zipSync({ "main.db": pkg["Data/PresentationLayouts.db"], "media/Sky.jpg": pkg["Resources/Images/Vivid Gradient Still.jpg"] }));
+      writeFileSync(
+        file,
+        zipSync({
+          "main.db": pkg["Data/PresentationLayouts.db"],
+          "media/Sky.jpg": pkg["Resources/Images/Vivid Gradient Still.jpg"],
+        }),
+      );
       const before = await page.getByLabel("Schedule title").inputValue();
       await page.setInputFiles('input[aria-label="Open schedule file"]', file);
-      await page.getByText('Opened EasyWorship schedule "From EasyWorship.ewsx": 1 items').waitFor();
+      await page
+        .getByText('Opened EasyWorship schedule "From EasyWorship.ewsx": 1 items')
+        .waitFor();
       expectEqual(await scheduleTitles(page), ["Introduction"], "items");
-      expectEqual(await page.getByLabel("Schedule title").inputValue(), "From EasyWorship", "title from the file name");
+      expectEqual(
+        await page.getByLabel("Schedule title").inputValue(),
+        "From EasyWorship",
+        "title from the file name",
+      );
       await scheduleItem(page, "Introduction").click();
       expectEqual(await thumbLabels(page, "Preview"), ["Slide 1", "Slide 2"], "its slides");
       // a file that isn't one is refused, and the schedule is left as it was
       const bad = `${out}/not-a-schedule.ewsx`;
       writeFileSync(bad, "hello");
       await page.setInputFiles('input[aria-label="Open schedule file"]', bad);
-      await page.getByText("not-a-schedule.ewsx: not an EasyWorship schedule (not a ZIP file)").waitFor();
+      await page
+        .getByText("not-a-schedule.ewsx: not an EasyWorship schedule (not a ZIP file)")
+        .waitFor();
       expectEqual(await scheduleTitles(page), ["Introduction"], "unchanged by a bad file");
       // back to the schedule the rest of the run uses; the EasyWorship one stays in the list
       await openSaved(page, before);
-      expectEqual(await page.getByLabel("Schedule title").inputValue(), before, "schedule reopened");
+      expectEqual(
+        await page.getByLabel("Schedule title").inputValue(),
+        before,
+        "schedule reopened",
+      );
       await page.reload();
       await page.getByTestId("topbar").waitFor();
-      expectEqual(await page.getByLabel("Schedule title").inputValue(), before, "still open after a reload");
+      expectEqual(
+        await page.getByLabel("Schedule title").inputValue(),
+        before,
+        "still open after a reload",
+      );
     },
   ],
 
@@ -1528,14 +2228,31 @@ const ok = await run("web e2e", [
     async () => {
       const elsewhere = await browser.newContext();
       const p = await open(elsewhere);
-      await p.setInputFiles('input[aria-label="Open schedule file"]', `${out}/Sunday Service.schedule.json`);
-      await p.getByText(/^Opened "Sunday Service": \d+ items, \d+ songs added to the library/).waitFor();
+      await p.setInputFiles(
+        'input[aria-label="Open schedule file"]',
+        `${out}/Sunday Service.schedule.json`,
+      );
+      await p
+        .getByText(/^Opened "Sunday Service": \d+ items, \d+ songs added to the library/)
+        .waitFor();
       // its songs come with it; its scripture needs a Bible this library doesn't have
       const file = JSON.parse(readFileSync(`${out}/Sunday Service.schedule.json`, "utf8"));
       const carried = new Set(file.songs.map((s) => s.id));
-      const expected = file.schedule.items.filter((i) => i.type === "scripture" || (i.type === "song" && !carried.has(i.songId))).map((i) => i.title);
-      expect(expected.length > 0 && expected.length < file.schedule.items.length, "the file has both kinds of item");
-      expectEqual(await scheduleItems(p).and(p.locator("[data-missing]")).getByTestId("item-title").allInnerTexts(), expected, "missing items");
+      const expected = file.schedule.items
+        .filter((i) => i.type === "scripture" || (i.type === "song" && !carried.has(i.songId)))
+        .map((i) => i.title);
+      expect(
+        expected.length > 0 && expected.length < file.schedule.items.length,
+        "the file has both kinds of item",
+      );
+      expectEqual(
+        await scheduleItems(p)
+          .and(p.locator("[data-missing]"))
+          .getByTestId("item-title")
+          .allInnerTexts(),
+        expected,
+        "missing items",
+      );
       await scheduleItem(p, "Amazing Grace").click();
       expect((await thumbs(p, "Preview").count()) > 0, "Amazing Grace has its slides here");
       await elsewhere.close();
@@ -1566,7 +2283,11 @@ const ok = await run("web e2e", [
       await page.getByRole("menuitem", { name: "Add to Christmas" }).click();
       await search.fill("");
       await christmas.getByRole("button", { name: /^Christmas/ }).click();
-      expectEqual(await songTitles(page), ["A Mighty Fortress (edited)", "Amazing Grace"], "the collection's songs (the first was renamed by an earlier scenario)");
+      expectEqual(
+        await songTitles(page),
+        ["A Mighty Fortress (edited)", "Amazing Grace"],
+        "the collection's songs (the first was renamed by an earlier scenario)",
+      );
       expectEqual(await christmas.locator(".filter-count").textContent(), "2", "its count");
       // renamed from its menu
       await christmas.hover();
@@ -1576,7 +2297,10 @@ const ok = await run("web e2e", [
       await page.getByLabel("Collection name").press("Enter");
       await page.getByTestId("collection").filter({ hasText: "Advent" }).waitFor();
       // tags come from the songs
-      await songRows(page).filter({ hasText: "Amazing Grace" }).getByRole("button", { name: "Edit song" }).click();
+      await songRows(page)
+        .filter({ hasText: "Amazing Grace" })
+        .getByRole("button", { name: "Edit song" })
+        .click();
       const editor = page.getByRole("form", { name: "Song editor" });
       await editor.getByLabel(/^Tags/).fill("Hymn, Grace");
       await editor.getByRole("button", { name: /^Save/ }).click();
@@ -1592,13 +2316,23 @@ const ok = await run("web e2e", [
     "saved schedules: the list, a copy, a delete",
     async () => {
       const titles = await savedTitles(page);
-      expect(titles.includes("Sunday Service") && titles.includes("From EasyWorship"), `saved schedules listed: ${titles}`);
+      expect(
+        titles.includes("Sunday Service") && titles.includes("From EasyWorship"),
+        `saved schedules listed: ${titles}`,
+      );
       const items = await scheduleTitles(page);
       await showSaved(page);
       // (the file opened earlier made a second "Sunday Service")
-      await page.getByRole("button", { name: "Actions for Sunday Service", exact: true }).first().click();
+      await page
+        .getByRole("button", { name: "Actions for Sunday Service", exact: true })
+        .first()
+        .click();
       await page.getByRole("menuitem", { name: "Duplicate" }).click();
-      expectEqual(await page.getByLabel("Schedule title").inputValue(), "Sunday Service (copy)", "the copy is open");
+      expectEqual(
+        await page.getByLabel("Schedule title").inputValue(),
+        "Sunday Service (copy)",
+        "the copy is open",
+      );
       expectEqual(await scheduleTitles(page), items, "the copy's items");
       page.once("dialog", (d) => d.accept());
       await showSaved(page);
@@ -1621,14 +2355,25 @@ const ok = await run("web e2e", [
       await openSaved(p, "Sunday Service");
       expectEqual(await scheduleTitles(p), await scheduleTitles(page), "the schedule");
       await p.getByTestId("collection").filter({ hasText: "Advent" }).waitFor({ timeout: 15_000 });
-      expectEqual(await p.getByTestId("collection").locator(".filter-name").allInnerTexts(), ["Advent"], "the collections");
+      expectEqual(
+        await p.getByTestId("collection").locator(".filter-name").allInnerTexts(),
+        ["Advent"],
+        "the collections",
+      );
       // and the files: a Bible, and a picture
       await scheduleItem(p, "Jn 3:16-18").click();
       await thumbs(p, "Preview").first().waitFor({ timeout: 30_000 });
-      expectEqual(await thumbLabels(p, "Preview"), ["John 3:16", "John 3:17", "John 3:18"], "the passage, from the synced Bible");
+      expectEqual(
+        await thumbLabels(p, "Preview"),
+        ["John 3:16", "John 3:17", "John 3:18"],
+        "the passage, from the synced Bible",
+      );
       await scheduleItem(p, "Vivid Gradient Still.jpg").click();
       await p.waitForFunction(
-        () => [...document.querySelectorAll("[aria-label=Preview] [data-testid=monitor] .layer")].some((l) => getComputedStyle(l).backgroundImage.startsWith('url("blob:')),
+        () =>
+          [...document.querySelectorAll("[aria-label=Preview] [data-testid=monitor] .layer")].some(
+            (l) => getComputedStyle(l).backgroundImage.startsWith('url("blob:'),
+          ),
         null,
         { timeout: 30_000 },
       );
@@ -1647,13 +2392,18 @@ const ok = await run("web e2e", [
       await search.fill("Synced Song");
       await songRows(page).filter({ hasText: "Synced Song" }).waitFor({ timeout: 15_000 });
       page.once("dialog", (d) => d.accept());
-      await songRows(page).filter({ hasText: "Synced Song" }).getByRole("button", { name: "Edit" }).click();
+      await songRows(page)
+        .filter({ hasText: "Synced Song" })
+        .getByRole("button", { name: "Edit" })
+        .click();
       await page.getByRole("button", { name: "Delete song" }).click();
       await search.fill("");
       await page.getByRole("button", { name: "Sync: Synced" }).waitFor();
       await syncNow(p);
       await p.getByPlaceholder("Search titles and lyrics").fill("Synced Song");
-      await songRows(p).filter({ hasText: "Synced Song" }).waitFor({ state: "detached", timeout: 15_000 });
+      await songRows(p)
+        .filter({ hasText: "Synced Song" })
+        .waitFor({ state: "detached", timeout: 15_000 });
 
       // offline, it keeps working and keeps the change; back online, it sends it
       await other.setOffline(true);
@@ -1666,7 +2416,10 @@ const ok = await run("web e2e", [
       await p.getByRole("button", { name: "Sync: Synced" }).waitFor({ timeout: 15_000 });
       await syncNow(page);
       await showSaved(page);
-      await page.getByTestId("saved-schedule").filter({ hasText: "Planned offline" }).waitFor({ timeout: 15_000 }); // over the network, a moment
+      await page
+        .getByTestId("saved-schedule")
+        .filter({ hasText: "Planned offline" })
+        .waitFor({ timeout: 15_000 }); // over the network, a moment
       await page.keyboard.press("Escape");
 
       // signing out of the web version takes the library off the computer
@@ -1674,9 +2427,20 @@ const ok = await run("web e2e", [
       await p.getByRole("button", { name: "Sign out" }).click();
       await p.getByRole("form", { name: "Sign in" }).waitFor();
       const left = await p.evaluate(async () => {
-        const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));
-        const count = (store) => new Promise((r) => (db.transaction(store).objectStore(store).count().onsuccess = (e) => r(e.target.result)));
-        return { songs: await count("songs"), files: await count("files"), schedules: localStorage.getItem("presenter.docs.schedules") };
+        const db = await new Promise(
+          (r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)),
+        );
+        const count = (store) =>
+          new Promise(
+            (r) =>
+              (db.transaction(store).objectStore(store).count().onsuccess = (e) =>
+                r(e.target.result)),
+          );
+        return {
+          songs: await count("songs"),
+          files: await count("files"),
+          schedules: localStorage.getItem("presenter.docs.schedules"),
+        };
       });
       expectEqual(left, { songs: 0, files: 0, schedules: null }, "what is left after signing out");
       await other.close();
@@ -1692,21 +2456,35 @@ const ok = await run("web e2e", [
       const item = (title) => scheduleItem(page, title);
       const first = (await scheduleTitles(page))[0];
       await item("Vivid Gradient Still.jpg").dragTo(item(first));
-      expectEqual((await scheduleTitles(page)).slice(0, 2), ["Vivid Gradient Still.jpg", first], "dragged item now first");
+      expectEqual(
+        (await scheduleTitles(page)).slice(0, 2),
+        ["Vivid Gradient Still.jpg", first],
+        "dragged item now first",
+      );
 
       await tab(page, "Songs");
       await page.getByPlaceholder("Search titles and lyrics").fill("Alleluia");
       const second = (await scheduleTitles(page))[1];
       await songRows(page).first().dragTo(item(second));
-      expectEqual((await scheduleTitles(page)).slice(1, 3), ["Alleluia Alleluia", second], "song dropped before the second item");
+      expectEqual(
+        (await scheduleTitles(page)).slice(1, 3),
+        ["Alleluia Alleluia", second],
+        "song dropped before the second item",
+      );
       await page.getByText("Alleluia Alleluia").first().waitFor();
 
       // a song theme dragged onto Amazing Grace: its preview turns to Deep Ocean's gradient
       await tab(page, "Themes");
       await themeCard(page, "Deep Ocean").dragTo(item("Amazing Grace"));
       await item("Amazing Grace").click();
-      await page.waitForFunction(() => [...document.querySelectorAll("[aria-label=Preview] [data-testid=monitor] .layer")].some((l) => l.style.background.includes("linear-gradient")));
-      const saved = (await storedSchedule(page)).items.find((i) => i.title === "Amazing Grace").themeId;
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll("[aria-label=Preview] [data-testid=monitor] .layer")].some(
+          (l) => l.style.background.includes("linear-gradient"),
+        ),
+      );
+      const saved = (await storedSchedule(page)).items.find(
+        (i) => i.title === "Amazing Grace",
+      ).themeId;
       expect(typeof saved === "string" && saved.length > 0, "the theme is saved with the item");
 
       // things that are not ours (a text drag) are ignored
@@ -1750,11 +2528,16 @@ const ok = await run("web e2e", [
         return {
           color: getComputedStyle(fit).color,
           align: getComputedStyle(fit).textAlign,
-          background: getComputedStyle(document.querySelector(".track-background .layer")).backgroundColor,
+          background: getComputedStyle(document.querySelector(".track-background .layer"))
+            .backgroundColor,
           top: +((box.top - stage.top) / stage.height).toFixed(2),
         };
       });
-      expectEqual(look, { color: "rgb(255, 255, 0)", align: "left", background: "rgb(34, 68, 102)", top: 0.62 }, "the theme on the output");
+      expectEqual(
+        look,
+        { color: "rgb(255, 255, 0)", align: "left", background: "rgb(34, 68, 102)", top: 0.62 },
+        "the theme on the output",
+      );
       expectEqual((await outputState(output)).textOnTop, true, "text visible");
       await output.screenshot({ path: `${out}/output-own-theme.png` });
 
@@ -1764,7 +2547,9 @@ const ok = await run("web e2e", [
       await editor.getByLabel("Show credit").uncheck();
       await editor.getByRole("button", { name: "Save" }).click();
       await editor.waitFor({ state: "detached" });
-      await output.waitForFunction(() => !document.querySelector(".track-layer:not(.leaving) .text-box.caption"));
+      await output.waitForFunction(
+        () => !document.querySelector(".track-layer:not(.leaving) .text-box.caption"),
+      );
       expectEqual((await outputState(output)).textOnTop, true, "text visible without the credit");
     },
   ],
@@ -1781,27 +2566,49 @@ const ok = await run("web e2e", [
       await page.getByText(/^demo.v5.ewpck: 223 songs/).waitFor({ timeout: 60_000 });
       await tab(page, "Songs");
       await tab(page, "Themes");
-      expect((await page.getByTestId("theme-card").filter({ hasText: "Deep Ocean (edited)" }).count()) === 1, "the edited theme survived the re-import");
+      expect(
+        (await page
+          .getByTestId("theme-card")
+          .filter({ hasText: "Deep Ocean (edited)" })
+          .count()) === 1,
+        "the edited theme survived the re-import",
+      );
 
       page.once("dialog", (d) => d.accept());
       await themeAction(page, "E2E Theme", "Edit");
       await page.getByRole("button", { name: "Delete theme" }).click();
       await page.getByText('Deleted theme "E2E Theme"').waitFor();
       // the live song had it as the default: it falls back to the built-in black theme
-      await output.waitForFunction(() => getComputedStyle(document.querySelector(".track-background .layer")).backgroundColor === "rgb(0, 0, 0)");
+      await output.waitForFunction(
+        () =>
+          getComputedStyle(document.querySelector(".track-background .layer")).backgroundColor ===
+          "rgb(0, 0, 0)",
+      );
 
       // the built-in Default can be edited too (live at once), and reset to how it came
       await themeAction(page, "Default", "Edit");
       const builtIn = page.getByRole("form", { name: "Theme editor" });
-      expectEqual(await builtIn.getByRole("button", { name: "Delete theme" }).count(), 0, "no Delete for a built-in theme");
+      expectEqual(
+        await builtIn.getByRole("button", { name: "Delete theme" }).count(),
+        0,
+        "no Delete for a built-in theme",
+      );
       await builtIn.getByLabel("Background colour").fill("#335522");
       await builtIn.getByRole("button", { name: "Save" }).click();
       await builtIn.waitFor({ state: "detached" });
-      await output.waitForFunction(() => getComputedStyle(document.querySelector(".track-background .layer")).backgroundColor === "rgb(51, 85, 34)");
+      await output.waitForFunction(
+        () =>
+          getComputedStyle(document.querySelector(".track-background .layer")).backgroundColor ===
+          "rgb(51, 85, 34)",
+      );
       page.once("dialog", (d) => d.accept());
       await themeAction(page, "Default", "Reset to original");
       await page.getByText('Reset "Default" to the original').waitFor();
-      await output.waitForFunction(() => getComputedStyle(document.querySelector(".track-background .layer")).backgroundColor === "rgb(0, 0, 0)");
+      await output.waitForFunction(
+        () =>
+          getComputedStyle(document.querySelector(".track-background .layer")).backgroundColor ===
+          "rgb(0, 0, 0)",
+      );
     },
   ],
 
@@ -1811,8 +2618,14 @@ const ok = await run("web e2e", [
       await tab(page, "Presentations");
       const stored = (store) =>
         page.evaluate(async (store) => {
-          const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));
-          return new Promise((r) => (db.transaction(store).objectStore(store).getAll().onsuccess = (e) => r(e.target.result)));
+          const db = await new Promise(
+            (r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)),
+          );
+          return new Promise(
+            (r) =>
+              (db.transaction(store).objectStore(store).getAll().onsuccess = (e) =>
+                r(e.target.result)),
+          );
         }, store);
       const family = (font) => (font ?? "Tahoma").split(",")[0].replace(/"/g, "").trim();
       const summary = async () => {
@@ -1820,8 +2633,18 @@ const ok = await run("web e2e", [
         return {
           source: p.source ?? null,
           slides: p.slides.map((s) => ({
-            background: s.background && { kind: s.background.kind, file: s.background.file ?? null, color: s.background.color ?? null },
-            texts: s.texts.map((t) => ({ lines: t.lines, fill: t.box.fillOpacity ?? null, font: family(t.box.font), bold: t.box.bold !== false, align: t.box.align })),
+            background: s.background && {
+              kind: s.background.kind,
+              file: s.background.file ?? null,
+              color: s.background.color ?? null,
+            },
+            texts: s.texts.map((t) => ({
+              lines: t.lines,
+              fill: t.box.fillOpacity ?? null,
+              font: family(t.box.font),
+              bold: t.box.bold !== false,
+              align: t.box.align,
+            })),
             images: s.images.map((i) => i.file),
             transition: s.transition ? `${s.transition.kind} ${s.transition.direction}` : null,
             advanceMs: s.advanceMs ?? null,
@@ -1842,12 +2665,17 @@ const ok = await run("web e2e", [
       await savedDeck(page, "Introduction", 2);
       await dialog.waitFor({ state: "detached" });
       const now = await summary();
-      expect(now.source?.endsWith("/Introduction.pptx"), `the PowerPoint file is the presentation's own now: ${now.source}`);
+      expect(
+        now.source?.endsWith("/Introduction.pptx"),
+        `the PowerPoint file is the presentation's own now: ${now.source}`,
+      );
       expectEqual(now.slides, was.slides, "its slides as they were, through LibreOffice");
       // nothing new but the file and LibreOffice's drawing of its slides (not of one with a video), drawn after: its pictures are the library's own
       await drawnBy(page, "Introduction");
       const intro2 = (await stored("presentations")).find((x) => x.title === "Introduction");
-      const drawnFiles = intro2.slides.flatMap((s) => (s.drawn ? [s.drawn.file, s.drawn.thumb] : []));
+      const drawnFiles = intro2.slides.flatMap((s) =>
+        s.drawn ? [s.drawn.file, s.drawn.thumb] : [],
+      );
       expect(
         intro2.slides.every((s) => Boolean(s.drawn) !== (s.background?.kind === "video")),
         "each slide drawn by LibreOffice, but one with a video",
@@ -1878,7 +2706,11 @@ const ok = await run("web e2e", [
     async () => {
       await tab(page, "Presentations");
       const row = page.getByTestId("presentation-item").filter({ hasText: "Introduction" });
-      expectEqual(await row.getByTestId("slide-count").innerText(), "2 slides", "listed with its slide count");
+      expectEqual(
+        await row.getByTestId("slide-count").innerText(),
+        "2 slides",
+        "listed with its slide count",
+      );
       await page.getByLabel("Transition", { exact: true }).selectOption("none:");
       await row.dblclick();
       await scheduleItem(page, "Introduction").waitFor();
@@ -1893,7 +2725,8 @@ const ok = await run("web e2e", [
       await output.screenshot({ path: `${out}/output-presentation.png` });
       // after 5 s it moves on by itself to the second slide
       const shown = Date.now();
-      for (let i = 0; i < 80 && (await currentLabel(page, "Live")) !== "Slide 2"; i++) await page.waitForTimeout(100);
+      for (let i = 0; i < 80 && (await currentLabel(page, "Live")) !== "Slide 2"; i++)
+        await page.waitForTimeout(100);
       const waited = Date.now() - shown;
       expect(waited > 3000, `advanced after its 5 s delay, not at once (${waited} ms)`);
       expectEqual(await currentLabel(page, "Live"), "Slide 2", "Live is on slide 2");
@@ -1911,8 +2744,14 @@ const ok = await run("web e2e", [
       await panel.getByLabel("Alert message").press("Enter");
       await panel.getByLabel("Nursery number").fill("123");
       await panel.getByLabel("Nursery number").press("Enter");
-      await output.locator(".alert.message", { hasText: "The car ABC 123 has its lights on" }).waitFor();
-      expectEqual(await output.locator(".alert.nursery strong").innerText(), "123", "nursery number");
+      await output
+        .locator(".alert.message", { hasText: "The car ABC 123 has its lights on" })
+        .waitFor();
+      expectEqual(
+        await output.locator(".alert.nursery strong").innerText(),
+        "123",
+        "nursery number",
+      );
       // on top of the slide, not under it (the text runs right across the nursery box's corner)
       // (elementFromPoint skips pointer-events: none, which the alerts have; lift it while looking)
       const onTop = await output.evaluate(() => {
@@ -1920,7 +2759,11 @@ const ok = await run("web e2e", [
         layer.style.pointerEvents = "auto";
         const hits = [".alert.message", ".alert.nursery"].map((sel) => {
           const r = document.querySelector(sel).getBoundingClientRect();
-          return Boolean(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(".alert"));
+          return Boolean(
+            document
+              .elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+              ?.closest(".alert"),
+          );
         });
         layer.style.pointerEvents = "";
         return hits;
@@ -1931,15 +2774,26 @@ const ok = await run("web e2e", [
       // Black hides the slide, not the alerts (focus off the text field first: there, b is just a letter)
       await page.evaluate(() => document.activeElement?.blur());
       await page.locator("body").press("b");
-      await output.waitForFunction(() => !document.querySelector(".stage .layer, .stage .text-box"));
-      expect(await output.locator(".alert.nursery").isVisible(), "the nursery number stays on Black");
+      await output.waitForFunction(
+        () => !document.querySelector(".stage .layer, .stage .text-box"),
+      );
+      expect(
+        await output.locator(".alert.nursery").isVisible(),
+        "the nursery number stays on Black",
+      );
       await page.locator("body").press("b");
       await panel.getByRole("button", { name: "Hide" }).first().click();
       await output.locator(".alert.message").waitFor({ state: "detached" });
-      expect(await output.locator(".alert.nursery").isVisible(), "hiding the message leaves the nursery number");
+      expect(
+        await output.locator(".alert.nursery").isVisible(),
+        "hiding the message leaves the nursery number",
+      );
 
       // the stage display: the live slide, the next one, a clock, and its own messages
-      const [stage] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Open stage" }).click()]);
+      const [stage] = await Promise.all([
+        page.waitForEvent("popup"),
+        page.getByRole("button", { name: "Open stage" }).click(),
+      ]);
       watchErrors(stage, errors);
       // the click elsewhere closed the alerts popover, as popovers do; open it again
       await page.getByRole("button", { name: "Alerts" }).click();
@@ -1956,15 +2810,29 @@ const ok = await run("web e2e", [
       await panel.getByLabel("Countdown minutes").press("Enter");
       const countdown = stage.getByLabel("Countdown");
       await countdown.waitFor();
-      expect(/^(5:00|4:5\d)$/.test(await countdown.innerText()), `a five-minute countdown: ${await countdown.innerText()}`);
-      expectEqual(await output.getByLabel("Countdown").count(), 0, "the countdown is not on the audience output");
-      expectEqual(await output.getByText("Five minutes left").count(), 0, "the stage message is not on the audience output");
+      expect(
+        /^(5:00|4:5\d)$/.test(await countdown.innerText()),
+        `a five-minute countdown: ${await countdown.innerText()}`,
+      );
+      expectEqual(
+        await output.getByLabel("Countdown").count(),
+        0,
+        "the countdown is not on the audience output",
+      );
+      expectEqual(
+        await output.getByText("Five minutes left").count(),
+        0,
+        "the stage message is not on the audience output",
+      );
       await page.evaluate(() => document.activeElement?.blur());
       await page.locator("body").press("ArrowRight");
       await current.getByText("Give me a love that knows no ill.").waitFor();
       await page.locator("body").press("c");
       await stage.locator(".stage-mode", { hasText: "CLEAR on screen" }).waitFor();
-      expect(await current.getByText("Give me a love that knows no ill.").isVisible(), "the stage still shows the words under Clear");
+      expect(
+        await current.getByText("Give me a love that knows no ill.").isVisible(),
+        "the stage still shows the words under Clear",
+      );
       await stage.screenshot({ path: `${out}/stage-display.png` });
       await page.locator("body").press("c");
       await panel.getByRole("button", { name: "Hide" }).last().click();
@@ -1993,7 +2861,13 @@ const ok = await run("web e2e", [
       expectEqual(await thumbLabels(page, "Preview"), ["Jude 1:3"], "Jude 3 means verse 3");
       await input.fill("John 99:1");
       await page.getByText("Not a passage in this Bible.").waitFor();
-      expect(await page.getByRole("tabpanel").getByRole("button", { name: "Add to schedule" }).isDisabled(), "can't add a bad reference");
+      expect(
+        await page
+          .getByRole("tabpanel")
+          .getByRole("button", { name: "Add to schedule" })
+          .isDisabled(),
+        "can't add a bad reference",
+      );
     },
   ],
 
@@ -2006,20 +2880,36 @@ const ok = await run("web e2e", [
       await input.fill("having your conversation honest");
       const found = page.getByTestId("verse-found");
       await found.first().waitFor();
-      expect(/Peter 2:12$/.test(await found.first().locator(".verse-result-ref").innerText()), `1 Peter 2:12 first: ${await found.first().innerText()}`);
-      expectEqual((await found.first().locator("mark").allInnerTexts()).slice(0, 4), ["Having", "your", "conversation", "honest"], "the words marked (each time they come)");
+      expect(
+        /Peter 2:12$/.test(await found.first().locator(".verse-result-ref").innerText()),
+        `1 Peter 2:12 first: ${await found.first().innerText()}`,
+      );
+      expectEqual(
+        (await found.first().locator("mark").allInnerTexts()).slice(0, 4),
+        ["Having", "your", "conversation", "honest"],
+        "the words marked (each time they come)",
+      );
       await found.first().locator(".verse-result-main").click();
       expect(/Peter 2:12$/.test((await thumbLabels(page, "Preview"))[0]), "previewed");
       await found
         .first()
         .getByRole("button", { name: /^Open .* in its chapter$/ })
         .click();
-      expect(/Peter 2:12$/.test(await input.inputValue()), "opened in its chapter: the reference typed");
-      await page.getByRole("group", { name: "Verses", exact: true }).getByRole("button", { name: "13", exact: true }).waitFor();
+      expect(
+        /Peter 2:12$/.test(await input.inputValue()),
+        "opened in its chapter: the reference typed",
+      );
+      await page
+        .getByRole("group", { name: "Verses", exact: true })
+        .getByRole("button", { name: "13", exact: true })
+        .waitFor();
       // without the accents, in another Bible
       await bibleSelect(page).selectOption({ label: "Reina-Valera Antigua" });
       await input.fill("tal manera amo dios");
-      expect(/Juan 3:16$/.test(await found.first().locator(".verse-result-ref").innerText()), `Juan 3:16: ${await found.first().innerText()}`);
+      expect(
+        /Juan 3:16$/.test(await found.first().locator(".verse-result-ref").innerText()),
+        `Juan 3:16: ${await found.first().innerText()}`,
+      );
       await input.fill("zzqx words no verse has");
       await page.getByText("No verse in Reina-Valera Antigua has these words.").waitFor();
       await bibleSelect(page).selectOption({ label: "King James Version" });
@@ -2037,15 +2927,29 @@ const ok = await run("web e2e", [
         .getByRole("button", { name: /^Psalms?$/ })
         .click();
       await group("Chapters").getByRole("button", { name: "23", exact: true }).click();
-      expectEqual((await thumbLabels(page, "Preview")).length, 6, "the whole of Psalm 23 previewed");
+      expectEqual(
+        (await thumbLabels(page, "Preview")).length,
+        6,
+        "the whole of Psalm 23 previewed",
+      );
       await group("Verses").getByRole("button", { name: "2", exact: true }).click();
       await group("Verses")
         .getByRole("button", { name: "4", exact: true })
         .click({ modifiers: ["Shift"] });
-      expect(/^Psalms? 23:2-4$/.test(await page.getByLabel("Reference", { exact: true }).inputValue()), "shift-click makes a range");
+      expect(
+        /^Psalms? 23:2-4$/.test(await page.getByLabel("Reference", { exact: true }).inputValue()),
+        "shift-click makes a range",
+      );
       const labels = await thumbLabels(page, "Preview");
-      expect(labels.length === 3 && labels[0].endsWith("23:2") && labels[2].endsWith("23:4"), `verses 2 to 4 previewed: ${labels}`);
-      expectEqual(await group("Verses").getByRole("button", { pressed: true }).allInnerTexts(), ["2", "3", "4"], "the range is marked");
+      expect(
+        labels.length === 3 && labels[0].endsWith("23:2") && labels[2].endsWith("23:4"),
+        `verses 2 to 4 previewed: ${labels}`,
+      );
+      expectEqual(
+        await group("Verses").getByRole("button", { pressed: true }).allInnerTexts(),
+        ["2", "3", "4"],
+        "the range is marked",
+      );
     },
   ],
 
@@ -2056,7 +2960,10 @@ const ok = await run("web e2e", [
       const all = await page.getByTestId("media-item").count();
       await page.getByRole("radio", { name: "Videos" }).click();
       const videos = await page.getByTestId("media-item").allInnerTexts();
-      expect(videos.length > 0 && videos.length < all && videos.every((v) => v.includes("Video")), `videos only: ${videos.length} of ${all}`);
+      expect(
+        videos.length > 0 && videos.length < all && videos.every((v) => v.includes("Video")),
+        `videos only: ${videos.length} of ${all}`,
+      );
       await page.getByRole("radio", { name: "Pictures" }).click();
       expectEqual(await page.getByTestId("media-item").count(), all - videos.length, "pictures");
       await page.getByRole("radio", { name: "All" }).click();
@@ -2064,7 +2971,9 @@ const ok = await run("web e2e", [
       await page.waitForFunction(
         () => {
           const vs = [...document.querySelectorAll("[data-testid=media-item] video")];
-          return vs.length > 0 && vs.every((v) => v.readyState >= 2 && v.currentTime > 0 && !v.seeking);
+          return (
+            vs.length > 0 && vs.every((v) => v.readyState >= 2 && v.currentTime > 0 && !v.seeking)
+          );
         },
         null,
         { timeout: 10_000 },
@@ -2091,7 +3000,8 @@ const ok = await run("web e2e", [
         const shown = await thumbs(page, "Preview").count();
         expect(shown > 0 && boxes > shown, `song ${i}: ${shown} thumbnails, ${boxes} text boxes`);
         const over = await overflowingText(page);
-        if (over.length) bad.push(`${await rows.nth(i).getByTestId("song-title").innerText()}: ${over[0]}`);
+        if (over.length)
+          bad.push(`${await rows.nth(i).getByTestId("song-title").innerText()}: ${over[0]}`);
       }
       expectEqual(bad, [], "songs with overflowing text");
     },
@@ -2114,44 +3024,73 @@ const ok = await run("web e2e", [
   [
     "imports a free Bible (Zefania XML) and finds passages by Cebuano or English names",
     async () => {
-      await page.setInputFiles('input[aria-label="Import files"]', { name: "cebuano.xml", mimeType: "text/xml", buffer: Buffer.from(ZEFANIA) });
+      await page.setInputFiles('input[aria-label="Import files"]', {
+        name: "cebuano.xml",
+        mimeType: "text/xml",
+        buffer: Buffer.from(ZEFANIA),
+      });
       await page.getByText("cebuano.xml: Cebuano Ang Biblia (Bugna Version)").waitFor();
       await tab(page, "Scripture");
       await bibleSelect(page).selectOption({ label: "Cebuano Ang Biblia (Bugna Version)" });
       const input = page.getByPlaceholder("Reference (Jn 3:16-18) or words of a verse");
       await input.fill("Juan 3:16-17");
       await thumbs(page, "Preview").first().waitFor();
-      expectEqual(await thumbLabels(page, "Preview"), ["Juan 3:16", "Juan 3:17"], "by the Cebuano name");
+      expectEqual(
+        await thumbLabels(page, "Preview"),
+        ["Juan 3:16", "Juan 3:17"],
+        "by the Cebuano name",
+      );
       await input.fill("Psalm 23:1");
-      await page.waitForFunction(() => document.querySelector("[aria-label=Preview] [data-testid=slide-label]")?.textContent === "Mga Salmo 23:1");
+      await page.waitForFunction(
+        () =>
+          document.querySelector("[aria-label=Preview] [data-testid=slide-label]")?.textContent ===
+          "Mga Salmo 23:1",
+      );
       // it is kept (and synced) like any Bible: still there after a reload
       await page.reload();
       await page.getByTestId("topbar").waitFor();
       await tab(page, "Scripture");
       // the library's Bibles are opened as it loads
-      await bibleSelect(page).locator("option", { hasText: "Cebuano Ang Biblia (Bugna Version)" }).waitFor({ state: "attached", timeout: 30_000 });
+      await bibleSelect(page)
+        .locator("option", { hasText: "Cebuano Ang Biblia (Bugna Version)" })
+        .waitFor({ state: "attached", timeout: 30_000 });
       await bibleSelect(page).selectOption({ label: "King James Version" });
 
       // the default Bible (Settings, Bible): the Scripture tab opens on it
       await page.getByRole("button", { name: "Settings", exact: true }).click();
       const settings = page.getByRole("dialog", { name: "Settings" });
       await settings.getByRole("button", { name: "Bible", exact: true }).click();
-      await settings.getByLabel("Default Bible").selectOption({ label: "Cebuano Ang Biblia (Bugna Version)" });
+      await settings
+        .getByLabel("Default Bible")
+        .selectOption({ label: "Cebuano Ang Biblia (Bugna Version)" });
       await settings.getByRole("button", { name: "Close" }).click();
       await tab(page, "Songs");
       await tab(page, "Scripture");
       const picked = () => bibleSelect(page).evaluate((s) => s.selectedOptions[0].textContent);
-      expectEqual(await picked(), "Cebuano Ang Biblia (Bugna Version)", "the Scripture tab opens on the default Bible");
+      expectEqual(
+        await picked(),
+        "Cebuano Ang Biblia (Bugna Version)",
+        "the Scripture tab opens on the default Bible",
+      );
       expect(await page.getByText("Default", { exact: true }).isVisible(), "marked as the default");
       // another made the default from its menu
       await bibleSelect(page).selectOption({ label: "King James Version" });
-      expect(!(await page.getByText("Default", { exact: true }).isVisible()), "the King James isn't the default yet");
+      expect(
+        !(await page.getByText("Default", { exact: true }).isVisible()),
+        "the King James isn't the default yet",
+      );
       await page.getByRole("button", { name: "Bible actions" }).click();
       await page.getByRole("menuitem", { name: "Set as default" }).click();
       await page.getByText("Default", { exact: true }).waitFor();
       await page.getByRole("button", { name: "Settings", exact: true }).click();
       await settings.getByRole("button", { name: "Bible", exact: true }).click();
-      expectEqual(await settings.getByLabel("Default Bible").evaluate((s) => s.selectedOptions[0].textContent), "King James Version", "Settings says so too");
+      expectEqual(
+        await settings
+          .getByLabel("Default Bible")
+          .evaluate((s) => s.selectedOptions[0].textContent),
+        "King James Version",
+        "Settings says so too",
+      );
       await settings.getByRole("button", { name: "Close" }).click();
       await tab(page, "Songs");
     },
@@ -2164,17 +3103,37 @@ const ok = await run("web e2e", [
       await page.getByRole("button", { name: "Settings", exact: true }).click();
       const settings = page.getByRole("dialog", { name: "Settings" });
       await settings.getByRole("button", { name: "Listening" }).click();
-      await settings.getByLabel("Bible for suggestions").selectOption({ label: "King James Version" });
-      await settings.getByLabel("Microphone").locator("option").nth(1).waitFor({ state: "attached" });
+      await settings
+        .getByLabel("Bible for suggestions")
+        .selectOption({ label: "King James Version" });
+      await settings
+        .getByLabel("Microphone")
+        .locator("option")
+        .nth(1)
+        .waitFor({ state: "attached" });
       // without the companion: no listening at all (a page runs no speech model), and it says why
       const unavailable = settings.getByTestId("listen-unavailable");
       await unavailable.waitFor();
-      expect(/needs Presenter Companion/.test(await unavailable.innerText()), `why: ${await unavailable.innerText()}`);
-      expect(await settings.getByRole("button", { name: "Check this computer" }).isDisabled(), "no check without it");
-      expectEqual(await settings.getByText(/Whisper|in the page|WebGPU/).count(), 0, "nothing runs in the page");
+      expect(
+        /needs Presenter Companion/.test(await unavailable.innerText()),
+        `why: ${await unavailable.innerText()}`,
+      );
+      expect(
+        await settings.getByRole("button", { name: "Check this computer" }).isDisabled(),
+        "no check without it",
+      );
+      expectEqual(
+        await settings.getByText(/Whisper|in the page|WebGPU/).count(),
+        0,
+        "nothing runs in the page",
+      );
       await settings.getByRole("button", { name: "Close" }).click();
       const listen = page.getByRole("button", { name: "Listen for verses" });
-      expect((await listen.isDisabled()) && /needs Presenter Companion/.test(await listen.getAttribute("title")), "Listen is off, and says why");
+      expect(
+        (await listen.isDisabled()) &&
+          /needs Presenter Companion/.test(await listen.getAttribute("title")),
+        "Listen is off, and says why",
+      );
 
       // the companion, running the models natively (apps/companion/listen.js), each downloaded from this site the first time
       const { createCompanion } = await import("../../apps/companion/companion.js");
@@ -2182,23 +3141,41 @@ const ok = await run("web e2e", [
       // kept between runs: 2 GB
       const listening = createListening({ dataDir: `${root}.cache/e2e/companion-listen` });
       // a port of its own (the system picks): never a companion this computer may be running
-      const companion = createCompanion({ version: "9.9.9", port: 0, origins: [new globalThis.URL(page.url()).origin], listening });
+      const companion = createCompanion({
+        version: "9.9.9",
+        port: 0,
+        origins: [new globalThis.URL(page.url()).origin],
+        listening,
+      });
       const port = await companion.start();
-      await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), port);
+      await page.evaluate(
+        (port) => localStorage.setItem("presenter.companionPort", String(port)),
+        port,
+      );
       // looked for again when the window comes back
       await page.evaluate(() => dispatchEvent(new Event("focus")));
-      await page.waitForFunction(() => !document.querySelector("button[aria-label='Listen for verses']")?.disabled);
+      await page.waitForFunction(
+        () => !document.querySelector("button[aria-label='Listen for verses']")?.disabled,
+      );
       const strip = page.getByRole("region", { name: "Heard" });
-      const row = (name) => settings.getByRole("radio", { name: new RegExp(`^${name.replace(/[()]/g, "\\$&")}\\s+\\d`) });
+      const row = (name) =>
+        settings.getByRole("radio", {
+          name: new RegExp(`^${name.replace(/[()]/g, "\\$&")}\\s+\\d`),
+        });
       const BOTH = "Omnilingual 1B and Nemotron, together";
       try {
         // the system check: the companion times the 300M (downloading it the first time)
         await page.getByRole("button", { name: "Settings", exact: true }).click();
         await settings.getByRole("button", { name: "Listening" }).click();
         await settings.getByRole("button", { name: "Check this computer" }).click();
-        await settings.getByRole("button", { name: "Check again" }).waitFor({ timeout: process.env.E2E_URL ? 900_000 : 120_000 });
+        await settings
+          .getByRole("button", { name: "Check again" })
+          .waitFor({ timeout: process.env.E2E_URL ? 900_000 : 120_000 });
         const machine = await settings.getByTestId("machine").innerText();
-        expect(/GB memory/.test(machine) && /cores/.test(machine) && /of an M4's speed/.test(machine), `what the check found: ${machine}`);
+        expect(
+          /GB memory/.test(machine) && /cores/.test(machine) && /of an M4's speed/.test(machine),
+          `what the check found: ${machine}`,
+        );
         for (const name of [
           "Omnilingual 300M",
           "Omnilingual 1B",
@@ -2214,7 +3191,10 @@ const ok = await run("web e2e", [
           // each judged by this computer's speed as timed (a busy computer: Too slow)
           expect(/Recommended|Works|Too slow/.test(text), `${name}: ${text.replace(/\s+/g, " ")}`);
         }
-        expect(/English only/.test(await row("Nemotron English, 560 ms").innerText()), "Nemotron says it hears English only");
+        expect(
+          /English only/.test(await row("Nemotron English, 560 ms").innerText()),
+          "Nemotron says it hears English only",
+        );
         // grouped by kind; the 300M, downloaded by the check, says so (looked at again once the check is done)
         expectEqual(
           await settings
@@ -2224,13 +3204,19 @@ const ok = await run("web e2e", [
           ["Omnilingual", "Nemotron", "Light", "Together"],
           "the models' groups",
         );
-        expectEqual(await settings.getByRole("group", { name: "Nemotron" }).getByRole("radio").count(), 4, "Nemotron's four");
+        expectEqual(
+          await settings.getByRole("group", { name: "Nemotron" }).getByRole("radio").count(),
+          4,
+          "Nemotron's four",
+        );
         // the light ones (0.21), on their own
         expectEqual(
           await settings
             .getByRole("group", { name: "Light" })
             .getByRole("radio")
-            .evaluateAll((rs) => rs.map((r) => r.querySelector(".model-name")?.firstChild?.textContent?.trim())),
+            .evaluateAll((rs) =>
+              rs.map((r) => r.querySelector(".model-name")?.firstChild?.textContent?.trim()),
+            ),
           ["FastConformer 114M, 480 ms", "Parakeet Realtime 120M"],
           "the light ones",
         );
@@ -2238,7 +3224,11 @@ const ok = await run("web e2e", [
           .getByText(/^(Downloaded|Loaded)$/)
           .waitFor();
         await row("Omnilingual 300M").click();
-        expectEqual(await row("Omnilingual 300M").getAttribute("aria-checked"), "true", "the 300M chosen");
+        expectEqual(
+          await row("Omnilingual 300M").getAttribute("aria-checked"),
+          "true",
+          "the 300M chosen",
+        );
         await settings.screenshot({ path: `${out}/settings-listening.png` });
         await settings.getByRole("button", { name: "Close" }).click();
 
@@ -2259,29 +3249,56 @@ const ok = await run("web e2e", [
         await page.screenshot({ path: `${out}/listening.png` });
         // said again and again (the stand-in loops): one suggestion, not one each time
         await page.waitForTimeout(8_000);
-        expectEqual(await strip.getByRole("listitem").filter({ hasText: "John 3:16" }).count(), 1, "suggested once");
+        expectEqual(
+          await strip.getByRole("listitem").filter({ hasText: "John 3:16" }).count(),
+          1,
+          "suggested once",
+        );
         // nothing went live by itself; a click previews it
         await chip.click();
-        await page.waitForFunction(() => document.querySelector("[aria-label=Preview] [data-testid=slide-label]")?.textContent === "John 3:16");
+        await page.waitForFunction(
+          () =>
+            document.querySelector("[aria-label=Preview] [data-testid=slide-label]")
+              ?.textContent === "John 3:16",
+        );
         await strip.getByRole("button", { name: "Stop listening" }).click();
         await strip.waitFor({ state: "detached" });
         expect(await listen.isVisible(), "Listen is off again");
 
         // autopilot: the verse heard goes to the output by itself, after its wait; nothing else was on it
-        if (await panel(page, "Live").getByRole("button", { name: "Take off" }).isEnabled()) await panel(page, "Live").getByRole("button", { name: "Take off" }).click();
+        if (await panel(page, "Live").getByRole("button", { name: "Take off" }).isEnabled())
+          await panel(page, "Live").getByRole("button", { name: "Take off" }).click();
         await page.getByRole("button", { name: "Settings", exact: true }).click();
         await settings.getByRole("button", { name: "Listening" }).click();
         await settings.getByRole("checkbox", { name: "Autopilot" }).check();
-        expectEqual(await settings.getByLabel("Autopilot shows verses in").inputValue(), "live", "to the output, unless told Preview");
+        expectEqual(
+          await settings.getByLabel("Autopilot shows verses in").inputValue(),
+          "live",
+          "to the output, unless told Preview",
+        );
         await settings.getByRole("button", { name: "Close" }).click();
         await listen.click();
-        expectEqual(await strip.getByRole("button", { name: "Autopilot" }).getAttribute("aria-pressed"), "true", "the strip says autopilot is on");
-        await thumbs(page, "Live").filter({ hasText: "John 3:16" }).first().waitFor({ timeout: 60_000 });
+        expectEqual(
+          await strip.getByRole("button", { name: "Autopilot" }).getAttribute("aria-pressed"),
+          "true",
+          "the strip says autopilot is on",
+        );
+        await thumbs(page, "Live")
+          .filter({ hasText: "John 3:16" })
+          .first()
+          .waitFor({ timeout: 60_000 });
         // the chips of the last time stay; the newest is this one
-        expect((await strip.getByRole("listitem").first().innerText()).includes("John 3:16"), "suggested as well");
+        expect(
+          (await strip.getByRole("listitem").first().innerText()).includes("John 3:16"),
+          "suggested as well",
+        );
         // its switch pauses it, and stays so
         await strip.getByRole("button", { name: "Autopilot" }).click();
-        expectEqual(await strip.getByRole("button", { name: "Autopilot" }).getAttribute("aria-pressed"), "false", "paused");
+        expectEqual(
+          await strip.getByRole("button", { name: "Autopilot" }).getAttribute("aria-pressed"),
+          "false",
+          "paused",
+        );
         await strip.getByRole("button", { name: "Stop listening" }).click();
         await strip.waitFor({ state: "detached" });
 
@@ -2289,7 +3306,11 @@ const ok = await run("web e2e", [
         await page.getByRole("button", { name: "Settings", exact: true }).click();
         await settings.getByRole("button", { name: "Listening" }).click();
         await row(BOTH).click();
-        expectEqual(await row(BOTH).getAttribute("aria-checked"), "true", "the two together chosen");
+        expectEqual(
+          await row(BOTH).getAttribute("aria-checked"),
+          "true",
+          "the two together chosen",
+        );
         // downloaded on an earlier run (the test's companion keeps them): loaded and checked, not downloaded again
         // the model chosen, its state and its one next step (0.22)
         await settings.getByRole("button", { name: /^(Download|Load) and test$/ }).click();
@@ -2303,16 +3324,29 @@ const ok = await run("web e2e", [
           .getByText(/Loaded in Presenter Companion\. Tested today\./)
           .waitFor({ timeout: 60_000 })
           .catch(async () => {
-            throw new Failure(`not tested today: ${(await settings.getByTestId("model-current").innerText()).replace(/\s+/g, " ")}`);
+            throw new Failure(
+              `not tested today: ${(await settings.getByTestId("model-current").innerText()).replace(/\s+/g, " ")}`,
+            );
           });
-        expectEqual(await settings.getByRole("button", { name: "Test again" }).count(), 1, "its next step: test again");
-        expectEqual(await row(BOTH).getByText("Loaded").count(), 1, "the two marked loaded in the list");
+        expectEqual(
+          await settings.getByRole("button", { name: "Test again" }).count(),
+          1,
+          "its next step: test again",
+        );
+        expectEqual(
+          await row(BOTH).getByText("Loaded").count(),
+          1,
+          "the two marked loaded in the list",
+        );
         await settings.screenshot({ path: `${out}/settings-model-ready.png` });
         // closed and opened again: still ready (the companion says what it has loaded)
         await settings.getByRole("button", { name: "Close" }).click();
         await page.getByRole("button", { name: "Settings", exact: true }).click();
         await settings.getByRole("button", { name: "Listening" }).click();
-        await settings.getByTestId("model-state").getByText("Ready to listen").waitFor({ timeout: 10_000 });
+        await settings
+          .getByTestId("model-state")
+          .getByText("Ready to listen")
+          .waitFor({ timeout: 10_000 });
         await settings.getByRole("button", { name: "Close" }).click();
         await listen.click();
         await strip.getByLabel("Microphone level").waitFor({ timeout: 120_000 });
@@ -2320,15 +3354,32 @@ const ok = await run("web e2e", [
         await strip.getByRole("button", { name: "Clear" }).click();
         await strip.getByRole("listitem").first().waitFor({ state: "detached" });
         await page
-          .waitForFunction(() => document.querySelector("[aria-label='Verses heard'] [role=listitem]:first-child")?.textContent?.includes("John 3:16"), null, { timeout: 60_000 })
+          .waitForFunction(
+            () =>
+              document
+                .querySelector("[aria-label='Verses heard'] [role=listitem]:first-child")
+                ?.textContent?.includes("John 3:16"),
+            null,
+            { timeout: 60_000 },
+          )
           .catch(async (e) => {
-            throw new Failure(`the two together suggested no new John 3:16; the strip: ${await strip.innerText()} (${e.message.split("\n")[0]})`);
+            throw new Failure(
+              `the two together suggested no new John 3:16; the strip: ${await strip.innerText()} (${e.message.split("\n")[0]})`,
+            );
           });
         // both heard it: one suggestion, the first's
         await page.waitForTimeout(8_000);
-        expectEqual(await strip.getByRole("listitem").filter({ hasText: "John 3:16" }).count(), 1, "suggested once, though both models heard it");
+        expectEqual(
+          await strip.getByRole("listitem").filter({ hasText: "John 3:16" }).count(),
+          1,
+          "suggested once, though both models heard it",
+        );
         // nor "John 3" (the chapter) from the one a moment behind
-        expectEqual(await strip.getByRole("listitem").allInnerTexts(), [await strip.getByRole("listitem").first().innerText()], "one chip in all");
+        expectEqual(
+          await strip.getByRole("listitem").allInnerTexts(),
+          [await strip.getByRole("listitem").first().innerText()],
+          "one chip in all",
+        );
         await page.screenshot({ path: `${out}/listening-both.png` });
 
         // a passage read through (2 Peter 1:1-4, as a preacher opened a sermon): autopilot puts the range up when it's said,
@@ -2348,10 +3399,25 @@ const ok = await run("web e2e", [
             "according as his divine power hath given unto us all things that pertain unto life and godliness, through the knowledge of him that hath called us to glory and virtue: " +
             "whereby are given unto us exceeding great and precious promises: that by these ye might be partakers of the divine nature, having escaped the corruption that is in the world through lust.",
         ]);
-        execFileSync("afconvert", ["-f", "WAVE", "-d", "LEI16@16000", "-c", "1", `${reading}.aiff`, `${reading}.wav`]);
+        execFileSync("afconvert", [
+          "-f",
+          "WAVE",
+          "-d",
+          "LEI16@16000",
+          "-c",
+          "1",
+          `${reading}.aiff`,
+          `${reading}.wav`,
+        ]);
         const wav = readFileSync(`${reading}.wav`);
         const at = wav.indexOf("data") + 8;
-        const said = [...Array.from({ length: (wav.length - at) / 2 }, (_, i) => wav.readInt16LE(at + i * 2) / 32768), ...Array(48000).fill(0)];
+        const said = [
+          ...Array.from(
+            { length: (wav.length - at) / 2 },
+            (_, i) => wav.readInt16LE(at + i * 2) / 32768,
+          ),
+          ...Array(48000).fill(0),
+        ];
         await listen.click();
         await strip.getByLabel("Microphone level").waitFor({ timeout: 120_000 });
         // the stand-in microphone (John 3:16, again and again) stopped in the listening frame, listening going on: the reading heard instead, as it's said
@@ -2360,7 +3426,9 @@ const ok = await run("web e2e", [
           frame.postMessage({ type: "stop" }, location.origin);
           const seen = [];
           const look = setInterval(() => {
-            const label = document.querySelector("[aria-label=Live] [aria-current=true] [data-testid=slide-label]")?.textContent;
+            const label = document.querySelector(
+              "[aria-label=Live] [aria-current=true] [data-testid=slide-label]",
+            )?.textContent;
             if (label && label !== seen.at(-1)) seen.push(label);
           }, 100);
           for (let i = 0; i < said.length; i += 1600) {
@@ -2373,8 +3441,14 @@ const ok = await run("web e2e", [
           return seen;
         }, said);
         // (the Bible's own name for the book: "2 Peter", "II Peter")
-        const peter = slides.filter((l) => /Peter 1:\d+$/.test(l)).map((l) => l.replace(/.*Peter /, ""));
-        expectEqual(peter, ["1:1", "1:2", "1:3", "1:4"], `the range up, then each verse as it's read (the live slides: ${slides.join(", ")})`);
+        const peter = slides
+          .filter((l) => /Peter 1:\d+$/.test(l))
+          .map((l) => l.replace(/.*Peter /, ""));
+        expectEqual(
+          peter,
+          ["1:1", "1:2", "1:3", "1:4"],
+          `the range up, then each verse as it's read (the live slides: ${slides.join(", ")})`,
+        );
         await page.screenshot({ path: `${out}/listening-following.png` });
 
         // read on past what's up (0.21.1): a verse alone said, then the next read without a word of it ("Honest Conversation",
@@ -2386,17 +3460,34 @@ const ok = await run("web e2e", [
           "Now look at Second Peter chapter one, verse five. And beside this, giving all diligence, add to your faith virtue; and to virtue knowledge; " +
             "and to knowledge temperance; and to temperance patience; and to patience godliness.",
         ]);
-        execFileSync("afconvert", ["-f", "WAVE", "-d", "LEI16@16000", "-c", "1", `${onward}.aiff`, `${onward}.wav`]);
+        execFileSync("afconvert", [
+          "-f",
+          "WAVE",
+          "-d",
+          "LEI16@16000",
+          "-c",
+          "1",
+          `${onward}.aiff`,
+          `${onward}.wav`,
+        ]);
         const wav2 = readFileSync(`${onward}.wav`);
         const at2 = wav2.indexOf("data") + 8;
-        const said2 = [...Array.from({ length: (wav2.length - at2) / 2 }, (_, i) => wav2.readInt16LE(at2 + i * 2) / 32768), ...Array(48000).fill(0)];
+        const said2 = [
+          ...Array.from(
+            { length: (wav2.length - at2) / 2 },
+            (_, i) => wav2.readInt16LE(at2 + i * 2) / 32768,
+          ),
+          ...Array(48000).fill(0),
+        ];
         // past the hold of the passage up (10 s)
         await page.waitForTimeout(10_000);
         const items = await page.evaluate(async (said) => {
           const frame = document.querySelector("iframe[title=Listening]").contentWindow;
           const seen = [];
           const look = setInterval(() => {
-            const label = document.querySelector("[aria-label=Live] [aria-current=true] [data-testid=slide-label]")?.textContent;
+            const label = document.querySelector(
+              "[aria-label=Live] [aria-current=true] [data-testid=slide-label]",
+            )?.textContent;
             if (label && label !== seen.at(-1)) seen.push(label);
           }, 100);
           for (let i = 0; i < said.length; i += 1600) {
@@ -2408,41 +3499,87 @@ const ok = await run("web e2e", [
           clearInterval(look);
           return seen;
         }, said2);
-        const on = items.filter((l) => /Peter 1:\d+$/.test(l)).map((l) => l.replace(/.*Peter /, ""));
-        expectEqual(on.slice(-2), ["1:5", "1:6"], `verse 5 said, then 6 read on to (the live slides: ${items.join(", ")})`);
-        expect(/Peter 1:5-6/.test(await page.getByRole("region", { name: "Live" }).innerText()), "the passage up again, to verse 6");
+        const on = items
+          .filter((l) => /Peter 1:\d+$/.test(l))
+          .map((l) => l.replace(/.*Peter /, ""));
+        expectEqual(
+          on.slice(-2),
+          ["1:5", "1:6"],
+          `verse 5 said, then 6 read on to (the live slides: ${items.join(", ")})`,
+        );
+        expect(
+          /Peter 1:5-6/.test(await page.getByRole("region", { name: "Live" }).innerText()),
+          "the passage up again, to verse 6",
+        );
         await page.screenshot({ path: `${out}/listening-read-on.png` });
         // the Scripture tab has what autopilot showed typed in (0.23), the verse before or after a click away; a History verse too
         await tab(page, "Scripture");
         const reference = page.getByLabel("Reference", { exact: true });
-        expect(/Peter 1:5-6$/.test(await reference.inputValue()), `typed in the Scripture tab: ${await reference.inputValue()}`);
-        expectEqual(await page.getByRole("group", { name: "Verses" }).getByRole("button", { name: "7", exact: true }).count(), 1, "verse 7 there to click");
+        expect(
+          /Peter 1:5-6$/.test(await reference.inputValue()),
+          `typed in the Scripture tab: ${await reference.inputValue()}`,
+        );
+        expectEqual(
+          await page
+            .getByRole("group", { name: "Verses" })
+            .getByRole("button", { name: "7", exact: true })
+            .count(),
+          1,
+          "verse 7 there to click",
+        );
         const historyRegion = page.getByRole("region", { name: "History" });
-        if ((await historyRegion.getByRole("button", { name: /^History/ }).getAttribute("aria-expanded")) !== "true") await historyRegion.getByRole("button", { name: /^History/ }).click();
-        await historyRegion.getByTestId("history-entry").filter({ hasText: "John 3:16" }).first().click();
-        expect(/John 3:16$/.test(await reference.inputValue()), `a History verse typed in: ${await reference.inputValue()}`);
+        if (
+          (await historyRegion
+            .getByRole("button", { name: /^History/ })
+            .getAttribute("aria-expanded")) !== "true"
+        )
+          await historyRegion.getByRole("button", { name: /^History/ }).click();
+        await historyRegion
+          .getByTestId("history-entry")
+          .filter({ hasText: "John 3:16" })
+          .first()
+          .click();
+        expect(
+          /John 3:16$/.test(await reference.inputValue()),
+          `a History verse typed in: ${await reference.inputValue()}`,
+        );
         await historyRegion.getByRole("button", { name: /^History/ }).click();
         await listen.click();
         await strip.getByLabel("Microphone level").waitFor({ timeout: 120_000 });
 
         // the companion goes away mid-service: listening stops, and says why
         await companion.stop();
-        await strip.getByText("Presenter Companion stopped", { exact: false }).waitFor({ timeout: 30_000 });
+        await strip
+          .getByText("Presenter Companion stopped", { exact: false })
+          .waitFor({ timeout: 30_000 });
         await strip.getByRole("button", { name: "Stop listening" }).click();
         await page.evaluate(() => dispatchEvent(new Event("focus")));
         await page
-          .waitForFunction(() => document.querySelector("button[aria-label='Listen for verses']")?.disabled)
+          .waitForFunction(
+            () => document.querySelector("button[aria-label='Listen for verses']")?.disabled,
+          )
           .catch(async () => {
             const b = await page.evaluate(() => {
-              const x = document.querySelector("button[aria-label='Listen for verses'], button[aria-label='Stop listening']");
-              return { label: x?.getAttribute("aria-label"), disabled: x?.disabled, title: x?.title };
+              const x = document.querySelector(
+                "button[aria-label='Listen for verses'], button[aria-label='Stop listening']",
+              );
+              return {
+                label: x?.getAttribute("aria-label"),
+                disabled: x?.disabled,
+                title: x?.title,
+              };
             });
-            throw new Failure(`Listen isn't disabled once the companion has gone: ${JSON.stringify(b)}`);
+            throw new Failure(
+              `Listen isn't disabled once the companion has gone: ${JSON.stringify(b)}`,
+            );
           });
       } finally {
         await companion.stop();
         await listening.unload();
-        await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), NO_COMPANION);
+        await page.evaluate(
+          (port) => localStorage.setItem("presenter.companionPort", String(port)),
+          NO_COMPANION,
+        );
       }
     },
   ],
@@ -2452,7 +3589,8 @@ const ok = await run("web e2e", [
     async () => {
       await tab(page, "Media");
       const before = await page.getByTestId("media-item").count();
-      const add = (files) => page.setInputFiles('input[aria-label="Add pictures and videos"]', files);
+      const add = (files) =>
+        page.setInputFiles('input[aria-label="Add pictures and videos"]', files);
       await add(picture("E2E Red.png", RED));
       await mediaCard(page, "E2E Red.png").waitFor();
       await page.getByText("Added 1 picture", { exact: true }).waitFor();
@@ -2460,26 +3598,42 @@ const ok = await run("web e2e", [
       await add(picture("E2E Red.png", RED));
       await add(picture("E2E Red.png", BLUE));
       await mediaCard(page, "E2E Red (2).png").waitFor();
-      expectEqual(await page.getByTestId("media-item").count(), before + 2, "one new card for each new file");
+      expectEqual(
+        await page.getByTestId("media-item").count(),
+        before + 2,
+        "one new card for each new file",
+      );
       expectEqual(await colourIn(mediaCard(page, "E2E Red.png")), RED, "the first file");
-      expectEqual(await colourIn(mediaCard(page, "E2E Red (2).png")), BLUE, "the second file, under its own name");
+      expectEqual(
+        await colourIn(mediaCard(page, "E2E Red (2).png")),
+        BLUE,
+        "the second file, under its own name",
+      );
       // dropped from the computer onto the tab
       await page.evaluate(
         (bytes) => {
           const dt = new DataTransfer();
           dt.items.add(new File([new Uint8Array(bytes)], "E2E Dropped.png", { type: "image/png" }));
           const tabPanel = document.querySelector("[role=tabpanel] > *");
-          for (const type of ["dragenter", "dragover", "drop"]) tabPanel.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt }));
+          for (const type of ["dragenter", "dragover", "drop"])
+            tabPanel.dispatchEvent(
+              new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt }),
+            );
         },
         [...png(GREEN)],
       );
       await mediaCard(page, "E2E Dropped.png").waitFor();
       // or imported with the other files
-      await page.setInputFiles('input[aria-label="Import files"]', picture("E2E Imported.png", GREEN, 40, 20));
+      await page.setInputFiles(
+        'input[aria-label="Import files"]',
+        picture("E2E Imported.png", GREEN, 40, 20),
+      );
       await mediaCard(page, "E2E Imported.png").waitFor();
       // what can't be shown is refused
       await add({ name: "hymn.mp3", mimeType: "audio/mpeg", buffer: Buffer.from("ID3") });
-      await page.getByText("hymn.mp3: not a picture or video this app can show", { exact: false }).waitFor();
+      await page
+        .getByText("hymn.mp3: not a picture or video this app can show", { exact: false })
+        .waitFor();
       await page.screenshot({ path: `${out}/library-media-added.png` });
     },
   ],
@@ -2488,35 +3642,71 @@ const ok = await run("web e2e", [
     "a theme's background: a picture added in the theme editor or picked from the library, shown live",
     async () => {
       await tab(page, "Themes");
-      const wasDefault = await page.getByTestId("theme-card").and(page.locator("[data-default]")).first().locator(".card-title").innerText();
+      const wasDefault = await page
+        .getByTestId("theme-card")
+        .and(page.locator("[data-default]"))
+        .first()
+        .locator(".card-title")
+        .innerText();
       await page.getByRole("button", { name: "New song theme" }).click();
       const editor = page.getByRole("form", { name: "Theme editor" });
       await editor.getByLabel("Theme name").fill("E2E Picture Theme");
       await editor.getByLabel("Background", { exact: true }).selectOption("image");
-      expectEqual(await editor.getByTestId("picked-file").innerText(), "No picture chosen", "nothing chosen yet");
-      expect(await editor.getByRole("button", { name: /^Save/ }).isDisabled(), "it can't be saved without its picture");
-      await editor.locator('input[aria-label="Add a background picture"]').setInputFiles(picture("E2E Green.png", GREEN, 64, 36));
+      expectEqual(
+        await editor.getByTestId("picked-file").innerText(),
+        "No picture chosen",
+        "nothing chosen yet",
+      );
+      expect(
+        await editor.getByRole("button", { name: /^Save/ }).isDisabled(),
+        "it can't be saved without its picture",
+      );
+      await editor
+        .locator('input[aria-label="Add a background picture"]')
+        .setInputFiles(picture("E2E Green.png", GREEN, 64, 36));
       await editor.getByTestId("picked-file").filter({ hasText: "E2E Green.png" }).waitFor();
       // or one of the library's
       await editor.getByRole("button", { name: "Choose…" }).click();
-      await editor.getByRole("group", { name: "Library pictures" }).getByRole("button", { name: "E2E Red (2).png" }).click();
-      expectEqual(await editor.getByTestId("picked-file").innerText(), "E2E Red (2).png", "picked from the library");
+      await editor
+        .getByRole("group", { name: "Library pictures" })
+        .getByRole("button", { name: "E2E Red (2).png" })
+        .click();
+      expectEqual(
+        await editor.getByTestId("picked-file").innerText(),
+        "E2E Red (2).png",
+        "picked from the library",
+      );
       await page.screenshot({ path: `${out}/theme-editor-picture.png` });
       await editor.getByRole("button", { name: "Choose…" }).click();
-      await editor.getByRole("group", { name: "Library pictures" }).getByRole("button", { name: "E2E Green.png" }).click();
+      await editor
+        .getByRole("group", { name: "Library pictures" })
+        .getByRole("button", { name: "E2E Green.png" })
+        .click();
       await editor.getByRole("button", { name: /^Save/ }).click();
       await page.getByText('Saved theme "E2E Picture Theme"').waitFor();
       await themeAction(page, "E2E Picture Theme", "Set as default");
       await scheduleItem(page, "Alleluia Alleluia").dblclick();
       await output.getByText("Alleluia", { exact: false }).first().waitFor();
-      expectEqual(await colourIn(output.locator(".track-background")), GREEN, "the picture behind the song on the output");
+      expectEqual(
+        await colourIn(output.locator(".track-background")),
+        GREEN,
+        "the picture behind the song on the output",
+      );
       await output.screenshot({ path: `${out}/output-picture-theme.png` });
 
       // a new theme from the media tab starts with the picture
       await tab(page, "Media");
       await mediaAction(page, "E2E Red.png", "New scripture theme with it");
-      expectEqual(await editor.getByLabel("Theme name").inputValue(), "E2E Red", "named after the picture");
-      expectEqual(await editor.getByTestId("picked-file").innerText(), "E2E Red.png", "its background");
+      expectEqual(
+        await editor.getByLabel("Theme name").inputValue(),
+        "E2E Red",
+        "named after the picture",
+      );
+      expectEqual(
+        await editor.getByTestId("picked-file").innerText(),
+        "E2E Red.png",
+        "its background",
+      );
       await editor.getByRole("button", { name: "Cancel" }).click();
       await editor.waitFor({ state: "detached" });
       themesDefault = wasDefault;
@@ -2547,9 +3737,18 @@ const ok = await run("web e2e", [
       await mediaAction(page, "E2E Imported.png", "Set as logo");
       let asked = confirmed(page);
       await mediaAction(page, "E2E Imported.png", "Delete");
-      expect((await asked).includes("It is the logo."), `the question mentions the logo: ${await asked}`);
+      expect(
+        (await asked).includes("It is the logo."),
+        `the question mentions the logo: ${await asked}`,
+      );
       await mediaCard(page, "E2E Imported.png").waitFor({ state: "detached" });
-      expectEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("presenter.docs.settings")).main.data.logo ?? null), null, "no logo left");
+      expectEqual(
+        await page.evaluate(
+          () => JSON.parse(localStorage.getItem("presenter.docs.settings")).main.data.logo ?? null,
+        ),
+        null,
+        "no logo left",
+      );
       await mediaAction(page, "Echo Morph Still.jpg", "Set as logo");
       asked = confirmed(page);
       await mediaAction(page, "E2E Red (2).png", "Delete");
@@ -2566,16 +3765,35 @@ const ok = await run("web e2e", [
       const asking = page.getByRole("dialog", { name: 'Delete the presentation "Sunday"' });
       await asking.getByText("Sunday.pptx").waitFor();
       await asking.getByRole("button", { name: "Delete, keep the file" }).click();
-      await page.getByText('Deleted the presentation "Sunday"; "Sunday.pptx" is kept in Media, under Documents').waitFor();
+      await page
+        .getByText(
+          'Deleted the presentation "Sunday"; "Sunday.pptx" is kept in Media, under Documents',
+        )
+        .waitFor();
       await sunday.waitFor({ state: "detached" });
       const pptxMedia = await page.evaluate(async () => {
-        const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));
-        const all = await new Promise((r) => (db.transaction("media").objectStore("media").getAll().onsuccess = (e) => r(e.target.result)));
-        return all.filter((m) => m.path.startsWith("PowerPoint/pptx-Sunday.pptx/") || m.path.startsWith("Documents/pptx-Sunday.pptx/")).map((m) => m.path);
+        const db = await new Promise(
+          (r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)),
+        );
+        const all = await new Promise(
+          (r) =>
+            (db.transaction("media").objectStore("media").getAll().onsuccess = (e) =>
+              r(e.target.result)),
+        );
+        return all
+          .filter(
+            (m) =>
+              m.path.startsWith("PowerPoint/pptx-Sunday.pptx/") ||
+              m.path.startsWith("Documents/pptx-Sunday.pptx/"),
+          )
+          .map((m) => m.path);
       });
       expectEqual(pptxMedia, [], "the presentation's pictures and its own copy went with it");
       await tab(page, "Media");
-      await page.getByRole("radiogroup", { name: "Show" }).getByRole("radio", { name: "Documents" }).click();
+      await page
+        .getByRole("radiogroup", { name: "Show" })
+        .getByRole("radio", { name: "Documents" })
+        .click();
       const kept = page.getByTestId("file-item").filter({ hasText: "Sunday.pptx" });
       await kept.hover();
       await kept.getByRole("button", { name: "Actions for Sunday.pptx" }).click();
@@ -2589,7 +3807,10 @@ const ok = await run("web e2e", [
       await page.getByRole("menuitem", { name: "Delete" }).click();
       await asked;
       await kept.waitFor({ state: "detached" });
-      await page.getByRole("radiogroup", { name: "Show" }).getByRole("radio", { name: "All" }).click();
+      await page
+        .getByRole("radiogroup", { name: "Show" })
+        .getByRole("radio", { name: "All" })
+        .click();
 
       // a Bible: not while a passage from it is live
       await scheduleItem(page, "Juan 3:16 (RVA)").dblclick();
@@ -2606,40 +3827,78 @@ const ok = await run("web e2e", [
       await scheduleItem(page, "Alleluia Alleluia").dblclick();
       asked = confirmed(page);
       await deleteBible();
-      expect((await asked).includes("It is in a schedule"), `the question mentions the schedule: ${await asked}`);
+      expect(
+        (await asked).includes("It is in a schedule"),
+        `the question mentions the schedule: ${await asked}`,
+      );
       await page.getByText('Deleted the Bible "Reina-Valera Antigua"').waitFor();
-      expect(!(await bibleSelect(page).locator("option").allInnerTexts()).includes("Reina-Valera Antigua"), "gone from the list");
-      expect((await scheduleItem(page, "Juan 3:16 (RVA)").getAttribute("title"))?.startsWith("Missing"), "its schedule item is marked missing");
+      expect(
+        !(await bibleSelect(page).locator("option").allInnerTexts()).includes(
+          "Reina-Valera Antigua",
+        ),
+        "gone from the list",
+      );
+      expect(
+        (await scheduleItem(page, "Juan 3:16 (RVA)").getAttribute("title"))?.startsWith("Missing"),
+        "its schedule item is marked missing",
+      );
 
       // several songs at once: a range, less one
       await tab(page, "Songs");
       await search.fill("lord");
       const titles = await songTitles(page);
-      expect(titles.length >= 3 && !titles.includes("Alleluia Alleluia"), `songs to pick from: ${titles}`);
+      expect(
+        titles.length >= 3 && !titles.includes("Alleluia Alleluia"),
+        `songs to pick from: ${titles}`,
+      );
       await songRows(page).nth(0).click();
       await songRows(page)
         .nth(2)
         .click({ modifiers: ["Shift"] });
-      expectEqual(await page.getByTestId("selected-count").innerText(), "3 selected", "a shift-click range");
-      await page.getByRole("toolbar", { name: "Selected songs" }).getByRole("button", { name: "Add to schedule" }).click();
-      expectEqual((await scheduleTitles(page)).slice(-3), titles.slice(0, 3), "all three added to the schedule, in order");
+      expectEqual(
+        await page.getByTestId("selected-count").innerText(),
+        "3 selected",
+        "a shift-click range",
+      );
+      await page
+        .getByRole("toolbar", { name: "Selected songs" })
+        .getByRole("button", { name: "Add to schedule" })
+        .click();
+      expectEqual(
+        (await scheduleTitles(page)).slice(-3),
+        titles.slice(0, 3),
+        "all three added to the schedule, in order",
+      );
       await songRows(page)
         .nth(1)
         .click({ modifiers: ["ControlOrMeta"] });
-      expectEqual(await page.getByTestId("selected-count").innerText(), "2 selected", "a ⌘/ctrl-click takes one out");
+      expectEqual(
+        await page.getByTestId("selected-count").innerText(),
+        "2 selected",
+        "a ⌘/ctrl-click takes one out",
+      );
       asked = confirmed(page);
-      await page.getByRole("toolbar", { name: "Selected songs" }).getByRole("button", { name: "Delete" }).click();
+      await page
+        .getByRole("toolbar", { name: "Selected songs" })
+        .getByRole("button", { name: "Delete" })
+        .click();
       expect((await asked).startsWith("Delete 2 songs?"), `the question: ${await asked}`);
       await page.getByText("Deleted 2 songs", { exact: true }).waitFor();
       const left = await songTitles(page);
-      expect(!left.includes(titles[0]) && !left.includes(titles[2]) && left.includes(titles[1]), `the two are gone: ${left}`);
+      expect(
+        !left.includes(titles[0]) && !left.includes(titles[2]) && left.includes(titles[1]),
+        `the two are gone: ${left}`,
+      );
       await search.fill("");
       const deletedSongs = [titles[0], titles[2]];
 
       // a theme, from its card
       await tab(page, "Themes");
       await themeAction(page, "Deep Ocean (edited)", "Duplicate");
-      await page.getByRole("form", { name: "Theme editor" }).getByRole("button", { name: /^Save/ }).click();
+      await page
+        .getByRole("form", { name: "Theme editor" })
+        .getByRole("button", { name: /^Save/ })
+        .click();
       await page.getByText('Saved theme "Deep Ocean (edited) (copy)"').waitFor();
       asked = confirmed(page);
       await themeAction(page, "Deep Ocean (edited) (copy)", "Delete");
@@ -2664,13 +3923,24 @@ const ok = await run("web e2e", [
         );
       await tab(p, "Media");
       await mediaCard(p, "E2E Red.png").waitFor({ timeout: 30_000 });
-      expectEqual(await colourIn(mediaCard(p, "E2E Red.png")), RED, "an added picture, its file from the server");
+      expectEqual(
+        await colourIn(mediaCard(p, "E2E Red.png")),
+        RED,
+        "an added picture, its file from the server",
+      );
       expectEqual(await mediaCard(p, "E2E Red (2).png").count(), 0, "a deleted picture");
       await tab(p, "Presentations");
-      expectEqual(await p.getByTestId("presentation-item").filter({ hasText: "Sunday" }).count(), 0, "the deleted presentation");
+      expectEqual(
+        await p.getByTestId("presentation-item").filter({ hasText: "Sunday" }).count(),
+        0,
+        "the deleted presentation",
+      );
       await tab(p, "Scripture");
       await bibleSelect(p).waitFor();
-      expect(!(await bibleSelect(p).locator("option").allInnerTexts()).includes("Reina-Valera Antigua"), "the deleted Bible");
+      expect(
+        !(await bibleSelect(p).locator("option").allInnerTexts()).includes("Reina-Valera Antigua"),
+        "the deleted Bible",
+      );
       await other.close();
     },
   ],
@@ -2679,12 +3949,19 @@ const ok = await run("web e2e", [
     "a picture deleted and added again under its name shows the new file",
     async () => {
       await tab(page, "Media");
-      expectEqual(await colourIn(mediaCard(page, "E2E Red.png")), RED, "the old file, shown here before");
+      expectEqual(
+        await colourIn(mediaCard(page, "E2E Red.png")),
+        RED,
+        "the old file, shown here before",
+      );
       const asked = confirmed(page);
       await mediaAction(page, "E2E Red.png", "Delete");
       await asked;
       await mediaCard(page, "E2E Red.png").waitFor({ state: "detached" });
-      await page.setInputFiles('input[aria-label="Add pictures and videos"]', picture("E2E Red.png", BLUE));
+      await page.setInputFiles(
+        'input[aria-label="Add pictures and videos"]',
+        picture("E2E Red.png", BLUE),
+      );
       await mediaCard(page, "E2E Red.png").waitFor();
       expectEqual(await colourIn(mediaCard(page, "E2E Red.png")), BLUE, "the new file on its card");
       await mediaCard(page, "E2E Red.png").dblclick();
@@ -2702,17 +3979,38 @@ const ok = await run("web e2e", [
         await mediaCard(page, "E2E Red.png").waitFor({ state: "detached" });
         await syncNow(page);
         const cleaned = stopApi.cleanFiles({ graceMs: 0 });
-        expect(cleaned.deleted.files > 0, `the server deleted the files no record names: ${JSON.stringify(cleaned)}`);
-        await page.setInputFiles('input[aria-label="Add pictures and videos"]', picture("E2E Red.png", BLUE));
+        expect(
+          cleaned.deleted.files > 0,
+          `the server deleted the files no record names: ${JSON.stringify(cleaned)}`,
+        );
+        await page.setInputFiles(
+          'input[aria-label="Add pictures and videos"]',
+          picture("E2E Red.png", BLUE),
+        );
         await mediaCard(page, "E2E Red.png").waitFor();
         await syncNow(page);
         const other = await browser.newContext();
         const p = await open(other, accounts.get(context));
         await tab(p, "Media");
-        await p.waitForFunction(() => [...document.querySelectorAll("[data-testid=media-item]")].some((c) => c.textContent.includes("E2E Red.png")), null, { timeout: 30_000 });
+        await p.waitForFunction(
+          () =>
+            [...document.querySelectorAll("[data-testid=media-item]")].some((c) =>
+              c.textContent.includes("E2E Red.png"),
+            ),
+          null,
+          { timeout: 30_000 },
+        );
         // the file arrives after the record: its picture shows once it is fetched
-        await mediaCard(p, "E2E Red.png").locator(".layer").and(p.locator('[style*="url("]')).first().waitFor({ timeout: 60_000 });
-        expectEqual(await colourIn(mediaCard(p, "E2E Red.png")), BLUE, "on another computer, fetched from the server");
+        await mediaCard(p, "E2E Red.png")
+          .locator(".layer")
+          .and(p.locator('[style*="url("]'))
+          .first()
+          .waitFor({ timeout: 60_000 });
+        expectEqual(
+          await colourIn(mediaCard(p, "E2E Red.png")),
+          BLUE,
+          "on another computer, fetched from the server",
+        );
         await other.close();
       }
       await tab(page, "Songs");
@@ -2732,12 +4030,18 @@ const ok = await run("web e2e", [
       await a.getByRole("button", { name: "Account…" }).click();
       const dialog = a.getByRole("dialog", { name: "Settings" });
       expectEqual(await dialog.getByTestId("account-user").innerText(), name, "the user name");
-      await dialog.getByTestId("account-devices").filter({ hasText: "2 computers and browsers" }).waitFor();
+      await dialog
+        .getByTestId("account-devices")
+        .filter({ hasText: "2 computers and browsers" })
+        .waitFor();
       await a.screenshot({ path: `${out}/settings-account.png` });
 
       await dialog.getByRole("button", { name: "Sign out of other computers" }).click();
       await dialog.getByText("Signed out everywhere else.").waitFor();
-      await dialog.getByTestId("account-devices").filter({ hasText: "1 computer or browser" }).waitFor();
+      await dialog
+        .getByTestId("account-devices")
+        .filter({ hasText: "1 computer or browser" })
+        .waitFor();
       await b.reload();
       await b.getByRole("form", { name: "Sign in" }).waitFor();
       await signInIfAsked(b, name);
@@ -2752,7 +4056,10 @@ const ok = await run("web e2e", [
       await fill("not-the-password", "e2e-changed-1");
       await form.getByRole("alert").filter({ hasText: "The current password is wrong." }).waitFor();
       await fill(TEST_PASSWORD, "e2e-changed-1", "e2e-changed-2");
-      await form.getByRole("alert").filter({ hasText: "The new passwords are not the same." }).waitFor();
+      await form
+        .getByRole("alert")
+        .filter({ hasText: "The new passwords are not the same." })
+        .waitFor();
       await fill(TEST_PASSWORD, "short");
       await form.getByRole("alert").filter({ hasText: "at least 8 characters" }).waitFor();
       await fill(TEST_PASSWORD, "e2e-changed-1");
@@ -2772,22 +4079,49 @@ const ok = await run("web e2e", [
 
       // a library with no pictures yet: the Logo button leads to where a logo is chosen, and one is added there
       await a.getByRole("button", { name: "Logo", exact: true }).click();
-      const logo = a.getByRole("dialog", { name: "Settings" }).getByRole("region", { name: "Logo" });
-      expectEqual(await logo.getByTestId("picked-file").innerText(), "No picture chosen", "no logo yet");
-      await logo.locator('input[aria-label="Add a logo"]').setInputFiles(picture("Church Logo.png", BLUE));
+      const logo = a
+        .getByRole("dialog", { name: "Settings" })
+        .getByRole("region", { name: "Logo" });
+      expectEqual(
+        await logo.getByTestId("picked-file").innerText(),
+        "No picture chosen",
+        "no logo yet",
+      );
+      await logo
+        .locator('input[aria-label="Add a logo"]')
+        .setInputFiles(picture("Church Logo.png", BLUE));
       await logo.getByTestId("picked-file").filter({ hasText: "Church Logo.png" }).waitFor();
       await a.screenshot({ path: `${out}/settings-logo.png` });
       await a.keyboard.press("Escape");
-      expectEqual(await a.getByRole("button", { name: "Logo", exact: true }).getAttribute("title"), "Logo (L)", "the button has a logo to show");
+      expectEqual(
+        await a.getByRole("button", { name: "Logo", exact: true }).getAttribute("title"),
+        "Logo (L)",
+        "the button has a logo to show",
+      );
       await a.getByRole("button", { name: "Logo", exact: true }).click();
-      expectEqual(await a.getByRole("button", { name: "Logo", exact: true }).getAttribute("aria-pressed"), "true", "and shows it");
-      expectEqual(await colourIn(a.getByRole("region", { name: "Live", exact: true }).getByTestId("monitor")), BLUE, "the logo in Live");
+      expectEqual(
+        await a.getByRole("button", { name: "Logo", exact: true }).getAttribute("aria-pressed"),
+        "true",
+        "and shows it",
+      );
+      expectEqual(
+        await colourIn(a.getByRole("region", { name: "Live", exact: true }).getByTestId("monitor")),
+        BLUE,
+        "the logo in Live",
+      );
       // it is the account's: the other computer has it
       await syncNow(a);
       await syncNow(b);
       await b.getByRole("button", { name: "Settings" }).click();
-      await b.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Logo", exact: true }).click();
-      await b.getByRole("region", { name: "Logo" }).getByTestId("picked-file").filter({ hasText: "Church Logo.png" }).waitFor();
+      await b
+        .getByRole("dialog", { name: "Settings" })
+        .getByRole("button", { name: "Logo", exact: true })
+        .click();
+      await b
+        .getByRole("region", { name: "Logo" })
+        .getByTestId("picked-file")
+        .filter({ hasText: "Church Logo.png" })
+        .waitFor();
       await one.close();
       await two.close();
     },
@@ -2815,7 +4149,13 @@ const ok = await run("web e2e", [
                   updated: now,
                   items: [
                     { id: "n1", type: "countdown", title: "Five minute countdown", minutes: 5 },
-                    { id: "n2", type: "scripture", bibleId: "KJV", passage: "John 3:16", title: "John 3:16 (KJV)" },
+                    {
+                      id: "n2",
+                      type: "scripture",
+                      bibleId: "KJV",
+                      passage: "John 3:16",
+                      title: "John 3:16 (KJV)",
+                    },
                   ],
                 },
               },
@@ -2844,8 +4184,15 @@ const ok = await run("web e2e", [
       await syncNow(page);
       await openSaved(page, "From a newer version");
       const countdown = scheduleItem(page, "Five minute countdown");
-      expectEqual(await countdown.getAttribute("data-newer"), "true", "marked as from a newer version");
-      expect((await countdown.getAttribute("title")).includes("newer version of Presenter"), "and says so");
+      expectEqual(
+        await countdown.getAttribute("data-newer"),
+        "true",
+        "marked as from a newer version",
+      );
+      expect(
+        (await countdown.getAttribute("title")).includes("newer version of Presenter"),
+        "and says so",
+      );
       await countdown.click();
       await countdown.dblclick();
       expectEqual(await thumbs(page, "Preview").count(), 0, "nothing to preview");
@@ -2855,22 +4202,45 @@ const ok = await run("web e2e", [
       await tab(page, "Songs");
       await page.getByPlaceholder("Search titles and lyrics").fill("Future Song");
       await songRows(page).first().getByRole("button", { name: "Edit song" }).click();
-      await page.getByRole("form", { name: "Song editor" }).getByLabel("Title").fill("Future Song (edited)");
-      await page.getByRole("form", { name: "Song editor" }).getByRole("button", { name: /^Save/ }).click();
+      await page
+        .getByRole("form", { name: "Song editor" })
+        .getByLabel("Title")
+        .fill("Future Song (edited)");
+      await page
+        .getByRole("form", { name: "Song editor" })
+        .getByRole("button", { name: /^Save/ })
+        .click();
       await page.getByText('Saved "Future Song (edited)"').waitFor();
       const kept = await page.evaluate(async () => {
-        const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));
-        const song = await new Promise((r) => (db.transaction("songs").objectStore("songs").get("future-song").onsuccess = (e) => r(e.target.result)));
+        const db = await new Promise(
+          (r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)),
+        );
+        const song = await new Promise(
+          (r) =>
+            (db.transaction("songs").objectStore("songs").get("future-song").onsuccess = (e) =>
+              r(e.target.result)),
+        );
         return { links: song.links, futureField: song.futureField };
       });
-      expectEqual(kept, { links: [{ label: "Recording", url: "https://example.org/x" }], futureField: 7 }, "fields this version doesn't know");
+      expectEqual(
+        kept,
+        { links: [{ label: "Recording", url: "https://example.org/x" }], futureField: 7 },
+        "fields this version doesn't know",
+      );
       await page.getByPlaceholder("Search titles and lyrics").fill("");
       // a version that knows more stores than the one that last fetched starts from the beginning
-      await page.evaluate(() => localStorage.setItem("presenter.cursorStores", JSON.stringify("songs,themes")));
+      await page.evaluate(() =>
+        localStorage.setItem("presenter.cursorStores", JSON.stringify("songs,themes")),
+      );
       await page.reload();
       await page.getByTestId("topbar").waitFor();
       await page.getByRole("button", { name: "Sync: Synced" }).waitFor({ timeout: 15_000 });
-      expect((await page.evaluate(() => JSON.parse(localStorage.getItem("presenter.cursorStores")))).includes("collections"), "fetched again with today's stores");
+      expect(
+        (
+          await page.evaluate(() => JSON.parse(localStorage.getItem("presenter.cursorStores")))
+        ).includes("collections"),
+        "fetched again with today's stores",
+      );
       await openSaved(page, "Sunday Service");
     },
   ],
@@ -2905,13 +4275,22 @@ const ok = await run("web e2e", [
         ["Open output", "output"],
         ["Open stage display", "stage"],
       ]) {
-        const [popup] = opened[page] ? [await opened[page]] : await Promise.all([q.waitForEvent("popup"), q.getByRole("button", { name: button }).click()]);
+        const [popup] = opened[page]
+          ? [await opened[page]]
+          : await Promise.all([
+              q.waitForEvent("popup"),
+              q.getByRole("button", { name: button }).click(),
+            ]);
         await popup.getByText("Sung without the internet").first().waitFor();
         expect(popup.url().includes(`${page}.html`), `the ${page} window: ${popup.url()}`);
         await popup.screenshot({ path: `${out}/offline-${page}.png` });
         await popup.close();
       }
-      expectEqual(await q.getByRole("button", { name: "Update ready" }).count(), 0, "no update offered: this is the newest");
+      expectEqual(
+        await q.getByRole("button", { name: "Update ready" }).count(),
+        0,
+        "no update offered: this is the newest",
+      );
       await computer.setOffline(false);
       await q.getByRole("button", { name: "Sync: Synced" }).waitFor({ timeout: 30_000 });
 
@@ -2920,7 +4299,10 @@ const ok = await run("web e2e", [
         const sw = `${root}apps/web/dist/sw.js`;
         const original = readFileSync(sw, "utf8");
         try {
-          writeFileSync(sw, original.replace(/^const VERSION = "(\w+)";/, 'const VERSION = "$1-next";'));
+          writeFileSync(
+            sw,
+            original.replace(/^const VERSION = "(\w+)";/, 'const VERSION = "$1-next";'),
+          );
           await q.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()));
           await q.getByRole("button", { name: "Update ready" }).waitFor({ timeout: 30_000 });
           expect(
@@ -2928,11 +4310,26 @@ const ok = await run("web e2e", [
             "the new build is fetched beside the old one",
           );
           const asked = confirmed(q);
-          await Promise.all([q.waitForEvent("load"), q.getByRole("button", { name: "Update ready" }).click()]);
-          expect((await asked).includes("takes what is live off the output"), `it asks first: ${await asked}`);
+          await Promise.all([
+            q.waitForEvent("load"),
+            q.getByRole("button", { name: "Update ready" }).click(),
+          ]);
+          expect(
+            (await asked).includes("takes what is live off the output"),
+            `it asks first: ${await asked}`,
+          );
           await q.getByTestId("topbar").waitFor();
-          expectEqual(await q.getByRole("button", { name: "Update ready" }).count(), 0, "the new build is in charge");
-          expectEqual((await q.evaluate(() => caches.keys())).filter((k) => k.startsWith("presenter-")).length, 1, "the old copy is gone");
+          expectEqual(
+            await q.getByRole("button", { name: "Update ready" }).count(),
+            0,
+            "the new build is in charge",
+          );
+          expectEqual(
+            (await q.evaluate(() => caches.keys())).filter((k) => k.startsWith("presenter-"))
+              .length,
+            1,
+            "the old copy is gone",
+          );
         } finally {
           writeFileSync(sw, original);
         }
@@ -2949,7 +4346,9 @@ const ok = await run("web e2e", [
       const editor = page.getByRole("form", { name: "Song editor" });
       await editor.getByLabel("Title").fill("History Song");
       await editor.getByLabel("Author").fill("E2E Author");
-      await editor.getByLabel(/^Lyrics/).fill("Verse 1\nFirst words\n\nVerse 2\nSecond words\n\nVerse 3\nThird words");
+      await editor
+        .getByLabel(/^Lyrics/)
+        .fill("Verse 1\nFirst words\n\nVerse 2\nSecond words\n\nVerse 3\nThird words");
       await editor.getByRole("button", { name: /^Save/ }).click();
       const search = page.getByPlaceholder("Search titles and lyrics");
       await search.fill("History Song");
@@ -2969,31 +4368,53 @@ const ok = await run("web e2e", [
 
       // the song changes afterwards
       await songRows(page).first().getByRole("button", { name: "Edit song" }).click();
-      await editor.getByLabel(/^Lyrics/).fill("Verse 1\nChanged words\n\nVerse 2\nSecond words\n\nVerse 3\nThird words");
+      await editor
+        .getByLabel(/^Lyrics/)
+        .fill("Verse 1\nChanged words\n\nVerse 2\nSecond words\n\nVerse 3\nThird words");
       await editor.getByRole("button", { name: /^Save/ }).click();
       await page.getByText('Saved "History Song"').waitFor();
 
       // History, under the schedule: open it
       const history = page.getByRole("region", { name: "History" });
-      if ((await history.getByRole("button", { name: /^History/ }).getAttribute("aria-expanded")) !== "true") await history.getByRole("button", { name: /^History/ }).click();
+      if (
+        (await history.getByRole("button", { name: /^History/ }).getAttribute("aria-expanded")) !==
+        "true"
+      )
+        await history.getByRole("button", { name: /^History/ }).click();
       const entry = history
         .getByTestId("history-entry")
-        .filter({ has: page.getByTestId("history-title").getByText("History Song", { exact: true }) })
+        .filter({
+          has: page.getByTestId("history-title").getByText("History Song", { exact: true }),
+        })
         .first();
       expectEqual(await entry.getAttribute("data-status"), "changed", "changed since");
       expectEqual(
         await history
           .getByTestId("history-entry")
-          .filter({ has: page.getByTestId("history-title").getByText("History Song", { exact: true }) })
+          .filter({
+            has: page.getByTestId("history-title").getByText("History Song", { exact: true }),
+          })
           .count(),
         1,
         "one entry for the whole showing, through its slides",
       );
-      expectEqual(await entry.getByTestId("history-slides").innerText(), "Verse 1 · Verse 2", "the slides it showed, in order");
-      expect((await history.getByTestId("history-entry").filter({ hasText: "Amazing Grace" }).count()) > 0, "Amazing Grace is there too");
+      expectEqual(
+        await entry.getByTestId("history-slides").innerText(),
+        "Verse 1 · Verse 2",
+        "the slides it showed, in order",
+      );
+      expect(
+        (await history.getByTestId("history-entry").filter({ hasText: "Amazing Grace" }).count()) >
+          0,
+        "Amazing Grace is there too",
+      );
       // a click previews it again, as it is now, at the slide it was on last
       await entry.click();
-      expectEqual(await thumbLabels(page, "Preview"), ["Verse 1", "Verse 2", "Verse 3"], "previewed");
+      expectEqual(
+        await thumbLabels(page, "Preview"),
+        ["Verse 1", "Verse 2", "Verse 3"],
+        "previewed",
+      );
       expectEqual(await currentLabel(page, "Preview"), "Verse 2", "at the slide shown last");
       await page.screenshot({ path: `${out}/history.png` });
       // dragged into the schedule
@@ -3012,7 +4433,9 @@ const ok = await run("web e2e", [
       await search.fill("");
       const gone = history
         .getByTestId("history-entry")
-        .filter({ has: page.getByTestId("history-title").getByText("History Song", { exact: true }) })
+        .filter({
+          has: page.getByTestId("history-title").getByText("History Song", { exact: true }),
+        })
         .first();
       // this entry: an older one may already show "deleted"
       await gone
@@ -3020,7 +4443,10 @@ const ok = await run("web e2e", [
         .waitFor({ timeout: 10_000 })
         .catch(() => {});
       expectEqual(await gone.getAttribute("data-status"), "deleted", "deleted since");
-      expect(await gone.getByRole("button", { name: "Add to schedule" }).isDisabled(), "can't be added again");
+      expect(
+        await gone.getByRole("button", { name: "Add to schedule" }).isDisabled(),
+        "can't be added again",
+      );
       expectEqual(await gone.getAttribute("draggable"), "false", "nor dragged in");
       await gone.dblclick();
       await output.getByText("Second words").waitFor();
@@ -3036,8 +4462,14 @@ const ok = await run("web e2e", [
           const a = JSON.parse(localStorage.getItem("presenter.account"));
           let n = 0;
           for (let since = 0, more = true; more; ) {
-            const res = await (await fetch(new URL(`api/changes?since=${since}`, a.server), { headers: { Authorization: `Bearer ${a.token}` } })).json();
-            n += res.docs.filter((d) => d.store === "history" && d.data?.item.title === "History Song").length;
+            const res = await (
+              await fetch(new URL(`api/changes?since=${since}`, a.server), {
+                headers: { Authorization: `Bearer ${a.token}` },
+              })
+            ).json();
+            n += res.docs.filter(
+              (d) => d.store === "history" && d.data?.item.title === "History Song",
+            ).length;
             ({ seq: since, more } = res);
           }
           return n;
@@ -3060,16 +4492,34 @@ const ok = await run("web e2e", [
       // one deleted; then all cleared, after asking
       const firstTitle = await history.getByTestId("history-title").first().innerText();
       await history.getByTestId("history-entry").first().hover();
-      await history.getByTestId("history-entry").first().getByRole("button", { name: "Delete from the history" }).click();
-      await page.waitForFunction((n) => document.querySelectorAll("[data-testid=history-entry]").length === n, all - 1);
+      await history
+        .getByTestId("history-entry")
+        .first()
+        .getByRole("button", { name: "Delete from the history" })
+        .click();
+      await page.waitForFunction(
+        (n) => document.querySelectorAll("[data-testid=history-entry]").length === n,
+        all - 1,
+      );
       // the entry of what is live: not written back when it leaves Live
       await scheduleItem(page, "A Heart Like Thine").dblclick();
       await page.waitForTimeout(500);
-      expectEqual(await rows(), all, `one entry (${firstTitle}) deleted, one added for what went live since`);
-      expectEqual(await history.getByTestId("history-title").first().innerText(), "A Heart Like Thine", "the newest");
+      expectEqual(
+        await rows(),
+        all,
+        `one entry (${firstTitle}) deleted, one added for what went live since`,
+      );
+      expectEqual(
+        await history.getByTestId("history-title").first().innerText(),
+        "A Heart Like Thine",
+        "the newest",
+      );
       const clearing = confirmed(page);
       await history.getByRole("button", { name: "Clear history" }).click();
-      expect((await clearing).startsWith(`Clear all ${all} entries of the history?`), `it asks first: ${await clearing}`);
+      expect(
+        (await clearing).startsWith(`Clear all ${all} entries of the history?`),
+        `it asks first: ${await clearing}`,
+      );
       await history.getByText("What goes live is listed here, to show again.").waitFor();
       await syncNow(page);
     },
@@ -3079,7 +4529,9 @@ const ok = await run("web e2e", [
     "links on a song: typed in the editor, checked, marked in the list, opened from Preview",
     async () => {
       // the pages stand in for the real sites: nothing is fetched from them
-      await context.route(/^https:\/\/(www\.youtube\.com|example\.org)\//, (r) => r.fulfill({ contentType: "text/html", body: "<title>stand-in</title>" }));
+      await context.route(/^https:\/\/(www\.youtube\.com|example\.org)\//, (r) =>
+        r.fulfill({ contentType: "text/html", body: "<title>stand-in</title>" }),
+      );
       await tab(page, "Songs");
       const search = page.getByPlaceholder("Search titles and lyrics");
       await search.fill("Amazing Grace");
@@ -3089,20 +4541,36 @@ const ok = await run("web e2e", [
       await links.getByRole("button", { name: "Add link" }).click();
       await links.getByLabel("Link 1 label").fill("Recording");
       await links.getByLabel("Link 1 address").fill("javascript:alert(1)");
-      await editor.getByText('"javascript:alert(1)" is not a web address (http or https).').waitFor();
-      expect(await editor.getByRole("button", { name: /^Save/ }).isDisabled(), "not saved with a bad address");
+      await editor
+        .getByText('"javascript:alert(1)" is not a web address (http or https).')
+        .waitFor();
+      expect(
+        await editor.getByRole("button", { name: /^Save/ }).isDisabled(),
+        "not saved with a bad address",
+      );
       await links.getByLabel("Link 1 address").fill("www.youtube.com/watch?v=e2e");
       await links.getByRole("button", { name: "Add link" }).click();
       await links.getByLabel("Link 2 address").fill("https://example.org/choir-part.mp3");
       await page.screenshot({ path: `${out}/song-editor-links.png` });
       await editor.getByRole("button", { name: /^Save/ }).click();
       await editor.waitFor({ state: "detached" });
-      expectEqual(await songRows(page).first().getByLabel("Has links").count(), 1, "marked in the list");
+      expectEqual(
+        await songRows(page).first().getByLabel("Has links").count(),
+        1,
+        "marked in the list",
+      );
 
       await songRows(page).first().click();
       await panel(page, "Preview").getByRole("button", { name: "Links" }).click();
-      expectEqual(await page.getByRole("menu", { name: "Links" }).getByRole("menuitem").allInnerTexts(), ["Recording\nYouTube", "example.org"], "named by label, else by site");
-      const [tabOpened] = await Promise.all([context.waitForEvent("page"), page.getByRole("menuitem", { name: /^Recording/ }).click()]);
+      expectEqual(
+        await page.getByRole("menu", { name: "Links" }).getByRole("menuitem").allInnerTexts(),
+        ["Recording\nYouTube", "example.org"],
+        "named by label, else by site",
+      );
+      const [tabOpened] = await Promise.all([
+        context.waitForEvent("page"),
+        page.getByRole("menuitem", { name: /^Recording/ }).click(),
+      ]);
       await tabOpened.waitForLoadState();
       expectEqual(tabOpened.url(), "https://www.youtube.com/watch?v=e2e", "opened in a new tab");
       await tabOpened.close();
@@ -3116,7 +4584,11 @@ const ok = await run("web e2e", [
     async () => {
       const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
       const importDoc = async (name, bytes, mimeType = DOCX) => {
-        await page.setInputFiles('input[aria-label="Import files"]', { name, mimeType, buffer: Buffer.from(bytes) });
+        await page.setInputFiles('input[aria-label="Import files"]', {
+          name,
+          mimeType,
+          buffer: Buffer.from(bytes),
+        });
         const dialog = page.getByRole("dialog", { name: `Import ${name}` });
         await dialog.getByRole("radiogroup", { name: "Import it as" }).waitFor();
         return dialog;
@@ -3141,27 +4613,62 @@ const ok = await run("web e2e", [
       });
       let dialog = page.getByRole("dialog", { name: "Songs from Choir Sheet.docx" });
       await dialog.locator(".document-item-title").first().waitFor();
-      expectEqual(await dialog.locator(".document-item-title").allInnerTexts(), ["Doc Hymn One", "Doc Hymn Two"], "the songs found");
+      expectEqual(
+        await dialog.locator(".document-item-title").allInnerTexts(),
+        ["Doc Hymn One", "Doc Hymn Two"],
+        "the songs found",
+      );
       await page.screenshot({ path: `${out}/document-import-songs.png` });
       await dialog.getByRole("button", { name: "Add 2 songs" }).click();
       await page.getByText('Added 2 songs in the collection "Choir Sheet"').waitFor();
       await page.getByTestId("collection").filter({ hasText: "Choir Sheet" }).waitFor();
       await page.getByPlaceholder("Search titles and lyrics").fill("Doc Hymn One");
       await songRows(page).first().click();
-      expectEqual(await thumbLabels(page, "Preview"), ["Verse 1", "Chorus"], "its parts, as the sheet labelled them");
+      expectEqual(
+        await thumbLabels(page, "Preview"),
+        ["Verse 1", "Chorus"],
+        "its parts, as the sheet labelled them",
+      );
       await page.getByPlaceholder("Search titles and lyrics").fill("");
 
       // a Word file as it is: LibreOffice, in this browser, draws its pages
-      const notes = docx([{ text: "Grace", style: "heading" }, { text: "Saved through faith (Ephesians 2:8)" }, { text: "Read John 3:16-18 and Romans 8:28. All things work together for good." }]);
+      const notes = docx([
+        { text: "Grace", style: "heading" },
+        { text: "Saved through faith (Ephesians 2:8)" },
+        { text: "Read John 3:16-18 and Romans 8:28. All things work together for good." },
+      ]);
       dialog = await importDoc("Sermon Notes.docx", notes);
-      expectEqual(await chosen(dialog), "Pages, as they are", "a document is shown as it is unless asked otherwise");
-      expectEqual(await dialog.getByRole("radio").allInnerTexts(), ["Pages, as they are", "Slides and verses (AI)"], "no songs here (lyric sheets are their own import), and no guessed slides");
-      expect(await dialog.getByLabel("Keep the original file with it, to edit, download, or make slides and verses from later").isChecked(), "the original kept unless asked otherwise");
+      expectEqual(
+        await chosen(dialog),
+        "Pages, as they are",
+        "a document is shown as it is unless asked otherwise",
+      );
+      expectEqual(
+        await dialog.getByRole("radio").allInnerTexts(),
+        ["Pages, as they are", "Slides and verses (AI)"],
+        "no songs here (lyric sheets are their own import), and no guessed slides",
+      );
+      expect(
+        await dialog
+          .getByLabel(
+            "Keep the original file with it, to edit, download, or make slides and verses from later",
+          )
+          .isChecked(),
+        "the original kept unless asked otherwise",
+      );
       await page.screenshot({ path: `${out}/document-import-pages.png` });
       await dialog.getByRole("button", { name: "Add the presentation" }).click();
-      await page.getByText('Added the presentation "Sermon Notes": 1 slide').waitFor({ timeout: 300_000 });
+      await page
+        .getByText('Added the presentation "Sermon Notes": 1 slide')
+        .waitFor({ timeout: 300_000 });
       // one hidden LibreOffice, kept a little for the next file, then removed
-      expectEqual(await page.locator('iframe[title="LibreOffice"]').evaluateAll((fs) => fs.map((f) => f.hidden)), [true], "one LibreOffice, hidden, for every file it draws");
+      expectEqual(
+        await page
+          .locator('iframe[title="LibreOffice"]')
+          .evaluateAll((fs) => fs.map((f) => f.hidden)),
+        [true],
+        "one LibreOffice, hidden, for every file it draws",
+      );
       await tab(page, "Presentations");
       const pages = page.getByTestId("presentation-item").filter({ hasText: "Sermon Notes" });
       await pages.click();
@@ -3170,15 +4677,35 @@ const ok = await run("web e2e", [
       await live.getByTestId("page-zoom").waitFor();
       const outputPage = () =>
         output.evaluate(() => {
-          const r = document.querySelector(".track-layer:not(.leaving) [data-testid=page-image]").getBoundingClientRect();
-          return { top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), screen: innerWidth };
+          const r = document
+            .querySelector(".track-layer:not(.leaving) [data-testid=page-image]")
+            .getBoundingClientRect();
+          return {
+            top: Math.round(r.top),
+            width: Math.round(r.width),
+            height: Math.round(r.height),
+            screen: innerWidth,
+          };
         });
-      await output.waitForFunction(() => document.querySelector(".track-layer:not(.leaving) [data-testid=page-image] .layer")?.style.background.includes("url("));
+      await output.waitForFunction(() =>
+        document
+          .querySelector(".track-layer:not(.leaving) [data-testid=page-image] .layer")
+          ?.style.background.includes("url("),
+      );
       let shown = await outputPage();
-      expectEqual([shown.top, shown.width === shown.screen, shown.height > shown.width], [0, true, true], "a portrait page fills the output's width, top first");
+      expectEqual(
+        [shown.top, shown.width === shown.screen, shown.height > shown.width],
+        [0, true, true],
+        "a portrait page fills the output's width, top first",
+      );
       expectEqual(await live.getByTestId("page-zoom").innerText(), "100%", "at full width");
       await live.getByRole("button", { name: "Scroll the page down" }).click();
-      await output.waitForFunction(() => document.querySelector(".track-layer:not(.leaving) [data-testid=page-image]").getBoundingClientRect().top < -10);
+      await output.waitForFunction(
+        () =>
+          document
+            .querySelector(".track-layer:not(.leaving) [data-testid=page-image]")
+            .getBoundingClientRect().top < -10,
+      );
       await live.getByTestId("monitor").hover();
       await page.mouse.wheel(0, 120);
       await page.waitForTimeout(300);
@@ -3186,21 +4713,43 @@ const ok = await run("web e2e", [
       expect(scrolled.top < shown.top - 10, `scrolled down on the output (${scrolled.top})`);
       await live.getByRole("button", { name: "Whole page" }).click();
       await output.waitForFunction(() => {
-        const r = document.querySelector(".track-layer:not(.leaving) [data-testid=page-image]").getBoundingClientRect();
+        const r = document
+          .querySelector(".track-layer:not(.leaving) [data-testid=page-image]")
+          .getBoundingClientRect();
         return Math.abs(r.height - innerHeight) < 2 && r.width < innerWidth / 2;
       });
-      expect(Number((await live.getByTestId("page-zoom").innerText()).replace("%", "")) < 60, "the whole page, zoomed out");
+      expect(
+        Number((await live.getByTestId("page-zoom").innerText()).replace("%", "")) < 60,
+        "the whole page, zoomed out",
+      );
       await live.getByRole("button", { name: "Zoom in" }).click();
       await live.getByRole("button", { name: "Full width" }).click();
-      await output.waitForFunction(() => document.querySelector(".track-layer:not(.leaving) [data-testid=page-image]").getBoundingClientRect().width >= innerWidth - 1);
+      await output.waitForFunction(
+        () =>
+          document
+            .querySelector(".track-layer:not(.leaving) [data-testid=page-image]")
+            .getBoundingClientRect().width >=
+          innerWidth - 1,
+      );
       await page.screenshot({ path: `${out}/document-pages-live.png` });
       await output.screenshot({ path: `${out}/output-document-page.png` });
       // the original, kept with it
       await pages.hover();
       await pages.getByRole("button", { name: "Actions for Sermon Notes" }).click();
-      const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: /^Download the file/ }).click()]);
-      expectEqual(download.suggestedFilename(), "Sermon Notes.docx", "the original, as it was imported");
-      expectEqual(Buffer.compare(readFileSync(await download.path()), Buffer.from(notes)), 0, "byte for byte");
+      const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("menuitem", { name: /^Download the file/ }).click(),
+      ]);
+      expectEqual(
+        download.suggestedFilename(),
+        "Sermon Notes.docx",
+        "the original, as it was imported",
+      );
+      expectEqual(
+        Buffer.compare(readFileSync(await download.path()), Buffer.from(notes)),
+        0,
+        "byte for byte",
+      );
 
       // the same notes, as slides and verses by AI, later, from the pages' kept original: its sentences chosen by number, so in its own words
       await pages.hover();
@@ -3208,11 +4757,18 @@ const ok = await run("web e2e", [
       await page.getByRole("menuitem", { name: "Slides and verses from it (AI)…" }).click();
       const ai = page.getByRole("dialog", { name: "Slides and verses from a document" });
       // the document, numbered by sentence, once it is read
-      await ai.getByTestId("document-source").getByText("Sermon Notes.docx · 4 sentences and headings").waitFor();
+      await ai
+        .getByTestId("document-source")
+        .getByText("Sermon Notes.docx · 4 sentences and headings")
+        .waitFor();
       // first its outline, from the document's own heading: nothing of it missing
       await ai.getByRole("button", { name: "Propose an outline" }).click();
       await ai.getByTestId("outline-item").first().waitFor({ timeout: 120_000 });
-      expectEqual(await ai.getByTestId("outline-unplaced").count(), 0, "every sentence of the notes on a slide, or left out with a reason");
+      expectEqual(
+        await ai.getByTestId("outline-unplaced").count(),
+        0,
+        "every sentence of the notes on a slide, or left out with a reason",
+      );
       await page.screenshot({ path: `${out}/document-ai-outline.png` });
       await ai.getByRole("button", { name: "Make the slides" }).click();
       await ai.getByTestId("plan-passage").first().waitFor({ timeout: 30_000 });
@@ -3227,8 +4783,16 @@ const ok = await run("web e2e", [
           "the passages the notes give, in order",
         );
       else {
-        expectEqual(found, ["Ephesians 2:8", "John 3:16-18", "Romans 8:28", "Hezekiah 1:1"], "the passages, in the order the notes come to them");
-        expectEqual(await ai.getByTestId("plan-passage-how").allInnerTexts(), ["reference given", "reference given", "reference given", "not in this Bible"], "how each came up");
+        expectEqual(
+          found,
+          ["Ephesians 2:8", "John 3:16-18", "Romans 8:28", "Hezekiah 1:1"],
+          "the passages, in the order the notes come to them",
+        );
+        expectEqual(
+          await ai.getByTestId("plan-passage-how").allInnerTexts(),
+          ["reference given", "reference given", "reference given", "not in this Bible"],
+          "how each came up",
+        );
       }
       expect(
         await ai
@@ -3239,13 +4803,33 @@ const ok = await run("web e2e", [
         "with the sentence it came from",
       );
       // the template's rules and bars are boxes with no words
-      const words = (await ai.locator(".document-slides .text-fit").allInnerTexts()).flatMap((w) => w.split("\n")).filter(Boolean);
-      const sentences = ["Grace", "Saved through faith (Ephesians 2:8)", "Read John 3:16-18 and Romans 8:28.", "All things work together for good."];
+      const words = (await ai.locator(".document-slides .text-fit").allInnerTexts())
+        .flatMap((w) => w.split("\n"))
+        .filter(Boolean);
+      const sentences = [
+        "Grace",
+        "Saved through faith (Ephesians 2:8)",
+        "Read John 3:16-18 and Romans 8:28.",
+        "All things work together for good.",
+      ];
       expect(
-        words.length > 0 && words.every((line) => line.split(/(?<=[.!?)]) /).every((s) => sentences.some((x) => x.includes(s.trim())))),
+        words.length > 0 &&
+          words.every((line) =>
+            line.split(/(?<=[.!?)]) /).every((s) => sentences.some((x) => x.includes(s.trim()))),
+          ),
         `the slides hold only the notes' own words: ${JSON.stringify(words)}`,
       );
-      if (!real) expectEqual(words, ["Grace", "Grace", "Saved through faith (Ephesians 2:8)", "Read John 3:16-18 and Romans 8:28. All things work together for good."], "as the stand-in chose them");
+      if (!real)
+        expectEqual(
+          words,
+          [
+            "Grace",
+            "Grace",
+            "Saved through faith (Ephesians 2:8)",
+            "Read John 3:16-18 and Romans 8:28. All things work together for good.",
+          ],
+          "as the stand-in chose them",
+        );
       await page.screenshot({ path: `${out}/document-ai-slides.png` });
       // its songs left out: the schedule is shared with later scenarios (and the real Claude may suggest one already in it)
       const songs = ai.getByRole("region", { name: "Songs" }).getByRole("checkbox");
@@ -3254,7 +4838,11 @@ const ok = await run("web e2e", [
       const before = (await scheduleTitles(page)).length;
       await ai.getByRole("button", { name: "Add to this schedule" }).click();
       await page.getByText("Added the plan to the schedule").waitFor();
-      expectEqual((await scheduleTitles(page)).slice(before), ["Ephesians 2:8 (KJV)", "John 3:16-18 (KJV)", "Romans 8:28 (KJV)", aiTitle], "the verses as schedule items, then the slides");
+      expectEqual(
+        (await scheduleTitles(page)).slice(before),
+        ["Ephesians 2:8 (KJV)", "John 3:16-18 (KJV)", "Romans 8:28 (KJV)", aiTitle],
+        "the verses as schedule items, then the slides",
+      );
       if (!real)
         expectEqual(
           await page
@@ -3269,30 +4857,68 @@ const ok = await run("web e2e", [
       await drawnBy(page, aiTitle);
 
       // a PDF: each page a picture on a slide, sharp enough to zoom
-      dialog = await importDoc("Bulletin.pdf", pdf([["Welcome to worship"], ["Announcements"]]), "application/pdf");
+      dialog = await importDoc(
+        "Bulletin.pdf",
+        pdf([["Welcome to worship"], ["Announcements"]]),
+        "application/pdf",
+      );
       expectEqual(await chosen(dialog), "Pages, as they are", "a PDF shown page by page");
-      expectEqual(await dialog.getByRole("radio").allInnerTexts(), ["Pages, as they are", "Slides and verses (AI)"], "a PDF's choices");
+      expectEqual(
+        await dialog.getByRole("radio").allInnerTexts(),
+        ["Pages, as they are", "Slides and verses (AI)"],
+        "a PDF's choices",
+      );
       await dialog.getByRole("button", { name: "Add the presentation" }).click();
-      await page.getByText('Added the presentation "Bulletin": 2 slides').waitFor({ timeout: 30_000 });
+      await page
+        .getByText('Added the presentation "Bulletin": 2 slides')
+        .waitFor({ timeout: 30_000 });
       await page.getByTestId("presentation-item").filter({ hasText: "Bulletin" }).click();
-      await page.waitForFunction(() => getComputedStyle(document.querySelector("[aria-label=Preview] .slide-image .layer") ?? document.body).backgroundImage.startsWith("url("));
+      await page.waitForFunction(() =>
+        getComputedStyle(
+          document.querySelector("[aria-label=Preview] .slide-image .layer") ?? document.body,
+        ).backgroundImage.startsWith("url("),
+      );
       const drawn = await page.evaluate(async () => {
-        const url = /url\("(.*)"\)/.exec(getComputedStyle(document.querySelector("[aria-label=Preview] .slide-image .layer")).backgroundImage)[1];
+        const url = /url\("(.*)"\)/.exec(
+          getComputedStyle(document.querySelector("[aria-label=Preview] .slide-image .layer"))
+            .backgroundImage,
+        )[1];
         const img = new Image();
         img.src = url;
         await img.decode();
         return { width: img.naturalWidth, type: (await (await fetch(url)).blob()).type };
       });
-      expectEqual(drawn, { width: 2880, type: "image/webp" }, "the page drawn 2880 pixels across, as WebP");
-      expectEqual(await panel(page, "Preview").getByTestId("monitor").getByTestId("page-image").count(), 1, "shown as a page");
+      expectEqual(
+        drawn,
+        { width: 2880, type: "image/webp" },
+        "the page drawn 2880 pixels across, as WebP",
+      );
+      expectEqual(
+        await panel(page, "Preview").getByTestId("monitor").getByTestId("page-image").count(),
+        1,
+        "shown as a page",
+      );
       await page.waitForFunction(
-        () => [...document.querySelectorAll("[aria-label=Preview] [data-testid=slide-thumb] .slide-image .layer")].filter((l) => getComputedStyle(l).backgroundImage.startsWith("url(")).length === 2,
+        () =>
+          [
+            ...document.querySelectorAll(
+              "[aria-label=Preview] [data-testid=slide-thumb] .slide-image .layer",
+            ),
+          ].filter((l) => getComputedStyle(l).backgroundImage.startsWith("url(")).length === 2,
       );
       await page.screenshot({ path: `${out}/document-pdf.png` });
 
       // Word 97–2003: not read, and said how to fix it
-      await page.setInputFiles('input[aria-label="Import files"]', { name: "Old.doc", mimeType: "application/msword", buffer: Buffer.from("old") });
-      await page.getByText("Old.doc: not a file this app reads (Word 97–2003): open it in Word or Google Docs and save it as .docx").waitFor();
+      await page.setInputFiles('input[aria-label="Import files"]', {
+        name: "Old.doc",
+        mimeType: "application/msword",
+        buffer: Buffer.from("old"),
+      });
+      await page
+        .getByText(
+          "Old.doc: not a file this app reads (Word 97–2003): open it in Word or Google Docs and save it as .docx",
+        )
+        .waitFor();
       await tab(page, "Songs");
     },
   ],
@@ -3301,7 +4927,9 @@ const ok = await run("web e2e", [
     "a kept original edited in LibreOffice's own editor, here in the browser: typed in, saved with its own Save, its pages drawn again; a real PowerPoint file as pages",
     async () => {
       await tab(page, "Presentations");
-      const notes = page.getByTestId("presentation-item").filter({ has: page.getByText("Sermon Notes", { exact: true }) });
+      const notes = page
+        .getByTestId("presentation-item")
+        .filter({ has: page.getByText("Sermon Notes", { exact: true }) });
       await notes.hover();
       await notes.getByRole("button", { name: "Actions for Sermon Notes" }).click();
       await page.getByRole("menuitem", { name: "Edit in LibreOffice" }).click();
@@ -3317,26 +4945,47 @@ const ok = await run("web e2e", [
       await page.screenshot({ path: `${out}/office-editor.png` });
       // LibreOffice's own Save (Cmd+S here, Ctrl+S on Windows) is the app's Save
       await page.keyboard.press("ControlOrMeta+s");
-      await page.getByText('Added the presentation "Sermon Notes": 1 slide').waitFor({ timeout: 60_000 });
+      await page
+        .getByText('Added the presentation "Sermon Notes": 1 slide')
+        .waitFor({ timeout: 60_000 });
       await dialog.waitFor({ state: "detached" });
       // the original, as edited
       await notes.hover();
       await notes.getByRole("button", { name: "Actions for Sermon Notes" }).click();
-      const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: /^Download the file/ }).click()]);
-      const xml = new TextDecoder().decode(unzipSync(new Uint8Array(readFileSync(await download.path())))["word/document.xml"]);
+      const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("menuitem", { name: /^Download the file/ }).click(),
+      ]);
+      const xml = new TextDecoder().decode(
+        unzipSync(new Uint8Array(readFileSync(await download.path())))["word/document.xml"],
+      );
       expect(xml.includes("EDITED IN LIBREOFFICE"), "the original holds what was typed");
 
       // a real PowerPoint file (made by LibreOffice), its slides as LibreOffice draws them
-      await page.setInputFiles('input[aria-label="Import files"]', `${root}tools/e2e/fixtures/Welcome.pptx`);
+      await page.setInputFiles(
+        'input[aria-label="Import files"]',
+        `${root}tools/e2e/fixtures/Welcome.pptx`,
+      );
       const pptx = page.getByRole("dialog", { name: "Import Welcome.pptx" });
       await pptx.getByRole("button", { name: "Add the presentation" }).click();
-      await page.getByText('Added the presentation "Welcome": 2 slides', { exact: false }).waitFor({ timeout: 120_000 });
+      await page
+        .getByText('Added the presentation "Welcome": 2 slides', { exact: false })
+        .waitFor({ timeout: 120_000 });
       await drawnBy(page, "Welcome");
       // each slide drawn at 4K, with a thumbnail, its words kept for the stage display and the remote
       const welcome = await page.evaluate(async () => {
-        const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));
-        const all = await new Promise((r) => (db.transaction("presentations").objectStore("presentations").getAll().onsuccess = (e) => r(e.target.result)));
-        return all.find((x) => x.title === "Welcome").slides.map((s) => ({ ...s.drawn, words: s.texts.flatMap((t) => t.lines) }));
+        const db = await new Promise(
+          (r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)),
+        );
+        const all = await new Promise(
+          (r) =>
+            (db.transaction("presentations").objectStore("presentations").getAll().onsuccess = (
+              e,
+            ) => r(e.target.result)),
+        );
+        return all
+          .find((x) => x.title === "Welcome")
+          .slides.map((s) => ({ ...s.drawn, words: s.texts.flatMap((t) => t.lines) }));
       });
       expectEqual(
         welcome,
@@ -3364,8 +5013,14 @@ const ok = await run("web e2e", [
         .getByTestId("presentation-item")
         .filter({ has: page.getByText("Welcome", { exact: true }) })
         .click();
-      await page.locator("[aria-label=Preview] [data-testid=monitor] [data-testid=drawn-slide]").waitFor();
-      expectEqual(await thumbs(page, "Preview").locator("[data-testid=drawn-slide]").count(), 2, "its thumbnails, LibreOffice's too");
+      await page
+        .locator("[aria-label=Preview] [data-testid=monitor] [data-testid=drawn-slide]")
+        .waitFor();
+      expectEqual(
+        await thumbs(page, "Preview").locator("[data-testid=drawn-slide]").count(),
+        2,
+        "its thumbnails, LibreOffice's too",
+      );
       await page.getByRole("button", { name: "Go live", exact: true }).click();
       await output.locator("[data-testid=drawn-slide]").waitFor();
       await output.waitForFunction(() => !document.querySelector(".leaving"));
@@ -3390,23 +5045,50 @@ const ok = await run("web e2e", [
         await page.keyboard.press("Escape");
       }
 
-      const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const phone = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+      });
       const p = await phone.newPage();
       watchErrors(p, errors);
       await p.goto(url);
       await p.getByTestId("choir-song").first().waitFor();
-      expectEqual(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "no sideways scrolling on a phone");
+      expectEqual(
+        await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        true,
+        "no sideways scrolling on a phone",
+      );
       // a page's files asked for one folder down (as a browser's preload scanner may) are the real ones
-      const css = await p.evaluate(() => document.querySelector('link[rel="stylesheet"]').getAttribute("href"));
-      const nested = await p.evaluate(async (href) => (await fetch(new URL(`songs/${href.replace(/^\.\//, "")}`, document.baseURI))).headers.get("content-type"), css);
+      const css = await p.evaluate(() =>
+        document.querySelector('link[rel="stylesheet"]').getAttribute("href"),
+      );
+      const nested = await p.evaluate(
+        async (href) =>
+          (
+            await fetch(new URL(`songs/${href.replace(/^\.\//, "")}`, document.baseURI))
+          ).headers.get("content-type"),
+        css,
+      );
       expect(nested?.startsWith("text/css"), `a stylesheet asked for under /songs/: ${nested}`);
       if (!live) {
         await tab(page, "Songs");
         const library = Number((await page.getByText(/^\d+ songs$/).innerText()).split(" ")[0]);
-        expectEqual(await p.getByTestId("choir-song").count(), library, "every song of the library");
+        expectEqual(
+          await p.getByTestId("choir-song").count(),
+          library,
+          "every song of the library",
+        );
         // the collections filter it
-        await p.getByRole("navigation", { name: "Collections" }).getByRole("button", { name: "Advent" }).click();
-        expectEqual(await p.getByTestId("choir-song").locator("span:first-child").allInnerTexts(), ["A Mighty Fortress (edited)", "Amazing Grace"], "the Advent collection");
+        await p
+          .getByRole("navigation", { name: "Collections" })
+          .getByRole("button", { name: "Advent" })
+          .click();
+        expectEqual(
+          await p.getByTestId("choir-song").locator("span:first-child").allInnerTexts(),
+          ["A Mighty Fortress (edited)", "Amazing Grace"],
+          "the Advent collection",
+        );
         await p.screenshot({ path: `${out}/choir-list.png` });
       }
       // a song has its own address, which a reload keeps
@@ -3417,16 +5099,26 @@ const ok = await run("web e2e", [
       const title = await first.locator("span:first-child").innerText();
       await first.click();
       await p.getByRole("heading", { name: title, level: 1 }).waitFor();
-      expect(/\/songs\/[^/]+$/.test(new globalThis.URL(p.url()).pathname), `the song's address: ${p.url()}`);
+      expect(
+        /\/songs\/[^/]+$/.test(new globalThis.URL(p.url()).pathname),
+        `the song's address: ${p.url()}`,
+      );
       await p.reload();
       await p.getByRole("heading", { name: title, level: 1 }).waitFor();
       if (!live) {
-        expectEqual(await p.getByRole("navigation", { name: "Links" }).getByRole("link").count(), 2, "its links");
+        expectEqual(
+          await p.getByRole("navigation", { name: "Links" }).getByRole("link").count(),
+          2,
+          "its links",
+        );
         await p.screenshot({ path: `${out}/choir-song.png` });
       }
       await p.getByRole("button", { name: "‹ Songs" }).click();
       await p.getByTestId("choir-song").first().waitFor();
-      expect(new globalThis.URL(p.url()).pathname.endsWith("/songs"), `back at the list: ${p.url()}`);
+      expect(
+        new globalThis.URL(p.url()).pathname.endsWith("/songs"),
+        `back at the list: ${p.url()}`,
+      );
       await p.goBack();
       await p.getByRole("heading", { name: title, level: 1 }).waitFor();
 
@@ -3449,7 +5141,9 @@ const ok = await run("web e2e", [
         await p.getByRole("button", { name: "+ Add a song" }).click();
         const form = p.getByRole("form", { name: "Add a song" });
         await form.getByLabel("Title").fill("Phone Song");
-        await form.getByLabel(/^Lyrics/).fill("Verse 1\nAdded on a phone\n\nChorus\nSung by the choir");
+        await form
+          .getByLabel(/^Lyrics/)
+          .fill("Verse 1\nAdded on a phone\n\nChorus\nSung by the choir");
         await form.getByRole("checkbox", { name: "Advent" }).check();
         await p.screenshot({ path: `${out}/choir-add.png` });
         await form.getByRole("button", { name: "Add the song" }).click();
@@ -3460,7 +5154,15 @@ const ok = await run("web e2e", [
         await songRows(page).first().click();
         expectEqual(await thumbLabels(page, "Preview"), ["Verse 1", "Chorus"], "its parts");
         await page.getByPlaceholder("Search titles and lyrics").fill("");
-        expectEqual(await page.getByTestId("collection").filter({ hasText: "Advent" }).locator(".filter-count").textContent(), "3", "in the Advent collection");
+        expectEqual(
+          await page
+            .getByTestId("collection")
+            .filter({ hasText: "Advent" })
+            .locator(".filter-count")
+            .textContent(),
+          "3",
+          "in the Advent collection",
+        );
 
         // edited from the phone: what the page doesn't show (the tags) is kept
         await p.getByRole("button", { name: "‹ Songs" }).click();
@@ -3474,14 +5176,28 @@ const ok = await run("web e2e", [
         await p.screenshot({ path: `${out}/choir-edit.png`, fullPage: true });
         await editForm.getByRole("button", { name: "Save" }).click();
         await p.getByText("Public Domain (1779)", { exact: false }).waitFor();
-        expectEqual(await p.getByRole("navigation", { name: "Links" }).getByRole("link").count(), 3, "the link added");
+        expectEqual(
+          await p.getByRole("navigation", { name: "Links" }).getByRole("link").count(),
+          3,
+          "the link added",
+        );
         await syncNow(page);
         await page.waitForFunction(
           async () => {
-            const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));
-            const all = await new Promise((r) => (db.transaction("songs").objectStore("songs").getAll().onsuccess = (e) => r(e.target.result)));
+            const db = await new Promise(
+              (r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)),
+            );
+            const all = await new Promise(
+              (r) =>
+                (db.transaction("songs").objectStore("songs").getAll().onsuccess = (e) =>
+                  r(e.target.result)),
+            );
             const song = all.find((s) => s.title === "Amazing Grace");
-            return song?.copyright === "Public Domain (1779)" && song.tags === "Hymn, Grace" && song.links.length === 3;
+            return (
+              song?.copyright === "Public Domain (1779)" &&
+              song.tags === "Hymn, Grace" &&
+              song.links.length === 3
+            );
           },
           null,
           { timeout: 15_000 },
@@ -3501,7 +5217,11 @@ const ok = await run("web e2e", [
       await sameBrowser.goto(URL + "plan");
       await sameBrowser.getByTestId("topbar").waitFor();
       await sameBrowser.waitForTimeout(500);
-      expectEqual((await outputState(output)).text, before.text, "the output, untouched by a planner in the same browser");
+      expectEqual(
+        (await outputState(output)).text,
+        before.text,
+        "the output, untouched by a planner in the same browser",
+      );
       await sameBrowser.close();
 
       // a pastor's computer
@@ -3515,7 +5235,11 @@ const ok = await run("web e2e", [
         [panel(p, "Live"), "Live"],
       ])
         expectEqual(await what.count(), 0, `no ${n} in the planner`);
-      await p.waitForFunction(() => document.querySelectorAll("[data-testid=song-row]").length > 100, null, { timeout: 60_000 });
+      await p.waitForFunction(
+        () => document.querySelectorAll("[data-testid=song-row]").length > 100,
+        null,
+        { timeout: 60_000 },
+      );
       await openSaved(p, "Sunday Service");
       await p.getByPlaceholder("Search titles and lyrics").fill("A Mighty Fortress");
       await songRows(p).first().dblclick();
@@ -3530,7 +5254,11 @@ const ok = await run("web e2e", [
       await panel(p, "Preview").getByTestId("slide-thumb").nth(1).dblclick();
       await p.waitForTimeout(800);
       expectEqual(pastor.pages().length, pagesBefore, "no output window opened");
-      expectEqual(await panel(p, "Preview").getByTestId("slide-thumb").nth(1).getAttribute("aria-current"), "true", "the slide chosen in Preview");
+      expectEqual(
+        await panel(p, "Preview").getByTestId("slide-thumb").nth(1).getAttribute("aria-current"),
+        "true",
+        "the slide chosen in Preview",
+      );
       // what only the operator has use for isn't here: the History, the shortcuts, the companion, most of Settings
       for (const [what, n] of [
         [p.getByRole("region", { name: "History" }), "History"],
@@ -3539,26 +5267,58 @@ const ok = await run("web e2e", [
         expectEqual(await what.count(), 0, `no ${n} in the planner`);
       await p.getByRole("button", { name: "Main menu" }).click();
       const menuItems = await p.getByRole("menuitem").allInnerTexts();
-      expect(!menuItems.some((m) => /Companion app|Keyboard shortcuts/.test(m)), `the main menu: ${menuItems.join(" | ")}`);
+      expect(
+        !menuItems.some((m) => /Companion app|Keyboard shortcuts/.test(m)),
+        `the main menu: ${menuItems.join(" | ")}`,
+      );
       await p.keyboard.press("Escape");
       await p.getByRole("button", { name: "Settings", exact: true }).click();
-      expectEqual(await p.getByRole("navigation", { name: "Settings sections" }).getByRole("button").allInnerTexts(), ["Account", "Bible", "Appearance"], "the planner's Settings");
-      await p.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Close" }).click();
+      expectEqual(
+        await p
+          .getByRole("navigation", { name: "Settings sections" })
+          .getByRole("button")
+          .allInnerTexts(),
+        ["Account", "Bible", "Appearance"],
+        "the planner's Settings",
+      );
+      await p
+        .getByRole("dialog", { name: "Settings" })
+        .getByRole("button", { name: "Close" })
+        .click();
       // a note for whoever runs the service
       await scheduleItem(p, "Amazing Grace").hover();
       await scheduleItem(p, "Amazing Grace").getByRole("button", { name: "Add a note" }).click();
-      await scheduleItem(p, "Amazing Grace").getByRole("textbox", { name: "Note" }).fill("Skip verse 3");
+      await scheduleItem(p, "Amazing Grace")
+        .getByRole("textbox", { name: "Note" })
+        .fill("Skip verse 3");
       await scheduleItem(p, "Amazing Grace").getByRole("textbox", { name: "Note" }).press("Enter");
-      expectEqual(await scheduleItem(p, "Amazing Grace").getByTestId("item-note").innerText(), "Skip verse 3", "the note");
+      expectEqual(
+        await scheduleItem(p, "Amazing Grace").getByTestId("item-note").innerText(),
+        "Skip verse 3",
+        "the note",
+      );
       await p.screenshot({ path: `${out}/planner.png` });
       await syncNow(p);
 
       // the operator gets both, and is told
       await syncNow(page);
-      await page.getByText('"Sunday Service" was changed on another computer').waitFor({ timeout: 15_000 });
-      await scheduleItem(page, "Amazing Grace").getByTestId("item-note").filter({ hasText: "Skip verse 3" }).waitFor();
-      expectEqual((await scheduleTitles(page)).at(-1), "A Mighty Fortress (edited)", "the song the pastor added");
-      expectEqual(await pressedModes(page).count(), 0, "the planner's key presses reached nothing here");
+      await page
+        .getByText('"Sunday Service" was changed on another computer')
+        .waitFor({ timeout: 15_000 });
+      await scheduleItem(page, "Amazing Grace")
+        .getByTestId("item-note")
+        .filter({ hasText: "Skip verse 3" })
+        .waitFor();
+      expectEqual(
+        (await scheduleTitles(page)).at(-1),
+        "A Mighty Fortress (edited)",
+        "the song the pastor added",
+      );
+      expectEqual(
+        await pressedModes(page).count(),
+        0,
+        "the planner's key presses reached nothing here",
+      );
       await pastor.close();
     },
   ],
@@ -3568,7 +5328,11 @@ const ok = await run("web e2e", [
     async () => {
       await scheduleItem(page, "Amazing Grace").dblclick();
       await output.getByText("Amazing grace how").first().waitFor();
-      expectEqual(await page.getByTestId("presenting-note").count(), 0, "the first window presents");
+      expectEqual(
+        await page.getByTestId("presenting-note").count(),
+        0,
+        "the first window presents",
+      );
       const second = await context.newPage();
       watchErrors(second, errors);
       await second.goto(URL);
@@ -3576,16 +5340,31 @@ const ok = await run("web e2e", [
       await second.getByTestId("presenting-note").waitFor();
       // it shows what's live there, and can't go live or open the output
       await panel(second, "Live").getByText("Amazing Grace").first().waitFor();
-      expect(await second.getByRole("button", { name: "Go live" }).isDisabled(), "Go live off in the second");
-      expect(await second.getByRole("button", { name: /^(Open|Close) output$/ }).isDisabled(), "Output off in the second");
-      expect(await panel(second, "Live").getByRole("button", { name: "Next slide" }).isDisabled(), "Live's own controls off in the second");
+      expect(
+        await second.getByRole("button", { name: "Go live" }).isDisabled(),
+        "Go live off in the second",
+      );
+      expect(
+        await second.getByRole("button", { name: /^(Open|Close) output$/ }).isDisabled(),
+        "Output off in the second",
+      );
+      expect(
+        await panel(second, "Live").getByRole("button", { name: "Next slide" }).isDisabled(),
+        "Live's own controls off in the second",
+      );
       await panel(second, "Live").getByTestId("slide-thumb").nth(2).click();
       await second.waitForTimeout(300);
-      expect(!(await output.getByText("Through many dangers").count()), "a Live slide clicked in the second changed nothing");
+      expect(
+        !(await output.getByText("Through many dangers").count()),
+        "a Live slide clicked in the second changed nothing",
+      );
       // the first moves on: the second follows
       await press(page, "ArrowRight");
       await output.getByText("taught my heart to fear").first().waitFor();
-      await panel(second, "Live").locator("[data-testid=slide-thumb][aria-current=true]").getByText("Verse 2").waitFor();
+      await panel(second, "Live")
+        .locator("[data-testid=slide-thumb][aria-current=true]")
+        .getByText("Verse 2")
+        .waitFor();
       const history = await page.evaluate(
         async () =>
           await new Promise((r) => {
@@ -3602,7 +5381,10 @@ const ok = await run("web e2e", [
       await page.getByTestId("presenting-note").waitFor();
       await press(second, "ArrowRight");
       await output.getByText("Through many dangers").first().waitFor();
-      await panel(page, "Live").locator("[data-testid=slide-thumb][aria-current=true]").getByText("Verse 3").waitFor();
+      await panel(page, "Live")
+        .locator("[data-testid=slide-thumb][aria-current=true]")
+        .getByText("Verse 3")
+        .waitFor();
       await second.waitForTimeout(500);
       const after = await page.evaluate(
         async () =>
@@ -3622,7 +5404,11 @@ const ok = await run("web e2e", [
       await second.close();
       await page.getByTestId("presenting-note").waitFor({ state: "detached" });
       await page.waitForTimeout(400);
-      expectEqual((await outputState(output)).text, before, "the output unchanged by the hand-back");
+      expectEqual(
+        (await outputState(output)).text,
+        before,
+        "the output unchanged by the hand-back",
+      );
       await press(page, "ArrowRight");
       await output.getByText("When we've been there").first().waitFor();
     },
@@ -3636,10 +5422,23 @@ const ok = await run("web e2e", [
       const port = 47396;
       // (a port of its own: the companion started again later is at the same address, as on a real computer)
       const relay = createRemoteRelay({ port: 47398, host: "127.0.0.1" });
-      const companion = createCompanion({ version: "9.9.9", port, origins: [new globalThis.URL(page.url()).origin], remote: relay });
+      const companion = createCompanion({
+        version: "9.9.9",
+        port,
+        origins: [new globalThis.URL(page.url()).origin],
+        remote: relay,
+      });
       await companion.start();
-      await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), port);
-      const phoneContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+      await page.evaluate(
+        (port) => localStorage.setItem("presenter.companionPort", String(port)),
+        port,
+      );
+      const phoneContext = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+        deviceScaleFactor: 2,
+      });
       try {
         await scheduleItem(page, "Amazing Grace").dblclick();
         await output.getByText("Amazing grace how").first().waitFor();
@@ -3648,7 +5447,10 @@ const ok = await run("web e2e", [
         const popover = page.getByRole("dialog", { name: "Remote" });
         await popover.getByRole("button", { name: "Turn on" }).click();
         // the address to open and the 6-digit code, as a person would read them off the panel
-        const address = await popover.getByTestId("remote-address").first().innerText({ timeout: 15_000 });
+        const address = await popover
+          .getByTestId("remote-address")
+          .first()
+          .innerText({ timeout: 15_000 });
         const pairCode = () =>
           popover
             .getByTestId("remote-code")
@@ -3656,7 +5458,10 @@ const ok = await run("web e2e", [
             .then((t) => t.replace(/\D/g, ""));
         expect(/^\d{6}$/.test(await pairCode()), `a 6-digit code: ${await pairCode()}`);
         const url = `${address}/#pair=${await pairCode()}`;
-        expect(/^http:\/\/127\.0\.0\.1:\d+\/#pair=\d{6}$/.test(url), `the remote's address: ${url}`);
+        expect(
+          /^http:\/\/127\.0\.0\.1:\d+\/#pair=\d{6}$/.test(url),
+          `the remote's address: ${url}`,
+        );
         await popover.getByRole("img", { name: /QR code/ }).waitFor();
         await page.screenshot({ path: `${out}/remote-panel.png` });
 
@@ -3672,32 +5477,52 @@ const ok = await run("web e2e", [
         await scheduleItem(page, "Vivid Gradient Still.jpg").dblclick();
         await phoneLive.getByText("Vivid Gradient Still.jpg").first().waitFor();
         await phone
-          .waitForFunction(() => [...document.querySelectorAll(".live .monitor .layer")].some((v) => v.style.backgroundImage.includes("blob:")), null, { timeout: 20_000 })
+          .waitForFunction(
+            () =>
+              [...document.querySelectorAll(".live .monitor .layer")].some((v) =>
+                v.style.backgroundImage.includes("blob:"),
+              ),
+            null,
+            { timeout: 20_000 },
+          )
           .catch(async () => {
-            throw new Failure(`no picture on the phone's Live: ${(await phoneLive.locator(".monitor").innerHTML()).slice(0, 400)}`);
+            throw new Failure(
+              `no picture on the phone's Live: ${(await phoneLive.locator(".monitor").innerHTML()).slice(0, 400)}`,
+            );
           });
         await scheduleItem(page, "Amazing Grace").dblclick();
         await phoneLive.getByText("Amazing Grace").first().waitFor();
         await phoneLive.getByRole("button", { name: "Next slide" }).click();
         await output.getByText("taught my heart to fear").first().waitFor();
         // (clicks on the operator page closed the panel: open it again)
-        const panelOpen = async () => (await popover.isVisible()) || (await page.getByRole("button", { name: "Remote", exact: true }).click());
+        const panelOpen = async () =>
+          (await popover.isVisible()) ||
+          (await page.getByRole("button", { name: "Remote", exact: true }).click());
         await panelOpen();
         await popover
           .getByTestId("remote-connected")
           .getByText(/iPhone|Android|A device|Mac/)
           .waitFor();
-        expectEqual(await popover.getByTestId("remote-devices").getByRole("listitem").count(), 1, "one device paired, connected now: one row");
+        expectEqual(
+          await popover.getByTestId("remote-devices").getByRole("listitem").count(),
+          1,
+          "one device paired, connected now: one row",
+        );
         // kept one record per device, not a list in the settings (two computers pairing at once can't undo each other)
         expectEqual(
           await page.evaluate(() => [
-            Object.keys(JSON.parse(localStorage.getItem("presenter.docs.remoteDevices") ?? "{}")).length,
-            JSON.parse(localStorage.getItem("presenter.docs.settings") ?? "{}").main?.data?.remoteDevices,
+            Object.keys(JSON.parse(localStorage.getItem("presenter.docs.remoteDevices") ?? "{}"))
+              .length,
+            JSON.parse(localStorage.getItem("presenter.docs.settings") ?? "{}").main?.data
+              ?.remoteDevices,
           ]),
           [1, undefined],
           "the paired device, in its own store",
         );
-        expect(/^On · 1 connected$/.test(await popover.getByTestId("remote-state").innerText()), "the panel's state: on, one connected");
+        expect(
+          /^On · 1 connected$/.test(await popover.getByTestId("remote-state").innerText()),
+          "the panel's state: on, one connected",
+        );
         await popover.screenshot({ path: `${out}/remote-panel-devices.png` });
         // from the library: previewed on the operator's Preview, then taken live from the phone
         await phone.getByRole("tab", { name: "Library" }).click();
@@ -3708,13 +5533,19 @@ const ok = await run("web e2e", [
           .click();
         await panel(page, "Preview").getByText("A Heart Like Thine").first().waitFor();
         await phone.getByRole("tab", { name: "Preview" }).click();
-        await phone.getByRole("region", { name: "Preview" }).getByRole("button", { name: "Go live" }).click();
+        await phone
+          .getByRole("region", { name: "Preview" })
+          .getByRole("button", { name: "Go live" })
+          .click();
         await panel(page, "Live").getByText("A Heart Like Thine").first().waitFor();
         // kept paired: reloaded, it's let in by its own token
         await phone.reload();
         await phoneLive.getByText("A Heart Like Thine").first().waitFor({ timeout: 20_000 });
         // a tablet: Preview and Live side by side, the schedule and the library under them
-        const tablet = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true });
+        const tablet = await browser.newContext({
+          viewport: { width: 1180, height: 820 },
+          hasTouch: true,
+        });
         const pad = await tablet.newPage();
         await pad.goto(url.replace(/#.*/, `#${new globalThis.URL(phone.url()).hash.slice(1)}`));
         // (a laptop's width: the operator window's columns, the schedule beside Preview and Live)
@@ -3726,7 +5557,10 @@ const ok = await run("web e2e", [
         await pad.screenshot({ path: `${out}/remote-tablet.png` });
         await tablet.close();
         // a device not paired, the address typed: asked for the code; a wrong one said so, the right one pairs it
-        const stranger = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+        const stranger = await browser.newContext({
+          viewport: { width: 390, height: 844 },
+          hasTouch: true,
+        });
         const s = await stranger.newPage();
         watchErrors(s, errors);
         await s.goto(`${address}/`);
@@ -3752,7 +5586,10 @@ const ok = await run("web e2e", [
         // (folded away while this network works: opened)
         await popover.getByText("Not on this network? Connect online").click({ timeout: 20_000 });
         const onlineUrl = await popover.getByTestId("remote-online-url").innerText();
-        expect(/\/remote#session=[\w-]+&pair=[\w-]+$/.test(onlineUrl), `the online address: ${onlineUrl}`);
+        expect(
+          /\/remote#session=[\w-]+&pair=[\w-]+$/.test(onlineUrl),
+          `the online address: ${onlineUrl}`,
+        );
         const far = await browser.newContext({ viewport: { width: 390, height: 844 } });
         const farPage = await far.newPage();
         watchErrors(farPage, errors);
@@ -3762,8 +5599,13 @@ const ok = await run("web e2e", [
           .getByText(/^Online/)
           .waitFor({ timeout: 20_000 });
         const beforeNext = await output.evaluate(() => document.body.innerText);
-        await farPage.getByRole("region", { name: "Live" }).getByRole("button", { name: "Next slide" }).click();
-        await output.waitForFunction((was) => document.body.innerText !== was, beforeNext, { timeout: 10_000 });
+        await farPage
+          .getByRole("region", { name: "Live" })
+          .getByRole("button", { name: "Next slide" })
+          .click();
+        await output.waitForFunction((was) => document.body.innerText !== was, beforeNext, {
+          timeout: 10_000,
+        });
         await farPage.screenshot({ path: `${out}/remote-online.png` });
         await far.close();
         // signed in to the account on this browser: the website's remote page lets it in without pairing
@@ -3772,14 +5614,33 @@ const ok = await run("web e2e", [
         const thisComputer = await popover.getByTestId("remote-computer").innerText();
         const mine = await context.newPage();
         await mine.goto(`${URL}remote`);
-        await mine.getByTestId("remote-route").getByText(`Online · ${thisComputer}`).waitFor({ timeout: 20_000 });
-        expect(/signed in/.test((await mine.getByTestId("remote-route").getAttribute("title")) ?? ""), "signed in, as its title says");
-        expect(!(await mine.getByRole("button", { name: "Switch computer" }).isVisible()), "one computer on: nothing to switch to");
+        await mine
+          .getByTestId("remote-route")
+          .getByText(`Online · ${thisComputer}`)
+          .waitFor({ timeout: 20_000 });
+        expect(
+          /signed in/.test((await mine.getByTestId("remote-route").getAttribute("title")) ?? ""),
+          "signed in, as its title says",
+        );
+        expect(
+          !(await mine.getByRole("button", { name: "Switch computer" }).isVisible()),
+          "one computer on: nothing to switch to",
+        );
         await mine.close();
         // two computers of the account with the remote on (another, at home, on another network): the website's remote asks which
-        const token = await page.evaluate(() => JSON.parse(localStorage.getItem("presenter.account")).token);
-        const home = new globalThis.WebSocket(`${URL.replace(/^http/, "ws")}api/remote/host?${new globalThis.URLSearchParams({ token, session: "e2e-home-laptop", name: "Home laptop" })}`);
-        await new Promise((resolve, reject) => ((home.onopen = resolve), (home.onerror = () => reject(new Failure("the second computer couldn't connect to the relay")))));
+        const token = await page.evaluate(
+          () => JSON.parse(localStorage.getItem("presenter.account")).token,
+        );
+        const home = new globalThis.WebSocket(
+          `${URL.replace(/^http/, "ws")}api/remote/host?${new globalThis.URLSearchParams({ token, session: "e2e-home-laptop", name: "Home laptop" })}`,
+        );
+        await new Promise(
+          (resolve, reject) => (
+            (home.onopen = resolve),
+            (home.onerror = () =>
+              reject(new Failure("the second computer couldn't connect to the relay")))
+          ),
+        );
         try {
           const two = await context.newPage();
           watchErrors(two, errors);
@@ -3787,12 +5648,22 @@ const ok = await run("web e2e", [
           const choose = two.getByRole("region", { name: "Choose a computer" });
           await choose.getByRole("button", { name: /Home laptop/ }).waitFor({ timeout: 15_000 });
           await two.screenshot({ path: `${out}/remote-choose.png` });
-          await choose.getByRole("button", { name: new RegExp(thisComputer.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) }).click();
-          await two.getByTestId("remote-route").getByText(`Online · ${thisComputer}`).waitFor({ timeout: 20_000 });
+          await choose
+            .getByRole("button", {
+              name: new RegExp(thisComputer.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
+            })
+            .click();
+          await two
+            .getByTestId("remote-route")
+            .getByText(`Online · ${thisComputer}`)
+            .waitFor({ timeout: 20_000 });
           await two.getByRole("button", { name: "Switch computer" }).waitFor();
           // opened again: the one chosen, without asking
           await two.goto(`${URL}remote`);
-          await two.getByTestId("remote-route").getByText(`Online · ${thisComputer}`).waitFor({ timeout: 20_000 });
+          await two
+            .getByTestId("remote-route")
+            .getByText(`Online · ${thisComputer}`)
+            .waitFor({ timeout: 20_000 });
           // renamed on the operator ("Booth PC"), then Switch computer: asked again, by the new name
           await panelOpen();
           await popover.getByRole("button", { name: "Rename" }).click();
@@ -3801,7 +5672,9 @@ const ok = await run("web e2e", [
           await popover.getByTestId("remote-computer").getByText("Booth PC").waitFor();
           await two.getByRole("button", { name: "Switch computer" }).click();
           const again = two.getByRole("region", { name: "Choose a computer" });
-          await again.getByRole("button", { name: /Booth PC.*Last used/ }).waitFor({ timeout: 15_000 });
+          await again
+            .getByRole("button", { name: /Booth PC.*Last used/ })
+            .waitFor({ timeout: 15_000 });
           await two.screenshot({ path: `${out}/remote-choose-again.png` });
           // (back to the companion's name for it)
           await panelOpen();
@@ -3825,17 +5698,38 @@ const ok = await run("web e2e", [
           .getByText(/^Local network/)
           .waitFor({ timeout: 45_000 });
         // (the phone's browser said so while the local network was gone: as meant, not an error of the app's)
-        for (let i = errors.length - 1; i >= 0; i--) if (errors[i].startsWith("http://127.0.0.1:47398/") && /ERR_CONNECTION_REFUSED/.test(errors[i])) errors.splice(i, 1);
+        for (let i = errors.length - 1; i >= 0; i--)
+          if (
+            errors[i].startsWith("http://127.0.0.1:47398/") &&
+            /ERR_CONNECTION_REFUSED/.test(errors[i])
+          )
+            errors.splice(i, 1);
 
         // phase 4: an alert from the phone, on the output; the speaker view, with the time and a countdown
         await phone.getByRole("button", { name: /^Alerts/ }).click();
         await phone.getByLabel("Alert message").fill("The car ABC 123 has its lights on");
-        await phone.getByRole("dialog", { name: "Alerts" }).getByRole("button", { name: "Show" }).first().click();
+        await phone
+          .getByRole("dialog", { name: "Alerts" })
+          .getByRole("button", { name: "Show" })
+          .first()
+          .click();
         await output.getByText("The car ABC 123 has its lights on").waitFor({ timeout: 10_000 });
-        await phone.getByRole("dialog", { name: "Alerts" }).getByRole("button", { name: "Start countdown" }).click();
-        await phone.getByRole("dialog", { name: "Alerts" }).getByRole("button", { name: "Off" }).first().click();
-        await output.getByText("The car ABC 123 has its lights on").waitFor({ state: "detached", timeout: 10_000 });
-        await phone.getByRole("dialog", { name: "Alerts" }).getByRole("button", { name: "Close" }).click();
+        await phone
+          .getByRole("dialog", { name: "Alerts" })
+          .getByRole("button", { name: "Start countdown" })
+          .click();
+        await phone
+          .getByRole("dialog", { name: "Alerts" })
+          .getByRole("button", { name: "Off" })
+          .first()
+          .click();
+        await output
+          .getByText("The car ABC 123 has its lights on")
+          .waitFor({ state: "detached", timeout: 10_000 });
+        await phone
+          .getByRole("dialog", { name: "Alerts" })
+          .getByRole("button", { name: "Close" })
+          .click();
         await phone.getByRole("button", { name: "Speaker" }).click();
         await phone.getByTestId("speaker-clock").waitFor();
         // its slides there though sent before it was opened (kept as they came)
@@ -3857,30 +5751,60 @@ const ok = await run("web e2e", [
           .getByRole("button", { name: /^Remove/ })
           .first()
           .click();
-        await phone.getByText("This device was removed from the remote.").waitFor({ timeout: 10_000 });
+        await phone
+          .getByText("This device was removed from the remote.")
+          .waitFor({ timeout: 10_000 });
         // a computer still on 0.26.4 or before: its paired devices a list in the settings, synced here; moved to their own records
-        const legacy = { id: "e2e-old-tablet", name: "Old tablet", hash: "0".repeat(64), paired: 1, seen: Date.now() - 3 * 86_400_000 };
+        const legacy = {
+          id: "e2e-old-tablet",
+          name: "Old tablet",
+          hash: "0".repeat(64),
+          paired: 1,
+          seen: Date.now() - 3 * 86_400_000,
+        };
         await page.evaluate(async (legacy) => {
           const a = JSON.parse(localStorage.getItem("presenter.account"));
-          const main = JSON.parse(localStorage.getItem("presenter.docs.settings") ?? "{}").main?.data ?? {};
+          const main =
+            JSON.parse(localStorage.getItem("presenter.docs.settings") ?? "{}").main?.data ?? {};
           const r = await fetch(new URL("api/docs", a.server), {
             method: "POST",
             headers: { Authorization: `Bearer ${a.token}`, "Content-Type": "application/json" },
-            body: JSON.stringify({ docs: [{ store: "settings", id: "main", updated: Date.now() + 1000, data: { ...main, remoteDevices: [legacy] } }] }),
+            body: JSON.stringify({
+              docs: [
+                {
+                  store: "settings",
+                  id: "main",
+                  updated: Date.now() + 1000,
+                  data: { ...main, remoteDevices: [legacy] },
+                },
+              ],
+            }),
           });
           if (!r.ok) throw new Error(`the old computer's settings: ${r.status}`);
         }, legacy);
         await panelOpen();
-        await popover.getByTestId("remote-devices").getByText("Old tablet").waitFor({ timeout: 30_000 });
+        await popover
+          .getByTestId("remote-devices")
+          .getByText("Old tablet")
+          .waitFor({ timeout: 30_000 });
         await popover.getByTestId("remote-devices").getByText("Last seen 3 days ago").waitFor();
-        await page.waitForFunction(() => !JSON.parse(localStorage.getItem("presenter.docs.settings") ?? "{}").main?.data?.remoteDevices, null, { timeout: 10_000 });
+        await page.waitForFunction(
+          () =>
+            !JSON.parse(localStorage.getItem("presenter.docs.settings") ?? "{}").main?.data
+              ?.remoteDevices,
+          null,
+          { timeout: 10_000 },
+        );
         await popover.getByRole("button", { name: "Remove Old tablet" }).click();
         await popover.getByText("Old tablet").waitFor({ state: "detached" });
         await popover.getByRole("button", { name: "Turn off" }).click();
         await page.keyboard.press("Escape");
       } finally {
         await phoneContext.close();
-        await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), NO_COMPANION);
+        await page.evaluate(
+          (port) => localStorage.setItem("presenter.companionPort", String(port)),
+          NO_COMPANION,
+        );
         await companion.stop();
       }
     },
@@ -3906,8 +5830,12 @@ const ok = await run("web e2e", [
           parent.postMessage({ standIn: d.func }, "*");
         } catch {} });
       </script></body>`;
-      await context.route(/^https:\/\/www\.youtube\.com\/embed\//, (r) => r.fulfill({ contentType: "text/html", body: standIn }));
-      await context.route(/^https:\/\/i\.ytimg\.com\//, (r) => r.fulfill({ contentType: "image/png", body: png(RED, 64, 36) }));
+      await context.route(/^https:\/\/www\.youtube\.com\/embed\//, (r) =>
+        r.fulfill({ contentType: "text/html", body: standIn }),
+      );
+      await context.route(/^https:\/\/i\.ytimg\.com\//, (r) =>
+        r.fulfill({ contentType: "image/png", body: png(RED, 64, 36) }),
+      );
       await output.evaluate(() => {
         window.told = [];
         addEventListener("message", (e) => e.data?.standIn && window.told.push(e.data.standIn));
@@ -3928,15 +5856,27 @@ const ok = await run("web e2e", [
       await dialog.getByRole("button", { name: "Add to the schedule" }).click();
       await dialog.waitFor({ state: "detached" });
       await page.getByRole("radio", { name: "Links" }).click();
-      expectEqual(await page.getByTestId("link-item").locator(".card-title").allInnerTexts(), ["Welcome Video"], "the link in the library");
+      expectEqual(
+        await page.getByTestId("link-item").locator(".card-title").allInnerTexts(),
+        ["Welcome Video"],
+        "the link in the library",
+      );
       expectEqual(await page.getByTestId("media-item").count(), 0, "only links shown");
       await page.getByRole("radio", { name: "All" }).click();
 
       // live: the output plays it, Live shows a still
       await scheduleItem(page, "Welcome Video").dblclick();
-      await output.waitForFunction(() => document.querySelector("iframe.embed-frame")?.src.includes("youtube.com/embed/AbCdEfGhIjK"));
-      await output.waitForFunction(() => window.told.includes("playVideo"), null, { timeout: 10_000 });
-      expectEqual(await page.locator('iframe:not([title="LibreOffice"])').count(), 0, "no player in the operator window");
+      await output.waitForFunction(() =>
+        document.querySelector("iframe.embed-frame")?.src.includes("youtube.com/embed/AbCdEfGhIjK"),
+      );
+      await output.waitForFunction(() => window.told.includes("playVideo"), null, {
+        timeout: 10_000,
+      });
+      expectEqual(
+        await page.locator('iframe:not([title="LibreOffice"])').count(),
+        0,
+        "no player in the operator window",
+      );
       await panel(page, "Live").locator(".embed-poster").first().waitFor();
       // its controls over the Live monitor (0.24): how long it is and where, as the player says; pause, seek, mute
       const live = panel(page, "Live");
@@ -3972,7 +5912,9 @@ const ok = await run("web e2e", [
       await tab(page, "Media");
       await mediaCard(page, "EWM-ewm_bg #1_14.HD720.mp4").dblclick();
       await scheduleItem(page, "EWM-ewm_bg #1_14.HD720.mp4").dblclick();
-      await output.waitForFunction(() => document.querySelector("video[data-media-video]")?.readyState >= 1);
+      await output.waitForFunction(
+        () => document.querySelector("video[data-media-video]")?.readyState >= 1,
+      );
       await live
         .getByTestId("media-duration")
         .getByText(/^\d+:\d\d$/)
@@ -3980,11 +5922,16 @@ const ok = await run("web e2e", [
       await page.getByRole("button", { name: "Pause", exact: true }).click();
       await output.waitForFunction(() => document.querySelector("video[data-media-video]").paused);
       await live.getByLabel("Where the video is").fill("2");
-      await output.waitForFunction(() => Math.abs(document.querySelector("video[data-media-video]").currentTime - 2) < 0.5);
+      await output.waitForFunction(
+        () => Math.abs(document.querySelector("video[data-media-video]").currentTime - 2) < 0.5,
+      );
       await page.getByRole("button", { name: "Play", exact: true }).click();
       await output.waitForFunction(() => !document.querySelector("video[data-media-video]").paused);
       // the browser here plays it muted (nobody clicked the output window): it says so
-      expect(await live.getByRole("button", { name: /^(Mute|Turn the sound on)$/ }).count(), "its sound button");
+      expect(
+        await live.getByRole("button", { name: /^(Mute|Turn the sound on)$/ }).count(),
+        "its sound button",
+      );
       // the YouTube video live again, as the rest of this scenario has it
       await scheduleItem(page, "Welcome Video").dblclick();
       await output.waitForFunction(() => document.querySelector("iframe.embed-frame"));
@@ -3992,9 +5939,13 @@ const ok = await run("web e2e", [
       // a picture at a link: downloaded into the library
       // (here a site of the test's own on this machine; against a deployed copy, that site's icon)
       const { createServer } = await import("node:http");
-      const site = createServer((_, res) => res.writeHead(200, { "Content-Type": "image/png" }).end(png(GREEN, 96, 54)));
+      const site = createServer((_, res) =>
+        res.writeHead(200, { "Content-Type": "image/png" }).end(png(GREEN, 96, 54)),
+      );
       await new Promise((r) => site.listen(0, "127.0.0.1", r));
-      const [pictureUrl, pictureName] = process.env.E2E_URL ? [`${URL}icon-512.png`, "icon-512.png"] : [`http://127.0.0.1:${site.address().port}/Sunrise%20Link.png`, "Sunrise Link.png"];
+      const [pictureUrl, pictureName] = process.env.E2E_URL
+        ? [`${URL}icon-512.png`, "icon-512.png"]
+        : [`http://127.0.0.1:${site.address().port}/Sunrise%20Link.png`, "Sunrise Link.png"];
       try {
         dialog = await addLink(pictureUrl);
         await dialog.getByText("A picture or video file", { exact: false }).waitFor();
@@ -4005,7 +5956,11 @@ const ok = await run("web e2e", [
           .filter({ hasText: /^(Added|Couldn't|.*: not a)/ })
           .first()
           .waitFor({ timeout: 30_000 });
-        expectEqual(await page.locator(".toast span").first().innerText(), "Added 1 picture", "the picture downloaded");
+        expectEqual(
+          await page.locator(".toast span").first().innerText(),
+          "Added 1 picture",
+          "the picture downloaded",
+        );
         await mediaCard(page, pictureName).waitFor();
       } finally {
         site.close();
@@ -4013,22 +5968,33 @@ const ok = await run("web e2e", [
 
       // any other page: shown if its site allows; said so
       dialog = await addLink("example.org/welcome");
-      await dialog.getByText("Many sites don't allow being shown inside another page", { exact: false }).waitFor();
+      await dialog
+        .getByText("Many sites don't allow being shown inside another page", { exact: false })
+        .waitFor();
       await dialog.getByRole("button", { name: "Cancel" }).click();
 
       // a song's video link, to the schedule from Preview
       await tab(page, "Songs");
       await page.getByPlaceholder("Search titles and lyrics").fill("Abide With Me");
       await songRows(page).first().getByRole("button", { name: "Edit song" }).click();
-      const links = page.getByRole("form", { name: "Song editor" }).getByRole("group", { name: "Links" });
+      const links = page
+        .getByRole("form", { name: "Song editor" })
+        .getByRole("group", { name: "Links" });
       await links.getByRole("button", { name: "Add link" }).click();
       await links.getByLabel("Link 1 label").fill("Choir recording");
       await links.getByLabel("Link 1 address").fill("youtu.be/AbCdEfGhIjK");
-      await page.getByRole("form", { name: "Song editor" }).getByRole("button", { name: /^Save/ }).click();
+      await page
+        .getByRole("form", { name: "Song editor" })
+        .getByRole("button", { name: /^Save/ })
+        .click();
       await songRows(page).first().click();
       await panel(page, "Preview").getByRole("button", { name: "Links" }).click();
       await page.getByRole("menuitem", { name: "Add “Choir recording” to the schedule" }).click();
-      expectEqual((await scheduleTitles(page)).at(-1), "Abide With Me: Choir recording", "the song's video in the schedule");
+      expectEqual(
+        (await scheduleTitles(page)).at(-1),
+        "Abide With Me: Choir recording",
+        "the song's video in the schedule",
+      );
       await page.getByPlaceholder("Search titles and lyrics").fill("");
 
       // not deleted while live; then deleted
@@ -4075,30 +6041,78 @@ const ok = await run("web e2e", [
       await dialog.getByText("Grace.docx · 5 sentences and headings").waitFor();
       await dialog.getByRole("button", { name: "Propose an outline" }).click();
       // the outline first: the document's own, in order, its headings shown
-      await dialog.getByTestId("outline-source").getByText("The document's own outline").waitFor({ timeout: 30_000 });
-      expectEqual(await dialog.getByTestId("outline-item").locator(".outline-kind").allInnerTexts(), ["TITLE", "POINT", "POINT"], "a title, then a slide for each heading");
-      expectEqual(await dialog.getByTestId("outline-item").locator(".outline-heading").allInnerTexts(), ["Saved by Grace", "Saved by Grace", "Good"], "its headings");
+      await dialog
+        .getByTestId("outline-source")
+        .getByText("The document's own outline")
+        .waitFor({ timeout: 30_000 });
+      expectEqual(
+        await dialog.getByTestId("outline-item").locator(".outline-kind").allInnerTexts(),
+        ["TITLE", "POINT", "POINT"],
+        "a title, then a slide for each heading",
+      );
+      expectEqual(
+        await dialog.getByTestId("outline-item").locator(".outline-heading").allInnerTexts(),
+        ["Saved by Grace", "Saved by Grace", "Good"],
+        "its headings",
+      );
       // feedback: sent back with the outline, and the revision shows what was asked
       await dialog.getByLabel("Feedback").fill("Put the verse about the world on its own slide.");
       await dialog.getByRole("button", { name: "Revise the outline" }).click();
-      await dialog.getByRole("list", { name: "Rounds" }).getByText("You asked: “Put the verse about the world on its own slide.”").waitFor({ timeout: 30_000 });
-      await dialog.getByTestId("outline-source").getByText("Revised as asked: Put the verse about the world on its own slide.", { exact: false }).waitFor();
-      expectEqual(await dialog.getByLabel("Feedback").inputValue(), "", "the box is empty for the next round");
+      await dialog
+        .getByRole("list", { name: "Rounds" })
+        .getByText("You asked: “Put the verse about the world on its own slide.”")
+        .waitFor({ timeout: 30_000 });
+      await dialog
+        .getByTestId("outline-source")
+        .getByText("Revised as asked: Put the verse about the world on its own slide.", {
+          exact: false,
+        })
+        .waitFor();
+      expectEqual(
+        await dialog.getByLabel("Feedback").inputValue(),
+        "",
+        "the box is empty for the next round",
+      );
       await page.screenshot({ path: `${out}/sermon-outline.png` });
       await dialog.getByRole("button", { name: "Make the slides" }).click();
       await dialog.getByTestId("plan-passage").first().waitFor({ timeout: 30_000 });
-      await dialog.getByLabel("Bible", { exact: true }).selectOption({ label: "King James Version" });
-      expectEqual(await dialog.getByTestId("plan-passage").allInnerTexts(), ["Ephesians 2:8", "John 3:16", "Romans 8:28", "Hezekiah 1:1"], "the passages, in order");
-      expectEqual(await dialog.getByTestId("plan-passage-how").allInnerTexts(), ["reference given", "quoted, no reference", "reference given", "not in this Bible"], "how each came up");
-      expect(await dialog.locator(".passage-check").nth(3).getByRole("checkbox").isDisabled(), "one no Bible has can't be chosen");
+      await dialog
+        .getByLabel("Bible", { exact: true })
+        .selectOption({ label: "King James Version" });
+      expectEqual(
+        await dialog.getByTestId("plan-passage").allInnerTexts(),
+        ["Ephesians 2:8", "John 3:16", "Romans 8:28", "Hezekiah 1:1"],
+        "the passages, in order",
+      );
+      expectEqual(
+        await dialog.getByTestId("plan-passage-how").allInnerTexts(),
+        ["reference given", "quoted, no reference", "reference given", "not in this Bible"],
+        "how each came up",
+      );
+      expect(
+        await dialog.locator(".passage-check").nth(3).getByRole("checkbox").isDisabled(),
+        "one no Bible has can't be chosen",
+      );
       const song = await dialog.getByTestId("plan-song").innerText();
       await dialog.getByText("Slides · 3").waitFor();
-      expectEqual(await dialog.getByLabel("Title", { exact: true }).inputValue(), "Saved by Grace", "titled");
+      expectEqual(
+        await dialog.getByLabel("Title", { exact: true }).inputValue(),
+        "Saved by Grace",
+        "titled",
+      );
       await page.screenshot({ path: `${out}/sermon-plan.png` });
       await dialog.getByRole("button", { name: "Make a new schedule" }).click();
       await page.getByText('Made the schedule "Saved by Grace": 5 items').waitFor();
-      expectEqual(await page.getByLabel("Schedule title").inputValue(), "Saved by Grace", "the new schedule");
-      expectEqual(await scheduleTitles(page), [song, "Ephesians 2:8 (KJV)", "John 3:16 (KJV)", "Romans 8:28 (KJV)", "Saved by Grace"], "in a service's order");
+      expectEqual(
+        await page.getByLabel("Schedule title").inputValue(),
+        "Saved by Grace",
+        "the new schedule",
+      );
+      expectEqual(
+        await scheduleTitles(page),
+        [song, "Ephesians 2:8 (KJV)", "John 3:16 (KJV)", "Romans 8:28 (KJV)", "Saved by Grace"],
+        "in a service's order",
+      );
       await scheduleItem(page, "Saved by Grace").click();
       expectEqual(await thumbs(page, "Preview").count(), 3, "the sermon's slides");
       await openSaved(page, "Sunday Service");
@@ -4110,13 +6124,27 @@ const ok = await run("web e2e", [
       await long.locator('input[aria-label="Document file"]').setInputFiles({
         name: "Long.docx",
         mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        buffer: Buffer.from(docx(Array.from({ length: 24 }, (_, i) => [{ text: `Point ${i + 1}`, style: "heading" }, { text: `What point ${i + 1} says.` }]).flat())),
+        buffer: Buffer.from(
+          docx(
+            Array.from({ length: 24 }, (_, i) => [
+              { text: `Point ${i + 1}`, style: "heading" },
+              { text: `What point ${i + 1} says.` },
+            ]).flat(),
+          ),
+        ),
       });
       await long.getByRole("button", { name: "Propose an outline" }).click();
       await long.getByRole("button", { name: "Make the slides" }).click();
       await long.getByText("Slides · 25").waitFor({ timeout: 30_000 });
-      const shapes = await long.locator(".document-slides .card-slide").evaluateAll((cards) => cards.map((c) => c.getBoundingClientRect().height / c.getBoundingClientRect().width));
-      expect(shapes.length === 25 && shapes.every((r) => Math.abs(r - 9 / 16) < 0.02), `every card 16:9: ${JSON.stringify(shapes.map((r) => r.toFixed(2)))}`);
+      const shapes = await long
+        .locator(".document-slides .card-slide")
+        .evaluateAll((cards) =>
+          cards.map((c) => c.getBoundingClientRect().height / c.getBoundingClientRect().width),
+        );
+      expect(
+        shapes.length === 25 && shapes.every((r) => Math.abs(r - 9 / 16) < 0.02),
+        `every card 16:9: ${JSON.stringify(shapes.map((r) => r.toFixed(2)))}`,
+      );
       await page.screenshot({ path: `${out}/sermon-plan-long.png` });
       await long.getByRole("button", { name: "Close" }).click();
     },
@@ -4142,30 +6170,68 @@ const ok = await run("web e2e", [
     async () => {
       const two = await browser.newContext();
       await two.addInitScript(() => {
-        const laptop = { label: "Built-in", left: 0, top: 0, width: 1512, height: 982, isPrimary: true };
-        const projector = { label: "Projector", left: 1512, top: 0, width: 1920, height: 1080, isPrimary: false };
+        const laptop = {
+          label: "Built-in",
+          left: 0,
+          top: 0,
+          width: 1512,
+          height: 982,
+          isPrimary: true,
+        };
+        const projector = {
+          label: "Projector",
+          left: 1512,
+          top: 0,
+          width: 1920,
+          height: 1080,
+          isPrimary: false,
+        };
         Object.defineProperty(screen, "isExtended", { get: () => true });
-        window.getScreenDetails = async () => ({ screens: [laptop, projector], currentScreen: laptop });
+        window.getScreenDetails = async () => ({
+          screens: [laptop, projector],
+          currentScreen: laptop,
+        });
         const query = navigator.permissions.query.bind(navigator.permissions);
-        navigator.permissions.query = (d) => (d.name === "window-management" ? Promise.resolve({ state: "granted" }) : query(d));
+        navigator.permissions.query = (d) =>
+          d.name === "window-management" ? Promise.resolve({ state: "granted" }) : query(d);
         const real = window.open;
         window.opened = [];
         window.open = (...args) => (window.opened.push(args), real.apply(window, args));
       });
       const p = await open(two);
-      const [popup] = await Promise.all([p.waitForEvent("popup"), p.getByRole("button", { name: "Open output" }).click()]);
+      const [popup] = await Promise.all([
+        p.waitForEvent("popup"),
+        p.getByRole("button", { name: "Open output" }).click(),
+      ]);
       const [url, , features] = (await p.evaluate(() => window.opened))[0];
       expectEqual(url, "output.html#fill", "the output's address asks it to fill its screen");
-      expect(features.includes("left=1512") && features.includes("width=1920") && features.includes("height=1080"), `placed on the projector: ${features}`);
+      expect(
+        features.includes("left=1512") &&
+          features.includes("width=1920") &&
+          features.includes("height=1080"),
+        `placed on the projector: ${features}`,
+      );
       // it goes full screen, or, where the browser wants a click first (headless Chrome on
       // http://localhost), the note asks for one
-      await popup.waitForFunction(() => document.fullscreenElement || document.querySelector(".fill-note"));
+      await popup.waitForFunction(
+        () => document.fullscreenElement || document.querySelector(".fill-note"),
+      );
       // the settings name the screens, and automatic means the projector
       await p.getByRole("button", { name: "Settings" }).click();
-      await p.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Screens", exact: true }).click();
-      expectEqual(await p.getByLabel("Output (the audience screen)").locator("option").first().innerText(), "Automatic: Projector (1920×1080)", "automatic, named");
+      await p
+        .getByRole("dialog", { name: "Settings" })
+        .getByRole("button", { name: "Screens", exact: true })
+        .click();
       expectEqual(
-        [await p.getByLabel("Open the output when something goes live").isChecked(), await p.getByLabel("Open the stage display when something goes live").isChecked()],
+        await p.getByLabel("Output (the audience screen)").locator("option").first().innerText(),
+        "Automatic: Projector (1920×1080)",
+        "automatic, named",
+      );
+      expectEqual(
+        [
+          await p.getByLabel("Open the output when something goes live").isChecked(),
+          await p.getByLabel("Open the stage display when something goes live").isChecked(),
+        ],
         [true, false],
         "going live opens the output, not the stage display, unless set otherwise",
       );
@@ -4180,12 +6246,18 @@ const ok = await run("web e2e", [
       const origin = new globalThis.URL(page.url()).origin;
       // a port of its own: never a companion this computer may be running
       const port = 47398;
-      await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), port);
+      await page.evaluate(
+        (port) => localStorage.setItem("presenter.companionPort", String(port)),
+        port,
+      );
       await mainMenu(page, "Companion app…");
       const dialog = page.getByRole("dialog", { name: "Settings" });
       const status = dialog.getByTestId("companion-status");
       await status.getByText("Not running on this computer", { exact: false }).waitFor();
-      expect(await dialog.getByRole("button", { name: "Start the companion" }).isVisible(), "a way to start it");
+      expect(
+        await dialog.getByRole("button", { name: "Start the companion" }).isVisible(),
+        "a way to start it",
+      );
       if (process.env.E2E_URL) {
         // the site's: the companion's and the desktop app's, one for each system, and each there to download
         for (const [which, what] of [
@@ -4194,10 +6266,17 @@ const ok = await run("web e2e", [
         ]) {
           const links = dialog.locator(`${which} a`);
           await links.first().waitFor();
-          expectEqual((await links.allInnerTexts()).map((t) => t.split("\n")[0]).sort(), ["Mac with Apple chip", "Mac with Intel chip", "Windows"], `a download of ${what} for each system`);
-          for (const href of await links.evaluateAll((as) => as.map((a) => a.href))) expectEqual((await fetch(href, { method: "HEAD" })).status, 200, `${href} is there`);
+          expectEqual(
+            (await links.allInnerTexts()).map((t) => t.split("\n")[0]).sort(),
+            ["Mac with Apple chip", "Mac with Intel chip", "Windows"],
+            `a download of ${what} for each system`,
+          );
+          for (const href of await links.evaluateAll((as) => as.map((a) => a.href)))
+            expectEqual((await fetch(href, { method: "HEAD" })).status, 200, `${href} is there`);
           expect(
-            (await links.evaluateAll((as) => as.map((a) => a.href))).every((h) => (which === ".companion-downloads") === /PresenterCompanion-/.test(h)),
+            (await links.evaluateAll((as) => as.map((a) => a.href))).every(
+              (h) => (which === ".companion-downloads") === /PresenterCompanion-/.test(h),
+            ),
             `${what}'s own files`,
           );
         }
@@ -4205,24 +6284,47 @@ const ok = await run("web e2e", [
       await page.screenshot({ path: `${out}/settings-companion.png` });
       // PowerPoint there (a stand-in), but not yet allowed to record the screen, which its slideshows need
       let allowed = false;
-      const capture = { allowed: async () => allowed, ask: async () => void (allowed = true), watch: async () => ({ stop: async () => {} }) };
-      const companion = createCompanion({ version: "9.9.9", port, origins: [origin], powerpoint: { available: async () => true }, capture });
+      const capture = {
+        allowed: async () => allowed,
+        ask: async () => void (allowed = true),
+        watch: async () => ({ stop: async () => {} }),
+      };
+      const companion = createCompanion({
+        version: "9.9.9",
+        port,
+        origins: [origin],
+        powerpoint: { available: async () => true },
+        capture,
+      });
       await companion.start();
       try {
         await dialog.getByRole("button", { name: "Check again" }).click();
         await status.getByText("Running: Presenter Companion 9.9.9.", { exact: false }).waitFor();
         const screen = dialog.getByTestId("companion-screen");
-        await screen.getByText("has to be allowed to record the screen", { exact: false }).waitFor();
+        await screen
+          .getByText("has to be allowed to record the screen", { exact: false })
+          .waitFor();
         await page.screenshot({ path: `${out}/settings-companion-screen.png` });
         await screen.getByRole("button", { name: "Allow screen recording…" }).click();
         await screen.waitFor({ state: "detached" });
         expect(allowed, "the companion asked for it");
         // another site's page, or none, gets nothing from it
-        expectEqual((await fetch(`http://127.0.0.1:${port}/status`, { headers: { Origin: "https://example.com" } })).status, 403, "another site's page");
+        expectEqual(
+          (
+            await fetch(`http://127.0.0.1:${port}/status`, {
+              headers: { Origin: "https://example.com" },
+            })
+          ).status,
+          403,
+          "another site's page",
+        );
         expectEqual((await fetch(`http://127.0.0.1:${port}/status`)).status, 403, "no page at all");
       } finally {
         await companion.stop();
-        await page.evaluate((port) => localStorage.setItem("presenter.companionPort", String(port)), NO_COMPANION);
+        await page.evaluate(
+          (port) => localStorage.setItem("presenter.companionPort", String(port)),
+          NO_COMPANION,
+        );
       }
       await page.keyboard.press("Escape");
     },
@@ -4238,10 +6340,23 @@ const ok = await run("web e2e", [
       stopApi.renameUser(name, `${name}-renamed`);
       await syncNow(p);
       // taken in as the sync's answer is handled, which can finish just after
-      const names = () => p.evaluate(() => [JSON.parse(localStorage.getItem("presenter.account")).name, localStorage.getItem("presenter.owner")?.split("@")[0]]);
+      const names = () =>
+        p.evaluate(() => [
+          JSON.parse(localStorage.getItem("presenter.account")).name,
+          localStorage.getItem("presenter.owner")?.split("@")[0],
+        ]);
       let kept = await names();
-      for (const end = Date.now() + 10_000; kept[0] !== `${name}-renamed` && Date.now() < end; kept = await names()) await p.waitForTimeout(250);
-      expectEqual(kept, [`${name}-renamed`, `${name}-renamed`], "the new name, for the sign-in and the library's owner");
+      for (
+        const end = Date.now() + 10_000;
+        kept[0] !== `${name}-renamed` && Date.now() < end;
+        kept = await names()
+      )
+        await p.waitForTimeout(250);
+      expectEqual(
+        kept,
+        [`${name}-renamed`, `${name}-renamed`],
+        "the new name, for the sign-in and the library's owner",
+      );
       await p.reload();
       await p.getByTestId("topbar").waitFor();
       expectEqual(await p.getByRole("form", { name: "Sign in" }).count(), 0, "still signed in");
@@ -4254,10 +6369,21 @@ const ok = await run("web e2e", [
     "every file kept on this computer is one the library names: deletes and edits leave none behind",
     async () => {
       const unnamed = await page.evaluate(async () => {
-        const db = await new Promise((r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)));
-        const all = (store) => new Promise((r) => (db.transaction(store).objectStore(store).getAll().onsuccess = (e) => r(e.target.result)));
-        const named = new Set([...(await all("media")), ...(await all("bibles"))].map((r) => r.hash));
-        return (await all("files")).filter((f) => !named.has(f.hash)).map((f) => `${f.hash.slice(0, 8)} (${f.blob.type}, ${f.blob.size} bytes)`);
+        const db = await new Promise(
+          (r) => (indexedDB.open("presenter").onsuccess = (e) => r(e.target.result)),
+        );
+        const all = (store) =>
+          new Promise(
+            (r) =>
+              (db.transaction(store).objectStore(store).getAll().onsuccess = (e) =>
+                r(e.target.result)),
+          );
+        const named = new Set(
+          [...(await all("media")), ...(await all("bibles"))].map((r) => r.hash),
+        );
+        return (await all("files"))
+          .filter((f) => !named.has(f.hash))
+          .map((f) => `${f.hash.slice(0, 8)} (${f.blob.type}, ${f.blob.size} bytes)`);
       });
       expectEqual(unnamed, [], "files kept here that nothing names");
     },

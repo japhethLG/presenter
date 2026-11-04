@@ -21,7 +21,9 @@ describe("companionPlan", () => {
 describe("passing", () => {
   it("is a copy on a disk image or moved aside by Gatekeeper, no place to run from for good", () => {
     expect(passing("/Volumes/Presenter Companion/Presenter Companion.app")).toBe(true);
-    expect(passing("/private/var/folders/x/T/AppTranslocation/ABC/d/Presenter Companion.app")).toBe(true);
+    expect(passing("/private/var/folders/x/T/AppTranslocation/ABC/d/Presenter Companion.app")).toBe(
+      true,
+    );
     expect(passing("/Applications/Presenter Companion.app")).toBe(false);
   });
 });

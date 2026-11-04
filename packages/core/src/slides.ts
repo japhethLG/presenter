@@ -1,4 +1,13 @@
-import type { BibleBook, Fill, Presentation, SlideContent, Song, Theme, ThemeKind, Verse } from "./model.ts";
+import type {
+  BibleBook,
+  Fill,
+  Presentation,
+  SlideContent,
+  Song,
+  Theme,
+  ThemeKind,
+  Verse,
+} from "./model.ts";
 import { DEFAULT_MARGINS } from "./ew/themes.ts";
 import { formatRef } from "./scripture.ts";
 
@@ -19,7 +28,11 @@ export function songSlides(song: Song): SlideContent[] {
 }
 
 /** One slide per verse, numbered, with the reference and translation as the caption. */
-export function scriptureSlides(verses: Verse[], books: BibleBook[], translation: string): SlideContent[] {
+export function scriptureSlides(
+  verses: Verse[],
+  books: BibleBook[],
+  translation: string,
+): SlideContent[] {
   return verses.map((v) => {
     const ref = formatRef(v, books);
     return { label: ref, lines: [`${v.verse} ${v.text}`], caption: `${ref} (${translation})` };
@@ -31,18 +44,31 @@ export function presentationSlides(p: Presentation): SlideContent[] {
     label: s.label,
     lines: [],
     caption: "",
-    custom: { background: s.background, texts: s.texts, images: s.images, ...(s.page ? { page: s.page } : {}), ...(s.drawn ? { drawn: s.drawn } : {}) },
+    custom: {
+      background: s.background,
+      texts: s.texts,
+      images: s.images,
+      ...(s.page ? { page: s.page } : {}),
+      ...(s.drawn ? { drawn: s.drawn } : {}),
+    },
     ...(s.transition ? { transition: s.transition } : {}),
     ...(s.advanceMs ? { advanceMs: s.advanceMs } : {}),
   }));
 }
 
 /** A video or page from another site: played on the output by its site's player. */
-export const embedSlide = (url: string, title: string, thumbnail?: string): SlideContent => ({ label: title, lines: [], caption: "", embed: { url, ...(thumbnail ? { thumbnail } : {}) } });
+export const embedSlide = (url: string, title: string, thumbnail?: string): SlideContent => ({
+  label: title,
+  lines: [],
+  caption: "",
+  embed: { url, ...(thumbnail ? { thumbnail } : {}) },
+});
 
 export function mediaSlide(path: string): SlideContent {
   const name = path.split("/").pop() ?? path;
-  const media: Fill = /\.(mp4|mov|m4v|webm)$/i.test(path) ? { kind: "video", file: path, loop: true } : { kind: "image", file: path };
+  const media: Fill = /\.(mp4|mov|m4v|webm)$/i.test(path)
+    ? { kind: "video", file: path, loop: true }
+    : { kind: "image", file: path };
   return { label: name, lines: [], caption: "", media };
 }
 
@@ -51,13 +77,13 @@ export function defaultTheme(kind: ThemeKind): Theme {
   const box = (y: number, height: number, align: "center" | "left") => {
     const m = DEFAULT_MARGINS[align === "left" ? "caption" : "main"];
     return {
-    rect: { x: 0, y, width: 1, height },
-    margins: { left: m.Left, right: m.Right, top: m.Top, bottom: m.Bottom },
-    align,
-    fontSize: null,
-    autoFit: true,
-    shadow: true,
-    outline: true,
+      rect: { x: 0, y, width: 1, height },
+      margins: { left: m.Left, right: m.Right, top: m.Top, bottom: m.Bottom },
+      align,
+      fontSize: null,
+      autoFit: true,
+      shadow: true,
+      outline: true,
     };
   };
   return {

@@ -65,7 +65,15 @@ import {
   type LiveTab,
   type LiveTabsState,
 } from "@ewport/core";
-import { desktop, forgetMediaUrl, outputBus, sqlJs, type BusMessage, type LiveState, type OutputMode } from "../platform.ts";
+import {
+  desktop,
+  forgetMediaUrl,
+  outputBus,
+  sqlJs,
+  type BusMessage,
+  type LiveState,
+  type OutputMode,
+} from "../platform.ts";
 import {
   device,
   doc,
@@ -119,7 +127,8 @@ const MIME: Record<string, string> = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 };
-const mimeOf = (path: string) => MIME[path.split(".").pop()!.toLowerCase()] ?? "application/octet-stream";
+const mimeOf = (path: string) =>
+  MIME[path.split(".").pop()!.toLowerCase()] ?? "application/octet-stream";
 /** Pictures and videos the app can add: the ones browsers show. */
 export const MEDIA_FILES = /\.(jpe?g|png|gif|bmp|svg|webp|avif|mp4|m4v|mov|webm)$/i;
 /** A file is read whole to be stored; past this, a browser tab may run out of memory. */
@@ -135,7 +144,12 @@ function currentSchedule(): SavedSchedule {
   const latest = docs("schedules").sort((a, b) => b.updated - a.updated)[0];
   return latest ?? blankSchedule();
 }
-const blankSchedule = (): SavedSchedule => ({ id: crypto.randomUUID(), title: "Untitled schedule", items: [], updated: Date.now() });
+const blankSchedule = (): SavedSchedule => ({
+  id: crypto.randomUUID(),
+  title: "Untitled schedule",
+  items: [],
+  updated: Date.now(),
+});
 /** An empty schedule nobody named isn't worth keeping in the list. */
 const unused = (s: SavedSchedule) => s.items.length === 0 && s.title === "Untitled schedule";
 
@@ -158,7 +172,9 @@ const presentationFiles = (p: Presentation) => [
     ...s.images.map((i) => i.file),
     ...(s.page ? [s.page.file] : []),
     ...(s.drawn ? [s.drawn.file, s.drawn.thumb] : []),
-    ...[s.background, ...s.texts.map((t) => t.box.fill)].flatMap((f) => (f && (f.kind === "image" || f.kind === "video") ? [f.file] : [])),
+    ...[s.background, ...s.texts.map((t) => t.box.fill)].flatMap((f) =>
+      f && (f.kind === "image" || f.kind === "video") ? [f.file] : [],
+    ),
   ]),
   ...(p.source ? [p.source] : []),
 ];
@@ -248,7 +264,11 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
       setPresenting(true);
       return new Promise<void>((release) => (lock.current.release = release));
     };
-    void (steal ? navigator.locks.request(PRESENTING, { steal: true }, held) : navigator.locks.request(PRESENTING, { signal: waiting.signal }, held)).catch(() => {
+    void (
+      steal
+        ? navigator.locks.request(PRESENTING, { steal: true }, held)
+        : navigator.locks.request(PRESENTING, { signal: waiting.signal }, held)
+    ).catch(() => {
       // given up for a take-over of this window's own: nothing; taken over by another: waits its turn again
       if (waiting.signal.aborted || lock.current.gone) return;
       setPresenting(false);
@@ -292,27 +312,41 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     return () => removeEventListener("focus", look);
   }, []);
   const officeApps: OfficeApps = {
-    editor: (kind) => (companion?.editing?.[kind] ? (kind === "docx" ? "Word" : "PowerPoint") : "LibreOffice"),
+    editor: (kind) =>
+      companion?.editing?.[kind] ? (kind === "docx" ? "Word" : "PowerPoint") : "LibreOffice",
     drawer: companion?.pictures ? "PowerPoint" : "LibreOffice",
   };
   // the Settings dialog, open at a section, or at the one shown last
   const [settingsOpen, setSettingsOpen] = useState<false | true | SettingsSection>(false);
   // what went live, newest first (the schedule panel's History)
   const [history, setHistory] = useState<HistoryEntry[]>([]);
-  const loadHistory = useCallback(() => void getAll("history").then((all) => setHistory(all.sort((a, b) => b.at - a.at))), []);
+  const loadHistory = useCallback(
+    () => void getAll("history").then((all) => setHistory(all.sort((a, b) => b.at - a.at))),
+    [],
+  );
   useEffect(loadHistory, [loadHistory]);
   // slides and verses by AI (DocumentSlides.tsx): open, with the document it was opened for, if any
-  const [aiDocument, setAiDocument] = useState<{ doc?: { name: string; bytes: ArrayBuffer } } | null>(null);
+  const [aiDocument, setAiDocument] = useState<{
+    doc?: { name: string; bytes: ArrayBuffer };
+  } | null>(null);
   // documents waiting for the operator to say what to make of them: Word, PDF and PowerPoint
   // files (DocumentImport.tsx), and lyric sheets, chosen as such, for songs (LyricSheetImport.tsx)
-  const [documents, setDocuments] = useState<{ name: string; bytes: ArrayBuffer; as?: "lyrics" }[]>([]);
+  const [documents, setDocuments] = useState<{ name: string; bytes: ArrayBuffer; as?: "lyrics" }[]>(
+    [],
+  );
 
   // ---- loading and importing
 
   const reload = useCallback(async () => {
     await upgraded;
     const SQL = await sqlJs();
-    const [s, t, b, m, p] = await Promise.all([getAll("songs"), getAll("themes"), getAll("bibles"), getAll("media"), getAll("presentations")]);
+    const [s, t, b, m, p] = await Promise.all([
+      getAll("songs"),
+      getAll("themes"),
+      getAll("bibles"),
+      getAll("media"),
+      getAll("presentations"),
+    ]);
     setSongs(s.sort((a, b) => a.title.localeCompare(b.title)));
     setThemes(t);
     setPresentations(p.sort((a, b) => a.title.localeCompare(b.title)));
@@ -322,8 +356,14 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
         .filter((p) => /^(Images|Videos)\//.test(p))
         .sort(),
     );
-    setFiles(m.filter((x) => x.path.startsWith("Files/")).sort((a, b) => a.path.localeCompare(b.path)));
-    setLinks(m.filter((x) => x.path.startsWith("Links/") && x.url).sort((a, b) => (a.title ?? "").localeCompare(b.title ?? "")));
+    setFiles(
+      m.filter((x) => x.path.startsWith("Files/")).sort((a, b) => a.path.localeCompare(b.path)),
+    );
+    setLinks(
+      m
+        .filter((x) => x.path.startsWith("Links/") && x.url)
+        .sort((a, b) => (a.title ?? "").localeCompare(b.title ?? "")),
+    );
     // a Bible synced from another device is fetched the first time (a few MB)
     const opened = await Promise.all(
       b.map(async (x) => {
@@ -332,8 +372,14 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
         const bytes = new Uint8Array(await file.arrayBuffer());
         // one Bible this version can't read (a newer format, a damaged file) leaves the others working
         try {
-          if (x.format && x.format !== "ewb" && x.format !== "json") throw new Error(`a newer format (${x.format}): update Presenter`);
-          return [x.id, x.format === "json" ? openBible(JSON.parse(new TextDecoder().decode(gunzipSync(bytes)))) : readEwb(new SQL.Database(bytes))] as const;
+          if (x.format && x.format !== "ewb" && x.format !== "json")
+            throw new Error(`a newer format (${x.format}): update Presenter`);
+          return [
+            x.id,
+            x.format === "json"
+              ? openBible(JSON.parse(new TextDecoder().decode(gunzipSync(bytes))))
+              : readEwb(new SQL.Database(bytes)),
+          ] as const;
         } catch (e) {
           setStatus(`${x.name}: can't open it (${(e as Error).message})`, "error");
           return null;
@@ -359,7 +405,10 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   useEffect(() => {
     startSync();
     return onRemoteChange((stores) => {
-      if (["songs", "themes", "presentations", "bibles", "media"].some((s) => stores.has(s as never))) void reload();
+      if (
+        ["songs", "themes", "presentations", "bibles", "media"].some((s) => stores.has(s as never))
+      )
+        void reload();
       if (stores.has("settings")) setSettings(loadSettings());
       if (stores.has("collections")) setCollections(docs("collections"));
       if (stores.has("history")) loadHistory();
@@ -383,51 +432,97 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     // Word, PDF and PowerPoint: asked about one by one (pages, slides or passages)
     const papers = Array.from(files).filter((f) => /\.(docx|pdf|pptx)$/i.test(f.name));
     if (papers.length) {
-      const read = await Promise.all(papers.map(async (f) => ({ name: f.name, bytes: await f.arrayBuffer() })));
+      const read = await Promise.all(
+        papers.map(async (f) => ({ name: f.name, bytes: await f.arrayBuffer() })),
+      );
       setDocuments((queue) => [...queue, ...read]);
     }
-    for (const file of Array.from(files).filter((f) => !pictures.includes(f) && !papers.includes(f))) {
+    for (const file of Array.from(files).filter(
+      (f) => !pictures.includes(f) && !papers.includes(f),
+    )) {
       setStatus(`Importing ${file.name}…`);
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (/\.ewpck$/i.test(file.name)) {
         done.push(await store(file.name, readEwPackage(bytes, SQL)));
       } else if (/\.ewb$/i.test(file.name)) {
         const bible = readEwb(new SQL.Database(bytes));
-        await putAll("bibles", [{ id: bible.abbrev, name: bible.name, abbrev: bible.abbrev, hash: await putFile(bytes, "application/octet-stream") }]);
+        await putAll("bibles", [
+          {
+            id: bible.abbrev,
+            name: bible.name,
+            abbrev: bible.abbrev,
+            hash: await putFile(bytes, "application/octet-stream"),
+          },
+        ]);
         done.push(`${file.name}: ${bible.name}`);
       } else if (/\.xml$/i.test(file.name)) {
         // an open Bible (Zefania XML), kept in the app's own format
         try {
           const bible = readZefania(new TextDecoder().decode(bytes));
           const packed = gzipSync(new TextEncoder().encode(JSON.stringify(bible)), { level: 9 });
-          await putAll("bibles", [{ id: bible.abbrev, name: bible.name, abbrev: bible.abbrev, hash: await putFile(packed, "application/gzip"), format: "json" }]);
+          await putAll("bibles", [
+            {
+              id: bible.abbrev,
+              name: bible.name,
+              abbrev: bible.abbrev,
+              hash: await putFile(packed, "application/gzip"),
+              format: "json",
+            },
+          ]);
           done.push(`${file.name}: ${bible.name}`);
         } catch (e) {
           done.push(`${file.name}: ${(e as Error).message}`);
         }
       } else if (/\.doc$/i.test(file.name)) {
-        done.push(`${file.name}: not a file this app reads (Word 97–2003): open it in Word or Google Docs and save it as .docx`);
-      } else done.push(`${file.name}: not a picture, video, Word or PDF document, PowerPoint file (.pptx), EasyWorship package (.ewpck) or Bible (.ewb, Zefania .xml)`);
+        done.push(
+          `${file.name}: not a file this app reads (Word 97–2003): open it in Word or Google Docs and save it as .docx`,
+        );
+      } else
+        done.push(
+          `${file.name}: not a picture, video, Word or PDF document, PowerPoint file (.pptx), EasyWorship package (.ewpck) or Bible (.ewb, Zefania .xml)`,
+        );
     }
     // the result is shown once the library has reloaded, so it never runs ahead of the lists
     await reload();
-    if (done.length) setStatus(done.join("; "), done.some((d) => /: not an? |: too large/.test(d)) ? "error" : "info");
+    if (done.length)
+      setStatus(
+        done.join("; "),
+        done.some((d) => /: not an? |: too large/.test(d)) ? "error" : "info",
+      );
   }
 
   // ---- Word and PDF documents, once the operator has said what they are
 
   /** Songs from a lyric sheet; with a collection name, gathered in a new collection. */
   async function addDocumentSongs(list: DocSong[], collection?: string) {
-    const made = list.map((s) => ({ ...newSong(), title: s.title, sections: s.sections, edited: true }));
+    const made = list.map((s) => ({
+      ...newSong(),
+      title: s.title,
+      sections: s.sections,
+      edited: true,
+    }));
     await putAll("songs", made);
-    if (collection) saveCollection({ id: crypto.randomUUID(), title: collection, songIds: made.map((s) => s.id) });
+    if (collection)
+      saveCollection({
+        id: crypto.randomUUID(),
+        title: collection,
+        songIds: made.map((s) => s.id),
+      });
     await reload();
-    setStatus(`Added ${made.length} ${made.length === 1 ? "song" : "songs"}${collection ? ` in the collection "${collection}"` : ""}`);
+    setStatus(
+      `Added ${made.length} ${made.length === 1 ? "song" : "songs"}${collection ? ` in the collection "${collection}"` : ""}`,
+    );
   }
 
   /** Lyric sheets chosen as such ("Songs from a lyric sheet…"), for LyricSheetImport.tsx. */
   async function importLyricSheets(files: FileList) {
-    const read = await Promise.all(Array.from(files).map(async (f) => ({ name: f.name, bytes: await f.arrayBuffer(), as: "lyrics" as const })));
+    const read = await Promise.all(
+      Array.from(files).map(async (f) => ({
+        name: f.name,
+        bytes: await f.arrayBuffer(),
+        as: "lyrics" as const,
+      })),
+    );
     setDocuments((queue) => [...queue, ...read]);
   }
 
@@ -436,16 +531,28 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
    * original when it is kept. The same file imported again replaces its
    * earlier copy, and the files only that copy used go with it.
    */
-  async function addDocumentPresentation(p: Presentation, files: { path: string; bytes: Uint8Array }[], original?: { name: string; bytes: ArrayBuffer }) {
+  async function addDocumentPresentation(
+    p: Presentation,
+    files: { path: string; bytes: Uint8Array }[],
+    original?: { name: string; bytes: ArrayBuffer },
+  ) {
     const folder = `Documents/${p.id.replace(/[^\w.-]+/g, "-")}`;
     const source = original ? `${folder}/${original.name}` : undefined;
     const before = presentations.find((x) => x.id === p.id);
-    await putAll("media", await storeMedia([...files, ...(original && source ? [{ path: source, bytes: new Uint8Array(original.bytes) }] : [])]));
+    await putAll(
+      "media",
+      await storeMedia([
+        ...files,
+        ...(original && source ? [{ path: source, bytes: new Uint8Array(original.bytes) }] : []),
+      ]),
+    );
     const made = source ? { ...p, source } : p;
     await putAll("presentations", [made]);
     if (before) await dropFilesOf(before, [made]);
     await reload();
-    setStatus(`Added the presentation "${p.title}": ${p.slides.length} ${p.slides.length === 1 ? "slide" : "slides"}`);
+    setStatus(
+      `Added the presentation "${p.title}": ${p.slides.length} ${p.slides.length === 1 ? "slide" : "slides"}`,
+    );
   }
 
   /** A document shown as it is: each page a picture on a slide. A Word or PowerPoint file is made a PDF first, by Word or PowerPoint through the companion where it can, else by LibreOffice. */
@@ -453,21 +560,37 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     const d = await import("../documents.ts");
     const office = async () => {
       setStatus(`Drawing ${name}…`);
-      return (await officePdf(name, new Uint8Array(bytes)).catch(() => null)) ?? (await d.officeToPdf(name, bytes, setStatus));
+      return (
+        (await officePdf(name, new Uint8Array(bytes)).catch(() => null)) ??
+        (await d.officeToPdf(name, bytes, setStatus))
+      );
     };
     const pdf = d.OFFICE_FILES.test(name) ? await office() : bytes;
     await addPagesOf(name, pdf, keep ? { name, bytes } : undefined);
   }
 
   /** A presentation of a PDF's pages, for a document called `name`; with the original to keep. */
-  async function addPagesOf(name: string, pdf: ArrayBuffer, original?: { name: string; bytes: ArrayBuffer }) {
+  async function addPagesOf(
+    name: string,
+    pdf: ArrayBuffer,
+    original?: { name: string; bytes: ArrayBuffer },
+  ) {
     const d = await import("../documents.ts");
     const pages = await d.pdfPages(pdf, (n, of) => setStatus(`Drawing page ${n} of ${of}…`));
     const id = `pages:${name}`;
     const folder = `Documents/${id.replace(/[^\w.-]+/g, "-")}`;
-    const files = pages.map((page, i) => ({ path: `${folder}/page-${i + 1}.${page.type === "image/webp" ? "webp" : "png"}`, bytes: page.bytes }));
-    const slides = pages.map((page, i) => pageSlide(files[i]!.path, page.width, page.height, `Page ${i + 1}`));
-    await addDocumentPresentation({ id, title: name.replace(/\.(pdf|docx|pptx)$/i, ""), slides, looping: false }, files, original);
+    const files = pages.map((page, i) => ({
+      path: `${folder}/page-${i + 1}.${page.type === "image/webp" ? "webp" : "png"}`,
+      bytes: page.bytes,
+    }));
+    const slides = pages.map((page, i) =>
+      pageSlide(files[i]!.path, page.width, page.height, `Page ${i + 1}`),
+    );
+    await addDocumentPresentation(
+      { id, title: name.replace(/\.(pdf|docx|pptx)$/i, ""), slides, looping: false },
+      files,
+      original,
+    );
   }
 
   /** A library file's bytes, by its path; undefined when it isn't on this computer (yet). */
@@ -481,14 +604,20 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   async function asPptx(p: Presentation) {
     // the template its slides were made in gives the file its master and layouts, for slides added in LibreOffice
     const template = p.templateId ? templateOf(p.templateId, themes) : undefined;
-    return writePptx(p, await picturesOf([...presentationFiles(p), ...(template ? templateFiles(template) : [])]), template);
+    return writePptx(
+      p,
+      await picturesOf([...presentationFiles(p), ...(template ? templateFiles(template) : [])]),
+      template,
+    );
   }
 
   /** The pictures among library files, to write into a PowerPoint file. */
   async function picturesOf(paths: string[]) {
     const pictures = new Map<string, Uint8Array>();
     for (const path of new Set(paths)) {
-      const bytes = /\.(png|jpe?g|gif|bmp|svg|webp)$/i.test(path) ? await libraryFile(path) : undefined;
+      const bytes = /\.(png|jpe?g|gif|bmp|svg|webp)$/i.test(path)
+        ? await libraryFile(path)
+        : undefined;
       if (bytes) pictures.set(path, bytes);
     }
     return (path: string) => pictures.get(path);
@@ -503,11 +632,27 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   async function editPresentation(p: Presentation) {
     const own = p.source && /\.(docx|pptx)$/i.test(p.source) ? p.source : undefined;
     const pages = p.slides.some((s) => s.page);
-    if (pages && !own) return setStatus(`"${p.title}" shows a document's pages, and the document wasn't kept: import it again, keeping it, to edit it`, "error");
-    const bytes = own && (pages || own.toLowerCase().endsWith(".pptx")) ? await libraryFile(own) : await asPptx(p);
+    if (pages && !own)
+      return setStatus(
+        `"${p.title}" shows a document's pages, and the document wasn't kept: import it again, keeping it, to edit it`,
+        "error",
+      );
+    const bytes =
+      own && (pages || own.toLowerCase().endsWith(".pptx"))
+        ? await libraryFile(own)
+        : await asPptx(p);
     if (!bytes) return setStatus(`The file of "${p.title}" isn't on this computer yet`, "error");
-    const name = own && (pages || own.toLowerCase().endsWith(".pptx")) ? own.split("/").pop()! : `${fileName(p.title)}.pptx`;
-    setEditingFile({ title: p.title, name, bytes: bytes.slice().buffer, pdf: true, save: (file, pdf, by) => saveEditedFile(p, name, file, pdf, by) });
+    const name =
+      own && (pages || own.toLowerCase().endsWith(".pptx"))
+        ? own.split("/").pop()!
+        : `${fileName(p.title)}.pptx`;
+    setEditingFile({
+      title: p.title,
+      name,
+      bytes: bytes.slice().buffer,
+      pdf: true,
+      save: (file, pdf, by) => saveEditedFile(p, name, file, pdf, by),
+    });
   }
 
   /**
@@ -516,7 +661,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
    * first, as editing it would.
    */
   async function drawPresentation(p: Presentation) {
-    if (!p.source?.toLowerCase().endsWith(".pptx")) return saveDeck(p, `${fileName(p.title)}.pptx`, await asPptx(p), "Saved");
+    if (!p.source?.toLowerCase().endsWith(".pptx"))
+      return saveDeck(p, `${fileName(p.title)}.pptx`, await asPptx(p), "Saved");
     const bytes = await libraryFile(p.source);
     if (!bytes) return setStatus(`The file of "${p.title}" isn't on this computer yet`, "error");
     const by = await drawer();
@@ -537,9 +683,22 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     const taken = new Set(presentations.map((x) => x.title));
     let title = "New presentation";
     for (let n = 2; taken.has(title); n++) title = `New presentation ${n}`;
-    const p: Presentation = { id: `deck:${crypto.randomUUID()}`, title, slides: [templateSlide(template, "title", [title], [])], looping: false, templateId: template.id };
+    const p: Presentation = {
+      id: `deck:${crypto.randomUUID()}`,
+      title,
+      slides: [templateSlide(template, "title", [title], [])],
+      looping: false,
+      templateId: template.id,
+    };
     const name = `${fileName(title)}.pptx`;
-    setEditingFile({ title, name, bytes: (await asPptx(p)).slice().buffer, isNew: true, pdf: true, save: (file, pdf, by) => saveEditedFile(p, name, file, pdf, by) });
+    setEditingFile({
+      title,
+      name,
+      bytes: (await asPptx(p)).slice().buffer,
+      isNew: true,
+      pdf: true,
+      save: (file, pdf, by) => saveEditedFile(p, name, file, pdf, by),
+    });
   }
 
   /**
@@ -547,10 +706,23 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
    * presentation made from it again: a document's pages drawn again from the
    * PDF LibreOffice saved with it, a deck's slides read again.
    */
-  async function saveEditedFile(p: Presentation, name: string, file: ArrayBuffer, pdf: ArrayBuffer, by?: "PowerPoint" | "Word") {
+  async function saveEditedFile(
+    p: Presentation,
+    name: string,
+    file: ArrayBuffer,
+    pdf: ArrayBuffer,
+    by?: "PowerPoint" | "Word",
+  ) {
     if (p.slides.some((s) => s.page)) await addPagesOf(name, pdf, { name, bytes: file });
     else
-      await saveDeck(p, name, new Uint8Array(file), presentations.some((x) => x.id === p.id) ? "Saved" : "Added", pdf.byteLength ? pdf : undefined, by === "PowerPoint" ? "PowerPoint" : "LibreOffice");
+      await saveDeck(
+        p,
+        name,
+        new Uint8Array(file),
+        presentations.some((x) => x.id === p.id) ? "Saved" : "Added",
+        pdf.byteLength ? pdf : undefined,
+        by === "PowerPoint" ? "PowerPoint" : "LibreOffice",
+      );
   }
 
   /**
@@ -564,36 +736,67 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
    * again, not copies: by the path this app wrote into the file
    * (pptxWrite.ts), else by their content.
    */
-  async function saveDeck(p: Presentation, name: string, bytes: Uint8Array, done = "Saved", pdf?: ArrayBuffer, pdfBy: Drawer = "LibreOffice") {
+  async function saveDeck(
+    p: Presentation,
+    name: string,
+    bytes: Uint8Array,
+    done = "Saved",
+    pdf?: ArrayBuffer,
+    pdfBy: Drawer = "LibreOffice",
+  ) {
     const records = await getAll("media");
     const stored = new Set(records.map((m) => m.path));
-    const { presentation, media, skipped } = readPptx(bytes, p.id, p.title, (path) => stored.has(path));
+    const { presentation, media, skipped } = readPptx(bytes, p.id, p.title, (path) =>
+      stored.has(path),
+    );
     // the library's file with the same content, the Images/ and Videos/ ones first
-    const byHash = new Map(records.sort((a, b) => Number(/^(Images|Videos)\//.test(a.path)) - Number(/^(Images|Videos)\//.test(b.path))).map((m) => [m.hash, m.path]));
+    const byHash = new Map(
+      records
+        .sort(
+          (a, b) =>
+            Number(/^(Images|Videos)\//.test(a.path)) - Number(/^(Images|Videos)\//.test(b.path)),
+        )
+        .map((m) => [m.hash, m.path]),
+    );
     const same = new Map<string, string>();
     for (const m of media) {
       const path = byHash.get(await sha256(m.bytes as BufferSource));
       if (path) same.set(m.path, path);
     }
     const file = (f: string) => same.get(f) ?? f;
-    const fill = (f: Fill): Fill => (f.kind === "image" || f.kind === "video" ? { ...f, file: file(f.file) } : f);
+    const fill = (f: Fill): Fill =>
+      f.kind === "image" || f.kind === "video" ? { ...f, file: file(f.file) } : f;
     const slides = presentation.slides.map((s) => ({
       ...s,
       background: s.background && fill(s.background),
       images: s.images.map((i) => ({ ...i, file: file(i.file) })),
-      texts: s.texts.map((t) => (t.box.fill ? { ...t, box: { ...t.box, fill: fill(t.box.fill) } } : t)),
+      texts: s.texts.map((t) =>
+        t.box.fill ? { ...t, box: { ...t.box, fill: fill(t.box.fill) } } : t,
+      ),
     }));
-    const source = p.source?.toLowerCase().endsWith(".pptx") ? p.source : `Documents/${p.id.replace(/[^\w.-]+/g, "-")}/${name}`;
+    const source = p.source?.toLowerCase().endsWith(".pptx")
+      ? p.source
+      : `Documents/${p.id.replace(/[^\w.-]+/g, "-")}/${name}`;
     const made: Presentation = { ...p, slides, source };
     const before = presentations.find((x) => x.id === p.id);
-    await putAll("media", await storeMedia([...media.filter((m) => !same.has(m.path)), { path: source, bytes }]));
+    await putAll(
+      "media",
+      await storeMedia([...media.filter((m) => !same.has(m.path)), { path: source, bytes }]),
+    );
     await putAll("presentations", [made]);
     if (before) await dropFilesOf(before, [made]);
     await reload();
     const count = `${made.slides.length} ${made.slides.length === 1 ? "slide" : "slides"}`;
     const by = pdf ? pdfBy : await drawer();
     setStatus(`${done} the presentation "${p.title}": ${count}; ${by} is drawing them…`);
-    drawLater(made, name, bytes, skipped.length ? ` (left out: ${skipped.join(", ")})` : "", pdf, by);
+    drawLater(
+      made,
+      name,
+      bytes,
+      skipped.length ? ` (left out: ${skipped.join(", ")})` : "",
+      pdf,
+      by,
+    );
   }
 
   /**
@@ -604,25 +807,41 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
    * stays as the app draws it. When the PDF's pages aren't the deck's slides,
    * it says so, and the deck stays as it was.
    */
-  async function drawnSlides(p: Presentation, name: string, bytes: Uint8Array, pdf?: ArrayBuffer, by: Drawer = "LibreOffice") {
+  async function drawnSlides(
+    p: Presentation,
+    name: string,
+    bytes: Uint8Array,
+    pdf?: ArrayBuffer,
+    by: Drawer = "LibreOffice",
+  ) {
     const d = await import("../documents.ts");
     // quietly: the operator has gone on to other things
     const quiet = () => {};
-    const office = !pdf && by === "PowerPoint" ? await officePdf(name, bytes).catch((e: Error) => (console.warn(`PowerPoint couldn't draw ${name}:`, e.message), null)) : null;
+    const office =
+      !pdf && by === "PowerPoint"
+        ? await officePdf(name, bytes).catch(
+            (e: Error) => (console.warn(`PowerPoint couldn't draw ${name}:`, e.message), null),
+          )
+        : null;
     // PowerPoint unable after all: LibreOffice
     const drew: Drawer = pdf || office ? by : "LibreOffice";
     const made = pdf ?? office ?? (await d.officeToPdf(name, bytes.slice().buffer, quiet));
     const pages = await d.pdfPages(made, quiet, d.SLIDE_WIDTH, d.THUMB_WIDTH);
-    if (pages.length !== p.slides.length) throw new Error(`${drew} drew ${pages.length} slides, not ${p.slides.length}`);
+    if (pages.length !== p.slides.length)
+      throw new Error(`${drew} drew ${pages.length} slides, not ${p.slides.length}`);
     const folder = `PowerPoint/${p.id.replace(/[^\w.-]+/g, "-")}`;
     const files: { path: string; bytes: Uint8Array }[] = [];
-    const video = (s: PresentationSlide) => [s.background, ...s.texts.map((t) => t.box.fill)].some((f) => f?.kind === "video");
+    const video = (s: PresentationSlide) =>
+      [s.background, ...s.texts.map((t) => t.box.fill)].some((f) => f?.kind === "video");
     const slides = p.slides.map((s, i): PresentationSlide => {
       const { drawn: _, ...own } = s;
       if (video(s)) return own;
       const page = pages[i]!;
       const ext = page.type === "image/webp" ? "webp" : "png";
-      const [file, thumb] = [`${folder}/slide-${i + 1}.${ext}`, `${folder}/slide-${i + 1}-small.${ext}`];
+      const [file, thumb] = [
+        `${folder}/slide-${i + 1}.${ext}`,
+        `${folder}/slide-${i + 1}-small.${ext}`,
+      ];
       files.push({ path: file, bytes: page.bytes }, { path: thumb, bytes: page.thumb!.bytes });
       return { ...own, drawn: { file, thumb, width: page.width, height: page.height } };
     });
@@ -632,12 +851,25 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   // decks drawn in a hidden LibreOffice, one at a time (it takes a few hundred megabytes while it runs)
   const drawing = useRef(Promise.resolve());
   /** A deck drawn by `by` after it is kept (from `pdf` when LibreOffice saved one), unless it changed or went meanwhile. */
-  function drawLater(p: Presentation, name: string, bytes: Uint8Array, left: string, pdf?: ArrayBuffer, by: Drawer = "LibreOffice") {
+  function drawLater(
+    p: Presentation,
+    name: string,
+    bytes: Uint8Array,
+    left: string,
+    pdf?: ArrayBuffer,
+    by: Drawer = "LibreOffice",
+  ) {
     drawing.current = drawing.current.then(async () => {
       const drawn = await drawnSlides(p, name, bytes, pdf, by).catch((e: Error) => e.message);
       const now = (await getAll("presentations")).find((x) => x.id === p.id);
-      if (!now || now.source !== p.source || JSON.stringify(now.slides) !== JSON.stringify(p.slides)) return;
-      if (typeof drawn === "string") return setStatus(`"${p.title}" is shown as the app draws it${left}: ${drawn}`);
+      if (
+        !now ||
+        now.source !== p.source ||
+        JSON.stringify(now.slides) !== JSON.stringify(p.slides)
+      )
+        return;
+      if (typeof drawn === "string")
+        return setStatus(`"${p.title}" is shown as the app draws it${left}: ${drawn}`);
       await putAll("media", await storeMedia(drawn.files));
       await putAll("presentations", [{ ...now, slides: drawn.slides }]);
       await reload();
@@ -648,7 +880,15 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   /** A PowerPoint file as slides to show and edit: its text boxes, pictures and backgrounds; the file is the presentation's own. */
   async function addPptxSlides(name: string, bytes: ArrayBuffer) {
     const id = `pptx:${name}`;
-    await saveDeck({ ...(presentations.find((x) => x.id === id) ?? { id, slides: [], looping: false }), title: name.replace(/\.pptx$/i, "") }, name, new Uint8Array(bytes), "Added");
+    await saveDeck(
+      {
+        ...(presentations.find((x) => x.id === id) ?? { id, slides: [], looping: false }),
+        title: name.replace(/\.pptx$/i, ""),
+      },
+      name,
+      new Uint8Array(bytes),
+      "Added",
+    );
   }
 
   /** Slides made by AI from a document (DocumentSlides.tsx), kept as a PowerPoint file to edit in LibreOffice. */
@@ -660,7 +900,9 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     if (!title.trim() || title.trim() === p.title) return;
     const made = { ...p, title: title.trim() };
     await putAll("presentations", [made]);
-    setPresentations((list) => list.map((x) => (x.id === p.id ? made : x)).sort((a, b) => a.title.localeCompare(b.title)));
+    setPresentations((list) =>
+      list.map((x) => (x.id === p.id ? made : x)).sort((a, b) => a.title.localeCompare(b.title)),
+    );
     setStatus(`Renamed the presentation "${made.title}"`);
   }
 
@@ -718,9 +960,15 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     const problems: string[] = [];
     for (const file of files) {
       const type = mimeOf(file.name);
-      const folder = type.startsWith("image/") ? "Images" : type.startsWith("video/") ? "Videos" : null;
+      const folder = type.startsWith("image/")
+        ? "Images"
+        : type.startsWith("video/")
+          ? "Videos"
+          : null;
       if (!folder || !MEDIA_FILES.test(file.name)) {
-        problems.push(`${file.name}: not a picture or video this app can show (JPEG, PNG, GIF, WebP, SVG; MP4, WebM, MOV)`);
+        problems.push(
+          `${file.name}: not a picture or video this app can show (JPEG, PNG, GIF, WebP, SVG; MP4, WebM, MOV)`,
+        );
         continue;
       }
       if (file.size > MAX_MEDIA) {
@@ -731,9 +979,11 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const hash = await putFile(bytes, type);
       const dot = file.name.lastIndexOf(".");
-      const [stem, ext] = dot > 0 ? [file.name.slice(0, dot), file.name.slice(dot)] : [file.name, ""];
+      const [stem, ext] =
+        dot > 0 ? [file.name.slice(0, dot), file.name.slice(dot)] : [file.name, ""];
       let path = `${folder}/${file.name}`;
-      for (let n = 2; have.has(path) && have.get(path) !== hash; n++) path = `${folder}/${stem} (${n})${ext}`;
+      for (let n = 2; have.has(path) && have.get(path) !== hash; n++)
+        path = `${folder}/${stem} (${n})${ext}`;
       if (have.get(path) !== hash) {
         await putAll("media", [{ path, hash, type, size: bytes.length }]);
         have.set(path, hash);
@@ -743,7 +993,12 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     await reload();
     const pictures = paths.filter((p) => p.startsWith("Images/")).length;
     const videos = paths.length - pictures;
-    const added = [pictures && `${pictures} ${pictures === 1 ? "picture" : "pictures"}`, videos && `${videos} ${videos === 1 ? "video" : "videos"}`].filter(Boolean).join(" and ");
+    const added = [
+      pictures && `${pictures} ${pictures === 1 ? "picture" : "pictures"}`,
+      videos && `${videos} ${videos === 1 ? "video" : "videos"}`,
+    ]
+      .filter(Boolean)
+      .join(" and ");
     return { paths, report: [added && `Added ${added}`, ...problems].filter(Boolean).join("; ") };
   }
 
@@ -775,10 +1030,23 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
 
   async function saveSong(song: Song) {
     await putAll("songs", [song]);
-    setSongs((list) => [...list.filter((s) => s.id !== song.id), song].sort((a, b) => a.title.localeCompare(b.title)));
+    setSongs((list) =>
+      [...list.filter((s) => s.id !== song.id), song].sort((a, b) =>
+        a.title.localeCompare(b.title),
+      ),
+    );
     // schedule items show the song's title
-    if (schedule.items.some((x) => x.type === "song" && x.songId === song.id && x.title !== song.title))
-      saveSchedule({ ...schedule, items: schedule.items.map((x) => (x.type === "song" && x.songId === song.id ? { ...x, title: song.title } : x)) });
+    if (
+      schedule.items.some(
+        (x) => x.type === "song" && x.songId === song.id && x.title !== song.title,
+      )
+    )
+      saveSchedule({
+        ...schedule,
+        items: schedule.items.map((x) =>
+          x.type === "song" && x.songId === song.id ? { ...x, title: song.title } : x,
+        ),
+      });
     setEditing(null);
     setStatus(`Saved "${song.title}"`);
   }
@@ -787,9 +1055,17 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
 
   async function saveTheme(theme: Theme) {
     await putAll("themes", [theme]);
-    setThemes((list) => (list.some((t) => t.id === theme.id) ? list.map((t) => (t.id === theme.id ? theme : t)) : [...list, theme]));
+    setThemes((list) =>
+      list.some((t) => t.id === theme.id)
+        ? list.map((t) => (t.id === theme.id ? theme : t))
+        : [...list, theme],
+    );
     setEditingTheme(null);
-    setStatus(theme.kind === "presentation" ? `Saved the template "${theme.title}"` : `Saved theme "${theme.title}"`);
+    setStatus(
+      theme.kind === "presentation"
+        ? `Saved the template "${theme.title}"`
+        : `Saved theme "${theme.title}"`,
+    );
   }
 
   /** The templates to choose from: the built-in ones, then the library's. */
@@ -811,7 +1087,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
         const ext = bg.file.split(".").pop();
         const taken = new Set(media);
         let path = `${bg.kind === "image" ? "Images" : "Videos"}/${p.title} background.${ext}`;
-        for (let n = 2; taken.has(path); n++) path = path.replace(/( \(\d+\))?\.[^.]+$/, ` (${n}).${ext}`);
+        for (let n = 2; taken.has(path); n++)
+          path = path.replace(/( \(\d+\))?\.[^.]+$/, ` (${n}).${ext}`);
         await putAll("media", [{ ...record, path }]);
         setMedia((all) => [...all, path].sort());
         const look = { ...t.look!, background: { ...bg, file: path } };
@@ -832,10 +1109,19 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     // one made before designs (EasyWorship's) is its look's
     const base = t.look || t.frames ? t : { ...t, look: lookOfTemplate(t) };
     const background = base.look?.background?.kind === "image" ? [base.look.background.file] : [];
-    const bytes = t.file ? await libraryFile(t.file) : templateFileOf(base, await picturesOf([...templateFiles(base), ...background]));
-    if (!bytes) return setStatus(`The file of the template "${t.title}" isn't on this computer yet`, "error");
+    const bytes = t.file
+      ? await libraryFile(t.file)
+      : templateFileOf(base, await picturesOf([...templateFiles(base), ...background]));
+    if (!bytes)
+      return setStatus(`The file of the template "${t.title}" isn't on this computer yet`, "error");
     const name = `${fileName(t.title)}.pptx`;
-    setEditingFile({ title: t.title, name, bytes: bytes.slice().buffer, isNew, save: (file) => saveTemplateFile(base, new Uint8Array(file)) });
+    setEditingFile({
+      title: t.title,
+      name,
+      bytes: bytes.slice().buffer,
+      isNew,
+      save: (file) => saveTemplateFile(base, new Uint8Array(file)),
+    });
   }
 
   /** A new template: a copy of the default one, open in LibreOffice, kept when saved. */
@@ -844,7 +1130,10 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     let title = "New template";
     for (let n = 2; taken.has(title); n++) title = `New template ${n}`;
     const from = templateOf(settings.presentationTemplateId, themes);
-    await editTemplate({ ...structuredClone(from), id: `theme-${crypto.randomUUID()}`, title, edited: true }, true);
+    await editTemplate(
+      { ...structuredClone(from), id: `theme-${crypto.randomUUID()}`, title, edited: true },
+      true,
+    );
   }
 
   /**
@@ -876,9 +1165,14 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
 
   /** Removes the files only template `t` kept, not those another template, one of `kept`, or a presentation uses. */
   async function dropTemplateFiles(t: Theme, kept: Theme[] = []) {
-    const others = new Set([...[...themes.filter((x) => x.id !== t.id), ...kept].flatMap(templateFiles), ...presentations.flatMap(presentationFiles)]);
+    const others = new Set([
+      ...[...themes.filter((x) => x.id !== t.id), ...kept].flatMap(templateFiles),
+      ...presentations.flatMap(presentationFiles),
+    ]);
     const stored = new Map((await getAll("media")).map((m) => [m.path, m.hash]));
-    const own = [...new Set(templateFiles(t))].filter((f) => f.startsWith("Templates/") && !others.has(f) && stored.has(f));
+    const own = [...new Set(templateFiles(t))].filter(
+      (f) => f.startsWith("Templates/") && !others.has(f) && stored.has(f),
+    );
     for (const f of own) await remove("media", f);
     await dropUnusedFiles(own.map((f) => stored.get(f)!));
   }
@@ -890,15 +1184,27 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     // a built-in one is back as it came, and stays wherever it was used
     if (isBuiltIn(theme)) return setStatus(`Reset "${theme.title}" to the original`);
     // whatever used it falls back to the default theme of its kind
-    if (settings.songThemeId === theme.id || settings.scriptureThemeId === theme.id || settings.presentationTemplateId === theme.id)
+    if (
+      settings.songThemeId === theme.id ||
+      settings.scriptureThemeId === theme.id ||
+      settings.presentationTemplateId === theme.id
+    )
       saveSettings({
         ...settings,
         songThemeId: settings.songThemeId === theme.id ? undefined : settings.songThemeId,
-        scriptureThemeId: settings.scriptureThemeId === theme.id ? undefined : settings.scriptureThemeId,
-        presentationTemplateId: settings.presentationTemplateId === theme.id ? undefined : settings.presentationTemplateId,
+        scriptureThemeId:
+          settings.scriptureThemeId === theme.id ? undefined : settings.scriptureThemeId,
+        presentationTemplateId:
+          settings.presentationTemplateId === theme.id
+            ? undefined
+            : settings.presentationTemplateId,
       });
     setEditingTheme(null);
-    setStatus(theme.kind === "presentation" ? `Deleted the template "${theme.title}"` : `Deleted theme "${theme.title}"`);
+    setStatus(
+      theme.kind === "presentation"
+        ? `Deleted the template "${theme.title}"`
+        : `Deleted theme "${theme.title}"`,
+    );
   }
 
   // ---- collections
@@ -937,7 +1243,12 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   }
 
   /** A link's schedule item. */
-  const linkItem = (l: StoredMedia): NewScheduleItem => ({ type: "embed", url: l.url!, title: l.title ?? l.site ?? "Link", ...(l.thumbnail ? { thumbnail: l.thumbnail } : {}) });
+  const linkItem = (l: StoredMedia): NewScheduleItem => ({
+    type: "embed",
+    url: l.url!,
+    title: l.title ?? l.site ?? "Link",
+    ...(l.thumbnail ? { thumbnail: l.thumbnail } : {}),
+  });
 
   /** A picture or video at a link, fetched through the server and kept in the library like one added from the computer. */
   async function downloadLink(url: string): Promise<string | null> {
@@ -950,7 +1261,10 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
       return paths[0] ?? null;
     } catch (e) {
       const why = (e as Error).message.replace(/^fetch: \d+\s*/, "");
-      setStatus(why ? `Couldn't download it: ${why}` : "Sign in to an account to download links.", "error");
+      setStatus(
+        why ? `Couldn't download it: ${why}` : "Sign in to an account to download links.",
+        "error",
+      );
       return null;
     }
   }
@@ -969,7 +1283,9 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   /** Where the schedules use something: "2 schedules", for a confirmation. */
   const scheduleUses = (uses: (x: ScheduleItem) => boolean) => {
     const n = docs("schedules").filter((s) => s.items.some(uses)).length;
-    return n ? ` It is in ${n === 1 ? "a schedule" : `${n} schedules`}, which will show it as missing.` : "";
+    return n
+      ? ` It is in ${n === 1 ? "a schedule" : `${n} schedules`}, which will show it as missing.`
+      : "";
   };
   /** Something deleted while it is live is taken off the output: the confirmation says so. */
   const liveNote = (uses: (x: ScheduleItem) => boolean) =>
@@ -979,7 +1295,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
         ? " It is in one of Live's tabs: deleting it closes that tab."
         : "";
   // out of every tab it is in, not only the one on the output (Back would bring it back)
-  const takeOff = (uses: (x: ScheduleItem) => boolean) => setTabs((t) => mapLive(t, (x) => (uses(x.item) ? null : x)));
+  const takeOff = (uses: (x: ScheduleItem) => boolean) =>
+    setTabs((t) => mapLive(t, (x) => (uses(x.item) ? null : x)));
 
   async function deleteSongs(list: Song[]) {
     const ids = new Set(list.map((s) => s.id));
@@ -989,7 +1306,9 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     if (!confirm(`Delete ${what}?${liveNote(uses)}${scheduleUses(uses)}`)) return;
     takeOff(uses);
     for (const s of list) await remove("songs", s.id);
-    for (const c of docs("collections")) if (c.songIds.some((id) => ids.has(id))) putDoc("collections", c.id, { ...c, songIds: c.songIds.filter((id) => !ids.has(id)) });
+    for (const c of docs("collections"))
+      if (c.songIds.some((id) => ids.has(id)))
+        putDoc("collections", c.id, { ...c, songIds: c.songIds.filter((id) => !ids.has(id)) });
     setCollections(docs("collections"));
     setSongs((all) => all.filter((s) => !ids.has(s.id)));
     if (preview && uses(preview.item)) setPreview(null);
@@ -1002,16 +1321,23 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
    * media tab's, nor any another presentation, or one of `kept`, uses.
    */
   async function dropFilesOf(p: Presentation, kept: Presentation[] = []) {
-    const others = new Set([...[...presentations.filter((x) => x.id !== p.id), ...kept].flatMap(presentationFiles), ...themes.flatMap(templateFiles)]);
+    const others = new Set([
+      ...[...presentations.filter((x) => x.id !== p.id), ...kept].flatMap(presentationFiles),
+      ...themes.flatMap(templateFiles),
+    ]);
     const stored = new Map((await getAll("media")).map((m) => [m.path, m.hash]));
-    const own = [...new Set(presentationFiles(p))].filter((f) => !/^(Images|Videos)\//.test(f) && !others.has(f) && stored.has(f));
+    const own = [...new Set(presentationFiles(p))].filter(
+      (f) => !/^(Images|Videos)\//.test(f) && !others.has(f) && stored.has(f),
+    );
     for (const f of own) await remove("media", f);
     await dropUnusedFiles(own.map((f) => stored.get(f)!));
   }
 
-  const presentationUses = (p: Presentation) => (x: ScheduleItem) => x.type === "presentation" && x.presentationId === p.id;
+  const presentationUses = (p: Presentation) => (x: ScheduleItem) =>
+    x.type === "presentation" && x.presentationId === p.id;
   /** What deleting a presentation would also do: take it off the output, leave schedules without it. */
-  const deleteNotes = (p: Presentation) => `${liveNote(presentationUses(p))}${scheduleUses(presentationUses(p))}`.trim();
+  const deleteNotes = (p: Presentation) =>
+    `${liveNote(presentationUses(p))}${scheduleUses(presentationUses(p))}`.trim();
 
   /**
    * Deletes a presentation, as asked (DeletePresentation.tsx): its file, the
@@ -1023,13 +1349,15 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     setDeleting(null);
     takeOff(uses);
     let kept = "";
-    const record = keepFile && p.source ? (await getAll("media")).find((m) => m.path === p.source) : undefined;
+    const record =
+      keepFile && p.source ? (await getAll("media")).find((m) => m.path === p.source) : undefined;
     if (record) {
       // under its own name; a name taken by another kept file gets a number
       const name = p.source!.split("/").pop()!;
       const taken = new Set(files.map((f) => f.path));
       let path = `Files/${name}`;
-      for (let n = 2; taken.has(path); n++) path = `Files/${name.replace(/(\.[^.]+)?$/, ` (${n})$1`)}`;
+      for (let n = 2; taken.has(path); n++)
+        path = `Files/${name.replace(/(\.[^.]+)?$/, ` (${n})$1`)}`;
       await putAll("media", [{ ...record, path }]);
       kept = path.split("/").pop()!;
     }
@@ -1038,7 +1366,11 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     setPresentations((all) => all.filter((x) => x.id !== p.id));
     if (preview && uses(preview.item)) setPreview(null);
     if (kept) await reload();
-    setStatus(kept ? `Deleted the presentation "${p.title}"; "${kept}" is kept in Media, under Documents` : `Deleted the presentation "${p.title}"`);
+    setStatus(
+      kept
+        ? `Deleted the presentation "${p.title}"; "${kept}" is kept in Media, under Documents`
+        : `Deleted the presentation "${p.title}"`,
+    );
   }
 
   async function deleteBible(id: string) {
@@ -1059,12 +1391,15 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   async function deleteMedia(path: string) {
     const name = path.split("/").pop()!;
     const uses = (x: ScheduleItem) => x.type === "media" && x.path === path;
-    const background = (t: Theme | null) => (t?.background?.kind === "image" || t?.background?.kind === "video") && t.background.file === path;
+    const background = (t: Theme | null) =>
+      (t?.background?.kind === "image" || t?.background?.kind === "video") &&
+      t.background.file === path;
     // shown, or the background of what is shown
     const onLive = (x: ScheduleItem) => uses(x) || background(themeOf(x));
     const inThemes = themes.filter(background).map((t) => `"${t.title}"`);
     const notes = [
-      inThemes.length && ` It is the background of ${inThemes.length === 1 ? "the theme" : "the themes"} ${inThemes.join(", ")}, which will have none.`,
+      inThemes.length &&
+        ` It is the background of ${inThemes.length === 1 ? "the theme" : "the themes"} ${inThemes.join(", ")}, which will have none.`,
       settings.logo === path && " It is the logo.",
       liveNote(onLive),
       scheduleUses(uses),
@@ -1086,9 +1421,17 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   /** An EasyWorship profile folder, e.g. /Users/Shared/Softouch/Easyworship/Default on a Mac. */
   async function importProfile(list: FileList) {
     const SQL = await sqlJs();
-    const wanted = Array.from(list).filter((f) => /\/Data\/(Songs|SongWords|PresentationLayouts)\.db$/.test(f.webkitRelativePath) || /\/Resources\/(Images|Videos)\//.test(f.webkitRelativePath));
+    const wanted = Array.from(list).filter(
+      (f) =>
+        /\/Data\/(Songs|SongWords|PresentationLayouts)\.db$/.test(f.webkitRelativePath) ||
+        /\/Resources\/(Images|Videos)\//.test(f.webkitRelativePath),
+    );
     const folder = list[0]?.webkitRelativePath.split("/")[0] ?? "folder";
-    if (!wanted.some((f) => f.name === "Songs.db")) return setStatus(`${folder}: no EasyWorship databases found (pick the profile folder, e.g. Easyworship/Default)`, "error");
+    if (!wanted.some((f) => f.name === "Songs.db"))
+      return setStatus(
+        `${folder}: no EasyWorship databases found (pick the profile folder, e.g. Easyworship/Default)`,
+        "error",
+      );
     setStatus(`Importing ${folder}…`);
     const files: Record<string, Uint8Array> = {};
     for (const f of wanted) files[f.webkitRelativePath] = new Uint8Array(await f.arrayBuffer());
@@ -1116,7 +1459,9 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     openSaved({ ...blankSchedule(), title: file.name.replace(/\.[^.]+$/, ""), items });
     setPreview(null);
     await reload();
-    setStatus(`Opened EasyWorship schedule "${file.name}": ${items.length} items, ${ew.songs.length} songs`);
+    setStatus(
+      `Opened EasyWorship schedule "${file.name}": ${items.length} items, ${ew.songs.length} songs`,
+    );
   }
 
   // ---- slides and themes for an item
@@ -1132,7 +1477,9 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
         case "scripture": {
           const bible = bibles.get(item.bibleId);
           const passage = bible && parsePassage(item.passage, bible.books);
-          return bible && passage ? scriptureSlides(passageVerses(passage, bible.bookVerses), bible.books, bible.abbrev) : [];
+          return bible && passage
+            ? scriptureSlides(passageVerses(passage, bible.bookVerses), bible.books, bible.abbrev)
+            : [];
         }
         case "media":
           return [mediaSlide(item.path)];
@@ -1156,7 +1503,9 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
       const now = currentSlides(item);
       if (now.length || !item?.id.startsWith("history:")) return now;
       const entry = history.find((e) => `history:${e.id}` === item.id);
-      return entry ? entry.slides.map((s) => ({ label: s.label, lines: s.lines, caption: s.caption })) : [];
+      return entry
+        ? entry.slides.map((s) => ({ label: s.label, lines: s.lines, caption: s.caption }))
+        : [];
     },
     [currentSlides, history],
   );
@@ -1175,15 +1524,22 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     (item: ScheduleItem | undefined): Theme | null => {
       if (!item) return null;
       const kind = item.type === "scripture" ? "scripture" : "song";
-      const id = item.themeId ?? (kind === "song" ? settings.songThemeId : settings.scriptureThemeId);
+      const id =
+        item.themeId ?? (kind === "song" ? settings.songThemeId : settings.scriptureThemeId);
       return themes.find((t) => t.id === id) ?? themesOf(kind, themes)[0]!;
     },
     [themes, settings],
   );
 
-  const songOf = (item: ScheduleItem | undefined) => (item?.type === "song" ? songs.find((s) => s.id === item.songId) : undefined);
+  const songOf = (item: ScheduleItem | undefined) =>
+    item?.type === "song" ? songs.find((s) => s.id === item.songId) : undefined;
   const previewSong = songOf(preview?.item);
-  const previewPresentation = preview?.item.type === "presentation" ? presentations.find((p) => p.id === (preview.item as { presentationId: string }).presentationId) : undefined;
+  const previewPresentation =
+    preview?.item.type === "presentation"
+      ? presentations.find(
+          (p) => p.id === (preview.item as { presentationId: string }).presentationId,
+        )
+      : undefined;
   const previewSlides = useMemo(() => slidesOf(preview?.item), [preview, slidesOf]);
   const liveSlides = useMemo(() => slidesOf(live?.item), [live, slidesOf]);
 
@@ -1213,10 +1569,13 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     [items[i], items[j]] = [items[j]!, items[i]!];
     saveSchedule({ ...schedule, items });
   };
-  const removeItem = (id: string) => saveSchedule({ ...schedule, items: schedule.items.filter((x) => x.id !== id) });
+  const removeItem = (id: string) =>
+    saveSchedule({ ...schedule, items: schedule.items.filter((x) => x.id !== id) });
   /** A schedule item's note ("Skip verse 3"), for whoever runs the service; empty removes it. */
   const setNote = (id: string, note: string) => {
-    const items = schedule.items.map((x) => (x.id === id ? { ...x, note: note.trim() || undefined } : x));
+    const items = schedule.items.map((x) =>
+      x.id === id ? { ...x, note: note.trim() || undefined } : x,
+    );
     saveSchedule({ ...schedule, items });
     if (preview?.item.id === id) setPreview({ ...preview, item: items.find((x) => x.id === id)! });
   };
@@ -1230,10 +1589,15 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     setDropTarget(null);
     if (what.kind === "theme") {
       if (!beforeId) return;
-      const theme = themes.find((t) => t.id === what.id) ?? [defaultTheme("song"), defaultTheme("scripture")].find((t) => t.id === what.id);
+      const theme =
+        themes.find((t) => t.id === what.id) ??
+        [defaultTheme("song"), defaultTheme("scripture")].find((t) => t.id === what.id);
       return applyTheme(beforeId, theme?.id);
     }
-    const moving = what.kind === "schedule" ? schedule.items.find((x) => x.id === what.id) : ({ ...what.item, id: crypto.randomUUID() } as ScheduleItem);
+    const moving =
+      what.kind === "schedule"
+        ? schedule.items.find((x) => x.id === what.id)
+        : ({ ...what.item, id: crypto.randomUUID() } as ScheduleItem);
     if (!moving || moving.id === beforeId) return;
     const rest = schedule.items.filter((x) => x.id !== moving.id);
     const at = beforeId ? rest.findIndex((x) => x.id === beforeId) : rest.length;
@@ -1254,7 +1618,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
 
   /** Makes a schedule the open one (and saves it). */
   function openSaved(next: SavedSchedule) {
-    if (next.id !== schedule.id && unused(schedule) && doc("schedules", schedule.id)) putDoc("schedules", schedule.id, null);
+    if (next.id !== schedule.id && unused(schedule) && doc("schedules", schedule.id))
+      putDoc("schedules", schedule.id, null);
     const saved = { ...next, updated: next.updated || Date.now() };
     if (!doc("schedules", saved.id)) putDoc("schedules", saved.id, saved);
     saveDevice({ ...device(), scheduleId: saved.id });
@@ -1274,7 +1639,9 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     const full = items.map((item) => ({ ...item, id: crypto.randomUUID() }) as ScheduleItem);
     if (asNew) openSaved({ ...blankSchedule(), title, items: full });
     else saveSchedule({ ...schedule, items: [...schedule.items, ...full] });
-    setStatus(`${asNew ? `Made the schedule "${title}"` : "Added the plan to the schedule"}: ${full.length} ${full.length === 1 ? "item" : "items"}`);
+    setStatus(
+      `${asNew ? `Made the schedule "${title}"` : "Added the plan to the schedule"}: ${full.length} ${full.length === 1 ? "item" : "items"}`,
+    );
   }
 
   function newSchedule() {
@@ -1286,7 +1653,13 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     const s = doc("schedules", id);
     if (!s) return;
     // its items get ids of their own, so the copies never share a live or preview state
-    openSaved({ ...s, id: crypto.randomUUID(), title: `${s.title} (copy)`, items: s.items.map((x) => ({ ...x, id: crypto.randomUUID() })), updated: Date.now() });
+    openSaved({
+      ...s,
+      id: crypto.randomUUID(),
+      title: `${s.title} (copy)`,
+      items: s.items.map((x) => ({ ...x, id: crypto.randomUUID() })),
+      updated: Date.now(),
+    });
     setStatus(`Made a copy of "${s.title}"`);
   }
 
@@ -1308,7 +1681,9 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   function downloadSchedule() {
     const file = packSchedule(schedule, songs, themes, presentations);
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 1)], { type: "application/json" }));
+    a.href = URL.createObjectURL(
+      new Blob([JSON.stringify(file, null, 1)], { type: "application/json" }),
+    );
     a.download = `${schedule.title.replace(/[\\/:*?"<>|]+/g, "-").trim() || "schedule"}.schedule.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
@@ -1326,7 +1701,9 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     // the library's own copies win; the file's fill in what this library lacks
     const newSongs = opened.songs.filter((s) => !songs.some((x) => x.id === s.id));
     const newThemes = opened.themes.filter((t) => !themes.some((x) => x.id === t.id));
-    const newPresentations = opened.presentations.filter((p) => !presentations.some((x) => x.id === p.id));
+    const newPresentations = opened.presentations.filter(
+      (p) => !presentations.some((x) => x.id === p.id),
+    );
     await putAll("songs", newSongs);
     await putAll("themes", newThemes);
     await putAll("presentations", newPresentations);
@@ -1334,14 +1711,19 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     setSongs((list) => [...list, ...newSongs].sort((a, b) => a.title.localeCompare(b.title)));
     setThemes((list) => [...list, ...newThemes]);
     openSaved({ ...blankSchedule(), ...opened.schedule });
-    setStatus(`Opened "${opened.schedule.title}": ${opened.schedule.items.length} items${newSongs.length ? `, ${newSongs.length} songs added to the library` : ""}`);
+    setStatus(
+      `Opened "${opened.schedule.title}": ${opened.schedule.items.length} items${newSongs.length ? `, ${newSongs.length} songs added to the library` : ""}`,
+    );
   }
   const saveSettings = (next: Settings) => {
     setSettings(next);
     storeSettings(next);
   };
   /** The default Bible's abbreviation: the one chosen, while there; else the first. */
-  const defaultBible = settings.bibleId && bibles.has(settings.bibleId) ? settings.bibleId : [...bibles.keys()].sort()[0];
+  const defaultBible =
+    settings.bibleId && bibles.has(settings.bibleId)
+      ? settings.bibleId
+      : [...bibles.keys()].sort()[0];
 
   // ---- live output
 
@@ -1356,7 +1738,12 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     setLive({ item, index });
     if (!desktop && !navigator.userActivation?.isActive) return;
     const d = device();
-    for (const kind of ["output", "stage"] as const) if ((kind === "output" ? d.outputOnLive !== false : d.stageOnLive) && popups.current[kind]?.closed !== false) void openWindow(kind);
+    for (const kind of ["output", "stage"] as const)
+      if (
+        (kind === "output" ? d.outputOnLive !== false : d.stageOnLive) &&
+        popups.current[kind]?.closed !== false
+      )
+        void openWindow(kind);
   };
 
   /** What Back goes to: the tab on the output before, with what it shows. */
@@ -1365,9 +1752,11 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   // (none of Live's own controls in a window another presents for: what it shows is that one's)
   const back = () => passive || (setResumed(true), setTabs(backLive));
   /** A tab with something in it on the output, as it was left. */
-  const switchTab = (tab: LiveTab) => passive || (setResumed(true), setTabs((t) => switchLive(t, tab)));
+  const switchTab = (tab: LiveTab) =>
+    passive || (setResumed(true), setTabs((t) => switchLive(t, tab)));
   /** A tab emptied (its × in Live): the one before it goes on the output if it was there. */
-  const closeTab = (tab: LiveTab) => passive || (setResumed(true), setTabs((t) => closeLive(t, tab)));
+  const closeTab = (tab: LiveTab) =>
+    passive || (setResumed(true), setTabs((t) => closeLive(t, tab)));
 
   /** Through the live item's slides, and past its end or start into the next or previous item. */
   const move = useCallback(
@@ -1390,10 +1779,17 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   // ---- a PowerPoint presentation played by LibreOffice on the output (output/Slideshow.tsx)
 
   /** A presentation the output can play as its PowerPoint file's slideshow: one whose every slide LibreOffice drew from it. */
-  const slideshowOf = (item: ScheduleItem | undefined): { file: string; count: number } | undefined => {
+  const slideshowOf = (
+    item: ScheduleItem | undefined,
+  ): { file: string; count: number } | undefined => {
     if (item?.type !== "presentation" || device().liveSlideshows === false) return;
     const p = presentations.find((x) => x.id === item.presentationId);
-    if (!p?.source?.toLowerCase().endsWith(".pptx") || !p.slides.length || !p.slides.every((s) => s.drawn)) return;
+    if (
+      !p?.source?.toLowerCase().endsWith(".pptx") ||
+      !p.slides.length ||
+      !p.slides.every((s) => s.drawn)
+    )
+      return;
     return { file: p.source, count: p.slides.length };
   };
   /** The presentation file the output has open and plays, as it last said. */
@@ -1415,7 +1811,11 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     if (passive) return;
     if (!liveShow || playing !== liveShow.file) return move(by);
     if (asked.current) return;
-    bus.postMessage({ type: "show-step", file: liveShow.file, action: by > 0 ? "next" : "prev" } satisfies BusMessage);
+    bus.postMessage({
+      type: "show-step",
+      file: liveShow.file,
+      action: by > 0 ? "next" : "prev",
+    } satisfies BusMessage);
     const file = liveShow.file;
     asked.current = {
       by,
@@ -1431,11 +1831,13 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   /** What the output says of its slideshow: ready or not, and where a click took it. */
   const onShow = useRef<(m: Extract<BusMessage, { type: "show" }>) => void>(() => {});
   onShow.current = (m) => {
-    if (m.index === undefined && !m.past) return setPlaying(m.ready ? m.file : (current) => (current === m.file ? null : current));
+    if (m.index === undefined && !m.past)
+      return setPlaying(m.ready ? m.file : (current) => (current === m.file ? null : current));
     const by = asked.current?.by ?? 1;
     if (asked.current) clearTimeout(asked.current.timer);
     asked.current = null;
-    if (m.ready && m.index !== undefined && m.click !== undefined) setShowAt({ file: m.file, index: m.index, click: m.click });
+    if (m.ready && m.index !== undefined && m.click !== undefined)
+      setShowAt({ file: m.file, index: m.index, click: m.click });
     // an answer for a presentation no longer on the output (its tab left meanwhile): nothing to move
     if (liveShow?.file !== m.file) return void (m.ready || setPlaying(null));
     if (!m.ready) {
@@ -1445,7 +1847,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     if (m.past) return move(m.past === "end" ? 1 : -1);
     // an answer that came after the wait for it ran out: the output plays it after all, and is followed again
     setPlaying(m.file);
-    if (live && liveShow?.file === m.file && m.index! >= 0 && m.index! < liveSlides.length) setLive({ ...live, index: m.index! });
+    if (live && liveShow?.file === m.file && m.index! >= 0 && m.index! < liveSlides.length)
+      setLive({ ...live, index: m.index! });
   };
 
   const toggle = (m: OutputMode) => passive || setMode((current) => (current === m ? "normal" : m));
@@ -1466,7 +1869,11 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   useEffect(() => {
     // (the presenting window's to do: the others are shown it)
     if (passive || !live || !advanceMs || mode !== "normal") return;
-    const loops = live.item.type === "presentation" && presentations.find((p) => live.item.type === "presentation" && p.id === live.item.presentationId)?.looping;
+    const loops =
+      live.item.type === "presentation" &&
+      presentations.find(
+        (p) => live.item.type === "presentation" && p.id === live.item.presentationId,
+      )?.looping;
     const next = liveIndex + 1 < liveSlides.length ? liveIndex + 1 : loops ? 0 : -1;
     if (next < 0) return;
     const timer = setTimeout(() => setLive({ ...live, index: next }), advanceMs);
@@ -1534,7 +1941,11 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     // the same thing, another of its slides: the same entry
     const s = showings.current[tab]!;
     const first = !s.entry.shown.includes(live.index);
-    s.entry = { ...s.entry, shown: first ? [...s.entry.shown, live.index] : s.entry.shown, last: live.index };
+    s.entry = {
+      ...s.entry,
+      shown: first ? [...s.entry.shown, live.index] : s.entry.shown,
+      last: live.index,
+    };
     if (first) write(s);
   }, [tabs]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1553,7 +1964,9 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   const [soundAsk, setSoundAsk] = useState(0);
   /** Sound on: asked again even if it's already wanted, as the output's browser may have refused it. */
   const askSound = () => (setMediaMuted(false), setSoundAsk((n) => n + 1));
-  const [mediaReport, setMediaReport] = useState<(import("../MediaPlayback.ts").MediaReport & { key: string; when: number }) | undefined>();
+  const [mediaReport, setMediaReport] = useState<
+    (import("../MediaPlayback.ts").MediaReport & { key: string; when: number }) | undefined
+  >();
   useEffect(() => {
     setMediaPlaying(true);
     setMediaMuted(false);
@@ -1570,7 +1983,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
 
   // a document's page, scrolled and zoomed under Live (core/pages.ts); each page starts full width, at its top
   const [pageView, setPageView] = useState<PageView>(PAGE_VIEW);
-  const livePage = mode === "normal" || mode === "clear" ? liveSlides[liveIndex]?.custom?.page : undefined;
+  const livePage =
+    mode === "normal" || mode === "clear" ? liveSlides[liveIndex]?.custom?.page : undefined;
   useEffect(() => setPageView(PAGE_VIEW), [live?.item.id, liveIndex]);
 
   const liveState: LiveState = {
@@ -1589,7 +2003,9 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     mediaMuted,
     mediaSoundAsk: soundAsk,
     ...(livePage ? { pageView } : {}),
-    ...(live && slideshowOf(live.item) ? { show: { ...slideshowOf(live.item)!, index: liveIndex } } : {}),
+    ...(live && slideshowOf(live.item)
+      ? { show: { ...slideshowOf(live.item)!, index: liveIndex } }
+      : {}),
     ...(heldShow() ? { held: heldShow() } : nextShow() ? { showNext: nextShow() } : {}),
     ...(resumed ? { resume: true } : {}),
   };
@@ -1602,7 +2018,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   /** The presentation for the output to have ready: in Preview, or next in the schedule, if not the live one. */
   function nextShow() {
     const at = live ? schedule.items.findIndex((x) => x.id === live.item.id) : -1;
-    const next = slideshowOf(preview?.item) ?? slideshowOf(at >= 0 ? schedule.items[at + 1] : undefined);
+    const next =
+      slideshowOf(preview?.item) ?? slideshowOf(at >= 0 ? schedule.items[at + 1] : undefined);
     return next && next.file !== (live && slideshowOf(live.item)?.file) ? next : undefined;
   }
   const liveRef = useRef(liveState);
@@ -1621,7 +2038,9 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
       type: "operator",
       tabs,
       mode,
-      showings: Object.fromEntries(Object.entries(showings.current).map(([tab, s]) => [tab, { key: s!.key, entry: s!.entry }])),
+      showings: Object.fromEntries(
+        Object.entries(showings.current).map(([tab, s]) => [tab, { key: s!.key, entry: s!.entry }]),
+      ),
     }) satisfies BusMessage;
   const operatorNoteRef = useRef(operatorNote);
   operatorNoteRef.current = operatorNote;
@@ -1645,7 +2064,9 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
         setTabs(e.data.tabs as LiveTabsState<Shown>);
         setMode(e.data.mode);
         const open = e.data.showings as Record<string, { key: string; entry: HistoryEntry }>;
-        showings.current = Object.fromEntries(Object.entries(open).map(([tab, s]) => [tab, { ...s, written: Promise.resolve() }]));
+        showings.current = Object.fromEntries(
+          Object.entries(open).map(([tab, s]) => [tab, { ...s, written: Promise.resolve() }]),
+        );
         return;
       }
       if (passiveRef.current) return;
@@ -1667,7 +2088,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   // can't tell: Chrome sets it on any key pressed while a button has the focus.)
   const clicked = useRef<Element | null>(null);
   useEffect(() => {
-    const onPointer = (e: PointerEvent) => (clicked.current = e.target instanceof Element ? e.target.closest("button") : null);
+    const onPointer = (e: PointerEvent) =>
+      (clicked.current = e.target instanceof Element ? e.target.closest("button") : null);
     addEventListener("pointerdown", onPointer, true);
     return () => removeEventListener("pointerdown", onPointer, true);
   }, []);
@@ -1677,25 +2099,43 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
       if (e.key === "Tab") clicked.current = null;
       const t = e.target;
       // they work while an editor is open too, except while typing in one of its fields
-      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable) || e.metaKey || e.ctrlKey) return;
+      if (
+        t instanceof HTMLInputElement ||
+        t instanceof HTMLTextAreaElement ||
+        t instanceof HTMLSelectElement ||
+        (t instanceof HTMLElement && t.isContentEditable) ||
+        e.metaKey ||
+        e.ctrlKey
+      )
+        return;
       const key = e.key.toLowerCase();
       // a menu's own keys (it handles them first), and Enter or Space on a button
       // reached with the keyboard (not one just clicked: clicking focuses it too)
       if (e.defaultPrevented || (t instanceof Element && t.closest('[role="menu"]'))) return;
       // the planner has no Live, and so no shortcuts; nor a window another presents for
       if (passive) return;
-      if ((key === "enter" || key === " ") && t instanceof HTMLButtonElement && t !== clicked.current) return;
+      if (
+        (key === "enter" || key === " ") &&
+        t instanceof HTMLButtonElement &&
+        t !== clicked.current
+      )
+        return;
       if (["arrowright", "arrowdown", "pagedown", " "].includes(key)) step(1);
       else if (["arrowleft", "arrowup", "pageup"].includes(key)) step(-1);
       else if (key === "b") toggle("black");
       else if (key === "c") toggle("clear");
       else if (key === "l") {
         toggle("logo");
-        if (!settings.logo && mode !== "logo") setStatus("No logo chosen yet: the output shows black. Choose one in Settings, under Logo.", "error");
+        if (!settings.logo && mode !== "logo")
+          setStatus(
+            "No logo chosen yet: the output shows black. Choose one in Settings, under Logo.",
+            "error",
+          );
       } else if (key === "enter" && preview) goLive(preview.item, preview.index);
       else if (key === "backspace") back();
       // 1, 2, 3 (4): Live's tabs, in their order
-      else if (/^[1-9]$/.test(key) && liveTabs(grouping)[Number(key) - 1]) switchTab(liveTabs(grouping)[Number(key) - 1]!);
+      else if (/^[1-9]$/.test(key) && liveTabs(grouping)[Number(key) - 1])
+        switchTab(liveTabs(grouping)[Number(key) - 1]!);
       else if (e.key === "?") setHelpOpen((o) => !o);
       else return;
       e.preventDefault();
@@ -1720,7 +2160,11 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     let w: Window | null;
     if (desktop) {
       // the desktop app places it (apps/desktop/main.js), told the choice in the address
-      w = open(`${kind}.html${choice ? `?screen=${encodeURIComponent(choice)}` : ""}`, `presenter-${kind}`, "popup,width=960,height=540");
+      w = open(
+        `${kind}.html${choice ? `?screen=${encodeURIComponent(choice)}` : ""}`,
+        `presenter-${kind}`,
+        "popup,width=960,height=540",
+      );
     } else if (!canPlace() || (!severalScreens() && !choice)) {
       // nowhere else to put it, and no screen chosen: opened at once, while the click still
       // counts (Safari and Firefox block a pop-up opened after an await)
@@ -1729,10 +2173,18 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
       // the browser asks the operator once, and only when there is another screen to use
       const target = placementOf(kind, await getScreens(true));
       w = target
-        ? open(`${kind}.html#fill`, `presenter-${kind}`, `popup,fullscreen,left=${target.left},top=${target.top},width=${target.width},height=${target.height}`)
+        ? open(
+            `${kind}.html#fill`,
+            `presenter-${kind}`,
+            `popup,fullscreen,left=${target.left},top=${target.top},width=${target.width},height=${target.height}`,
+          )
         : open(`${kind}.html`, `presenter-${kind}`, "popup,width=960,height=540");
     }
-    if (!w) return setStatus(`The browser blocked the ${kind === "output" ? "output" : "stage display"} window. Press the button again, or allow pop-ups for this site.`, "error");
+    if (!w)
+      return setStatus(
+        `The browser blocked the ${kind === "output" ? "output" : "stage display"} window. Press the button again, or allow pop-ups for this site.`,
+        "error",
+      );
     popups.current[kind] = w;
     setOpenWindows((o) => ({ ...o, [kind]: true }));
   }
@@ -1759,7 +2211,10 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   // a closed window is noticed within a second (there is no event for it)
   useEffect(() => {
     const timer = setInterval(() => {
-      const now = { output: popups.current.output?.closed === false, stage: popups.current.stage?.closed === false };
+      const now = {
+        output: popups.current.output?.closed === false,
+        stage: popups.current.stage?.closed === false,
+      };
       setOpenWindows((w) => (w.output === now.output && w.stage === now.stage ? w : now));
     }, 1000);
     return () => clearInterval(timer);

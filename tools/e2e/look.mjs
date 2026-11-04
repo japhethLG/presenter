@@ -26,12 +26,24 @@ export function lookScenario(title) {
   clicks = 0;
 }
 
-const SKIP = new Set(["HEAD", "SCRIPT", "STYLE", "META", "LINK", "TITLE", "NOSCRIPT", "TEMPLATE", "BASE"]);
+const SKIP = new Set([
+  "HEAD",
+  "SCRIPT",
+  "STYLE",
+  "META",
+  "LINK",
+  "TITLE",
+  "NOSCRIPT",
+  "TEMPLATE",
+  "BASE",
+]);
 
 /** In the page: every element's computed style, deduplicated. */
 function readStyles(skip) {
   const skipped = new Set(skip);
-  const props = [...getComputedStyle(document.documentElement)].filter((p) => !p.startsWith("--")).sort();
+  const props = [...getComputedStyle(document.documentElement)]
+    .filter((p) => !p.startsWith("--"))
+    .sort();
   const styles = [];
   const index = new Map();
   const keep = (cs) => {
@@ -44,11 +56,20 @@ function readStyles(skip) {
   const els = [];
   const walk = (el, path) => {
     if (skipped.has(el.tagName)) return;
-    const id = el.getAttribute("data-testid") ?? el.getAttribute("aria-label") ?? el.getAttribute("role") ?? "";
+    const id =
+      el.getAttribute("data-testid") ??
+      el.getAttribute("aria-label") ??
+      el.getAttribute("role") ??
+      "";
     const here = `${path}/${el.tagName.toLowerCase()}${id ? `[${id.slice(0, 40)}]` : ""}`;
     const before = getComputedStyle(el, "::before");
     const after = getComputedStyle(el, "::after");
-    els.push([here, keep(getComputedStyle(el)), before.content === "none" ? -1 : keep(before), after.content === "none" ? -1 : keep(after)]);
+    els.push([
+      here,
+      keep(getComputedStyle(el)),
+      before.content === "none" ? -1 : keep(before),
+      after.content === "none" ? -1 : keep(after),
+    ]);
     let n = 0;
     for (const child of el.children) walk(child, `${here}>${n++}`);
   };
@@ -63,10 +84,21 @@ async function forced(page, states) {
     await cdp.send("DOM.enable");
     await cdp.send("CSS.enable");
     const { root: doc } = await cdp.send("DOM.getDocument", { depth: 0 });
-    const { nodeIds } = await cdp.send("DOM.querySelectorAll", { nodeId: doc.nodeId, selector: "body, body *" });
-    await Promise.all(nodeIds.map((nodeId) => cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: states }).catch(() => {})));
+    const { nodeIds } = await cdp.send("DOM.querySelectorAll", {
+      nodeId: doc.nodeId,
+      selector: "body, body *",
+    });
+    await Promise.all(
+      nodeIds.map((nodeId) =>
+        cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: states }).catch(() => {}),
+      ),
+    );
     const read = await page.evaluate(readStyles, [...SKIP]);
-    await Promise.all(nodeIds.map((nodeId) => cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: [] }).catch(() => {})));
+    await Promise.all(
+      nodeIds.map((nodeId) =>
+        cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: [] }).catch(() => {}),
+      ),
+    );
     return read;
   } finally {
     await cdp.detach().catch(() => {});
@@ -88,7 +120,10 @@ async function snapshot(page, label, full) {
       passes.focus = await forced(page, ["focus", "focus-visible", "focus-within"]);
     }
     const viewport = page.viewportSize();
-    writeFileSync(`${dir}/${key}.json.gz`, gzipSync(JSON.stringify({ url: page.url(), viewport, passes })));
+    writeFileSync(
+      `${dir}/${key}.json.gz`,
+      gzipSync(JSON.stringify({ url: page.url(), viewport, passes })),
+    );
   } catch {
     // the page went (navigated, closed) while it was read: no snapshot
   }
@@ -106,12 +141,26 @@ export async function lookAt(browser) {
   Page.__look = true;
   const shot = Page.screenshot;
   Page.screenshot = async function (options = {}) {
-    await snapshot(this, String(options.path ?? "page").split("/").pop().replace(/\.png$/, ""), true);
+    await snapshot(
+      this,
+      String(options.path ?? "page")
+        .split("/")
+        .pop()
+        .replace(/\.png$/, ""),
+      true,
+    );
     return shot.call(this, options);
   };
   const locatorShot = Locator.screenshot;
   Locator.screenshot = async function (options = {}) {
-    await snapshot(this.page(), String(options.path ?? "element").split("/").pop().replace(/\.png$/, ""), true);
+    await snapshot(
+      this.page(),
+      String(options.path ?? "element")
+        .split("/")
+        .pop()
+        .replace(/\.png$/, ""),
+      true,
+    );
     return locatorShot.call(this, options);
   };
   const click = Locator.click;

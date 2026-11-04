@@ -3,15 +3,29 @@
 // own (.cache/win/update-site, update-site.mjs: version 99.0.0) served here. The companion takes it by itself once
 // nothing uses it; the desktop app offers "Restart to update", and comes back as the new one.
 import { execFileSync, spawn } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const R = fileURLToPath(new URL("../../../", import.meta.url));
-const { _electron } = await import(new URL("../../../node_modules/playwright-core/index.mjs", import.meta.url));
-const asarModule = await import(new URL("../../../node_modules/@electron/asar/lib/asar.js", import.meta.url));
+const { _electron } = await import(
+  new URL("../../../node_modules/playwright-core/index.mjs", import.meta.url)
+);
+const asarModule = await import(
+  new URL("../../../node_modules/@electron/asar/lib/asar.js", import.meta.url)
+);
 const asar = asarModule.extractFile ? asarModule : asarModule.default;
 const [companionExe, desktopExe] = process.argv.slice(2);
 const NEW = "99.0.0";
@@ -34,7 +48,9 @@ const install = (exe) => {
 };
 const companion = install(companionExe);
 const desktop = install(desktopExe);
-const versionOf = (exe) => JSON.parse(asar.extractFile(join(dirname(exe), "resources/app.asar"), "package.json").toString()).version;
+const versionOf = (exe) =>
+  JSON.parse(asar.extractFile(join(dirname(exe), "resources/app.asar"), "package.json").toString())
+    .version;
 const before = versionOf(companion);
 writeFileSync(join(dirname(companion), "version.txt"), before);
 
@@ -42,7 +58,10 @@ writeFileSync(join(dirname(companion), "version.txt"), before);
 const asked = [];
 const server = createServer((req, res) => {
   asked.push(req.url);
-  const file = join(site, decodeURIComponent(new URL(req.url, "http://x").pathname).replace(/^\/+/, ""));
+  const file = join(
+    site,
+    decodeURIComponent(new URL(req.url, "http://x").pathname).replace(/^\/+/, ""),
+  );
   if (!file.startsWith(site) || !existsSync(file)) return res.writeHead(404).end();
   res.writeHead(200, { "Content-Type": "application/octet-stream" }).end(readFileSync(file));
 });
@@ -58,30 +77,49 @@ const env = {
 delete env.ELECTRON_RUN_AS_NODE;
 const status = async () => {
   try {
-    return await (await fetch(`http://127.0.0.1:${PORT}/status`, { headers: { Origin: "app://presenter" }, signal: AbortSignal.timeout(2000) })).json();
+    return await (
+      await fetch(`http://127.0.0.1:${PORT}/status`, {
+        headers: { Origin: "app://presenter" },
+        signal: AbortSignal.timeout(2000),
+      })
+    ).json();
   } catch {
     return null;
   }
 };
 const until = async (test, ms) => {
-  for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 500))) if (await test()) return true;
+  for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 500)))
+    if (await test()) return true;
   return false;
 };
 /** The processes running a program, by its path. */
 const running = (exe) =>
-  execFileSync("powershell.exe", ["-NoProfile", "-Command", `Get-Process | ? { $_.Path -eq '${exe.replaceAll("'", "''")}' } | % Id`], { encoding: "utf8" })
+  execFileSync(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-Command",
+      `Get-Process | ? { $_.Path -eq '${exe.replaceAll("'", "''")}' } | % Id`,
+    ],
+    { encoding: "utf8" },
+  )
     .split(/\s+/)
     .filter(Boolean)
     .map(Number);
-const leftovers = () => readdirSync(home).filter((f) => f.includes("-update") || f.includes(".old-") || f.endsWith(".updating"));
+const leftovers = () =>
+  readdirSync(home).filter(
+    (f) => f.includes("-update") || f.includes(".old-") || f.endsWith(".updating"),
+  );
 
 try {
   // the companion: nothing uses it, so it takes the update by itself and starts again as it
   const log = openSync(join(out, "update-companion.log"), "w");
   spawn(companion, [], { env, stdio: ["ignore", log, log], detached: true }).unref();
-  if (!(await until(async () => (await status())?.version === before, 30_000))) fail(`the installed companion (${before}) doesn't answer`);
+  if (!(await until(async () => (await status())?.version === before, 30_000)))
+    fail(`the installed companion (${before}) doesn't answer`);
   else console.log(t(), "the companion", before, "up");
-  if (!(await until(async () => (await status())?.version === NEW, 180_000))) fail("the companion didn't come back as 99.0.0");
+  if (!(await until(async () => (await status())?.version === NEW, 180_000)))
+    fail("the companion didn't come back as 99.0.0");
   else {
     console.log(t(), "the companion came back as", NEW);
     const v = readFileSync(join(dirname(companion), "version.txt"), "utf8").trim();
@@ -96,7 +134,12 @@ try {
   const app = await _electron.launch({
     executablePath: desktop,
     args: [],
-    env: { ...env, PRESENTER_USER_DATA: mkdtempSync(join(tmpdir(), "p-")), PRESENTER_COMPANION_HOME: home, PRESENTER_REMOTE_PORT: "0" },
+    env: {
+      ...env,
+      PRESENTER_USER_DATA: mkdtempSync(join(tmpdir(), "p-")),
+      PRESENTER_COMPANION_HOME: home,
+      PRESENTER_REMOTE_PORT: "0",
+    },
     timeout: 120_000,
   });
   const page = await app.firstWindow();
@@ -106,8 +149,10 @@ try {
   const gone = new Promise((r) => app.process().once("exit", r));
   await button.click();
   await gone;
-  if (!(await until(async () => versionOf(desktop) === NEW, 60_000))) fail("the desktop app in its place isn't the new one");
-  else if (!(await until(async () => running(desktop).length > 0, 60_000))) fail("the new desktop app didn't start");
+  if (!(await until(async () => versionOf(desktop) === NEW, 60_000)))
+    fail("the desktop app in its place isn't the new one");
+  else if (!(await until(async () => running(desktop).length > 0, 60_000)))
+    fail("the new desktop app didn't start");
   else console.log(t(), "the desktop app came back as", NEW);
   if (!(await until(() => !leftovers().length, 20_000))) fail(`left beside them: ${leftovers()}`);
   if (!asked.includes("/latest.json")) fail(`asked of the website: ${asked}`);

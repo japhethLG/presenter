@@ -22,7 +22,12 @@ export type OfficeRequest =
   /** A presentation's slideshow, played in the window (`office.html?show`). */
   | { type: "show"; id: number; name: string; bytes: ArrayBuffer }
   /** The slideshow's next click (or slide), back one, the next slide, a slide as it starts, or where it is (`state`). */
-  | { type: "step"; id: number; action: "next" | "prev" | "nextSlide" | "slide" | "state"; index?: number };
+  | {
+      type: "step";
+      id: number;
+      action: "next" | "prev" | "nextSlide" | "slide" | "state";
+      index?: number;
+    };
 /**
  * Where a slideshow is: its slide among the slides it shows (-1 once stopped),
  * how many it shows, whether the slide has played all its animations, and
@@ -54,12 +59,21 @@ interface ZetaHelperMain {
   thrPort: MessagePort;
   start(init: () => void): void;
 }
-declare const FS: { mkdirTree(path: string): void; writeFile(path: string, data: Uint8Array): void; readFile(path: string): Uint8Array; unlink(path: string): void };
+declare const FS: {
+  mkdirTree(path: string): void;
+  writeFile(path: string, data: Uint8Array): void;
+  readFile(path: string): Uint8Array;
+  unlink(path: string): void;
+};
 
-const reply = (message: OfficeReply, transfer: Transferable[] = []) => parent.postMessage(message, location.origin, transfer);
+const reply = (message: OfficeReply, transfer: Transferable[] = []) =>
+  parent.postMessage(message, location.origin, transfer);
 /** LibreOffice's filters: a file's own format, and PDF, by its extension. */
 const isSlides = (ext: string) => /^\.(pptx?|odp)$/i.test(ext);
-const FILTERS = { slides: ["Impress MS PowerPoint 2007 XML", "impress_pdf_Export"], text: ["MS Word 2007 XML", "writer_pdf_Export"] } as const;
+const FILTERS = {
+  slides: ["Impress MS PowerPoint 2007 XML", "impress_pdf_Export"],
+  text: ["MS Word 2007 XML", "writer_pdf_Export"],
+} as const;
 const editing = new URLSearchParams(location.search).has("edit");
 const showing = new URLSearchParams(location.search).has("show");
 
@@ -77,11 +91,18 @@ async function start() {
     canvas.hidden = false;
   }
   const files = new URL("office/", document.baseURI).href;
-  const { ZetaHelperMain } = (await import(/* @vite-ignore */ `${files}zetaHelper.js`)) as { ZetaHelperMain: new (thread: string, options: object) => ZetaHelperMain };
-  const zeta = new ZetaHelperMain(`${files}thread.js`, { threadJsType: "module", wasmPkg: `url:${files}${office.version}/` });
+  const { ZetaHelperMain } = (await import(/* @vite-ignore */ `${files}zetaHelper.js`)) as {
+    ZetaHelperMain: new (thread: string, options: object) => ZetaHelperMain;
+  };
+  const zeta = new ZetaHelperMain(`${files}thread.js`, {
+    threadJsType: "module",
+    wasmPkg: `url:${files}${office.version}/`,
+  });
   // the app's fonts, where LibreOffice looks for them when it starts (fonts.ts)
   // (without them, LibreOffice still starts: its look-alikes instead)
-  const fonts = await appFonts().catch((e: Error) => (console.warn("LibreOffice without the app's fonts:", e.message), []));
+  const fonts = await appFonts().catch(
+    (e: Error) => (console.warn("LibreOffice without the app's fonts:", e.message), []),
+  );
   const boot = (window as unknown as { Module: { preRun?: (() => void)[] } }).Module;
   boot.preRun = [
     () => {
@@ -90,9 +111,14 @@ async function start() {
     },
   ];
   // LibreOffice's own log (Qt's warnings while it starts) is not this app's errors
-  const module = (window as unknown as { Module: { print?(s: string): void; printErr?(s: string): void } }).Module;
+  const module = (
+    window as unknown as { Module: { print?(s: string): void; printErr?(s: string): void } }
+  ).Module;
   module.print = module.printErr = (s: string) => console.debug("LibreOffice:", s);
-  const waiting = new Map<number, (r: { ok: boolean; message?: string; state?: ShowState }) => void>();
+  const waiting = new Map<
+    number,
+    (r: { ok: boolean; message?: string; state?: ShowState }) => void
+  >();
   zeta.start(() => {
     zeta.thrPort.onmessage = (e: MessageEvent) => {
       if (e.data.cmd === "ready") reply({ type: "office", state: "ready" });
@@ -124,15 +150,31 @@ async function start() {
       FS.writeFile(from, new Uint8Array(m.bytes));
       if (m.type === "convert") {
         const to = `/tmp/out-${m.id}.pdf`;
-        const done = await run({ cmd: "convert", id: m.id, from, to, filter: FILTERS[isSlides(ext) ? "slides" : "text"][1] });
+        const done = await run({
+          cmd: "convert",
+          id: m.id,
+          from,
+          to,
+          filter: FILTERS[isSlides(ext) ? "slides" : "text"][1],
+        });
         FS.unlink(from);
-        if (!done.ok) return reply({ type: "failed", id: m.id, message: done.message ?? "LibreOffice couldn't open it" });
+        if (!done.ok)
+          return reply({
+            type: "failed",
+            id: m.id,
+            message: done.message ?? "LibreOffice couldn't open it",
+          });
         const pdf = take(to);
         return reply({ type: "converted", id: m.id, pdf }, [pdf]);
       }
       openExt = ext;
       const done = await run({ cmd: "open", id: m.id, from });
-      if (!done.ok) return reply({ type: "failed", id: m.id, message: done.message ?? "LibreOffice couldn't open it" });
+      if (!done.ok)
+        return reply({
+          type: "failed",
+          id: m.id,
+          message: done.message ?? "LibreOffice couldn't open it",
+        });
       // Qt sizes its window to the canvas when it is told the size changed
       setTimeout(() => dispatchEvent(new Event("resize")), 50);
       return reply({ type: "opened", id: m.id });
@@ -142,13 +184,23 @@ async function start() {
       const from = `/tmp/show-${m.id}${ext}`;
       FS.writeFile(from, new Uint8Array(m.bytes));
       const done = await run({ cmd: "show", id: m.id, from });
-      if (!done.ok) return reply({ type: "failed", id: m.id, message: done.message ?? "LibreOffice couldn't play it" });
+      if (!done.ok)
+        return reply({
+          type: "failed",
+          id: m.id,
+          message: done.message ?? "LibreOffice couldn't play it",
+        });
       setTimeout(() => dispatchEvent(new Event("resize")), 50);
       return reply({ type: "shown", id: m.id, state: done.state! });
     }
     if (m?.type === "step") {
       const done = await run({ cmd: "step", id: m.id, action: m.action, index: m.index });
-      if (!done.ok) return reply({ type: "failed", id: m.id, message: done.message ?? "LibreOffice couldn't do that" });
+      if (!done.ok)
+        return reply({
+          type: "failed",
+          id: m.id,
+          message: done.message ?? "LibreOffice couldn't do that",
+        });
       return reply({ type: "shown", id: m.id, state: done.state! });
     }
     if (m?.type === "save") {
@@ -156,7 +208,12 @@ async function start() {
       const to = `/tmp/saved-${m.id}${openExt}`;
       const pdf = m.pdf ? `/tmp/saved-${m.id}.pdf` : undefined;
       const done = await run({ cmd: "save", id: m.id, to, filter, pdf, pdfFilter });
-      if (!done.ok) return reply({ type: "failed", id: m.id, message: done.message ?? "LibreOffice couldn't save it" });
+      if (!done.ok)
+        return reply({
+          type: "failed",
+          id: m.id,
+          message: done.message ?? "LibreOffice couldn't save it",
+        });
       const file = take(to);
       const pages = pdf ? take(pdf) : new ArrayBuffer(0);
       return reply({ type: "saved", id: m.id, file, pdf: pages }, [file, pages]);

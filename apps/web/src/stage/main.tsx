@@ -20,7 +20,14 @@ function Countdown({ endsAt }: { endsAt: number }) {
   const left = Math.ceil((endsAt - Date.now()) / 1000);
   const s = Math.abs(left);
   const text = `${left < 0 ? "+" : ""}${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-  return <time className={`stage-timer ${left < 0 ? "over" : left <= 60 ? "soon" : ""}`} aria-label="Countdown">{text}</time>;
+  return (
+    <time
+      className={`stage-timer ${left < 0 ? "over" : left <= 60 ? "soon" : ""}`}
+      aria-label="Countdown"
+    >
+      {text}
+    </time>
+  );
 }
 
 function Stage() {
@@ -28,7 +35,8 @@ function Stage() {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const bus = outputBus();
-    bus.onmessage = (e: MessageEvent<BusMessage>) => e.data.type === "live" && setState(e.data.state);
+    bus.onmessage = (e: MessageEvent<BusMessage>) =>
+      e.data.type === "live" && setState(e.data.state);
     bus.postMessage({ type: "hello" } satisfies BusMessage);
     const tick = setInterval(() => setNow(new Date()), 250);
     return () => {
@@ -44,9 +52,13 @@ function Stage() {
       {fill.note}
       <header>
         <span className="stage-item">{state?.itemTitle ?? "Nothing live"}</span>
-        {mode !== "normal" && <span className={`stage-mode ${mode}`}>{mode.toUpperCase()} on screen</span>}
+        {mode !== "normal" && (
+          <span className={`stage-mode ${mode}`}>{mode.toUpperCase()} on screen</span>
+        )}
         {state?.timerEndsAt && <Countdown endsAt={state.timerEndsAt} />}
-        <time className="stage-clock">{now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}</time>
+        <time className="stage-clock">
+          {now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}
+        </time>
       </header>
       {state?.stageMessage ? <div className="stage-message">{state.stageMessage}</div> : <div />}
       <section className="stage-current" aria-label="Current slide">

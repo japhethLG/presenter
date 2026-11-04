@@ -1,5 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { clampRect, copyTheme, newTheme, presetOf, TEXT_PRESETS, defaultTheme, directionVector, packSchedule, unpackSchedule, transitionFromEw, lyricsSections, mediaPath, mediaSlide, sectionsToText, textToSections, parsePassage, rtfParagraphs, scriptureSlides, songSlides, tcolor, type BibleBook } from "../src/index.ts";
+import {
+  clampRect,
+  copyTheme,
+  newTheme,
+  presetOf,
+  TEXT_PRESETS,
+  defaultTheme,
+  directionVector,
+  packSchedule,
+  unpackSchedule,
+  transitionFromEw,
+  lyricsSections,
+  mediaPath,
+  mediaSlide,
+  sectionsToText,
+  textToSections,
+  parsePassage,
+  rtfParagraphs,
+  scriptureSlides,
+  songSlides,
+  tcolor,
+  type BibleBook,
+} from "../src/index.ts";
 
 describe("rtfParagraphs", () => {
   it("reads EasyWorship lyrics RTF", () => {
@@ -13,11 +35,15 @@ describe("rtfParagraphs", () => {
   });
 
   it("decodes escapes", () => {
-    expect(rtfParagraphs(String.raw`{\rtf1 caf\'e9 \u233?t\u233? a\{b\}\par}`)).toEqual(["café été a{b}"]);
+    expect(rtfParagraphs(String.raw`{\rtf1 caf\'e9 \u233?t\u233? a\{b\}\par}`)).toEqual([
+      "café été a{b}",
+    ]);
   });
 
   it("reads \\'hh as Windows-1252", () => {
-    expect(rtfParagraphs(String.raw`{\rtf1\ansi There\'92s \'93joy\'94 \'96 more\'85\par}`)).toEqual(["There’s “joy” – more…"]);
+    expect(
+      rtfParagraphs(String.raw`{\rtf1\ansi There\'92s \'93joy\'94 \'96 more\'85\par}`),
+    ).toEqual(["There’s “joy” – more…"]);
   });
 });
 
@@ -49,16 +75,29 @@ describe("colours and paths", () => {
 
 describe("parsePassage", () => {
   const books: BibleBook[] = [
-    { number: 19, name: "Psalms", abbrev: "Ps", chapters: [6, 12, 8, ...Array(19).fill(10), 6, 10] },
+    {
+      number: 19,
+      name: "Psalms",
+      abbrev: "Ps",
+      chapters: [6, 12, 8, ...Array(19).fill(10), 6, 10],
+    },
     { number: 43, name: "John", abbrev: "Jn", chapters: [51, 25, 36] },
-    { number: 46, name: "1 Corinthians", abbrev: "1Co", chapters: [31, 16, 23, 21, 13, 20, 40, 13, 27, 33, 34, 31, 13] },
+    {
+      number: 46,
+      name: "1 Corinthians",
+      abbrev: "1Co",
+      chapters: [31, 16, 23, 21, 13, 20, 40, 13, 27, 33, 34, 31, 13],
+    },
   ];
   it.each([
     ["John 3:16", { book: 43, from: { chapter: 3, verse: 16 }, to: { chapter: 3, verse: 16 } }],
     ["jn 3:16-18", { book: 43, from: { chapter: 3, verse: 16 }, to: { chapter: 3, verse: 18 } }],
     ["1 Cor 13", { book: 46, from: { chapter: 13, verse: 1 }, to: { chapter: 13, verse: 13 } }],
     ["1co 13:4-7", { book: 46, from: { chapter: 13, verse: 4 }, to: { chapter: 13, verse: 7 } }],
-    ["psalm 23:1-24:2", { book: 19, from: { chapter: 23, verse: 1 }, to: { chapter: 24, verse: 2 } }],
+    [
+      "psalm 23:1-24:2",
+      { book: 19, from: { chapter: 23, verse: 1 }, to: { chapter: 24, verse: 2 } },
+    ],
     ["John 1-2", { book: 43, from: { chapter: 1, verse: 1 }, to: { chapter: 2, verse: 25 } }],
   ])("%s", (input, expected) => expect(parsePassage(input, books)).toEqual(expected));
 
@@ -71,8 +110,17 @@ describe("parsePassage", () => {
 
 describe("slides", () => {
   const song = {
-    id: "s", title: "T", author: "A", copyright: "PD", administrator: "", ccli: "123", tags: "",
-    sections: [{ label: "Verse 1", lines: ["a"] }, { label: "Chorus", lines: ["b", "c"] }],
+    id: "s",
+    title: "T",
+    author: "A",
+    copyright: "PD",
+    administrator: "",
+    ccli: "123",
+    tags: "",
+    sections: [
+      { label: "Verse 1", lines: ["a"] },
+      { label: "Chorus", lines: ["b", "c"] },
+    ],
   };
   it("makes one slide per section, each with EasyWorship's two-line credit", () => {
     expect(songSlides(song)).toEqual([
@@ -83,12 +131,16 @@ describe("slides", () => {
   });
   it("numbers verses and captions the reference", () => {
     const books: BibleBook[] = [{ number: 43, name: "John", abbrev: "Jn", chapters: [51, 25, 36] }];
-    expect(scriptureSlides([{ book: 43, chapter: 3, verse: 16, text: "For God" }], books, "KJV")).toEqual([
-      { label: "John 3:16", lines: ["16 For God"], caption: "John 3:16 (KJV)" },
-    ]);
+    expect(
+      scriptureSlides([{ book: 43, chapter: 3, verse: 16, text: "For God" }], books, "KJV"),
+    ).toEqual([{ label: "John 3:16", lines: ["16 For God"], caption: "John 3:16 (KJV)" }]);
   });
   it("shows media full screen", () => {
-    expect(mediaSlide("Videos/a b.mp4").media).toEqual({ kind: "video", file: "Videos/a b.mp4", loop: true });
+    expect(mediaSlide("Videos/a b.mp4").media).toEqual({
+      kind: "video",
+      file: "Videos/a b.mp4",
+      loop: true,
+    });
     expect(mediaSlide("Images/x.JPG").media).toEqual({ kind: "image", file: "Images/x.JPG" });
   });
 });
@@ -96,7 +148,12 @@ describe("slides", () => {
 describe("theme defaults", () => {
   it("outline and shadow the text, and left-align the credit, unless a theme says otherwise", () => {
     const t = defaultTheme("song");
-    expect([t.text?.outline, t.text?.shadow, t.text?.align, t.caption?.align]).toEqual([true, true, "center", "left"]);
+    expect([t.text?.outline, t.text?.shadow, t.text?.align, t.caption?.align]).toEqual([
+      true,
+      true,
+      "center",
+      "left",
+    ]);
   });
 });
 
@@ -121,9 +178,19 @@ describe("song text", () => {
 describe("transitions", () => {
   it("reads EasyWorship's TransitionIn properties", () => {
     // the demo package's slide: UID sdDXCover, Duration 750, Value-Direction 3
-    expect(transitionFromEw({ UID: "sdDXCover", Duration: "750", "Value-Direction": "3" })).toEqual({ kind: "cover", direction: "up", durationMs: 750 });
-    expect(transitionFromEw({ UID: "sdDXBlend", Duration: "1000" })).toEqual({ kind: "blend", direction: "", durationMs: 1000 });
-    expect(transitionFromEw({ UID: "sdCube", "Value-Direction": "2" })).toEqual({ kind: "cube", direction: "down", durationMs: 500 });
+    expect(transitionFromEw({ UID: "sdDXCover", Duration: "750", "Value-Direction": "3" })).toEqual(
+      { kind: "cover", direction: "up", durationMs: 750 },
+    );
+    expect(transitionFromEw({ UID: "sdDXBlend", Duration: "1000" })).toEqual({
+      kind: "blend",
+      direction: "",
+      durationMs: 1000,
+    });
+    expect(transitionFromEw({ UID: "sdCube", "Value-Direction": "2" })).toEqual({
+      kind: "cube",
+      direction: "down",
+      durationMs: 500,
+    });
     expect(transitionFromEw({ UID: "sdPageFlip", "Value-Direction": "1" }).direction).toBe("right");
     expect(transitionFromEw({ UID: "sdSomethingNew" }).kind).toBe("blend");
   });
@@ -135,14 +202,29 @@ describe("transitions", () => {
 });
 
 describe("schedule files", () => {
-  const song = { id: "s1", title: "T", author: "", copyright: "", administrator: "", ccli: "", tags: "", sections: [{ label: "Verse 1", lines: ["a"] }] };
+  const song = {
+    id: "s1",
+    title: "T",
+    author: "",
+    copyright: "",
+    administrator: "",
+    ccli: "",
+    tags: "",
+    sections: [{ label: "Verse 1", lines: ["a"] }],
+  };
   const other = { ...song, id: "s2", title: "Other" };
   const theme = { ...defaultTheme("song"), id: "th1", title: "Blue" };
   const schedule = {
     title: "Sunday",
     items: [
       { id: "i1", title: "T", type: "song" as const, songId: "s1", themeId: "th1" },
-      { id: "i2", title: "Jn 3:16", type: "scripture" as const, bibleId: "KJV", passage: "Jn 3:16" },
+      {
+        id: "i2",
+        title: "Jn 3:16",
+        type: "scripture" as const,
+        bibleId: "KJV",
+        passage: "Jn 3:16",
+      },
       { id: "i3", title: "x.jpg", type: "media" as const, path: "Images/x.jpg" },
     ],
   };
@@ -156,8 +238,13 @@ describe("schedule files", () => {
   it("says what is wrong with a bad file", () => {
     expect(() => unpackSchedule("{")).toThrow("not JSON");
     expect(() => unpackSchedule("{}")).toThrow("not a schedule file");
-    expect(() => unpackSchedule(JSON.stringify({ format: "presenter-schedule", version: 2 }))).toThrow("newer than this app");
-    const broken = { ...packSchedule(schedule, [song], [theme]), schedule: { title: "x", items: [{ id: "a", title: "b", type: "song" }] } };
+    expect(() =>
+      unpackSchedule(JSON.stringify({ format: "presenter-schedule", version: 2 })),
+    ).toThrow("newer than this app");
+    const broken = {
+      ...packSchedule(schedule, [song], [theme]),
+      schedule: { title: "x", items: [{ id: "a", title: "b", type: "song" }] },
+    };
     expect(() => unpackSchedule(JSON.stringify(broken))).toThrow("item 1 is damaged");
   });
 });
@@ -174,6 +261,11 @@ describe("theme editing", () => {
   it("recognises presets and keeps boxes on the slide", () => {
     expect(presetOf(TEXT_PRESETS.lower!.rect)).toBe("lower");
     expect(presetOf({ x: 0.1, y: 0.1, width: 0.2, height: 0.2 })).toBeUndefined();
-    expect(clampRect({ x: -0.2, y: 0.9, width: 2, height: 0.5 })).toEqual({ x: 0, y: 0.9, width: 1, height: 0.09999999999999998 });
+    expect(clampRect({ x: -0.2, y: 0.9, width: 2, height: 0.5 })).toEqual({
+      x: 0,
+      y: 0.9,
+      width: 1,
+      height: 0.09999999999999998,
+    });
   });
 });

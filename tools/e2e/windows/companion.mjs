@@ -20,7 +20,12 @@ const fail = (m) => {
   process.exit(1);
 };
 const profile = mkdtempSync(`${tmpdir()}/pc-`);
-const env = { ...process.env, PRESENTER_TEST: "1", PRESENTER_COMPANION_PORT: String(PORT), PRESENTER_COMPANION_USER_DATA: profile };
+const env = {
+  ...process.env,
+  PRESENTER_TEST: "1",
+  PRESENTER_COMPANION_PORT: String(PORT),
+  PRESENTER_COMPANION_USER_DATA: profile,
+};
 delete env.ELECTRON_RUN_AS_NODE;
 const companion = spawn(exe, [], { env, stdio: "ignore" });
 const cleanup = () => {
@@ -30,7 +35,9 @@ const cleanup = () => {
 };
 const status = async () => {
   try {
-    return await (await fetch(`http://127.0.0.1:${PORT}/status`, { headers: { Origin: ORIGIN } })).json();
+    return await (
+      await fetch(`http://127.0.0.1:${PORT}/status`, { headers: { Origin: ORIGIN } })
+    ).json();
   } catch {
     return null;
   }
@@ -43,7 +50,8 @@ for (let i = 0; i < 30 && !s.editing?.pptx; i++) {
   s = await status();
 }
 console.log(t(), "status", JSON.stringify(s));
-if (!s.slideshows || !s.pictures || !s.editing.pptx || !s.editing.docx) fail("it should play slideshows, draw and edit here");
+if (!s.slideshows || !s.pictures || !s.editing.pptx || !s.editing.docx)
+  fail("it should play slideshows, draw and edit here");
 
 // a WebSocket client, by hand (with the Origin a page sends)
 const ws = await new Promise((resolve, reject) => {
@@ -51,7 +59,13 @@ const ws = await new Promise((resolve, reject) => {
     host: "127.0.0.1",
     port: PORT,
     path: "/ws",
-    headers: { Origin: ORIGIN, Connection: "Upgrade", Upgrade: "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": randomBytes(16).toString("base64") },
+    headers: {
+      Origin: ORIGIN,
+      Connection: "Upgrade",
+      Upgrade: "websocket",
+      "Sec-WebSocket-Version": "13",
+      "Sec-WebSocket-Key": randomBytes(16).toString("base64"),
+    },
   });
   req.on("upgrade", (_res, socket) => resolve(socket));
   req.on("error", reject);
@@ -168,7 +182,8 @@ for (let i = 0; i < 4; i++) {
   await wait(1500);
 }
 console.log(t(), "steps", JSON.stringify(steps));
-if (steps.map((r) => r.slide).join() !== "1,1,1,2") fail(`three clicks on the first slide, then the second: ${steps.map((r) => r.slide)}`);
+if (steps.map((r) => r.slide).join() !== "1,1,1,2")
+  fail(`three clicks on the first slide, then the second: ${steps.map((r) => r.slide)}`);
 await wait(1500);
 writeFileSync(`${here}out/pkg-2.jpg`, lastPicture);
 const before = pictures;
@@ -199,7 +214,14 @@ for (let i = 0; i < 60 && !events.some((e) => e.event === "saved"); i++) await w
 const saved = events.find((e) => e.event === "saved");
 if (!saved) fail("no save came back");
 if (!saved.pdfBytes?.subarray(0, 5).toString().startsWith("%PDF")) fail("its PDF with it");
-console.log(t(), "saved:", saved.fileBytes.length, "bytes, PDF", saved.pdfBytes?.length, saved.pdfBytes?.subarray(0, 5).toString());
+console.log(
+  t(),
+  "saved:",
+  saved.fileBytes.length,
+  "bytes, PDF",
+  saved.pdfBytes?.length,
+  saved.pdfBytes?.subarray(0, 5).toString(),
+);
 writeFileSync(`${here}out/edited.docx`, saved.fileBytes);
 await ok({ cmd: "done", doc: edit });
 for (let i = 0; i < 40 && !events.some((e) => e.event === "closed"); i++) await wait(250);

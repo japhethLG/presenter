@@ -4,7 +4,15 @@
 // look is shown on every kind of slide before it is kept.
 import { useMemo, useState } from "react";
 import { Sparkles, X } from "lucide-react";
-import { presentationSlides, TEMPLATE_SAMPLE, templateFromStyle, templateSlide, type SlideContent, type TemplateStyle, type Theme } from "@ewport/core";
+import {
+  presentationSlides,
+  TEMPLATE_SAMPLE,
+  templateFromStyle,
+  templateSlide,
+  type SlideContent,
+  type TemplateStyle,
+  type Theme,
+} from "@ewport/core";
 import { SlideView } from "../SlideView.tsx";
 import { templateByAi } from "../sync.ts";
 import { ICON, IconButton } from "./ui.tsx";
@@ -12,7 +20,12 @@ import type { Operator } from "./useOperator.ts";
 
 /** A slide template on every kind of slide, with a sermon's words (Decision-Making's). */
 const templateSamples = (t: Theme): SlideContent[] =>
-  presentationSlides({ id: t.id, title: t.title, looping: false, slides: TEMPLATE_SAMPLE.map((c) => templateSlide(t, c.kind, c.heading, c.body, c.section)) });
+  presentationSlides({
+    id: t.id,
+    title: t.title,
+    looping: false,
+    slides: TEMPLATE_SAMPLE.map((c) => templateSlide(t, c.kind, c.heading, c.body, c.section)),
+  });
 
 export function TemplateAiDialog({ op, onClose }: { op: Operator; onClose(): void }) {
   const [description, setDescription] = useState("");
@@ -36,25 +49,57 @@ export function TemplateAiDialog({ op, onClose }: { op: Operator; onClose(): voi
   }
 
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div className="modal sermon-plan template-ai" role="dialog" aria-label="A slide template by AI" onKeyDown={(e) => e.key === "Escape" && !busy && onClose()}>
+    <div
+      className="modal-backdrop"
+      onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}
+    >
+      <div
+        className="modal sermon-plan template-ai"
+        role="dialog"
+        aria-label="A slide template by AI"
+        onKeyDown={(e) => e.key === "Escape" && !busy && onClose()}
+      >
         <header>
           <h2>A slide template by AI</h2>
           <span className="spacer" />
           <IconButton icon={X} label="Close" onClick={onClose} disabled={busy} />
         </header>
         <div className="plan-body">
-          <p className="muted">Describe the look: colours, a mood, a season, or your logo's colours. Claude (Anthropic) chooses one of the app's designs, its colours and fonts; you see it on every kind of slide before it is kept.</p>
-          <textarea aria-label="Describe the look" className="plan-text short" placeholder="Dark blue and gold, calm, for Advent" value={description} onChange={(e) => setDescription(e.target.value)} />
-          {error && <p className="form-error" role="alert">{error}</p>}
+          <p className="muted">
+            Describe the look: colours, a mood, a season, or your logo's colours. Claude (Anthropic)
+            chooses one of the app's designs, its colours and fonts; you see it on every kind of
+            slide before it is kept.
+          </p>
+          <textarea
+            aria-label="Describe the look"
+            className="plan-text short"
+            placeholder="Dark blue and gold, calm, for Advent"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
           {template && (
             <section aria-label="The look">
               <label className="field">
                 <span>Name</span>
-                <input aria-label="Template name" value={template.title} onChange={(e) => setStyle({ ...style!, title: e.target.value })} />
+                <input
+                  aria-label="Template name"
+                  value={template.title}
+                  onChange={(e) => setStyle({ ...style!, title: e.target.value })}
+                />
               </label>
               <ol className="document-slides">
-                {samples.map((s, i) => <li key={i}><div className="card-slide"><SlideView slide={s} theme={null} width={172} still /></div></li>)}
+                {samples.map((s, i) => (
+                  <li key={i}>
+                    <div className="card-slide">
+                      <SlideView slide={s} theme={null} width={172} still />
+                    </div>
+                  </li>
+                ))}
               </ol>
             </section>
           )}
@@ -62,12 +107,26 @@ export function TemplateAiDialog({ op, onClose }: { op: Operator; onClose(): voi
         <footer>
           {busy && <span className="muted">Designing…</span>}
           <span className="spacer" />
-          <button type="button" onClick={onClose} disabled={busy}>Cancel</button>
-          <button type="button" className={template ? undefined : "primary"} disabled={busy || !description.trim()} onClick={() => void make()}>
+          <button type="button" onClick={onClose} disabled={busy}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className={template ? undefined : "primary"}
+            disabled={busy || !description.trim()}
+            onClick={() => void make()}
+          >
             <Sparkles {...ICON} aria-hidden /> {template ? "Try again" : "Make it"}
           </button>
           {template && (
-            <button type="button" className="primary" disabled={busy || !template.title.trim()} onClick={() => void op.saveTheme(template).then(onClose)}>Keep the template</button>
+            <button
+              type="button"
+              className="primary"
+              disabled={busy || !template.title.trim()}
+              onClick={() => void op.saveTheme(template).then(onClose)}
+            >
+              Keep the template
+            </button>
           )}
         </footer>
       </div>

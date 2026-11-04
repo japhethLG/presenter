@@ -24,7 +24,8 @@ interface ScreenDetails {
 export const canPlace = () => Boolean(desktop) || "getScreenDetails" in globalThis;
 
 /** Whether there seems to be more than one screen (known without asking). */
-export const severalScreens = () => (screen as Screen & { isExtended?: boolean }).isExtended === true;
+export const severalScreens = () =>
+  (screen as Screen & { isExtended?: boolean }).isExtended === true;
 
 /**
  * The screens, or null when they can't be known. `ask`: the browser may ask
@@ -33,14 +34,25 @@ export const severalScreens = () => (screen as Screen & { isExtended?: boolean }
 export async function getScreens(ask: boolean): Promise<Screens | null> {
   if (desktop) return desktop.screens.list();
   if (!canPlace()) return null;
-  const state = await navigator.permissions.query({ name: "window-management" as PermissionName }).then(
-    (p) => p.state,
-    () => "prompt",
-  );
+  const state = await navigator.permissions
+    .query({ name: "window-management" as PermissionName })
+    .then(
+      (p) => p.state,
+      () => "prompt",
+    );
   if (state === "denied" || (state === "prompt" && !ask)) return null;
   try {
-    const d = await (globalThis as unknown as { getScreenDetails(): Promise<ScreenDetails> }).getScreenDetails();
-    const info = (s: ScreenDetailed): ScreenInfo => ({ label: s.label, left: s.left, top: s.top, width: s.width, height: s.height, primary: s.isPrimary });
+    const d = await (
+      globalThis as unknown as { getScreenDetails(): Promise<ScreenDetails> }
+    ).getScreenDetails();
+    const info = (s: ScreenDetailed): ScreenInfo => ({
+      label: s.label,
+      left: s.left,
+      top: s.top,
+      width: s.width,
+      height: s.height,
+      primary: s.isPrimary,
+    });
     return { screens: realScreens(d.screens).map(info), operator: info(d.currentScreen) };
   } catch {
     return null;
@@ -51,5 +63,8 @@ export async function getScreens(ask: boolean): Promise<Screens | null> {
 export function placementOf(kind: WindowKind, found: Screens | null): ScreenInfo | null {
   if (!found) return null;
   const d = device();
-  return placeWindow(kind, found.screens, found.operator, { output: d.outputScreen, stage: d.stageScreen });
+  return placeWindow(kind, found.screens, found.operator, {
+    output: d.outputScreen,
+    stage: d.stageScreen,
+  });
 }

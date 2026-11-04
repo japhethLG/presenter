@@ -15,17 +15,24 @@ describe("the system check", () => {
   it("on a fast Mac: the 1B and Nemotron together recommended; each alone works", () => {
     const all = verdicts(CHOICES, m4, none);
     expect(all.filter((v) => v.status === "recommended").map((v) => v.model.id)).toEqual(["both"]);
-    for (const id of ["omni-300m", "omni-1b", "nemotron-en"]) expect(of(all, id).status).toBe("works");
+    for (const id of ["omni-300m", "omni-1b", "nemotron-en"])
+      expect(of(all, id).status).toBe("works");
   });
 
   it("Nemotron's four: each judged by its own work; on a church laptop the 80 ms one falls behind where 560 ms keeps up", () => {
     const fast = verdicts(CHOICES, m4, none);
-    for (const id of ["nemotron-en-1120", "nemotron-en", "nemotron-en-160", "nemotron-en-80"]) expect(of(fast, id).status).toBe("works");
+    for (const id of ["nemotron-en-1120", "nemotron-en", "nemotron-en-160", "nemotron-en-80"])
+      expect(of(fast, id).status).toBe("works");
     const slow = verdicts(CHOICES, laptop, none);
     expect(of(slow, "nemotron-en").status).toBe("works");
     expect(of(slow, "nemotron-en-80").status).toBe("slow");
     // a companion before 0.20 hasn't the new ones
-    expect(judge(model("nemotron-en-80"), { ...m4, companion: { models: ["omni-300m", "omni-1b", "nemotron-en"], native: true } }).why).toMatch(/Update Presenter Companion to run this model/);
+    expect(
+      judge(model("nemotron-en-80"), {
+        ...m4,
+        companion: { models: ["omni-300m", "omni-1b", "nemotron-en"], native: true },
+      }).why,
+    ).toMatch(/Update Presenter Companion to run this model/);
   });
 
   it("the light ones (0.21): FastConformer and Parakeet keep up on a church laptop, never recommended; an older companion says to update", () => {
@@ -34,26 +41,44 @@ describe("the system check", () => {
       expect(of(slow, id).status).toBe("works");
       expect(model(id).group).toBe("light");
     }
-    expect(judge(model("fastconformer-480"), { ...m4, companion: { models: ["omni-300m", "omni-1b", "nemotron-en", "nemotron-en-80"], native: true } }).why).toMatch(
-      /Update Presenter Companion to run this model/,
-    );
+    expect(
+      judge(model("fastconformer-480"), {
+        ...m4,
+        companion: {
+          models: ["omni-300m", "omni-1b", "nemotron-en", "nemotron-en-80"],
+          native: true,
+        },
+      }).why,
+    ).toMatch(/Update Presenter Companion to run this model/);
   });
 
   it("without the companion, nothing listens, and it says why", () => {
-    for (const v of verdicts(CHOICES, { ...m4, companion: undefined }, none)) expect(v).toMatchObject({ status: "unavailable", why: expect.stringMatching(/needs Presenter Companion/) });
+    for (const v of verdicts(CHOICES, { ...m4, companion: undefined }, none))
+      expect(v).toMatchObject({
+        status: "unavailable",
+        why: expect.stringMatching(/needs Presenter Companion/),
+      });
     expect(companionLacks(undefined)).toMatch(/needs Presenter Companion/);
     expect(companionLacks(companion)).toBeUndefined();
   });
 
   it("an older companion, or one on an Intel Mac, says so", () => {
-    expect(judge(BOTH, { ...m4, companion: { models: ["omni-300m", "omni-1b"], native: true } }).why).toMatch(/Update Presenter Companion to run this model/);
-    expect(judge(model("omni-300m"), { ...m4, companion: { models: [], native: true } }).why).toMatch(/Update Presenter Companion to listen/);
-    expect(judge(model("omni-300m"), { ...m4, companion: { models: [], native: false } }).why).toMatch(/can't run speech models/);
+    expect(
+      judge(BOTH, { ...m4, companion: { models: ["omni-300m", "omni-1b"], native: true } }).why,
+    ).toMatch(/Update Presenter Companion to run this model/);
+    expect(
+      judge(model("omni-300m"), { ...m4, companion: { models: [], native: true } }).why,
+    ).toMatch(/Update Presenter Companion to listen/);
+    expect(
+      judge(model("omni-300m"), { ...m4, companion: { models: [], native: false } }).why,
+    ).toMatch(/can't run speech models/);
   });
 
   it("a modest laptop: the 300M keeps up, the 1B at the speaker's pauses, the two together too slow", () => {
     const all = verdicts(CHOICES, laptop, none);
-    expect(all.find((v) => v.status === "recommended")).toMatchObject({ model: { id: "omni-300m" } });
+    expect(all.find((v) => v.status === "recommended")).toMatchObject({
+      model: { id: "omni-300m" },
+    });
     expect(of(all, "omni-1b").why).toMatch(/pauses/);
     expect(of(all, "both").status).toBe("slow");
   });
@@ -79,6 +104,9 @@ describe("the system check", () => {
   });
 
   it("without the check, says to run it", () => {
-    expect(judge(model("omni-300m"), { ...laptop, speed: undefined })).toMatchObject({ status: "works", why: "Run the check to see how fast." });
+    expect(judge(model("omni-300m"), { ...laptop, speed: undefined })).toMatchObject({
+      status: "works",
+      why: "Run the check to see how fast.",
+    });
   });
 });

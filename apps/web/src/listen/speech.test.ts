@@ -28,7 +28,8 @@ describe("speech, word by word", () => {
     const early = new EarlyReading();
     const piece = (seconds: number) => ({ start: 0, sound: new Float32Array(seconds * RATE) });
     // words at a second apart: [word, start]
-    const words = (list: [string, number][], from = 0) => list.map(([word, at]) => ({ word, start: at - from, end: at - from + 0.5 }));
+    const words = (list: [string, number][], from = 0) =>
+      list.map(([word, at]) => ({ word, start: at - from, end: at - from + 0.5 }));
     // two readings of the whole piece agree on "ang mateo": settled; "six" read differently stays tentative
     early.take(
       piece(4),
@@ -70,8 +71,12 @@ describe("speech, word by word", () => {
   it("holds back, of a sentence still being said, its last word and the numbers before it", () => {
     expect(heldBack("Matthew six thirty")).toBe("Matthew");
     expect(heldBack("Matthew six thirty three seek")).toBe("Matthew six thirty three");
-    expect(heldBack("Second Corinthians chapter 8, verse 2 to verse")).toBe("Second Corinthians chapter 8, verse");
-    expect(heldBack("Second Corinthians chapter 8, verse 2 to verse 4 that")).toBe("Second Corinthians chapter 8, verse 2 to verse 4");
+    expect(heldBack("Second Corinthians chapter 8, verse 2 to verse")).toBe(
+      "Second Corinthians chapter 8, verse",
+    );
+    expect(heldBack("Second Corinthians chapter 8, verse 2 to verse 4 that")).toBe(
+      "Second Corinthians chapter 8, verse 2 to verse 4",
+    );
     expect(heldBack("verses twelve and")).toBe("verses");
   });
 });

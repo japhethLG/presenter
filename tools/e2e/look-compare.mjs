@@ -87,6 +87,43 @@ function unseen(style, prop) {
   return false;
 }
 
+/** What a property's change is part of, for the transitions that animate it. */
+function family(prop) {
+  if (/color$/.test(prop) && prop !== "background-color" && !prop.startsWith("border"))
+    return ["color"];
+  if (prop === "background-color") return ["background", "background-color"];
+  if (/^border-.*-color$/.test(prop)) return ["border-color", "border", prop];
+  if (prop === "stroke" || prop === "fill") return ["color", prop];
+  return [prop];
+}
+/** Whether an element transitions this property: a difference in it may be a moment of a change. */
+function transitions(style, prop) {
+  if (!style || style["transition-duration"] === "0s") return false;
+  const list = style["transition-property"].split(/,\s*/);
+  return list.includes("all") || family(prop).some((p) => list.includes(p));
+}
+
+/** Inherited properties: a parent's transition moves its children's value too. */
+const INHERITED =
+  /^(color|-webkit-text-fill-color|-webkit-text-stroke-color|caret-color|text-emphasis-color|row-rule-color|column-rule-color|stroke|fill)$/;
+/** Whether element i's property may be a moment of a change: it or (inherited) an ancestor transitions it. */
+function moving(els, i, part, prop) {
+  const own = els[i][part === "el" ? "el" : part];
+  if (transitions(own, prop)) return true;
+  if (!INHERITED.test(prop)) return false;
+  els.byPath ??= new Map(els.map((e) => [e.path, e]));
+  let path = els[i].path;
+  for (;;) {
+    // a child's path is its parent's, then ">n/tag"
+    const cut = path.lastIndexOf(">");
+    if (cut < 0) return false;
+    path = path.slice(0, cut);
+    const up = els.byPath.get(path);
+    if (!up) return false;
+    if (transitions(up.el, prop) || (prop !== "color" && transitions(up.el, "color"))) return true;
+  }
+}
+
 function diffPass(x, y) {
   const out = [];
   const ex = expand(x);
@@ -117,7 +154,14 @@ function diffPass(x, y) {
       }
       for (const p of new Set([...Object.keys(s), ...Object.keys(t)]))
         if (s[p] !== t[p] && !(unseen(s, p) && unseen(t, p)))
-          out.push({ path: ex[i].path, part, prop: p, from: s[p], to: t[p] });
+          out.push({
+            path: ex[i].path,
+            part,
+            prop: p,
+            from: s[p],
+            to: t[p],
+            moving: moving(ex, i, part, p) || moving(ey, i, part, p),
+          });
     }
   return out;
 }
@@ -157,13 +201,16 @@ for (const f of files) {
       const key = d.structure
         ? `structure at ${d.at}`
         : `${d.part === "el" ? "" : `::${d.part} `}${d.prop}: ${d.from} → ${d.to}`;
-      const seen = found.get(key) ?? { n: 0, where: new Set() };
+      // a difference in a property its element (or, inherited, an ancestor) transitions may be a
+      // moment of a change: kept apart from the others
+      const bucket = `${d.moving ? "~" : ""}${key}`;
+      const seen = found.get(bucket) ?? { n: 0, where: new Set(), moving: Boolean(d.moving) };
       seen.n++;
       if (seen.where.size < 4)
         seen.where.add(
           `${f.replace(/\.json\.gz$/, "")} [${pass}] ${d.path ?? d.counts.join(" vs ")}`,
         );
-      found.set(key, seen);
+      found.set(bucket, seen);
     }
   }
 }
@@ -175,10 +222,19 @@ if (missing.length)
   console.log(`missing from ${b}: ${missing.length} (e.g. ${missing.slice(0, 5).join(", ")})`);
 if (extra.length)
   console.log(`only in ${b}: ${extra.length} (e.g. ${extra.slice(0, 5).join(", ")})`);
-const list = [...found].sort((p, q) => q[1].n - p[1].n);
+const all = [...found].sort((p, q) => q[1].n - p[1].n);
+const list = all.filter(([, d]) => !d.moving);
+const settling = all.filter(([, d]) => d.moving);
 for (const [key, { n, where }] of list.slice(0, Number(process.env.LOOK_LIMIT ?? 200))) {
   console.log(`\n${key}  (×${n})`);
   for (const w of where) console.log(`    ${w}`);
+}
+if (settling.length) {
+  console.log(
+    `\n${settling.length} more only in properties their elements transition (a run may have caught a change midway):`,
+  );
+  for (const [key, { n }] of settling.slice(0, Number(process.env.LOOK_MOVING ?? 30)))
+    console.log(`    ${key.slice(1)}  (×${n})`);
 }
 console.log(list.length ? `\n${list.length} differences` : "\nno differences");
 process.exit(list.length || missing.length ? 1 : 0);

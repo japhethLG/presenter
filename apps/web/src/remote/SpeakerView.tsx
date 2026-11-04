@@ -31,7 +31,7 @@ export function SpeakerView({ s }: { s: RemoteState }) {
     : undefined;
   return (
     <main
-      className="flex-1 min-h-0 grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-[calc(var(--gutter)*1.5)] items-start pt-gutter pr-edge-r pb-edge-b pl-edge-l in-data-[layout=phone]:grid-cols-[minmax(0,1fr)]"
+      className="flex-1 min-h-0 grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-[calc(var(--gutter)*1.5)] [align-items:start] pt-gutter pr-edge-r pb-edge-b pl-edge-l in-data-[layout=phone]:grid-cols-[minmax(0,1fr)]"
       aria-label="Speaker view"
     >
       <section className={COLUMN}>

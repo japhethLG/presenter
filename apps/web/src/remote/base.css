@@ -8,17 +8,20 @@
 * {
   box-sizing: border-box;
 }
-/* :root, not html: it has to win over shared/slides/base.css's :root, in the same layer */
+/* The page. The root keeps shared/slides/base.css's type (13px system-ui), as it always has:
+   the body has the remote's own. */
 :root,
 body {
   margin: 0;
   height: 100%;
   background: var(--surface-0);
   color: var(--text-1);
-  font: 14px / 1.4 var(--font);
   -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
   overflow-x: hidden;
+}
+body {
+  font: 14px / 1.4 var(--font);
 }
 button,
 input,

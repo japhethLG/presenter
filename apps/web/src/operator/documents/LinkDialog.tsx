@@ -99,7 +99,7 @@ export function LinkDialog({
           </p>
         )}
         {embed && (
-          <div className="grid grid-cols-[300px_minmax(0,1fr)] gap-3.5 items-start">
+          <div className="grid grid-cols-[300px_minmax(0,1fr)] gap-3.5 [align-items:start]">
             <SlideView
               slide={embedSlide(url!, title || embed.site)}
               theme={null}

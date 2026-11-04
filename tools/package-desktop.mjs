@@ -67,6 +67,9 @@ const companionStage = stage(
       "updates.js",
       "listen.js",
       "listen-worker.js",
+      // the remote on the local network (0.26), and presenter.local
+      "remote.js",
+      "mdns.js",
       "icon.png",
     ].map((f) => [`${root}apps/companion/${f}`, f]),
     // listening for verses natively: the speech models it runs, and the page's code that reads them (Electron's Node runs TypeScript as it is)

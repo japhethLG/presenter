@@ -249,6 +249,17 @@ export function App({ planner = false }: { planner?: boolean }) {
         <Splitter axis="x" label="Resize the schedule" onMove={(e) => saveLayout({ ...layout, schedule: Math.round(Math.min(440, Math.max(180, e.clientX))) })} />
         <div className="stage-area" ref={stageArea} style={{ gridTemplateRows: `minmax(0, ${top}fr) 1px minmax(0, ${1 - top}fr)` }}>
           <div className="monitor-stack">
+            {!planner && !op.presenting && (
+              // another operator window in this browser drives the output: this one shows what it shows
+              <div className="presenting-note" role="status" data-testid="presenting-note">
+                <span>
+                  <strong>Another window is presenting.</strong> This one shows what it shows; Live, the output and the shortcuts are that one&apos;s.
+                </span>
+                <button type="button" className="primary" onClick={op.takeOver}>
+                  Take over
+                </button>
+              </div>
+            )}
             {!planner && listening.state !== "off" && <HeardStrip op={op} listening={listening} autopilot={autopilot} />}
             <div className={`monitors ${planner ? "single" : ""}`}>
               <SlidePanel
@@ -306,7 +317,15 @@ export function App({ planner = false }: { planner?: boolean }) {
                     )}
                     <span className="spacer" />
                     {!planner && (
-                      <button type="button" className="primary" disabled={!preview} aria-label="Go live" aria-keyshortcuts="Enter" onClick={() => preview && op.goLive(preview.item, preview.index)}>
+                      <button
+                        type="button"
+                        className="primary"
+                        disabled={!preview || !op.presenting}
+                        title={op.presenting ? undefined : "Another window is presenting: take over to go live from here"}
+                        aria-label="Go live"
+                        aria-keyshortcuts="Enter"
+                        onClick={() => preview && op.goLive(preview.item, preview.index)}
+                      >
                         Go live <Kbd>⏎</Kbd>
                       </button>
                     )}
@@ -667,6 +686,7 @@ function TopBar({
             aria-label={op.openWindows.output ? "Close output" : "Open output"}
             data-open={op.openWindows.output || undefined}
             title={op.openWindows.output ? "Close the output window (what is live stays live)" : "Open the output window (the audience screen)"}
+            disabled={!op.presenting}
             onClick={() => op.toggleWindow("output")}
           >
             <Monitor {...ICON} aria-hidden /> Output <StatusDot on={op.openWindows.output} />
@@ -677,6 +697,7 @@ function TopBar({
             aria-label={op.openWindows.stage ? "Close stage display" : "Open stage display"}
             data-open={op.openWindows.stage || undefined}
             title={op.openWindows.stage ? "Close the stage display" : "Open the stage display (for the band and speaker)"}
+            disabled={!op.presenting}
             onClick={() => op.toggleWindow("stage")}
           >
             <MonitorUp {...ICON} aria-hidden /> Stage <StatusDot on={op.openWindows.stage} />
@@ -1254,8 +1275,8 @@ function LiveControls({ op }: { op: Operator }) {
   return (
     <>
       <div className="button-group">
-        <IconButton icon={ChevronLeft} label="Previous slide" disabled={!op.live} onClick={() => op.step(-1)} />
-        <IconButton icon={ChevronRight} label="Next slide" disabled={!op.live} onClick={() => op.step(1)} />
+        <IconButton icon={ChevronLeft} label="Previous slide" disabled={!op.live || !op.presenting} onClick={() => op.step(-1)} />
+        <IconButton icon={ChevronRight} label="Next slide" disabled={!op.live || !op.presenting} onClick={() => op.step(1)} />
       </div>
       <div className="button-group modes">
         {MODES.map(({ mode, label, key }) => (
@@ -1263,6 +1284,7 @@ function LiveControls({ op }: { op: Operator }) {
             key={mode}
             type="button"
             className="mode-btn"
+            disabled={!op.presenting}
             aria-label={label}
             aria-pressed={op.mode === mode}
             aria-keyshortcuts={key}

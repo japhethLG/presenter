@@ -308,12 +308,18 @@ button.primary .kbd {
 /* the monitors, with what listening heard above them (App.tsx HeardStrip) */
 .monitor-stack {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   min-height: 0;
 }
-/* in the second row with the strip or without it: alone, the first row (auto) would hold them at their least */
-.monitor-stack > .monitors {
+/* each in its own row, there or not: alone, an auto row would hold the monitors at their least */
+.monitor-stack > .presenting-note {
+  grid-row: 1;
+}
+.monitor-stack > .heard-strip {
   grid-row: 2;
+}
+.monitor-stack > .monitors {
+  grid-row: 3;
 }
 .heard-strip {
   display: flex;
@@ -376,6 +382,25 @@ button.primary .kbd {
 .heard-kind {
   font-size: 11px;
   color: var(--text-3);
+}
+/* another operator window presents (useOperator.ts PRESENTING): this one mirrors it */
+.presenting-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--warn) 12%, var(--surface-1));
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.presenting-note > span {
+  flex: 1;
+  min-width: 0;
+}
+.presenting-note strong {
+  color: var(--text-1);
+  font-weight: 600;
 }
 /* autopilot (useAutopilot.ts): its switch, and the verse it shows next */
 .heard-autopilot[aria-pressed="true"] {

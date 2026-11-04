@@ -3555,6 +3555,71 @@ const ok = await run("web e2e", [
   ],
 
   [
+    "one presenting window per browser (0.25): a second shows what the first does, takes over where it is, and hands back when closed",
+    async () => {
+      await scheduleItem(page, "Amazing Grace").dblclick();
+      await output.getByText("Amazing grace how").first().waitFor();
+      expectEqual(await page.getByTestId("presenting-note").count(), 0, "the first window presents");
+      const second = await context.newPage();
+      watchErrors(second, errors);
+      await second.goto(URL);
+      await second.getByTestId("topbar").waitFor();
+      await second.getByTestId("presenting-note").waitFor();
+      // it shows what's live there, and can't go live or open the output
+      await panel(second, "Live").getByText("Amazing Grace").first().waitFor();
+      expect(await second.getByRole("button", { name: "Go live" }).isDisabled(), "Go live off in the second");
+      expect(await second.getByRole("button", { name: /^(Open|Close) output$/ }).isDisabled(), "Output off in the second");
+      expect(await panel(second, "Live").getByRole("button", { name: "Next slide" }).isDisabled(), "Live's own controls off in the second");
+      await panel(second, "Live").getByTestId("slide-thumb").nth(2).click();
+      await second.waitForTimeout(300);
+      expect(!(await output.getByText("Through many dangers").count()), "a Live slide clicked in the second changed nothing");
+      // the first moves on: the second follows
+      await press(page, "ArrowRight");
+      await output.getByText("taught my heart to fear").first().waitFor();
+      await panel(second, "Live").locator("[data-testid=slide-thumb][aria-current=true]").getByText("Verse 2").waitFor();
+      const history = await page.evaluate(
+        async () =>
+          await new Promise((r) => {
+            const q = indexedDB.open("presenter");
+            q.onsuccess = () => {
+              const t = q.result.transaction("history").objectStore("history").count();
+              t.onsuccess = () => r(t.result);
+            };
+          }),
+      );
+      // taken over: the second presents from there, the first shows what it shows
+      await second.getByRole("button", { name: "Take over" }).click();
+      await second.getByTestId("presenting-note").waitFor({ state: "detached" });
+      await page.getByTestId("presenting-note").waitFor();
+      await press(second, "ArrowRight");
+      await output.getByText("Through many dangers").first().waitFor();
+      await panel(page, "Live").locator("[data-testid=slide-thumb][aria-current=true]").getByText("Verse 3").waitFor();
+      await second.waitForTimeout(500);
+      const after = await page.evaluate(
+        async () =>
+          await new Promise((r) => {
+            const q = indexedDB.open("presenter");
+            q.onsuccess = () => {
+              const t = q.result.transaction("history").objectStore("history").count();
+              t.onsuccess = () => r(t.result);
+            };
+          }),
+      );
+      expectEqual(after, history, "the same History entry carried on: none added by the take-over");
+      await second.screenshot({ path: `${out}/presenting-take-over.png` });
+      await page.screenshot({ path: `${out}/presenting-note.png` });
+      // the second closed: the first presents again, the output as it was
+      const before = (await outputState(output)).text;
+      await second.close();
+      await page.getByTestId("presenting-note").waitFor({ state: "detached" });
+      await page.waitForTimeout(400);
+      expectEqual((await outputState(output)).text, before, "the output unchanged by the hand-back");
+      await press(page, "ArrowRight");
+      await output.getByText("When we've been there").first().waitFor();
+    },
+  ],
+
+  [
     "video links: a YouTube link played on the output and paused from Live; a picture link downloaded; a song's video link; a page",
     async () => {
       // the sites stand in: a player that reports what it is told, and a still

@@ -109,7 +109,10 @@ sequenceDiagram
   church's account (the website, the desktop app) opens the remote without
   scanning anything; its sign-in is its access.
 - **Anyone else, once paired.** The remote panel in the operator window shows a
-  QR code. Scanning it pairs the device: it gets its own device token, kept
+  QR code, and the same 6-digit code to type (0.26.3): a device that opens the
+  remote's address unpaired is asked for it ("Pair this device"). Each code
+  lets a device in for ten minutes (a new one every five); five wrong codes
+  from one address shut it out for five minutes. Scanning it pairs the device: it gets its own device token, kept
   until removed, so a team member pairs once.
 - **The token travels in the address** (after `#`), in the QR code and in the
   switch between local and online. The local page and the online page are

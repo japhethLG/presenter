@@ -34,7 +34,7 @@ const ago = (t?: number) => {
 };
 
 export function RemotePanel({ host, presenting }: { host: RemoteHost; presenting: boolean }) {
-  const { on, turn, status, online, connected, pairUrls, onlinePairUrl, devices, removeDevice } = host;
+  const { on, turn, status, online, connected, code, pairUrls, typeUrls, onlinePairUrl, devices, removeDevice } = host;
   return (
     <div className="popover-body remote-panel">
       <section>
@@ -68,16 +68,19 @@ export function RemotePanel({ host, presenting }: { host: RemoteHost; presenting
               <div className="remote-pair">
                 <QrCode text={pairUrls[0]!} label="QR code to open the remote and pair a device" />
                 <div className="remote-pair-text">
-                  <p>Scan it on a phone or tablet on this network to open the remote; the device is paired, and stays so.</p>
-                  <p className="muted">Or open this address on it:</p>
+                  <p>Scan it with a phone or tablet on this network: the remote opens, and the device stays paired.</p>
+                  <p className="muted">Or open this on the device, and enter the code:</p>
                   <ul className="remote-urls">
-                    {pairUrls.map((u) => (
+                    {typeUrls.map((u) => (
                       <li key={u}>
-                        <code data-testid="remote-url">{u}</code>
+                        <code data-testid="remote-address">{u.replace(/\/$/, "")}</code>
                       </li>
                     ))}
                   </ul>
-                  <p className="muted small">The code in it lets a device in for ten minutes.</p>
+                  <p className="remote-code" data-testid="remote-code" aria-label={`Pairing code ${code}`}>
+                    {`${code.slice(0, 3)} ${code.slice(3)}`}
+                  </p>
+                  <p className="muted small">A code lets a device in for ten minutes; it changes every five.</p>
                 </div>
               </div>
             )}

@@ -3190,3 +3190,11 @@ button.primary .kbd {
   font-size: var(--fs-xs);
   word-break: break-all;
 }
+.remote-code {
+  margin: 2px 0;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+}

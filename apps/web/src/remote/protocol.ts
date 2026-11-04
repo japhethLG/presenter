@@ -98,7 +98,8 @@ export type ToRemote =
       /** Both ways to this computer: its addresses on the local network, and the online relay (its server and session). */
       via: { lan?: string[]; online?: { server: string; session: string } };
     }
-  | { t: "denied"; why: string; reload?: boolean }
+  /** Not let in: why; `code`: it may pair by the code shown on the presenting computer; `reload`: another version. */
+  | { t: "denied"; why: string; reload?: boolean; code?: boolean }
   | RemoteState
   /** A command carried out, or why not. */
   | { t: "done"; id: number; ok: boolean; why?: string }

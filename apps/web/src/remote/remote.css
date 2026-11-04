@@ -968,3 +968,38 @@ input::placeholder {
   padding: 0 6px;
   font-size: 12.5px;
 }
+/* ---- pairing by the code (PairScreen) */
+.pair {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: var(--gutter) max(var(--gutter), env(safe-area-inset-right, 0px)) max(var(--gutter), env(safe-area-inset-bottom, 0px)) max(var(--gutter), env(safe-area-inset-left, 0px));
+}
+.pair-card {
+  width: min(400px, 100%);
+  gap: 14px;
+  padding: 20px;
+}
+.pair-card p {
+  margin: 0;
+}
+.pair-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+.pair-code {
+  min-height: 60px;
+  text-align: center;
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  font-variant-numeric: tabular-nums;
+}
+.pair-why {
+  color: var(--warn);
+  font-size: 14px;
+}
+.pair-card .primary {
+  min-height: var(--tap);
+}

@@ -641,6 +641,54 @@ function AlertsSheet({ s, run, onClose }: { s: RemoteState; run: Run; onClose():
   );
 }
 
+// ---- pairing by the code
+
+/** Not paired yet: the 6-digit code the presenting computer shows (its Remote panel), typed here. */
+function PairScreen({ client, why }: { client: RemoteClient; why?: string }) {
+  const [code, setCode] = useState("");
+  const [trying, setTrying] = useState(false);
+  const digits = code.replace(/\D/g, "");
+  useEffect(() => setTrying(false), [why]);
+  return (
+    <main className="pair">
+      <form
+        className="panel pair-card"
+        aria-label="Pair this device"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (digits.length !== 6) return;
+          setTrying(true);
+          client.pairWith(digits);
+        }}
+      >
+        <h1 className="pair-title">Pair this device</h1>
+        <p className="muted">
+          Enter the code shown on the presenting computer: <strong>Remote</strong>, in Presenter&apos;s top bar. This device stays paired after.
+        </p>
+        <input
+          className="pair-code"
+          aria-label="Pairing code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          placeholder="000 000"
+          maxLength={7}
+          autoFocus
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/[^\d ]/g, ""))}
+        />
+        {why && (
+          <p className="pair-why" role="alert">
+            {why}
+          </p>
+        )}
+        <button type="submit" className="primary" disabled={digits.length !== 6 || trying}>
+          {trying ? "Pairing…" : "Pair"}
+        </button>
+      </form>
+    </main>
+  );
+}
+
 // ---- the page
 
 /** The bar on top: the name, how it's connected, the speaker view and the alerts. */
@@ -667,9 +715,11 @@ function TopBar({
         : ["ok", Wifi, "Local network"]
       : conn.phase === "out"
         ? ["bad", WifiOff, "Not let in"]
-        : conn.phase === "connecting"
-          ? ["wait", Wifi, "Connecting"]
-          : ["wait", WifiOff, conn.phase === "waiting" ? "Waiting" : "Reconnecting"];
+        : conn.phase === "code"
+          ? ["wait", Wifi, "Not paired"]
+          : conn.phase === "connecting"
+            ? ["wait", Wifi, "Connecting"]
+            : ["wait", WifiOff, conn.phase === "waiting" ? "Waiting" : "Reconnecting"];
   const alertsOn = Boolean(state && (state.alerts.message || state.alerts.nursery));
   return (
     <header className="top">
@@ -722,6 +772,10 @@ export function Remote({ client }: { client: RemoteClient }) {
   const [speaker, setSpeaker] = useState(() => new URLSearchParams(location.hash.slice(1)).get("view") === "speaker");
   const [alerts, setAlerts] = useState(false);
   const layout = useLayout();
+  /** Asked for a code last: the pairing screen stays while one is tried. */
+  const pairing = useRef(false);
+  if (conn.phase === "code") pairing.current = true;
+  else if (conn.phase === "in" || conn.phase === "out") pairing.current = false;
   useEffect(() => {
     client.onState = (next) => {
       keepSlides(next.live?.slides);
@@ -741,7 +795,7 @@ export function Remote({ client }: { client: RemoteClient }) {
   const takeLive = (item: RemoteItem) => run({ cmd: "live-item", item });
 
   let banner: ReactNode = null;
-  if (conn.phase === "connecting" && !state) banner = <p className="banner">Connecting to Presenter…</p>;
+  if (conn.phase === "connecting" && !state && !pairing.current) banner = <p className="banner">Connecting to Presenter…</p>;
   if (conn.phase === "lost") banner = <p className="banner warn">Not connected: trying again…</p>;
   if (conn.phase === "waiting") banner = <p className="banner warn">The presenting computer isn&apos;t online now: waiting for it…</p>;
   if (conn.phase === "out")
@@ -757,7 +811,9 @@ export function Remote({ client }: { client: RemoteClient }) {
     );
 
   let main: ReactNode = null;
-  if (state && speaker) main = <SpeakerView s={state} />;
+  // (kept while a code typed is tried: connecting again, it isn't gone)
+  if (conn.phase === "code" || (pairing.current && conn.phase === "connecting")) main = <PairScreen client={client} why={conn.phase === "code" ? conn.why : undefined} />;
+  else if (state && speaker) main = <SpeakerView s={state} />;
   else if (state && layout === "desktop")
     main = (
       <main className="desktop">
@@ -810,7 +866,7 @@ export function Remote({ client }: { client: RemoteClient }) {
       <TopBar conn={conn} state={state} client={client} speaker={speaker} setSpeaker={setSpeaker} onAlerts={() => setAlerts(true)} />
       {banner}
       {main}
-      {state && layout === "phone" && !speaker && (
+      {state && layout === "phone" && !speaker && conn.phase !== "code" && (
         <nav className="tabbar" role="tablist" aria-label="Show">
           {PHONE_TABS.map(([v, label, Icon]) => (
             <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)}>

@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { app, dialog, Menu, nativeImage, screen, shell, Tray } from "electron";
 import { createCapture } from "./capture.js";
 import { COMPANION_PORT, createCompanion } from "./companion.js";
+import { createRemoteRelay, REMOTE_PORT } from "./remote.js";
 import { createEditing } from "./editing.js";
 import { createListening } from "./listen.js";
 import { COMPANION_ID, COMPANION_NAME, COMPANION_SCHEME, forgetStaleCopies, oldCompanion, passing, stopProcess } from "./housekeeping.js";
@@ -50,6 +51,12 @@ const companion = createCompanion({
   editing: noOffice ? undefined : createEditing(),
   // the speech models of listening for verses, kept in this app's user data
   listening: createListening({ dataDir: join(app.getPath("userData"), "listen") }),
+  // the remote on the local network, relayed to the operator page presenting (remote.js); PRESENTER_REMOTE_HOST 127.0.0.1: the tests
+  remote: createRemoteRelay({
+    port: Number(process.env.PRESENTER_REMOTE_PORT) || REMOTE_PORT,
+    host: process.env.PRESENTER_REMOTE_HOST || "0.0.0.0",
+    log: (m) => console.warn(m),
+  }),
 });
 
 // ---- starting with the computer

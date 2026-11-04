@@ -26,7 +26,7 @@ async function installed(app) {
 // ---- a WebSocket, by hand (Node has no server of its own, and the app carries no packages)
 
 /** A connection's frames as messages: text (a string) or binary (a Buffer); pings answered. */
-function webSocket(socket, onMessage, onClose) {
+export function webSocket(socket, onMessage, onClose) {
   let buffer = Buffer.alloc(0);
   let parts = [];
   let partsText = false;
@@ -99,7 +99,7 @@ function webSocket(socket, onMessage, onClose) {
   };
 }
 
-export function createCompanion({ version, port = COMPANION_PORT, origins = [], powerpoint: powerpointDriver = null, capture = null, editing = null, listening = null }) {
+export function createCompanion({ version, port = COMPANION_PORT, origins = [], powerpoint: powerpointDriver = null, capture = null, editing = null, listening = null, remote = null }) {
   const powerpoint = powerpointDriver;
   const allowed = new Set([SITE, "app://presenter", ...origins]);
   let server = null;
@@ -124,6 +124,8 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
       editing: editing?.kinds() ?? {},
       // listening for verses natively (0.16 and later): the models it runs here
       listening: listening?.status(),
+      // the remote on the local network (0.26 and later): it relays (remote.js)
+      remote: remote ? { lan: true } : undefined,
     };
   }
 
@@ -296,6 +298,12 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
 
   function upgrade(req, socket) {
     const origin = req.headers.origin;
+    // the operator page presenting, for the remote on the local network (remote.js)
+    if (remote && origin && allowed.has(origin) && req.url === "/remote-host" && req.headers["sec-websocket-key"]) {
+      sockets.add(socket);
+      socket.on("close", () => sockets.delete(socket));
+      return remote.hostConnected(req, socket);
+    }
     if (!origin || !allowed.has(origin) || req.url !== "/ws" || !req.headers["sec-websocket-key"]) return socket.destroy();
     const accept = createHash("sha1").update(`${req.headers["sec-websocket-key"]}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
     socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
@@ -312,7 +320,7 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
 
   return {
     /** A page is connected (a slideshow open, a file being edited): not the time to restart it. */
-    busy: () => sockets.size > 0,
+    busy: () => sockets.size > 0 || Boolean(remote?.busy()),
     /** Listens, once; resolves with the port (another program on it: rejects). */
     start: () =>
       new Promise((resolve, reject) => {
@@ -328,6 +336,7 @@ export function createCompanion({ version, port = COMPANION_PORT, origins = [], 
     stop: () =>
       new Promise((resolve) => {
         for (const s of sockets) s.destroy();
+        void remote?.stop();
         server ? server.close(() => resolve()) : resolve();
         server = null;
       }),

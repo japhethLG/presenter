@@ -14,7 +14,7 @@ const api = { "/api": `http://127.0.0.1:${process.env.PRESENTER_API_PORT ?? 8790
  * Writes sw.js, the offline copy (sw.js beside this file), with the list of
  * this build's files and a version that changes whenever any of them does.
  */
-const PAGES = ["index", "plan", "output", "stage", "songs", "office", "listen"];
+const PAGES = ["index", "plan", "output", "stage", "songs", "office", "listen", "remote"];
 
 /** The pages people open by address: /plan, /songs, /songs/<song> (deploy/Caddyfile does the same on the site). */
 export function routePage(path: string): string | null {
@@ -117,6 +117,56 @@ function listenFiles(): Plugin {
   };
 }
 
+/**
+ * The remote's files (remote.html and what it loads), as remote-files.json:
+ * the operator page gives them to Presenter Companion, which serves the remote
+ * on the local network (apps/companion/remote.js), always this build's.
+ */
+function remoteFiles(): Plugin {
+  const types: Record<string, string> = {
+    html: "text/html; charset=utf-8",
+    js: "text/javascript",
+    css: "text/css",
+    woff2: "font/woff2",
+    woff: "font/woff",
+    svg: "image/svg+xml",
+    png: "image/png",
+    json: "application/json",
+  };
+  return {
+    name: "remote-files",
+    apply: "build",
+    generateBundle(_, bundle) {
+      const entry = Object.values(bundle).find((o) => o.type === "chunk" && o.isEntry && o.name === "remote");
+      if (!entry || entry.type !== "chunk") return;
+      // the entry and all it loads: chunks, their styles and their assets (fonts)
+      const seen = new Set<string>();
+      const walk = (name: string) => {
+        if (seen.has(name)) return;
+        seen.add(name);
+        const o = bundle[name];
+        if (o?.type !== "chunk") return;
+        for (const i of [...o.imports, ...o.dynamicImports]) walk(i);
+        for (const c of o.viteMetadata?.importedCss ?? []) walk(c);
+        for (const a of o.viteMetadata?.importedAssets ?? []) walk(a);
+      };
+      walk(entry.fileName);
+      // what its styles refer to (fonts): every asset a style of it names
+      for (const name of [...seen]) {
+        const o = bundle[name];
+        if (o?.type === "asset" && name.endsWith(".css")) for (const a of Object.keys(bundle)) if (String(o.source).includes(a.split("/").pop()!)) seen.add(a);
+      }
+      const files = ["remote.html", ...[...seen].sort()].map((path) => ({ path: `/${path}`, type: types[path.split(".").pop()!] ?? "application/octet-stream" }));
+      const hash = createHash("sha256");
+      for (const f of seen) {
+        const o = bundle[f]!;
+        hash.update(f).update(o.type === "chunk" ? o.code : o.source);
+      }
+      this.emitFile({ type: "asset", fileName: "remote-files.json", source: JSON.stringify({ version: hash.digest("hex").slice(0, 12), files }) });
+    },
+  };
+}
+
 function offlineCopy(): Plugin {
   return {
     name: "offline-copy",
@@ -126,6 +176,7 @@ function offlineCopy(): Plugin {
       // the pages are added to the bundle after this runs; their scripts and styles are in it already
       const files = [
         ...PAGES.map((p) => `${p}.html`),
+        "remote-files.json",
         ...Object.keys(bundle).filter((f) => (f.startsWith("assets/") && !f.startsWith("assets/render-")) || f.startsWith("office/")),
         ...readdirSync(publicDir),
       ].sort();
@@ -148,7 +199,7 @@ function offlineCopy(): Plugin {
 // Pages: the operator console and the output and stage windows it opens.
 export default defineConfig({
   base: "./",
-  plugins: [react(), officeFiles(), listenFiles(), offlineCopy(), pageRoutes()],
+  plugins: [react(), officeFiles(), listenFiles(), remoteFiles(), offlineCopy(), pageRoutes()],
   worker: { format: "es" },
   server: { proxy: api },
   preview: { proxy: api },
@@ -166,6 +217,8 @@ export default defineConfig({
         office: resolve(import.meta.dirname, "office.html"),
         // listening for verses, in a hidden frame of the operator window
         listen: resolve(import.meta.dirname, "listen.html"),
+        // the remote, as Presenter Companion serves it on the local network (docs/remote.md)
+        remote: resolve(import.meta.dirname, "remote.html"),
         // test-only: tools/e2e/render.mjs compares it with EasyWorship's renders
         render: resolve(import.meta.dirname, "render.html"),
       },

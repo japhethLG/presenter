@@ -78,7 +78,7 @@ const companionStage = stage(
 const desktopStage = stage(
   "desktop",
   [
-    ...["main.js", "preload.cjs", "remote.js", "remote.html", "companion-install.js", "housekeeping.js", "updates.js"].map((f) => [`${root}apps/desktop/${f}`, f]),
+    ...["main.js", "preload.cjs", "companion-install.js", "housekeeping.js", "updates.js"].map((f) => [`${root}apps/desktop/${f}`, f]),
     // shared with the web version (apps/desktop/screens.ts is a link to it)
     [`${root}packages/core/src/screens.ts`, "screens.ts"],
     [`${root}apps/web/dist`, "web"],

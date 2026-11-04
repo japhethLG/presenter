@@ -56,5 +56,6 @@ p {
 /* hidden means hidden, whatever display a component's utilities give it (the Library, while an
    editor has its place) */
 [hidden] {
+  /* biome-ignore lint/complexity/noImportantStyles: hidden must win over any display a component sets */
   display: none !important;
 }

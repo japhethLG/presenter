@@ -237,6 +237,8 @@ describe("updates", () => {
         expect(
           readFileSync(join(location, "..", ".Test-update.app", "Contents", "Info.plist"), "utf8"),
         ).toBe("newer");
+        // the disk image was opened on a folder in the temp folder, removed after
+        expect(existsSync(join(tmpdir(), `presenter-update-${process.pid}`))).toBe(false);
         expect(await u.check()).toEqual({ state: "ready", current: "0.18.1", version: "0.19.0" });
         await s.close();
         expect((await u.check()).state).toBe("error");

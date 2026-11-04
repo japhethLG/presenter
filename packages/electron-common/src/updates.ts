@@ -20,6 +20,7 @@ import {
   openSync,
   readdirSync,
   renameSync,
+  rmdirSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -241,6 +242,10 @@ export function createUpdater({
         await run("ditto", [join(mount, app), staging]);
       } finally {
         await run("hdiutil", ["detach", mount, "-force"]).catch(() => {});
+        // the folder it was mounted on, now empty (still mounted, it can't be removed: left be)
+        try {
+          rmdirSync(mount);
+        } catch {}
       }
     } else {
       const unpacked = `${staging}-zip`;

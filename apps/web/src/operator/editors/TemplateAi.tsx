@@ -16,7 +16,7 @@ import {
 import { SlideView } from "../../shared/slides/SlideView.tsx";
 import { templateByAi } from "../../shared/data/sync.ts";
 import { ICON, IconButton } from "../../shared/ui/index.ts";
-import type { Operator } from "../state/useOperator.ts";
+import { useOperatorContext } from "../state/OperatorContext.tsx";
 
 /** A slide template on every kind of slide, with a sermon's words (Decision-Making's). */
 const templateSamples = (t: Theme): SlideContent[] =>
@@ -27,7 +27,8 @@ const templateSamples = (t: Theme): SlideContent[] =>
     slides: TEMPLATE_SAMPLE.map((c) => templateSlide(t, c.kind, c.heading, c.body, c.section)),
   });
 
-export function TemplateAiDialog({ op, onClose }: { op: Operator; onClose(): void }) {
+export function TemplateAiDialog({ onClose }: { onClose(): void }) {
+  const op = useOperatorContext();
   const [description, setDescription] = useState("");
   const [style, setStyle] = useState<TemplateStyle | null>(null);
   const [busy, setBusy] = useState(false);

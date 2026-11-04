@@ -279,7 +279,7 @@ function usePreviewWidth() {
 /**
  * Edits a song or scripture theme: background, the text box and the credit
  * strip, with a live preview. Like the song editor, it takes the library's
- * place. Slide templates are edited in LibreOffice (useOperator editTemplate).
+ * place. Slide templates are edited in LibreOffice (useDecks editTemplate).
  */
 export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, onClose }: Props) {
   const [draft, setDraft] = useState<Theme>(theme);

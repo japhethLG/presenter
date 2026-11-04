@@ -20,7 +20,7 @@ import { isKnownItem, type ScheduleItem } from "@ewport/core";
 import { HistorySection } from "../history/History.tsx";
 import { accepts, startDrag } from "../state/drag.ts";
 import { Empty, IconButton, Popover } from "../../shared/ui/index.ts";
-import type { Operator } from "../state/useOperator.ts";
+import { useOperatorContext } from "../state/OperatorContext.tsx";
 import type { Layout } from "../layout/panelSizes.ts";
 import { SchedulePicker } from "./SchedulePicker.tsx";
 import { Splitter } from "../layout/Splitter.tsx";
@@ -62,20 +62,19 @@ const typeIcon = (item: ScheduleItem) =>
     : (TYPE_ICON[item.type as keyof typeof TYPE_ICON] ?? CircleHelp);
 
 export function SchedulePanel({
-  op,
   onImportFile,
   pickerOpen,
   setPickerOpen,
   layout,
   saveLayout,
 }: {
-  op: Operator;
   onImportFile(): void;
   pickerOpen: boolean;
   setPickerOpen(open: boolean): void;
   layout: Layout;
   saveLayout(next: Layout): void;
 }) {
+  const op = useOperatorContext();
   const { schedule, preview, live } = op;
   const panel = useRef<HTMLElement>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -112,7 +111,6 @@ export function SchedulePanel({
         anchor={pickerButton}
       >
         <SchedulePicker
-          op={op}
           onImportFile={() => {
             setPickerOpen(false);
             onImportFile();
@@ -258,7 +256,6 @@ export function SchedulePanel({
           style={layout.history ? { height: `${layout.historyShare * 100}%` } : undefined}
         >
           <HistorySection
-            op={op}
             open={layout.history}
             onToggle={() => saveLayout({ ...layout, history: !layout.history })}
           />

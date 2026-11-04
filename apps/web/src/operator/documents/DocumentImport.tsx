@@ -7,19 +7,18 @@
 import { useEffect, useState } from "react";
 import { Sparkles, X } from "lucide-react";
 import { ICON, IconButton } from "../../shared/ui/index.ts";
-import type { Operator } from "../state/useOperator.ts";
+import { useOperatorContext } from "../state/OperatorContext.tsx";
 
 type Choice = "pages" | "slides" | "ai";
 
 export function DocumentImport({
-  op,
   doc,
   onDone,
 }: {
-  op: Operator;
   doc: { name: string; bytes: ArrayBuffer };
   onDone(): void;
 }) {
+  const op = useOperatorContext();
   const kind = /\.pdf$/i.test(doc.name) ? "pdf" : /\.pptx$/i.test(doc.name) ? "pptx" : "docx";
   const title = doc.name.replace(/\.(docx|pdf|pptx)$/i, "");
   // a PDF's pages are counted, to say how many slides it makes; a Word file is checked that it opens

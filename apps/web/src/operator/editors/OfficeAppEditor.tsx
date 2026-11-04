@@ -2,7 +2,7 @@
 // (companion.ts, apps/companion/editing.js), when it can on this computer; else
 // in LibreOffice here in the browser (OfficeEditor.tsx). The app opens in
 // front with the file; each save there comes back and is kept, as
-// LibreOffice's Save is (useOperator's EditingFile save), with a PDF the app
+// LibreOffice's Save is (useDialogs' EditingFile save), with a PDF the app
 // exports of it when one is needed. Done closes it there.
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";

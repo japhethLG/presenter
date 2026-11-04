@@ -1,7 +1,7 @@
 import { BookOpen, MonitorPlay, ImageIcon, Music, Presentation, Type, X } from "lucide-react";
 import { LIVE_TAB_TITLES, liveTabs, type LiveTab } from "@ewport/core";
 import { IconButton } from "../../shared/ui/index.ts";
-import type { Operator } from "../state/useOperator.ts";
+import { useOperatorContext } from "../state/OperatorContext.tsx";
 
 /**
  * Live's tabs (core/liveTabs.ts): each kind's last item, where it was left (a
@@ -30,7 +30,8 @@ export function SlideshowMark() {
   );
 }
 
-export function LiveTabStrip({ op }: { op: Operator }) {
+export function LiveTabStrip() {
+  const op = useOperatorContext();
   const order = liveTabs(op.grouping);
   return (
     <div className="live-tabs" role="tablist" aria-label="Live's tabs">

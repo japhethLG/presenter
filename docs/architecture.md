@@ -83,8 +83,37 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
 - **The operator console** (`src/operator/`):
   - `main.tsx` and `mount.tsx` start the operator window or the planner;
     `App.tsx` lays it out;
-  - `state/`: `useOperator.ts` holds all its state and logic, with
-    `appearance.ts`, `drag.ts` and `shownVerse.ts`;
+  - `state/`: its state and logic, a hook per domain, which `useOperator.ts`
+    calls in order and returns as one object (`Operator`). `App.tsx` calls it
+    and hands the result down through `OperatorContext.tsx`
+    (`OperatorProvider`); the components read it with `useOperatorContext()`.
+    The hooks, in the order they are called (their effects run in that order):
+    - `useStatus.ts` (the status line) and `useSettings.ts`;
+    - `useLiveTabs.ts`: Preview, Live's tabs and the one on the output, the
+      output's mode; `usePresenting.ts`: the presenting window's lock;
+    - `useDialogs.ts` (which editors and dialogs are open) and `useAlerts.ts`;
+    - `useCompanion.ts`: what the companion can do here (`officeApps`);
+    - `useHistory.ts`: the History, and (`useHistoryRecording`, called by
+      `useLive`) the entries written as things go live;
+    - `useLibrary.ts`: songs, themes and templates, presentations, Bibles,
+      collections, media, links and kept files, loading them, and what only
+      the library takes part in; `libraryFiles.ts` holds its file helpers;
+    - `useSchedule.ts`: the open and saved schedules and schedule files;
+      `useSync.ts`: changes from other devices;
+    - `useDecks.ts`: decks as PowerPoint files and their drawing by
+      PowerPoint or LibreOffice, documents' pages, templates edited in
+      LibreOffice; `useImports.ts`: importing files, profiles and lyric
+      sheets, and the queue of documents to ask about;
+    - `useSlides.ts`: what each item shows, and Preview's and Live's slides;
+    - `actions.ts`: what spans domains (saving a song; deleting from the
+      library what the schedules or Live's tabs show), a plain function;
+    - `useLive.ts`: going live, Back, stepping, auto-advance, the state sent
+      to the output and the bus, with `useSlideshow.ts` (LibreOffice's
+      slideshow on the output), `useMediaPlayback.ts`, `useShortcuts.ts` and
+      `useOutputWindows.ts`.
+
+    Each hook gets what it needs of the ones before it as arguments. Beside
+    them are `appearance.ts`, `drag.ts` and `shownVerse.ts`;
   - `layout/`: the window's frame: `TopBar.tsx` (with `UpdateButton.tsx`),
     `Splitter.tsx`, `panelSizes.ts` (the panel sizes, remembered) and
     `Shortcuts.tsx`;
@@ -572,7 +601,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     Chrome ask about "local network access".
     - Drawing: the companion opens the file unseen, exports a PDF (PowerPoint
       for a deck, Word for a document's pages) and closes it; pdf.js draws
-      the pictures from it as from LibreOffice's (`useOperator drawnSlides`,
+      the pictures from it as from LibreOffice's (`useDecks drawnSlides`,
       `addPages`). LibreOffice draws when that fails.
     - Editing (`OfficeAppEditor.tsx`, `apps/companion/editing.ts`): the file
       opens in front under its own name, in a folder of its own in Office's
@@ -587,7 +616,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     "Play them in LibreOffice where PowerPoint can't", off by default)
     (`output/Slideshow.tsx`, `office.html?show`, `thread.js startShow`)
     when the output can: one whose every slide LibreOffice drew from its
-    `.pptx` (`useOperator slideshowOf`). It plays LibreOffice's own
+    `.pptx` (`useSlideshow slideshowOf`). It plays LibreOffice's own
     slideshow, with its click animations, motion paths, 2D transitions and
     fonts, over the stage, which goes black under it. Black, Clear and Logo
     take it off, and the alerts stay above it.

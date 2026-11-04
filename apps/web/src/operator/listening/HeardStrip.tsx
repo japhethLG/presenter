@@ -5,7 +5,7 @@ import { passageRef } from "@ewport/core";
 import { type AutopilotState, heardItem } from "./useAutopilot.ts";
 import { shownVerse } from "../state/shownVerse.ts";
 import { IconButton } from "../../shared/ui/index.ts";
-import type { Operator } from "../state/useOperator.ts";
+import { useOperatorContext } from "../state/OperatorContext.tsx";
 import type { Listening, Heard } from "./useListening.ts";
 
 const KIND_LABEL: Record<Heard["kind"], string> = {
@@ -16,14 +16,13 @@ const KIND_LABEL: Record<Heard["kind"], string> = {
 };
 
 export function HeardStrip({
-  op,
   listening,
   autopilot,
 }: {
-  op: Operator;
   listening: Listening & { bible?: import("@ewport/core").EwBible };
   autopilot: AutopilotState;
 }) {
+  const op = useOperatorContext();
   const { bible } = listening;
   const item = (s: Heard) => heardItem(s, bible);
   const { state, progress } = listening;

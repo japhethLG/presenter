@@ -6,17 +6,16 @@ import { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { songsFromDocument, type DocParagraph } from "@ewport/core";
 import { IconButton } from "../../shared/ui/index.ts";
-import type { Operator } from "../state/useOperator.ts";
+import { useOperatorContext } from "../state/OperatorContext.tsx";
 
 export function LyricSheetImport({
-  op,
   doc,
   onDone,
 }: {
-  op: Operator;
   doc: { name: string; bytes: ArrayBuffer };
   onDone(): void;
 }) {
+  const op = useOperatorContext();
   const title = doc.name.replace(/\.docx$/i, "");
   const [read, setRead] = useState<DocParagraph[] | { error: string } | null>(null);
   const [left, setLeft] = useState<Set<string>>(new Set());

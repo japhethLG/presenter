@@ -241,7 +241,7 @@ The phase is done in two steps, each passing the e2e before the next starts.
      Live, Live's tabs, output windows), `useDecks` (presentations,
      LibreOffice drawing), `useMedia` and `useAlerts`.
    - They are composed in an `OperatorProvider`, and components call
-     `useOperator()` (React context) instead of receiving `op` as a prop.
+     `useOperatorContext()` (React context) instead of receiving `op` as a prop.
    - The cross-domain flows move to `state/actions.ts`, so each one has a
      single home. An example is a song going Live, which touches the library,
      Live and the output bus.

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Copy, FileDown, FileUp, MoreHorizontal, Trash2 } from "lucide-react";
 import { ICON, Menu } from "../../shared/ui/index.ts";
-import type { Operator } from "../state/useOperator.ts";
+import { useOperatorContext } from "../state/OperatorContext.tsx";
 
 const when = (at: number) => {
   const d = new Date(at);
@@ -15,15 +15,8 @@ const when = (at: number) => {
 };
 
 /** Every saved schedule, newest first: open one, copy it or delete it. Changes are saved as they are made. */
-export function SchedulePicker({
-  op,
-  onImportFile,
-  onDone,
-}: {
-  op: Operator;
-  onImportFile(): void;
-  onDone(): void;
-}) {
+export function SchedulePicker({ onImportFile, onDone }: { onImportFile(): void; onDone(): void }) {
+  const op = useOperatorContext();
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const list = [...op.schedules]

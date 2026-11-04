@@ -1,6 +1,7 @@
-import type { Operator } from "../state/useOperator.ts";
+import { useOperatorContext } from "../state/OperatorContext.tsx";
 
-export function AlertsForm({ op }: { op: Operator }) {
+export function AlertsForm() {
+  const op = useOperatorContext();
   const {
     alerts,
     setAlerts,

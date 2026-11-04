@@ -3,7 +3,7 @@ import type { Collection, Settings, StoredMedia } from "../../shared/data/store.
 
 export type NewItem = NewScheduleItem;
 
-/** What edits a kind of file here, and what draws a deck's slides (useOperator officeApps). */
+/** What edits a kind of file here, and what draws a deck's slides (useCompanion officeApps). */
 export interface OfficeApps {
   editor(kind: "pptx" | "docx"): string;
   drawer: string;

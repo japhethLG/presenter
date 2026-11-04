@@ -2,7 +2,7 @@
 // (src/office/main.ts with ?edit): a deck's PowerPoint file, the Word or
 // PowerPoint document a presentation's pages show, or a slide template's
 // file. Save keeps the file, and what it is made into is made from it again
-// (useOperator's EditingFile save). LibreOffice's own Save (Ctrl+S too) is
+// (useDialogs' EditingFile save). LibreOffice's own Save (Ctrl+S too) is
 // this Save.
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";

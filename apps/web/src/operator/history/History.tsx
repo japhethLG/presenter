@@ -35,7 +35,7 @@ import { device, saveDevice } from "../../shared/data/store.ts";
 import { startDrag } from "../state/drag.ts";
 import { ICON, IconButton } from "../../shared/ui/index.ts";
 import { shownVerse } from "../state/shownVerse.ts";
-import type { Operator } from "../state/useOperator.ts";
+import { useOperatorContext } from "../state/OperatorContext.tsx";
 
 const ICONS: Record<string, typeof Music> = {
   song: Music,
@@ -96,15 +96,8 @@ function span(when: When, date: string): [number, number] | null {
   return null;
 }
 
-export function HistorySection({
-  op,
-  open,
-  onToggle,
-}: {
-  op: Operator;
-  open: boolean;
-  onToggle(): void;
-}) {
+export function HistorySection({ open, onToggle }: { open: boolean; onToggle(): void }) {
+  const op = useOperatorContext();
   const [query, setQuery] = useState("");
   const [when, setWhen] = useState<When>("all");
   const [date, setDate] = useState("");

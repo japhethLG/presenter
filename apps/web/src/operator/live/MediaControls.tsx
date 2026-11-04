@@ -3,7 +3,7 @@ import { Pause, RotateCcw, Volume2, VolumeX, Play } from "lucide-react";
 import { embedOf } from "@ewport/core";
 import { clock, followedAt } from "../../shared/slides/MediaPlayback.ts";
 import { IconButton } from "../../shared/ui/index.ts";
-import type { Operator } from "../state/useOperator.ts";
+import { useOperatorContext } from "../state/OperatorContext.tsx";
 
 /**
  * A live video's controls, on the Live monitor (as a document's page tools
@@ -11,13 +11,8 @@ import type { Operator } from "../state/useOperator.ts";
  * how long it is, and its sound. The output says where it is; a site's player
  * that can't be told (Facebook, TikTok…) can only be taken off the output.
  */
-export function MediaControls({
-  op,
-  media,
-}: {
-  op: Operator;
-  media: { key: string; kind: "video" | "embed" };
-}) {
+export function MediaControls({ media }: { media: { key: string; kind: "video" | "embed" } }) {
+  const op = useOperatorContext();
   const controllable = media.kind === "video" || Boolean(embedOf(media.key)?.control);
   const r = op.mediaReport;
   // where it is now, between the output's reports

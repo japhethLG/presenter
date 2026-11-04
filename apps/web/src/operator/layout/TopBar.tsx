@@ -26,13 +26,12 @@ import { openLink } from "../../shared/platform/platform.ts";
 import { SyncButton } from "../settings/Account.tsx";
 import { account, isDesktop, plannerUrl, songsPageUrl } from "../../shared/data/sync.ts";
 import { ICON, IconButton, Menu, Popover, type MenuEntry } from "../../shared/ui/index.ts";
-import type { Operator } from "../state/useOperator.ts";
+import { useOperatorContext } from "../state/OperatorContext.tsx";
 import type { Listening } from "../listening/useListening.ts";
 import { UpdateButton } from "./UpdateButton.tsx";
 import { AlertsForm } from "../alerts/AlertsForm.tsx";
 
 export function TopBar({
-  op,
   listening,
   remoteHost,
   onImport,
@@ -40,7 +39,6 @@ export function TopBar({
   onOpenSchedule,
   onSchedules,
 }: {
-  op: Operator;
   listening: Listening;
   remoteHost: RemoteHost;
   onImport(): void;
@@ -48,6 +46,7 @@ export function TopBar({
   onOpenSchedule(): void;
   onSchedules(): void;
 }) {
+  const op = useOperatorContext();
   const alertsButton = useRef<HTMLButtonElement>(null);
   const remoteButton = useRef<HTMLButtonElement>(null);
   const alertsOn = Boolean(
@@ -233,7 +232,7 @@ export function TopBar({
         onClose={() => op.setAlertsOpen(false)}
         anchor={alertsButton}
       >
-        <AlertsForm op={op} />
+        <AlertsForm />
       </Popover>
       {!op.planner && (
         <Popover

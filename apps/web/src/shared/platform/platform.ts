@@ -81,7 +81,7 @@ export type BusMessage =
   /** The operator: the live video to these seconds. */
   | { type: "media-seek"; key: string; to: number }
   /**
-   * The presenting operator window (one per browser: useOperator's lock), to the others: what's live, so they
+   * The presenting operator window (one per browser: usePresenting's lock), to the others: what's live, so they
    * show it and can take over where it is, with the History entries still open.
    */
   | { type: "operator"; tabs: unknown; mode: OutputMode; showings: unknown }

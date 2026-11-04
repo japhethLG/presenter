@@ -392,7 +392,7 @@ function createMainWindow(): BrowserWindow {
       },
     };
   });
-  // the operator window asks before it closes while something is live (useOperator's
+  // the operator window asks before it closes while something is live (useOutputWindows.ts
   // beforeunload); Electron leaves the asking to the app
   main.webContents.on("will-prevent-unload", (e) => {
     const leave =

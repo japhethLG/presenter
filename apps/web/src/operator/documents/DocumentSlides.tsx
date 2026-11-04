@@ -25,7 +25,7 @@ import {
 import { SlideView } from "../../shared/slides/SlideView.tsx";
 import { slidesByAi } from "../../shared/data/sync.ts";
 import { ICON, IconButton } from "../../shared/ui/index.ts";
-import type { Operator } from "../state/useOperator.ts";
+import { useOperatorContext } from "../state/OperatorContext.tsx";
 
 const WHEN = ["opening", "before the sermon", "response", "closing"];
 const HOW: Record<DocumentPlan["passages"][number]["how"], string> = {
@@ -60,14 +60,13 @@ async function read(name: string, bytes: ArrayBuffer): Promise<DocParagraph[]> {
 }
 
 export function DocumentSlidesDialog({
-  op,
   doc,
   onClose,
 }: {
-  op: Operator;
   doc?: { name: string; bytes: ArrayBuffer };
   onClose(): void;
 }) {
+  const op = useOperatorContext();
   const [source, setSource] = useState<Source | null>(null);
   const [text, setText] = useState("");
   // each answer, the first and each revision, with the feedback that asked for it

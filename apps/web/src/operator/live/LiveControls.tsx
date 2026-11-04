@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Undo2, X } from "lucide-react";
 import { TRANSITIONS, type TransitionKind } from "@ewport/core";
 import type { OutputMode } from "../../shared/platform/platform.ts";
 import { IconButton, Kbd } from "../../shared/ui/index.ts";
-import type { Operator } from "../state/useOperator.ts";
+import { useOperatorContext } from "../state/OperatorContext.tsx";
 
 const MODES: { mode: Exclude<OutputMode, "normal">; label: string; key: string }[] = [
   { mode: "black", label: "Black", key: "B" },
@@ -11,7 +11,8 @@ const MODES: { mode: Exclude<OutputMode, "normal">; label: string; key: string }
   { mode: "logo", label: "Logo", key: "L" },
 ];
 
-export function LiveControls({ op }: { op: Operator }) {
+export function LiveControls() {
+  const op = useOperatorContext();
   const t = op.liveState.transition;
   return (
     <>

@@ -17,6 +17,7 @@ import { animatedDeck } from "../../packages/core/test/animatedDeck.ts";
 import { ZEFANIA } from "../../packages/core/test/zefaniaSample.ts";
 import { docx, pdf } from "../../packages/core/test/documentSamples.ts";
 import { expect, expectEqual, Failure, out, outputState, overflowingText, ref, root, run, signInIfAsked, startApi, TEST_PASSWORD, watchErrors } from "./lib.mjs";
+import { lookAt } from "./look.mjs";
 
 const PORT = 4317;
 const API_PORT = 4320;
@@ -44,6 +45,7 @@ const browser = await chromium.launch({
   headless: true,
   args: ["--mute-audio", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--use-file-for-fake-audio-capture=${microphone}`],
 });
+await lookAt(browser);
 const errors = [];
 
 // Each browser context is a computer, signed in to its own account unless it is given one.

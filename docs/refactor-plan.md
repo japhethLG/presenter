@@ -1,0 +1,306 @@
+# Refactor plan: project structure
+
+Status: proposal (2026-11-04). Nothing here has been done yet.
+
+## The short version
+
+The project is already set up the way most production codebases are: npm
+workspaces, `apps/` and `packages/`, a core package with no DOM that's tested
+in Node, and broad e2e coverage. What makes it feel messy is mostly what grew
+inside that layout:
+
+- the apps reach into each other's folders;
+- the same contracts and code are written two or three times;
+- a few files hold far too much (a hook, a stylesheet, the server, the web
+  e2e);
+- packaging and deploy use hand-kept lists of files;
+- the plain-JS apps have no type or lint checks.
+
+The plan fixes those things in six phases. Each phase changes no behaviour and
+ships on its own.
+
+## What's wrong, with evidence
+
+| # | Finding | Evidence |
+|---|---|---|
+| 1 | **Apps reach into other apps' folders** | `apps/companion/listen-worker.js` imports `../web/src/listen/speech.ts` and `transducer.ts`. `apps/companion/listen.js` reads `../web/listen.json`. `tools/package-desktop.mjs` copies those into `listen-src/` so the packaged app still finds them. `apps/desktop/main.js` loads `../web/dist/`. |
+| 2 | **Contracts are defined more than once** | The list of synced stores appears in `apps/server/server.js` (`STORES`) and again in `apps/web/src/store.ts` (`SMALL` and its types). The remote's messages are typed in `apps/web/src/remote/protocol.ts`, but `apps/companion/remote.js` and `apps/server/remote-relay.js` handle them untyped, with their own string literals (`"name"`, `"lan"`, …). |
+| 3 | **Electron code is duplicated** | `housekeeping.js` is identical in `apps/desktop` and `apps/companion`. The two `updates.js` files differ in about 38 lines (names and paths). |
+| 4 | **Packaging and deploy use hand-kept file lists** | `tools/deploy.sh` copies `server.js`, `remote-relay.js`, `ai-helper.mjs` and `package.json` by name. `tools/package-desktop.mjs` lists each companion file. A new file silently goes missing from a release unless someone remembers to add it to the list; this has happened before. |
+| 5 | **The operator window's state is one hook** | `apps/web/src/operator/useOperator.ts` is 1,921 lines and returns about 300 values. `App.tsx` (1,348 lines, 15 components) uses `op.` 226 times, and `op` is passed as a prop in 26 places. Every feature (library, schedule, Live, decks, media, alerts, output windows) lives in the same closure. |
+| 6 | **Other big files** | `Library.tsx` has 1,213 lines and 10 components. `Remote.tsx` has 905 lines and 15. `useRemoteHost.ts` has 603 lines. `server.js` has 932 lines: one `if` chain routes every request, and accounts, sync, AI prompts and schemas, link fetching and oEmbed are all in the same file. |
+| 7 | **Styles: one huge file, tokens copied three times** | There are 4,624 lines of CSS, 3,385 of them in `operator/operator.css`. Its 40-odd sections cover every feature. `operator.css`, `remote/remote.css` and `songs/songs.css` each define the same colour tokens in their own `:root` block (`--accent: #3d8bfd`, `--warn: #e8a33d`, …), so a colour change has to be made in three places. |
+| 8 | **The JS apps aren't checked** | `npm run typecheck` covers only `packages/core` and `apps/web`. The server, desktop and companion (about 4,000 lines of JS) are never type-checked. The Biome linter is turned off (`"linter": { "enabled": false }`). |
+| 9 | **The web e2e is one file** | `tools/e2e/web.mjs` has 4,275 lines in one file. A failure is hard to locate, and a single scenario can't be run on its own. |
+| 10 | **Two version numbers to keep in step** | The release version is written in both `apps/desktop/package.json` and `apps/companion/package.json`. `web`, `server` and `core` are still at `0.1.0`. |
+| 11 | **`web/src` has a flat root and a flat `operator/`** | `web/src` has 15 files at its root; most are shared by several pages, but some only by one. `operator/` holds 33 files in one folder, from components to hooks to helpers. |
+
+### What's fine and stays
+
+- `packages/core`: the domain model and importers, with no DOM and tested on
+  its own. It is the best-structured part of the repo.
+- Workspaces with `apps/*` and `packages/*`.
+- Vite's multi-page build: the nine HTML entries at `apps/web/` are how Vite
+  does multi-page apps, and moving them would change the built paths.
+- React with no state library. Nothing found here needs Redux or Zustand.
+  Context plus hooks split by domain is enough.
+- The e2e approach: real browsers and real packaged apps.
+
+## Current and target dependencies
+
+Now: the apps reach into each other, and code and contracts are copied.
+
+```mermaid
+flowchart LR
+  subgraph apps
+    web[apps/web]
+    desktop[apps/desktop]
+    companion[apps/companion]
+    server[apps/server]
+  end
+  core[packages/core]
+  web --> core
+  companion -. "imports ../web/src/listen/*.ts" .-> web
+  companion -. "reads ../web/listen.json" .-> web
+  desktop -. "loads ../web/dist" .-> web
+  desktop == "housekeeping.js, updates.js copied" ==> companion
+  web -. "STORES list, remote messages: written twice" .- server
+  web -. "remote messages, untyped" .- companion
+```
+
+Target: shared code lives in packages, and apps depend only on packages (plus
+the web build output, which is a build artifact).
+
+```mermaid
+flowchart LR
+  subgraph apps
+    web[apps/web]
+    desktop[apps/desktop]
+    companion[apps/companion]
+    server[apps/server]
+  end
+  subgraph packages
+    core[core: model, importers]
+    protocol[protocol: stores, remote + listen messages]
+    listen[listen: speech, transducer, model catalogue]
+    electron[electron-common: housekeeping, updates]
+  end
+  web --> core
+  web --> protocol
+  web --> listen
+  server --> protocol
+  companion --> protocol
+  companion --> listen
+  companion --> electron
+  desktop --> electron
+  desktop -- "packaged with" --> webdist[(web build)]
+```
+
+## Target layout
+
+```
+apps/
+  web/
+    index.html … remote.html     (unchanged)
+    src/
+      shared/
+        data/        store.ts, sync.ts, documents.ts
+        platform/    platform.ts, companion.ts, screens.ts, offline.ts
+        slides/      SlideView, TransitionStage, FillScreen, Embed, Alerts, MediaPlayback, slides.css
+        ui/          IconButton, Menu, Popover, Toast, Empty (from operator/ui.tsx)
+        styles/      tokens.css, base.css, fonts.css
+      operator/
+        main.tsx, App.tsx          (layout only)
+        state/       OperatorProvider + one hook per domain
+        library/  schedule/  live/  editors/  documents/
+        listening/  remote-host/  account/  settings/  history/
+      remote/  output/  stage/  songs/  planner/  render/
+      office/  listen/             (the hidden frames)
+  server/
+    server.js                      (start-up only)
+    src/  db.js, auth.js, routes/{account,sync,files,ai,links,remote}.js, ai/prompts.js
+  desktop/  companion/             (their own code only)
+packages/
+  core/  protocol/  listen/  electron-common/
+tools/
+  release/   package-desktop.mjs, deploy.sh, icons.mjs, build-capture.sh
+  dev/       office-files, listen-files, listen-key, listen, sound
+  re/  library/
+  e2e/       lib.mjs + web/<scenario>.mjs, desktop, companion, update, layout, render, windows/
+```
+
+## Rules for every phase
+
+- **Behaviour stays the same.** Each phase moves and splits code without
+  changing what the app does. Every phase must pass the full suite before
+  merge: typecheck, unit tests, web e2e (69), layout and render, packaged
+  desktop (13), companion (6) and update (2). After deploy, the live e2e must
+  pass too.
+- **Stored and wire names stay the same:**
+  - store names, doc ids and localStorage keys (`presenter.*`);
+  - `PROTOCOL` and the message `t` values;
+  - the `api/*` routes, the update URL and the `download/latest.json`
+    location;
+  - the packaged apps' bundle ids and folder layout.
+  
+  Installed copies update themselves from the site, so a renamed path would
+  strand them.
+- **Hard-coded paths get checked in every phase that moves files:**
+  - `tools/deploy.sh` and `tools/package-desktop.mjs`;
+  - `deploy/Caddyfile`;
+  - `apps/web/vite.config.ts`: its inputs, `routePage` and the plugins that
+    copy files;
+  - `sw.js`'s file list;
+  - `apps/desktop/main.js` (`../web/dist`);
+  - the e2e's file paths.
+- **One branch per phase**, merged and deployed once it's green, as with
+  features.
+- **Docs move with the code:** `docs/architecture.md` is updated in the same
+  phase.
+
+## Phases
+
+Phases are ordered from least risky to most. Sizes are rough.
+
+### Phase 1: safety net (`refactor/checks`, small)
+
+This phase comes first so that every later move is checked.
+
+1. Add a shared `tsconfig.base.json`. Type-check `apps/server`,
+   `apps/desktop` and `apps/companion` with `checkJs` (JSDoc types where
+   needed), and add them to `npm run typecheck`.
+2. Turn on Biome's linter with the recommended rules. Fix what it finds, or
+   turn off rules that don't fit, each with a one-line reason in
+   `biome.json`.
+3. Keep the release version in one place: the root `package.json` `version`.
+   `package-desktop.mjs` writes it into both apps, and the other packages
+   drop their unused `0.1.0`.
+
+### Phase 2: shared packages (`refactor/packages`, medium)
+
+This phase fixes findings 1–4.
+
+1. **`packages/protocol`:**
+   - the store names, with `STORES` and `SMALL` derived from one list;
+   - the remote's message types, moved from `web/src/remote/protocol.ts`;
+   - the listening frame's request and reply types.
+   
+   The web app, the server's relay and the companion's relay all import it.
+2. **`packages/listen`:** `speech.ts`, `transducer.ts` and the model
+   catalogue (`listen.json`). The web worker and the companion's
+   listen-worker import it, so the `../web/src/listen` reach-in and the
+   `listen-src` copy go away.
+3. **`packages/electron-common`:** `housekeeping.js`, and one `updates.js`
+   that takes the app's name and paths as arguments.
+4. **No more hand lists:**
+   - The server is bundled into one `dist/server.js` (Vite 8 runs on
+     Rolldown, which is already installed), and `deploy.sh` copies that
+     output. `ai-helper.mjs` stays separate, because it runs on the host.
+   - `package-desktop.mjs` copies whole folders, or the bundled output, not
+     files by name.
+
+To check first in this phase: Node strips TypeScript types only outside
+`node_modules`. A shared `.ts` package must therefore reach the packaged apps
+either bundled or copied to a plain folder, the way `listen-src` works now. A
+short spike decides between bundling the Electron main processes and
+copying.
+
+### Phase 3: split the server (`refactor/server`, medium)
+
+1. Move the code into `server/src/` by concern:
+   - `db.js` for the schema and queries;
+   - `auth.js` for passwords, tokens and users;
+   - `routes/` for account, sync (`changes`, `docs`), files, AI, links and
+     remote;
+   - `ai/` for the prompts, schemas and `checkedPlan`;
+   - `fetch.js` for the public fetch and oEmbed.
+2. Replace the `if` chain with a small route table (method + path → handler).
+   This stays on `node:http` with no framework: the server is small and
+   self-contained, which suits it.
+3. `server.test.js` moves to match. Its existing 466 lines of tests are the
+   check.
+
+### Phase 4: web app folders and operator state (`refactor/web`, large)
+
+The phase is done in two steps, each passing the e2e before the next starts.
+
+1. **Folders only, with no code changes:**
+   - The shared files go under `shared/`.
+   - `operator/` gets feature folders.
+   - `ui.tsx`, `Library.tsx`, `App.tsx` and `Remote.tsx` are split into one
+     file per component group, in their feature's folder.
+   
+   The only edits are the import paths.
+2. **Split `useOperator`:**
+   - One hook per domain: `useLibrary`, `useSchedule`, `useLive` (Preview,
+     Live, Live's tabs, output windows), `useDecks` (presentations,
+     LibreOffice drawing), `useMedia` and `useAlerts`.
+   - They are composed in an `OperatorProvider`, and components call
+     `useOperator()` (React context) instead of receiving `op` as a prop.
+   - The cross-domain flows move to `state/actions.ts`, so each one has a
+     single home. An example is a song going Live, which touches the library,
+     Live and the output bus.
+   
+   The planner (`plan.html`) keeps working because it mounts the same
+   provider without Live.
+
+### Phase 5: styles (`refactor/styles`, medium)
+
+1. Move the colour and spacing tokens into `shared/styles/tokens.css`.
+   `operator.css`, `remote.css` and `songs.css` import it and stop defining
+   their own copies. The light theme lives there too.
+2. Split `operator.css` by feature, with each part beside its components
+   (`library/library.css`, `schedule/schedule.css`, …). The class names stay
+   as they are, so the 66 e2e locators that use CSS classes keep working.
+3. Delete unused rules. The layout e2e and the screenshots are the check.
+
+### Phase 6: tests and tools (`refactor/tests`, medium)
+
+1. Split `tools/e2e/web.mjs` into one file per scenario under
+   `tools/e2e/web/`, sharing `lib.mjs`. Add `node tools/e2e/web.mjs <name>`
+   to run just one scenario.
+2. Group the tools as shown in the layout above: `release/` and `dev/`, next
+   to `re/`, `library/` and `e2e/`. Update the `package.json` scripts, the
+   docs and the memory notes that name these paths.
+
+## Tailwind
+
+**lucide-react isn't why the project doesn't use Tailwind.** Lucide is a set of
+icon components that draw SVG. It works with any styling, Tailwind included
+(`<Monitor className="size-4" />`). The project uses hand-written CSS with
+custom-property tokens because the UI was written that way from the start.
+Tailwind was never chosen or rejected.
+
+What needs fixing either way is finding 7: the tokens copied three times and
+the 3,385-line file. Phase 5 fixes that. Tailwind would build on the same
+tokens anyway, through its `@theme` variables.
+
+**Recommendation: stay with plain CSS, split by feature, on shared tokens
+(Phase 5), and don't move to Tailwind.** Here is the cost and benefit for this
+codebase:
+
+- **Cost:**
+  - About 890 `className`s in 37 component files get rewritten as
+    utilities, replacing about 4,600 lines of CSS.
+  - The 66 e2e locators that use CSS classes have to change.
+  - The stylesheet's comments, which explain why each layout is the way it
+    is, are lost.
+  - The dense layouts (Live's tabs, the monitors, the schedule's hover
+    actions) are the easiest places to regress.
+- **Benefit:** mostly for new UI, which would be faster to write and could
+  never leave dead CSS behind. The existing screens gain nothing a user
+  would see.
+- **What to avoid:** keeping both systems side by side long-term, which would
+  make the styling messier than it is now.
+
+If you want Tailwind anyway, it would come after Phase 5, one feature folder
+at a time, until no plain CSS is left. Its support for Vite 8 needs checking
+before starting.
+
+## Decisions for you
+
+1. Which phases to do, and in what order. I'd start with Phases 1 and 2: they
+   are small to medium, they remove the most real risk (missing files in a
+   release, contracts drifting apart), and they make the later phases safer.
+2. Tailwind: plain CSS with shared tokens (recommended), or a full migration
+   after Phase 5.

@@ -3,6 +3,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { lookScenario } from "./look.mjs";
 
 export const root = fileURLToPath(new URL("../../", import.meta.url));
 export const out = process.env.E2E_OUT ?? `${root}tools/e2e/out`;
@@ -34,6 +35,7 @@ export async function run(name, scenarios) {
   let failed = 0;
   for (const [title, fn] of scenarios) {
     const start = Date.now();
+    lookScenario(title);
     try {
       await fn();
       console.log(`  ✓ ${title} (${((Date.now() - start) / 1000).toFixed(1)}s)`);

@@ -7,6 +7,7 @@
 import { spawn } from "node:child_process";
 import { chromium } from "playwright-core";
 import { expect, expectEqual, out, ref, root, run, signInIfAsked, startApi, watchErrors } from "./lib.mjs";
+import { lookAt } from "./look.mjs";
 
 const PORT = 4319;
 const API_PORT = 4321;
@@ -14,6 +15,7 @@ const SIZES = [[1280, 720], [1366, 768], [1600, 1000], [1920, 1080]];
 const stopApi = await startApi(API_PORT);
 const server = spawn("npx", ["vite", "preview", "--port", String(PORT), "--strictPort"], { cwd: `${root}apps/web`, stdio: "ignore", env: { ...process.env, PRESENTER_API_PORT: String(API_PORT) } });
 const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--mute-audio"] });
+await lookAt(browser);
 const errors = [];
 
 // each browser context signs in to an account of its own

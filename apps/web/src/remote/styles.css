@@ -1,5 +1,29 @@
-/* The phone remote: the app's stylesheet, then this page's hand-written styles, which are being moved to
-   utilities (docs/styling.md) and sit below them meanwhile. */
+/* The phone remote: the app's stylesheet, then the remote's own tokens and element defaults. Its
+   components are utilities (remote/*.tsx, remote/ui/; docs/styling.md, "The phone remote"). */
 @import "../shared/styles/app.css";
+@import "./tokens.css" layer(theme);
 @import "../shared/slides/base.css" layer(base);
-@import "./remote.css" layer(legacy);
+@import "./base.css" layer(base);
+
+/* The remote's theme keys, on top of the app's: its sizes for a finger (tokens.css). */
+@theme inline {
+  --spacing-tap: var(--tap);
+  --spacing-gutter: var(--gutter);
+  --spacing-top: var(--top);
+  --spacing-tabbar: var(--tabbar);
+  --spacing-edge-r: var(--edge-r);
+  --spacing-edge-b: var(--edge-b);
+  --spacing-edge-l: var(--edge-l);
+
+  --radius-md: var(--r-sm);
+  --radius-lg: var(--r);
+  --radius-xl: 10px; /* panels, the Live bar */
+
+  --text-xl: 16px; /* fields (no zoom on a phone when one is focused), Previous and Next */
+}
+
+/* The remote's screen sizes, as exact media queries (Tailwind's max-[…] is `width <`, one off). */
+@custom-variant narrow (@media (max-width: 639px)); /* a phone: the top bar's buttons as icons */
+@custom-variant narrower (@media (max-width: 420px)); /* the narrowest phones */
+@custom-variant narrowest (@media (max-width: 340px));
+@custom-variant tall (@media (min-height: 560px)); /* a tablet's columns scroll in themselves */

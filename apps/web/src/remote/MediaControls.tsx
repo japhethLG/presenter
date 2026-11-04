@@ -3,6 +3,11 @@ import { useEffect, useState } from "react";
 import { clock, followedAt } from "../shared/slides/MediaPlayback.ts";
 import type { RemoteState } from "@ewport/protocol";
 import { type Run, ICON } from "./parts.ts";
+import { Button } from "./ui/Button.tsx";
+import { Input } from "./ui/Field.tsx";
+
+/** Where the video is, and how long it is. */
+const TIME = "flex-none min-w-9.5 text-center text-sm tabular-nums text-fg-muted";
 
 export function MediaControls({
   media,
@@ -30,32 +35,33 @@ export function MediaControls({
   const off = !media.controllable;
   return (
     <div
-      className="media"
+      className="flex items-center gap-1.5 p-1.5 rounded-lg bg-surface-0 border border-line"
       role="toolbar"
       aria-label="Video"
       title={off ? "This site's player can't be told what to do from here" : undefined}
     >
-      <button
+      <Button
+        size="icon"
         type="button"
-        className="icon"
         disabled={off}
         aria-label={media.playing ? "Pause" : "Play"}
         onClick={() => run({ cmd: "media", action: media.playing ? "pause" : "play" })}
       >
         {media.playing ? <Pause {...ICON} /> : <Play {...ICON} />}
-      </button>
-      <button
+      </Button>
+      <Button
+        size="icon"
         type="button"
-        className="icon"
         disabled={off}
         aria-label="Back to the start"
         onClick={() => run({ cmd: "media", action: "start" })}
       >
         <RotateCcw {...ICON} />
-      </button>
-      <span className="time">{known ? clock(at) : "–:––"}</span>
-      <input
+      </Button>
+      <span className={TIME}>{known ? clock(at) : "–:––"}</span>
+      <Input
         type="range"
+        className="flex-1 min-w-10 min-h-0 p-0 border-0 border-none border-current bg-transparent accent-accent"
         aria-label="Where the video is"
         min={0}
         max={known ? media.duration : 1}
@@ -64,16 +70,16 @@ export function MediaControls({
         disabled={off || !known}
         onChange={(e) => run({ cmd: "media", action: "seek", to: Number(e.target.value) })}
       />
-      <span className="time">{known ? clock(media.duration!) : "–:––"}</span>
-      <button
+      <span className={TIME}>{known ? clock(media.duration!) : "–:––"}</span>
+      <Button
+        size="icon"
         type="button"
-        className="icon"
         disabled={off}
         aria-label={media.muted ? "Turn the sound on" : "Mute"}
         onClick={() => run({ cmd: "media", action: media.muted ? "sound" : "mute" })}
       >
         {media.muted ? <VolumeX {...ICON} /> : <Volume2 {...ICON} />}
-      </button>
+      </Button>
     </div>
   );
 }

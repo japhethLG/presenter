@@ -164,10 +164,35 @@ function link(model: string): Promise<CompanionConnection> {
   return open;
 }
 
-/** The connections closed: the companion may let the models go, once unused a while (apps/companion/listen.js). */
+/** The connections closed: the companion may let the models go, once unused a while (apps/companion/listen.ts). */
 function closeLinks() {
   for (const open of links.values()) void open.then((c) => c.close()).catch(() => {});
   links.clear();
+}
+
+/** Tests and checks running (Load and test, Check this computer): their connections stay open. */
+let testing = 0;
+/** The connections' closing, a while after listening stopped: cancelled if listening or a test starts. */
+let closing: ReturnType<typeof setTimeout> | undefined;
+const cancelClosing = () => clearTimeout(closing);
+function closeLinksSoon(listening: () => boolean) {
+  cancelClosing();
+  closing = setTimeout(() => !listening() && !testing && closeLinks(), 5000);
+}
+
+/**
+ * Runs a test of the models with their connections kept open throughout, then lets them close
+ * as after listening. (Closing them mid-test made it fail with "the companion went away".)
+ */
+async function keepingLinks<T>(run: () => Promise<T>, listening: () => boolean): Promise<T> {
+  cancelClosing();
+  testing++;
+  try {
+    return await run();
+  } finally {
+    testing--;
+    if (!listening()) closeLinksSoon(listening);
+  }
 }
 
 /** Asks the companion what a worker asked; the sound, if any, as the binary message after. */
@@ -440,6 +465,7 @@ export function useListening({
       return;
     }
     active.current = true;
+    cancelClosing();
     setState("loading");
     setMessage(undefined);
     setBehind(false);
@@ -461,7 +487,7 @@ export function useListening({
     active.current = false;
     void frame?.then((f) => send(f, { type: "stop" }));
     // the sentence going on finished first; listening again soon after finds the models still loaded there
-    setTimeout(() => !active.current && closeLinks(), 5000);
+    closeLinksSoon(() => active.current);
     setState("off");
     setLevel(0);
   }, []);
@@ -485,19 +511,26 @@ export function useListening({
   const prepare = useCallback(async () => {
     setMessage(undefined);
     try {
-      await loaded();
-      // how fast the companion reads it here (each model of two), for the system check
-      for (const m of partsOf(using.current)) {
-        await time(2, m.id);
-        measure(m.id, await time(6, m.id), 6);
-      }
+      await keepingLinks(
+        async () => {
+          await loaded();
+          // how fast the companion reads it here (each model of two), for the system check
+          for (const m of partsOf(using.current)) {
+            await time(2, m.id);
+            measure(m.id, await time(6, m.id), 6);
+          }
+        },
+        () => active.current,
+      );
     } catch (e) {
       setMessage(e instanceof Error ? e.message : String(e));
       throw e;
     }
   }, [loaded, time]);
 
-  const check = useCallback(async (): Promise<Machine> => {
+  const check = useCallback(() => keepingLinks(checkMachine, () => active.current), [loaded, time]);
+
+  const checkMachine = async (): Promise<Machine> => {
     // the companion knows the computer, and which models it runs
     const status = await companionHere();
     const companion = companionOf(status);
@@ -518,7 +551,7 @@ export function useListening({
     };
     saveDevice({ ...device(), listenCheck: machine });
     return machine;
-  }, [loaded, time]);
+  };
 
   const listDevices = useCallback(
     () => void listenFrame().then((f) => send(f, { type: "devices" })),

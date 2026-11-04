@@ -1,25 +1,30 @@
 import type { RemoteItem, RemoteState } from "@ewport/protocol";
 import type { Run } from "./parts.ts";
 import { ItemRow, typeIcon } from "./ItemRow.tsx";
+import { Badge } from "./ui/Badge.tsx";
+import { List, Panel, PanelHead, PanelTitle } from "./ui/Panel.tsx";
+import { COUNT, EMPTY } from "./ui/text.ts";
 
 export function SchedulePanel({
   s,
   run,
   takeLive,
+  className,
 }: {
   s: RemoteState;
   run: Run;
   takeLive(item: RemoteItem): void;
+  className?: string;
 }) {
   return (
-    <section className="panel schedule" aria-label="Schedule">
-      <header className="panel-head">
-        <span className="badge">Schedule</span>
-        <span className="title">{s.schedule.title}</span>
-        <span className="count">{s.schedule.items.length}</span>
-      </header>
+    <Panel className={className} aria-label="Schedule">
+      <PanelHead>
+        <Badge>Schedule</Badge>
+        <PanelTitle>{s.schedule.title}</PanelTitle>
+        <span className={COUNT}>{s.schedule.items.length}</span>
+      </PanelHead>
       {s.schedule.items.length ? (
-        <ul className="list">
+        <List>
           {s.schedule.items.map((x) => (
             <ItemRow
               key={x.id}
@@ -31,10 +36,10 @@ export function SchedulePanel({
               onLive={() => takeLive({ schedule: x.id })}
             />
           ))}
-        </ul>
+        </List>
       ) : (
-        <p className="empty">The schedule is empty.</p>
+        <p className={EMPTY}>The schedule is empty.</p>
       )}
-    </section>
+    </Panel>
   );
 }

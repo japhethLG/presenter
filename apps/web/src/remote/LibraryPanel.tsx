@@ -1,9 +1,15 @@
-import { BookOpen, Music, Presentation, Search } from "lucide-react";
+import { BookOpen, Music, Presentation } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { RemoteClient } from "./client.ts";
 import type { RemoteItem, RemoteLibrary } from "@ewport/protocol";
-import { type Run, ICON } from "./parts.ts";
+import type { Run } from "./parts.ts";
 import { ItemRow, typeIcon } from "./ItemRow.tsx";
+import { Button } from "./ui/Button.tsx";
+import { Select } from "./ui/Field.tsx";
+import { List, Panel } from "./ui/Panel.tsx";
+import { SearchField } from "./ui/SearchField.tsx";
+import { Segment, Segmented } from "./ui/Segmented.tsx";
+import { EMPTY } from "./ui/text.ts";
 
 type LibraryTab = "songs" | "scripture" | "media" | "presentations";
 const LIBRARY_TABS: [LibraryTab, string][] = [
@@ -17,10 +23,12 @@ export function LibraryPanel({
   client,
   run,
   takeLive,
+  className,
 }: {
   client: RemoteClient;
   run: Run;
   takeLive(item: RemoteItem): void;
+  className?: string;
 }) {
   const [lib, setLib] = useState<RemoteLibrary>();
   const [tab, setTab] = useState<LibraryTab>("songs");
@@ -93,10 +101,11 @@ export function LibraryPanel({
   const name = (path: string) => path.split("/").pop() ?? path;
   const LIMIT = 200;
   return (
-    <section className="panel library" aria-label="Library">
-      <div className="segmented" role="tablist" aria-label="Library">
+    <Panel className={className} aria-label="Library">
+      <Segmented role="tablist" aria-label="Library">
         {LIBRARY_TABS.map(([t, label]) => (
-          <button
+          <Segment
+            tight
             key={t}
             type="button"
             role="tab"
@@ -104,24 +113,20 @@ export function LibraryPanel({
             onClick={() => setTab(t)}
           >
             {label}
-          </button>
+          </Segment>
         ))}
-      </div>
-      {!lib && <p className="empty">Loading the library…</p>}
+      </Segmented>
+      {!lib && <p className={EMPTY}>Loading the library…</p>}
       {lib && tab !== "scripture" && (
-        <label className="search">
-          <Search {...ICON} size={16} />
-          <input
-            type="search"
-            placeholder={tab === "songs" ? "Search titles and lyrics" : `Search ${tab}`}
-            aria-label={tab === "songs" ? "Search songs" : `Search ${tab}`}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-        </label>
+        <SearchField
+          placeholder={tab === "songs" ? "Search titles and lyrics" : `Search ${tab}`}
+          aria-label={tab === "songs" ? "Search songs" : `Search ${tab}`}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
       )}
       {lib && tab === "songs" && (
-        <ul className="list">
+        <List>
           {songs.slice(0, LIMIT).map((x) => (
             <ItemRow
               key={x.id}
@@ -133,25 +138,26 @@ export function LibraryPanel({
             />
           ))}
           {!songs.length && (
-            <li className="empty">
+            <li className={EMPTY}>
               {needle ? "No song has that in its title or words." : "No songs in the library."}
             </li>
           )}
           {songs.length > LIMIT && (
-            <li className="empty">{`${songs.length - LIMIT} more: search to narrow it.`}</li>
+            <li className={EMPTY}>{`${songs.length - LIMIT} more: search to narrow it.`}</li>
           )}
-        </ul>
+        </List>
       )}
       {lib && tab === "scripture" && (
         <>
           <form
-            className="scripture-form"
+            className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               void findScripture(ref);
             }}
           >
-            <select
+            <Select
+              className="col-span-full"
               aria-label="Bible"
               value={bible ?? ""}
               onChange={(e) => setBible(e.target.value)}
@@ -161,24 +167,20 @@ export function LibraryPanel({
                   {b.name}
                 </option>
               ))}
-            </select>
-            <label className="search">
-              <Search {...ICON} size={16} />
-              <input
-                type="search"
-                aria-label="Reference"
-                placeholder="Jn 3:16, or words of a verse"
-                value={ref}
-                onChange={(e) => setRef(e.target.value)}
-              />
-            </label>
-            <button type="submit" className="primary">
+            </Select>
+            <SearchField
+              aria-label="Reference"
+              placeholder="Jn 3:16, or words of a verse"
+              value={ref}
+              onChange={(e) => setRef(e.target.value)}
+            />
+            <Button type="submit" variant="primary">
               Find
-            </button>
+            </Button>
           </form>
-          {note && <p className="note">{note}</p>}
+          {note && <p className="m-0 text-md text-fg-muted">{note}</p>}
           {verses && (
-            <ul className="list">
+            <List>
               {verses.found.map((v) => (
                 <ItemRow
                   key={v.ref}
@@ -192,20 +194,22 @@ export function LibraryPanel({
                 />
               ))}
               {!verses.found.length && (
-                <li className="empty">No verse in this Bible has these words.</li>
+                <li className={EMPTY}>No verse in this Bible has these words.</li>
               )}
               {verses.total > verses.found.length && (
-                <li className="empty">{`${verses.total - verses.found.length} more: add a word to narrow it.`}</li>
+                <li
+                  className={EMPTY}
+                >{`${verses.total - verses.found.length} more: add a word to narrow it.`}</li>
               )}
-            </ul>
+            </List>
           )}
           {!verses && !note && (
-            <p className="empty">Type a reference to preview it, or words of a verse to find it.</p>
+            <p className={EMPTY}>Type a reference to preview it, or words of a verse to find it.</p>
           )}
         </>
       )}
       {lib && tab === "media" && (
-        <ul className="list">
+        <List>
           {media.map((p) => (
             <ItemRow
               key={p}
@@ -215,11 +219,11 @@ export function LibraryPanel({
               onLive={() => takeLive({ media: p })}
             />
           ))}
-          {!media.length && <li className="empty">No pictures or videos.</li>}
-        </ul>
+          {!media.length && <li className={EMPTY}>No pictures or videos.</li>}
+        </List>
       )}
       {lib && tab === "presentations" && (
-        <ul className="list">
+        <List>
           {presentations.map((p) => (
             <ItemRow
               key={p.id}
@@ -229,9 +233,9 @@ export function LibraryPanel({
               onLive={() => takeLive({ presentation: p.id })}
             />
           ))}
-          {!presentations.length && <li className="empty">No presentations.</li>}
-        </ul>
+          {!presentations.length && <li className={EMPTY}>No presentations.</li>}
+        </List>
       )}
-    </section>
+    </Panel>
   );
 }

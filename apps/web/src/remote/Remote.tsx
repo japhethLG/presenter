@@ -25,6 +25,10 @@ import { PreviewPanel } from "./PreviewPanel.tsx";
 import { LivePanel, LiveBar } from "./LivePanel.tsx";
 import { TopBar } from "./TopBar.tsx";
 import { AlertsSheet } from "./AlertsSheet.tsx";
+import { Banner } from "./ui/Banner.tsx";
+import { Button } from "./ui/Button.tsx";
+import { cn } from "./ui/cn.ts";
+import { Segment, Segmented } from "./ui/Segmented.tsx";
 
 /** phone: under 640 px wide; tablet: under 1100; desktop: wider. */
 type Layout = "phone" | "tablet" | "desktop";
@@ -54,6 +58,10 @@ const PHONE_TABS: [PhoneView, string, LucideIcon][] = [
   ["preview", "Preview", Eye],
 ];
 type SideView = "preview" | "schedule" | "library";
+/** A tablet's panel beside Live: as tall as is left; tall enough, it scrolls in itself, the page doesn't. */
+const SIDE_PANEL = "tall:flex-1 tall:overflow-y-auto";
+/** A phone's schedule and library: the screen's height, less its bars. */
+const PHONE_LIST_PANEL = "min-h-[calc(100dvh-var(--top)-var(--tabbar)-120px)]";
 
 export function Remote({ client }: { client: RemoteClient }) {
   const [state, setState] = useState<RemoteState>();
@@ -92,22 +100,22 @@ export function Remote({ client }: { client: RemoteClient }) {
 
   let banner: ReactNode = null;
   if (conn.phase === "connecting" && !state && !pairing.current)
-    banner = <p className="banner">Connecting to Presenter…</p>;
-  if (conn.phase === "lost") banner = <p className="banner warn">Not connected: trying again…</p>;
+    banner = <Banner>Connecting to Presenter…</Banner>;
+  if (conn.phase === "lost") banner = <Banner tone="warn">Not connected: trying again…</Banner>;
   if (conn.phase === "waiting")
     banner = (
-      <p className="banner warn">The presenting computer isn&apos;t online now: waiting for it…</p>
+      <Banner tone="warn">The presenting computer isn&apos;t online now: waiting for it…</Banner>
     );
   if (conn.phase === "out")
     banner = (
-      <p className="banner bad">
+      <Banner tone="bad">
         {conn.why}{" "}
         {conn.reload && (
-          <button type="button" onClick={() => location.reload()}>
+          <Button type="button" onClick={() => location.reload()}>
             Reload
-          </button>
+          </Button>
         )}
-      </p>
+      </Banner>
     );
 
   let main: ReactNode = null;
@@ -117,44 +125,44 @@ export function Remote({ client }: { client: RemoteClient }) {
   else if (state && speaker) main = <SpeakerView s={state} />;
   else if (state && layout === "desktop")
     main = (
-      <main className="desktop">
-        <div className="sidebar">
-          <div className="segmented" role="tablist" aria-label="Show">
-            <button
+      <main className="flex-1 min-h-0 grid grid-cols-[minmax(260px,320px)_minmax(0,1fr)_minmax(0,1fr)] gap-gutter p-gutter">
+        <div className="flex flex-col gap-gutter min-h-0">
+          <Segmented role="tablist" aria-label="Show">
+            <Segment
               type="button"
               role="tab"
               aria-selected={sidebar === "schedule"}
               onClick={() => setSidebar("schedule")}
             >
               Schedule
-            </button>
-            <button
+            </Segment>
+            <Segment
               type="button"
               role="tab"
               aria-selected={sidebar === "library"}
               onClick={() => setSidebar("library")}
             >
               Library
-            </button>
-          </div>
+            </Segment>
+          </Segmented>
           {sidebar === "schedule" ? (
-            <SchedulePanel s={state} run={run} takeLive={takeLive} />
+            <SchedulePanel s={state} run={run} takeLive={takeLive} className="flex-1" />
           ) : (
-            <LibraryPanel client={client} run={run} takeLive={takeLive} />
+            <LibraryPanel client={client} run={run} takeLive={takeLive} className="flex-1" />
           )}
         </div>
-        <PreviewPanel s={state} run={run} />
-        <LivePanel s={state} run={run} />
+        <PreviewPanel s={state} run={run} className="overflow-y-auto" />
+        <LivePanel s={state} run={run} className="overflow-y-auto" />
       </main>
     );
   else if (state && layout === "tablet")
     main = (
-      <main className="tablet">
-        <LivePanel s={state} run={run} />
-        <div className="side">
-          <div className="segmented" role="tablist" aria-label="Show">
+      <main className="flex-1 min-h-0 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-gutter pt-gutter pr-edge-r pb-edge-b pl-edge-l">
+        <LivePanel s={state} run={run} className="tall:overflow-y-auto" />
+        <div className="flex flex-col gap-gutter min-w-0 min-h-0">
+          <Segmented role="tablist" aria-label="Show">
             {(["preview", "schedule", "library"] as const).map((v) => (
-              <button
+              <Segment
                 key={v}
                 type="button"
                 role="tab"
@@ -162,28 +170,48 @@ export function Remote({ client }: { client: RemoteClient }) {
                 onClick={() => setSide(v)}
               >
                 {v[0]!.toUpperCase() + v.slice(1)}
-              </button>
+              </Segment>
             ))}
-          </div>
-          {side === "preview" && <PreviewPanel s={state} run={run} />}
-          {side === "schedule" && <SchedulePanel s={state} run={run} takeLive={takeLive} />}
-          {side === "library" && <LibraryPanel client={client} run={run} takeLive={takeLive} />}
+          </Segmented>
+          {side === "preview" && <PreviewPanel s={state} run={run} className={SIDE_PANEL} />}
+          {side === "schedule" && (
+            <SchedulePanel s={state} run={run} takeLive={takeLive} className={SIDE_PANEL} />
+          )}
+          {side === "library" && (
+            <LibraryPanel client={client} run={run} takeLive={takeLive} className={SIDE_PANEL} />
+          )}
         </div>
       </main>
     );
   else if (state)
     main = (
-      <main className="phone">
+      <main className="flex flex-col gap-gutter pt-gutter pr-edge-r pb-[calc(var(--tabbar)+var(--gutter)+env(safe-area-inset-bottom,0px))] pl-edge-l">
         {view !== "live" && <LiveBar s={state} run={run} onOpen={() => setView("live")} />}
         {view === "live" && <LivePanel s={state} run={run} />}
-        {view === "schedule" && <SchedulePanel s={state} run={run} takeLive={takeLive} />}
-        {view === "library" && <LibraryPanel client={client} run={run} takeLive={takeLive} />}
+        {view === "schedule" && (
+          <SchedulePanel s={state} run={run} takeLive={takeLive} className={PHONE_LIST_PANEL} />
+        )}
+        {view === "library" && (
+          <LibraryPanel
+            client={client}
+            run={run}
+            takeLive={takeLive}
+            className={PHONE_LIST_PANEL}
+          />
+        )}
         {view === "preview" && <PreviewPanel s={state} run={run} />}
       </main>
     );
 
   return (
-    <div className={`remote ${layout}${speaker ? " speaking" : ""}`}>
+    <div
+      data-layout={layout}
+      className={cn(
+        "min-h-full flex flex-col",
+        layout === "desktop" && "h-dvh",
+        layout === "tablet" && "tall:h-dvh",
+      )}
+    >
       <TopBar
         conn={conn}
         state={state}
@@ -195,24 +223,39 @@ export function Remote({ client }: { client: RemoteClient }) {
       {banner}
       {main}
       {state && layout === "phone" && !speaker && conn.phase !== "code" && (
-        <nav className="tabbar" role="tablist" aria-label="Show">
+        <nav
+          className="fixed z-10 inset-x-0 bottom-0 grid grid-cols-[repeat(4,1fr)] min-h-[calc(var(--tabbar)+env(safe-area-inset-bottom,0px))] pt-0 pr-[env(safe-area-inset-right,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] bg-[color-mix(in_srgb,var(--surface-1)_94%,transparent)] [backdrop-filter:blur(12px)] border-t border-t-line"
+          role="tablist"
+          aria-label="Show"
+        >
           {PHONE_TABS.map(([v, label, Icon]) => (
-            <button
+            <Button
               key={v}
+              variant="bare"
               type="button"
               role="tab"
               aria-selected={view === v}
               onClick={() => setView(v)}
+              className="flex-col gap-0.75 min-h-tabbar p-0 rounded-none text-xs font-medium text-fg-subtle aria-selected:text-accent"
             >
               <Icon {...ICON} size={20} />
               <span>{label}</span>
-            </button>
+            </Button>
           ))}
         </nav>
       )}
       {state && alerts && <AlertsSheet s={state} run={run} onClose={() => setAlerts(false)} />}
       {note && (
-        <p className="toast" role="status">
+        <p
+          className={cn(
+            "fixed z-40 left-1/2 bottom-[calc(var(--gutter)+env(safe-area-inset-bottom,0px))] [transform:translateX(-50%)]",
+            "max-w-[calc(100vw-2*var(--gutter))] m-0 px-3.5 py-2.5 rounded-lg bg-surface-3 border border-line-strong",
+            "[box-shadow:0_8px_24px_rgb(0_0_0/0.5)]",
+            layout === "phone" &&
+              "bottom-[calc(var(--tabbar)+var(--gutter)+env(safe-area-inset-bottom,0px))]",
+          )}
+          role="status"
+        >
           {note}
         </p>
       )}

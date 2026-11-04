@@ -6,34 +6,52 @@ import { useSlides } from "./slides.ts";
 import { Monitor } from "./Monitor.tsx";
 import { MediaControls } from "./MediaControls.tsx";
 import { SlideGrid } from "./SlideGrid.tsx";
+import { Badge } from "./ui/Badge.tsx";
+import { Button } from "./ui/Button.tsx";
+import { cn } from "./ui/cn.ts";
+import { Panel, PanelHead, PanelTitle } from "./ui/Panel.tsx";
+import { Segment, Segmented } from "./ui/Segmented.tsx";
+import { COUNT } from "./ui/text.ts";
+
+/** Previous and Next, big. */
+const STEP = "min-h-15 text-xl font-semibold";
+/** Their words, a little smaller on the narrowest phones. */
+const STEP_TEXT = "narrower:text-lg";
+/** Black, Clear, Logo and Back: pressed, Live's red. */
+const MODE = [
+  "min-h-tap px-1.5 text-md narrowest:text-sm",
+  "aria-pressed:bg-live-fill aria-pressed:border-live-fill aria-pressed:text-white",
+].join(" ");
 
 /** Live: what's on the output, as it looks, with the operator's controls (`slides`: its slides under it too). */
 export function LivePanel({
   s,
   run,
   slides: withSlides = true,
+  className,
 }: {
   s: RemoteState;
   run: Run;
   slides?: boolean;
+  className?: string;
 }) {
   const { slides, theme } = useSlides(s.live?.slides);
   const index = s.live?.index ?? 0;
   const at = s.live ? { itemId: s.live.itemId, index } : undefined;
   const shownTabs = s.tabs.filter((t) => t.item);
   return (
-    <section className="panel live" aria-label="Live">
-      <header className="panel-head">
-        <span className="badge live-badge">Live</span>
-        <span className="title">{s.live?.title ?? "Nothing live"}</span>
+    <Panel className={className} aria-label="Live">
+      <PanelHead>
+        <Badge tone="live">Live</Badge>
+        <PanelTitle>{s.live?.title ?? "Nothing live"}</PanelTitle>
         {s.live && slides.length > 0 && (
-          <span className="count">{`${index + 1} / ${slides.length}`}</span>
+          <span className={COUNT}>{`${index + 1} / ${slides.length}`}</span>
         )}
-      </header>
+      </PanelHead>
       {shownTabs.length > 1 && (
-        <div className="segmented" role="tablist" aria-label="Live's tabs">
+        <Segmented role="tablist" aria-label="Live's tabs">
           {shownTabs.map((t) => (
-            <button
+            <Segment
               key={t.tab}
               type="button"
               role="tab"
@@ -42,9 +60,9 @@ export function LivePanel({
               title={t.item}
             >
               {t.title}
-            </button>
+            </Segment>
           ))}
-        </div>
+        </Segmented>
       )}
       <Monitor
         slide={slides[index] ?? null}
@@ -54,37 +72,43 @@ export function LivePanel({
         live
         empty={s.live ? undefined : "Nothing on the output"}
       />
-      <div className="step">
-        <button
+      <div className="grid grid-cols-[1fr_1.6fr] gap-2">
+        <Button
           type="button"
-          className="prev"
+          className={STEP}
           disabled={!s.live}
           aria-label="Previous slide"
           onClick={() => run({ cmd: "prev", at })}
         >
           <ChevronLeft {...ICON} size={22} />
-          <span>Previous</span>
-        </button>
-        <button
+          <span className={STEP_TEXT}>Previous</span>
+        </Button>
+        <Button
           type="button"
-          className="next"
+          className={cn(STEP, "bg-surface-3")}
           disabled={!s.live}
           aria-label="Next slide"
           onClick={() => run({ cmd: "next", at })}
         >
-          <span>Next</span>
+          <span className={STEP_TEXT}>Next</span>
           <ChevronRight {...ICON} size={22} />
-        </button>
+        </Button>
       </div>
-      <div className="modes" role="group" aria-label="The output">
+      <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="The output">
         {(["black", "clear", "logo"] as const).map((m) => (
-          <button key={m} type="button" aria-pressed={s.mode === m} onClick={() => run({ cmd: m })}>
+          <Button
+            key={m}
+            type="button"
+            className={MODE}
+            aria-pressed={s.mode === m}
+            onClick={() => run({ cmd: m })}
+          >
             {m[0]!.toUpperCase() + m.slice(1)}
-          </button>
+          </Button>
         ))}
-        <button
+        <Button
           type="button"
-          className="back"
+          className={MODE}
           disabled={!s.back}
           aria-label={s.back ? `Back to ${s.back}` : "Back"}
           title={s.back ? `Back to ${s.back}` : "Nothing to go back to"}
@@ -92,7 +116,7 @@ export function LivePanel({
         >
           <Undo2 {...ICON} size={16} />
           <span>Back</span>
-        </button>
+        </Button>
       </div>
       {s.media && <MediaControls media={s.media} run={run} />}
       {withSlides && (
@@ -105,7 +129,7 @@ export function LivePanel({
           onPick={(i) => s.live && run({ cmd: "live-slide", itemId: s.live.itemId, index: i })}
         />
       )}
-    </section>
+    </Panel>
   );
 }
 
@@ -115,32 +139,44 @@ export function LiveBar({ s, run, onOpen }: { s: RemoteState; run: Run; onOpen()
   const index = s.live?.index ?? 0;
   const at = s.live ? { itemId: s.live.itemId, index } : undefined;
   return (
-    <div className="live-bar" role="region" aria-label="Live, briefly">
-      <button type="button" className="live-bar-text" onClick={onOpen}>
-        <span className="badge live-badge">Live</span>
-        <span className="title">{s.live?.title ?? "Nothing live"}</span>
-        {s.live && slides.length > 0 && (
-          <span className="count">{`${index + 1}/${slides.length}`}</span>
-        )}
-      </button>
-      <button
+    <div
+      className="sticky top-[calc(var(--top)+env(safe-area-inset-top,0px)+8px)] z-5 flex items-center gap-1.5 p-1 bg-surface-2 border border-line-strong rounded-xl [box-shadow:0_6px_18px_rgb(0_0_0/0.4)]"
+      role="region"
+      aria-label="Live, briefly"
+    >
+      <Button
+        variant="bare"
         type="button"
-        className="icon"
+        className="flex-1 min-w-0 min-h-tap justify-start gap-2 px-2"
+        onClick={onOpen}
+      >
+        <Badge tone="live">Live</Badge>
+        <PanelTitle className="text-left">{s.live?.title ?? "Nothing live"}</PanelTitle>
+        {s.live && slides.length > 0 && (
+          <span className={COUNT}>{`${index + 1}/${slides.length}`}</span>
+        )}
+      </Button>
+      <Button
+        size="icon"
+        type="button"
+        className="w-tap min-h-tap"
         disabled={!s.live}
         aria-label="Previous slide"
         onClick={() => run({ cmd: "prev", at })}
       >
         <ChevronLeft {...ICON} />
-      </button>
-      <button
+      </Button>
+      {/* (Next stays lighter, under the pointer and pressed too) */}
+      <Button
+        size="icon"
         type="button"
-        className="icon next"
+        className="w-tap min-h-tap bg-surface-3 hover:not-disabled:bg-surface-3 active:not-disabled:bg-surface-3"
         disabled={!s.live}
         aria-label="Next slide"
         onClick={() => run({ cmd: "next", at })}
       >
         <ChevronRight {...ICON} />
-      </button>
+      </Button>
     </div>
   );
 }

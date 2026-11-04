@@ -32,10 +32,23 @@ function normal(prop, value) {
   return parts.every((v) => v === parts[0]) ? parts[0] : value;
 }
 
-/** A pass's elements as [path, {prop: value}] for the element, ::before, ::after. */
+/**
+ * A pass's elements as [path, style] for the element, ::before, ::after; each distinct style read
+ * once, with a key to compare it by without going through its properties.
+ */
 function expand(pass) {
-  const style = (i) =>
-    i < 0 ? null : Object.fromEntries(pass.props.map((p, k) => [p, normal(p, pass.styles[i][k])]));
+  const cache = new Map();
+  const style = (i) => {
+    if (i < 0) return null;
+    let found = cache.get(i);
+    if (!found) {
+      const values = pass.props.map((p, k) => normal(p, pass.styles[i][k]));
+      found = Object.fromEntries(pass.props.map((p, k) => [p, values[k]]));
+      Object.defineProperty(found, KEY, { value: values.join("\u0001") });
+      cache.set(i, found);
+    }
+    return found;
+  };
   return pass.els.map(([path, s, before, after]) => ({
     path,
     el: style(s),
@@ -43,6 +56,8 @@ function expand(pass) {
     after: style(after),
   }));
 }
+
+const KEY = Symbol("key");
 
 /** A path without its labels (test ids, ARIA labels, roles): elements are matched by tag and position. */
 const shape = (path) => path.replace(/\[[^\]]*\]/g, "");
@@ -76,7 +91,7 @@ function diffPass(x, y) {
     for (const part of ["el", "before", "after"]) {
       const s = ex[i][part];
       const t = ey[i][part];
-      if (!s && !t) continue;
+      if ((!s && !t) || (s && t && s[KEY] === t[KEY])) continue;
       if (!s || !t) {
         out.push({
           path: ex[i].path,

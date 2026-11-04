@@ -2,6 +2,17 @@ import { X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import type { RemoteState } from "@ewport/protocol";
 import { type Run, ICON } from "./parts.ts";
+import { Badge } from "./ui/Badge.tsx";
+import { Button } from "./ui/Button.tsx";
+import { cn } from "./ui/cn.ts";
+import { Input } from "./ui/Field.tsx";
+import { PanelHead, PanelTitle } from "./ui/Panel.tsx";
+import { EYEBROW } from "./ui/text.ts";
+
+/** A field's text and its buttons: on one line, or on the narrowest phones the text above them. */
+const ROW_INPUT = "flex-1 narrower:flex-[1_0_100%]";
+const ROW_BUTTON = "flex-none narrower:flex-1";
+const SECTION = cn(EYEBROW, "mt-1 mx-0 mb-0");
 
 /** Alerts on the output, and the stage display's message and countdown (as the operator's Alerts). */
 export function AlertsSheet({ s, run, onClose }: { s: RemoteState; run: Run; onClose(): void }) {
@@ -24,40 +35,55 @@ export function AlertsSheet({ s, run, onClose }: { s: RemoteState; run: Run; onC
     offLabel = "Off",
   ) => (
     <form
-      className="field"
+      className="flex flex-col gap-1.5"
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
     >
-      <span className="field-label">
+      <span className="flex items-center gap-2 text-md text-fg-muted">
         {label}
-        {on && <span className="badge on">On</span>}
+        {on && <Badge tone="on">On</Badge>}
       </span>
-      <div className="field-row">
+      <div className="flex gap-1.5 narrower:flex-wrap">
         {input}
-        <button type="submit" className="primary">
+        <Button type="submit" variant="primary" className={ROW_BUTTON}>
           {action}
-        </button>
-        <button type="button" disabled={!on} onClick={off}>
+        </Button>
+        <Button type="button" className={ROW_BUTTON} disabled={!on} onClick={off}>
           {offLabel}
-        </button>
+        </Button>
       </div>
     </form>
   );
   return (
-    <div className="sheet-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <section className="sheet" role="dialog" aria-modal="true" aria-label="Alerts">
-        <header className="panel-head">
-          <span className="title">Alerts</span>
-          <button type="button" className="icon" aria-label="Close" onClick={onClose}>
+    <div
+      className="fixed z-30 inset-0 flex items-center justify-center p-gutter bg-[rgb(0_0_0/0.55)] in-data-[layout=phone]:items-end in-data-[layout=phone]:p-0"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <section
+        className={cn(
+          "w-[min(460px,100%)] max-h-[calc(100dvh-2*var(--gutter))] overflow-y-auto flex flex-col gap-3 p-3.5",
+          "bg-surface-1 border border-line-strong rounded-[12px] [box-shadow:0_20px_48px_rgb(0_0_0/0.6)]",
+          // a phone: a sheet from the bottom
+          "in-data-[layout=phone]:w-full in-data-[layout=phone]:max-h-[88dvh] in-data-[layout=phone]:rounded-[14px_14px_0_0]",
+          "in-data-[layout=phone]:pb-[calc(14px+env(safe-area-inset-bottom,0px))]",
+        )}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Alerts"
+      >
+        <PanelHead>
+          <PanelTitle className="text-xl">Alerts</PanelTitle>
+          <Button size="icon" type="button" aria-label="Close" onClick={onClose}>
             <X {...ICON} />
-          </button>
-        </header>
-        <p className="sheet-section">On the output</p>
+          </Button>
+        </PanelHead>
+        <p className={SECTION}>On the output</p>
         {field(
           "Message",
-          <input
+          <Input
+            className={ROW_INPUT}
             aria-label="Alert message"
             placeholder="The car ABC 123 has its lights on"
             value={message}
@@ -70,7 +96,8 @@ export function AlertsSheet({ s, run, onClose }: { s: RemoteState; run: Run; onC
         )}
         {field(
           "Nursery number",
-          <input
+          <Input
+            className={ROW_INPUT}
             aria-label="Nursery number"
             placeholder="123"
             inputMode="numeric"
@@ -82,10 +109,11 @@ export function AlertsSheet({ s, run, onClose }: { s: RemoteState; run: Run; onC
           () => run({ cmd: "alert", message: s.alerts.message, nursery }),
           () => run({ cmd: "alert", message: s.alerts.message }),
         )}
-        <p className="sheet-section">On the stage display</p>
+        <p className={SECTION}>On the stage display</p>
         {field(
           "Message",
-          <input
+          <Input
+            className={ROW_INPUT}
             aria-label="Stage message"
             placeholder="5 minutes left"
             value={stage}
@@ -99,7 +127,8 @@ export function AlertsSheet({ s, run, onClose }: { s: RemoteState; run: Run; onC
         )}
         {field(
           "Countdown, in minutes",
-          <input
+          <Input
+            className={ROW_INPUT}
             aria-label="Countdown minutes"
             inputMode="numeric"
             value={minutes}

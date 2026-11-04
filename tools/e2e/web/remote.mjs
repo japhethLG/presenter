@@ -78,15 +78,17 @@ export const scenarios = [
         await phone
           .waitForFunction(
             () =>
-              [...document.querySelectorAll(".live .monitor [data-slot=layer]")].some((v) =>
-                v.style.backgroundImage.includes("blob:"),
-              ),
+              [
+                ...document.querySelectorAll(
+                  "[aria-label='Live'] [data-slot=monitor] [data-slot=layer]",
+                ),
+              ].some((v) => v.style.backgroundImage.includes("blob:")),
             null,
             { timeout: 20_000 },
           )
           .catch(async () => {
             throw new Failure(
-              `no picture on the phone's Live: ${(await phoneLive.locator(".monitor").innerHTML()).slice(0, 400)}`,
+              `no picture on the phone's Live: ${(await phoneLive.locator("[data-slot=monitor]").innerHTML()).slice(0, 400)}`,
             );
           });
         await scheduleItem(page, "Amazing Grace").dblclick();
@@ -331,7 +333,7 @@ export const scenarios = [
         await phone.getByTestId("speaker-clock").waitFor();
         // its slides there though sent before it was opened (kept as they came)
         await phone
-          .locator(".speaker-title")
+          .locator("[data-slot=speaker-title]")
           .getByText(/, \d+ of [1-9]\d*$/)
           .waitFor({ timeout: 5_000 });
         await phone

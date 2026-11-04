@@ -6,6 +6,7 @@ import { RemoteClient } from "./client.ts";
 import { ChooseComputer, found, listComputers, pick, signInToken } from "./Computers.tsx";
 import { Remote } from "./Remote.tsx";
 import "./styles.css";
+import { Banner } from "./ui/Banner.tsx";
 
 const root = createRoot(document.getElementById("root")!);
 const fragment = () => new URLSearchParams(location.hash.slice(1));
@@ -24,10 +25,10 @@ else {
   const computers = token ? await listComputers(token) : null;
   if (!token || !computers)
     root.render(
-      <p className="banner" style={{ margin: 16 }}>
+      <Banner style={{ margin: 16 }}>
         Open the remote from the code on the presenting computer (its Remote button), or sign in to
         the church&apos;s account on this browser first.
-      </p>,
+      </Banner>,
     );
   else {
     found.computers = computers;

@@ -1,0 +1,143 @@
+/* The operator window. The slides' own styles are in slides.css.
+   Every colour, size and radius comes from the tokens below. */
+
+/* ---- controls */
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--control);
+  padding: 0 10px;
+  border-radius: var(--r-1);
+  background: var(--surface-2);
+  color: var(--text-1);
+  border: 1px solid var(--border-strong);
+  font: inherit;
+  font-size: var(--fs-md);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--ease),
+    border-color var(--ease),
+    color var(--ease);
+}
+button:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+button:active:not(:disabled) {
+  background: var(--surface-4);
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+button.primary {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: #fff;
+  font-weight: 500;
+}
+button.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+button.danger {
+  color: var(--danger-text);
+}
+button.danger:hover:not(:disabled) {
+  background: var(--live-soft);
+  border-color: var(--live);
+}
+button svg {
+  flex: none;
+}
+
+.icon-btn {
+  width: var(--control);
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-2);
+}
+.icon-btn:hover:not(:disabled) {
+  color: var(--text-1);
+}
+
+input,
+select,
+textarea {
+  height: var(--control);
+  padding: 0 8px;
+  border-radius: var(--r-1);
+  background: var(--field);
+  color: var(--text-1);
+  border: 1px solid var(--border-strong);
+  font: inherit;
+  font-size: var(--fs-md);
+  transition: border-color var(--ease);
+}
+textarea {
+  height: auto;
+  padding: 8px;
+}
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: var(--field-hover);
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-3);
+}
+input[type="checkbox"] {
+  height: auto;
+  accent-color: var(--accent);
+}
+input[type="color"] {
+  width: 40px;
+  padding: 2px;
+  cursor: pointer;
+}
+
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 3px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-1);
+  color: var(--text-2);
+  font:
+    500 var(--fs-xs) / 1 system-ui,
+    sans-serif;
+}
+button.primary .kbd {
+  background: transparent;
+  border-color: rgb(255 255 255 / 0.35);
+  color: rgb(255 255 255 / 0.85);
+}
+
+.spacer {
+  flex: 1;
+}
+.muted {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.eyebrow {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  white-space: nowrap;
+}

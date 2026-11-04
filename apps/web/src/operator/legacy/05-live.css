@@ -1,0 +1,357 @@
+/* ---- Preview and Live */
+.slide-panel .panel-head {
+  gap: 10px;
+}
+.live .eyebrow {
+  color: var(--live);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.live .eyebrow::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--live);
+  box-shadow: 0 0 0 3px var(--live-soft);
+}
+/* Live's tabs: in Live's title bar (Preview and Live stay level), each kind's last item and where it was left, sharing its width; the one on the output marked as on air */
+.live-tabs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  height: 100%;
+  padding: 5px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.live-tab {
+  flex: 1 1 0;
+  min-width: 96px;
+  max-width: 320px;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--r-1);
+  background: var(--surface-2);
+}
+.live-tab:hover {
+  background: var(--surface-3);
+}
+.live-tab[data-on] {
+  flex-grow: 2;
+}
+/* a tab's × on the one on the output, and on any pointed at: the room is the titles' */
+.live-tab:not([data-on]):not(:hover):not(:focus-within) .live-tab-close {
+  width: 0;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  overflow: hidden;
+}
+.live-tab[data-on] {
+  border-color: var(--live);
+  box-shadow: inset 0 -2px 0 var(--live);
+  background: var(--surface-1);
+}
+.live-tab > button[role="tab"] {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 8px;
+  border: 0;
+  background: none;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.live-tab[data-on] > button[role="tab"] {
+  color: var(--text-1);
+}
+.live-tab-icon {
+  flex: none;
+  color: var(--text-3);
+}
+/* the output plays the presentation's own slideshow */
+.slideshow-mark {
+  flex: none;
+  display: inline-flex;
+  color: var(--live);
+}
+.live-tab[data-on] .live-tab-icon {
+  color: var(--live);
+}
+.live-tab-item {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.live-tab-at {
+  flex: none;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.live-tab .live-tab-close {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-right: 2px;
+  opacity: 0.6;
+}
+.live-tab .live-tab-close:hover {
+  opacity: 1;
+}
+.mode-tag {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 6px;
+  border-radius: var(--r-1);
+  background: var(--live-fill);
+  color: #fff;
+}
+.slide-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.monitor-wrap {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+  background: var(--monitor-well);
+}
+.monitor {
+  background: #000;
+  box-shadow: 0 0 0 1px var(--border);
+}
+.live .monitor.on-air {
+  box-shadow: 0 0 0 1px var(--live);
+}
+.monitor {
+  position: relative;
+}
+.monitor.movable {
+  cursor: grab;
+  touch-action: none;
+}
+.monitor.movable:active {
+  cursor: grabbing;
+}
+/* a live page's scroll and zoom, over the monitor's bottom corner: quiet until the pointer is near */
+.monitor-tools {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  cursor: default;
+}
+.page-controls {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  border-radius: var(--r-2);
+  background: rgb(20 21 24 / 0.86);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.08),
+    0 4px 12px rgb(0 0 0 / 0.35);
+  opacity: 0.72;
+  transition: opacity var(--ease);
+}
+.monitor:hover .page-controls,
+.page-controls:focus-within {
+  opacity: 1;
+}
+.page-controls .icon-btn {
+  color: #e8e9ec;
+}
+.page-controls .icon-btn[aria-pressed="true"] {
+  background: rgb(255 255 255 / 0.14);
+}
+.page-controls .sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: rgb(255 255 255 / 0.16);
+}
+/* a live video's controls: across the foot of the Live monitor */
+.monitor-tools:has(.media-controls) {
+  left: 8px;
+}
+.media-controls {
+  gap: 4px;
+  padding: 2px 6px 2px 2px;
+}
+.media-time {
+  flex: none;
+  min-width: 38px;
+  text-align: center;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: #e8e9ec;
+}
+.media-seek {
+  flex: 1;
+  min-width: 60px;
+  height: 4px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.media-seek:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.page-zoom {
+  min-width: 40px;
+  text-align: center;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  color: #e8e9ec;
+}
+.slide-bar {
+  flex: none;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border-top: 1px solid var(--surface-0);
+  border-bottom: 1px solid var(--surface-0);
+  background: var(--surface-1);
+}
+.button-group {
+  display: flex;
+  gap: 2px;
+}
+.mode-btn {
+  gap: 8px;
+  padding: 0 8px 0 10px;
+}
+.mode-btn[aria-pressed="true"] {
+  background: var(--live-fill);
+  border-color: var(--live-fill);
+  color: #fff;
+}
+.mode-btn[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--live-hover);
+}
+.mode-btn[aria-pressed="true"] .kbd {
+  background: transparent;
+  border-color: rgb(255 255 255 / 0.4);
+  color: #fff;
+}
+.transition-picker {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+.transition-picker select {
+  min-width: 0;
+  max-width: 150px;
+}
+.suffix-input {
+  position: relative;
+  display: flex;
+}
+.suffix-input input {
+  width: 76px;
+  padding-right: 26px;
+}
+.suffix-input.wide {
+  flex: 1;
+}
+.suffix-input.wide input {
+  width: 100%;
+  padding-right: 36px;
+}
+.suffix-input span {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  pointer-events: none;
+}
+
+.thumbs {
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 8px;
+}
+.thumbs.tiles {
+  flex-wrap: wrap;
+  align-content: flex-start;
+  overflow: auto;
+}
+.thumbs.strip {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  align-items: flex-start;
+}
+.thumb {
+  flex: none;
+  width: 144px;
+  cursor: pointer;
+  user-select: none;
+}
+.thumb-frame {
+  border-radius: 3px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--border-strong);
+  transition: box-shadow var(--ease);
+}
+.thumb:hover .thumb-frame {
+  box-shadow: 0 0 0 1px var(--hover-ring);
+}
+.thumb[aria-current="true"] .thumb-frame {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.live .thumb[aria-current="true"] .thumb-frame {
+  box-shadow: 0 0 0 2px var(--live);
+}
+.thumb-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  height: 22px;
+  align-items: center;
+  padding: 0 2px;
+  font-size: var(--fs-xs);
+}
+.thumb-label {
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.thumb[aria-current="true"] .thumb-label {
+  color: var(--text-1);
+  font-weight: 500;
+}
+.thumb-num {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.thumbs-empty {
+  padding: 16px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}

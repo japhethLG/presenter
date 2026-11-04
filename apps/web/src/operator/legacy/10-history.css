@@ -1,0 +1,259 @@
+/* the schedule panel's History, under the schedule (as VS Code's Outline and Timeline) */
+/* at the bottom of the panel, open or not; half its height when open, unless dragged */
+.history-holder {
+  flex: none;
+  min-height: 0;
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+}
+.side-section {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--surface-0);
+}
+.side-section-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding-right: 4px;
+}
+.side-section-head:hover {
+  background: var(--surface-2);
+}
+.side-section-toggle {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-2);
+}
+.side-section-toggle:hover:not(:disabled) {
+  background: transparent;
+}
+.side-section-toggle .filter-count {
+  margin-left: auto;
+}
+.side-section-head .icon-btn {
+  width: 24px;
+  height: 24px;
+}
+.side-section-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.history-filters {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 8px 6px;
+}
+.history-search {
+  height: 26px;
+  font-size: var(--fs-sm);
+}
+.history-dates {
+  display: flex;
+  gap: 4px;
+}
+.history-dates select,
+.history-dates input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  font-size: var(--fs-sm);
+}
+.history-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 6px;
+}
+.history-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.history-grouping {
+  display: flex;
+}
+.history-grouping > button {
+  flex: 1;
+  height: 24px;
+  font-size: var(--fs-xs);
+}
+.history-tab {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: auto;
+  padding: 8px 12px 4px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  text-align: left;
+}
+.history-tab:hover {
+  color: var(--text-1);
+}
+.history-tab .filter-count {
+  margin-left: auto;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.history-tab:first-child {
+  border-top: 0;
+}
+.history-day {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 4px 12px;
+  background: var(--surface-1);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-3);
+}
+.history-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 6px 0 12px;
+  cursor: default;
+  user-select: none;
+}
+.history-row[draggable="true"] {
+  cursor: grab;
+}
+.history-row:hover {
+  background: var(--surface-2);
+}
+.history-row[aria-selected="true"] {
+  background: var(--accent-soft);
+}
+.history-row:hover .item-actions,
+.history-row:focus-within .item-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+.history-row:hover .history-mark,
+.history-row:focus-within .history-mark {
+  visibility: hidden;
+}
+.history-row[aria-selected="true"] .item-actions {
+  background: linear-gradient(to right, transparent, var(--selected-fade) 12px);
+}
+.history-time {
+  flex: none;
+  width: 52px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.history-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.history-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-slides {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  margin-top: -1px;
+}
+.history-row:has(.history-slides) {
+  height: auto;
+  min-height: 28px;
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+.history-mark {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+}
+.history-mark.changed {
+  background: var(--warn);
+}
+.history-mark.deleted {
+  background: var(--danger-text);
+}
+.history-empty {
+  padding: 6px 12px;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+.shortcuts dl {
+  margin: 0;
+  padding: 8px 16px;
+}
+.shortcuts dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 34px;
+  border-bottom: 1px solid var(--border);
+}
+.shortcuts dl > div:last-child {
+  border-bottom: 0;
+}
+.shortcuts dd {
+  margin: 0;
+  display: flex;
+  gap: 4px;
+}
+.shortcuts .muted {
+  padding: 0 16px 16px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+.field.small input {
+  width: 76px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-md);
+  color: var(--text-1);
+  cursor: pointer;
+}

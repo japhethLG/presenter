@@ -1,0 +1,187 @@
+/* ---- the song and theme editors, in the library's place */
+[hidden] {
+  display: none !important;
+}
+.editor {
+  border-top: 2px solid var(--accent);
+}
+.editor .panel-head {
+  gap: 10px;
+}
+.editor-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: 16px;
+  padding: 12px;
+}
+.editor-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 12px;
+  border-top: 1px solid var(--surface-0);
+}
+.field.full {
+  grid-column: 1 / -1;
+}
+.song-fields .field {
+  min-width: 0;
+}
+.song-fields .field input {
+  width: 100%;
+  min-width: 0;
+}
+.field em {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+.song-editor-body {
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr) 200px;
+}
+.song-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-content: start;
+  overflow: auto;
+}
+.field.lyrics {
+  min-height: 0;
+}
+.field.lyrics textarea {
+  flex: 1;
+  min-height: 120px;
+  resize: none;
+  font:
+    14px / 1.5 ui-monospace,
+    Menlo,
+    monospace;
+}
+.editor-slides {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.editor-thumbs {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  padding: 2px;
+  overflow: auto;
+}
+.editor-thumbs .thumb {
+  width: 176px;
+}
+
+.theme-editor-body {
+  grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr);
+}
+.theme-preview {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+.theme-preview .stage-frame {
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+/* a slide template on every kind of slide */
+.theme-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding-right: 4px;
+}
+.theme-controls fieldset {
+  border: 1px solid var(--border);
+  border-radius: var(--r-2);
+  padding: 8px 12px 12px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.theme-controls legend {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  padding: 0 4px;
+}
+.theme-controls .row {
+  flex-wrap: wrap;
+}
+.bg-file {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bg-file-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.bg-file-thumb {
+  flex: none;
+  width: 80px;
+  height: 45px;
+  border-radius: var(--r-1);
+  overflow: hidden;
+  background: var(--surface-0);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.bg-file-name {
+  flex: 1 1 96px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.bg-file-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 96px);
+  gap: 8px;
+  max-height: 220px;
+  overflow: auto;
+  padding: 2px;
+}
+.bg-file-option {
+  height: auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.bg-file-option:hover:not(:disabled) {
+  background: transparent;
+}
+.bg-file-option > :first-child {
+  border-radius: var(--r-1);
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.bg-file-option[aria-pressed="true"] > :first-child {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.bg-file-option span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  text-align: left;
+}

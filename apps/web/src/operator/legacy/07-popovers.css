@@ -1,0 +1,107 @@
+/* ---- popovers, menus, toasts */
+.menu-root {
+  position: relative;
+}
+.menu-trigger {
+  width: var(--control);
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-2);
+}
+.menu-trigger:hover:not(:disabled),
+.menu-trigger[aria-expanded="true"] {
+  color: var(--text-1);
+  background: var(--surface-3);
+}
+.menu {
+  position: fixed;
+  z-index: 20;
+  min-width: 200px;
+  padding: 4px;
+  background: var(--surface-2);
+  border-radius: var(--r-2);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+}
+.menu [role="menuitem"] {
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  background: transparent;
+  border: 0;
+  color: var(--text-1);
+}
+.menu [role="menuitem"]:hover:not(:disabled),
+.menu [role="menuitem"]:focus-visible {
+  background: var(--accent-fill);
+  color: #fff;
+  outline: none;
+}
+.menu [role="menuitem"]:hover:not(:disabled) .menu-hint,
+.menu [role="menuitem"]:focus-visible .menu-hint {
+  color: rgb(255 255 255 / 0.75);
+}
+.menu [role="menuitem"].danger {
+  color: var(--danger-text);
+}
+.menu-icon {
+  width: 16px;
+  display: flex;
+  color: inherit;
+  opacity: 0.85;
+}
+.menu-label {
+  flex: 1;
+  text-align: left;
+}
+.menu-hint {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+.menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border-strong);
+}
+
+.popover {
+  position: fixed;
+  z-index: 20;
+  width: 360px;
+  background: var(--surface-2);
+  border-radius: var(--r-2);
+  box-shadow: var(--shadow);
+}
+.popover-body {
+  display: flex;
+  flex-direction: column;
+}
+.popover-body section {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.popover-body section + section {
+  border-top: 1px solid var(--border);
+}
+.popover-body h3 {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-2);
+}
+.field-row {
+  display: flex;
+  gap: 6px;
+}
+.field-row input {
+  flex: 1;
+  min-width: 0;
+}
+.field-row.end {
+  justify-content: flex-end;
+}

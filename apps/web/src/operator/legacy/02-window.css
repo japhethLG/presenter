@@ -1,0 +1,366 @@
+/* ---- the window: top bar, then schedule | preview + live over the library */
+.app {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+}
+.stage-area {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+.monitors {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1px;
+  background: var(--surface-0);
+  min-height: 0;
+}
+.monitors.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* the monitors, with what listening heard above them (listening/HeardStrip.tsx) */
+.monitor-stack {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  min-height: 0;
+}
+/* each in its own row, there or not: alone, an auto row would hold the monitors at their least */
+.monitor-stack > .presenting-note {
+  grid-row: 1;
+}
+.monitor-stack > .heard-strip {
+  grid-row: 2;
+}
+.monitor-stack > .monitors {
+  grid-row: 3;
+}
+.heard-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 8px;
+  background: var(--surface-1);
+  border-bottom: 1px solid var(--surface-0);
+  min-width: 0;
+}
+.heard-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.heard-level {
+  display: block;
+  width: 44px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.heard-level > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.1s linear;
+}
+.heard-list {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.heard-words {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.heard-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  flex: none;
+  height: 24px;
+  padding: 0 8px;
+}
+.heard-chip:first-child {
+  border-color: var(--accent);
+}
+.heard-ref {
+  font-weight: 600;
+}
+.heard-kind {
+  font-size: 11px;
+  color: var(--text-3);
+}
+/* another operator window presents (usePresenting.ts PRESENTING): this one mirrors it */
+.presenting-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--warn) 12%, var(--surface-1));
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.presenting-note > span {
+  flex: 1;
+  min-width: 0;
+}
+.presenting-note strong {
+  color: var(--text-1);
+  font-weight: 600;
+}
+/* autopilot (useAutopilot.ts): its switch, and the verse it shows next */
+.heard-autopilot[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.heard-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+/* Settings, Listening: the model chosen, its state and its one next step */
+.model-current {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px;
+  margin: 6px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+.model-current[data-state="ready"] {
+  border-color: color-mix(in srgb, var(--ok) 55%, var(--border));
+}
+.model-current-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.model-current-name {
+  font-weight: 600;
+}
+.model-current-state {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: var(--fs-xs);
+}
+.model-chip {
+  flex: none;
+  font-weight: 600;
+  border-radius: 4px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  color: var(--text-2);
+}
+.model-chip.ready {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 50%, transparent);
+}
+.model-chip.getting {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+.model-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+}
+.model-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s;
+}
+.model-current > button {
+  flex: none;
+}
+.model-machine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--fs-xs);
+}
+.model-downloaded.loaded {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 50%, transparent);
+}
+/* Settings, Listening: the speech models, as the system check judged them */
+.model-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 8px 0 12px;
+}
+.model-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.model-group-head {
+  font-size: var(--fs-xs);
+  padding: 0 2px 2px;
+}
+.model-downloaded {
+  margin-left: 8px;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--text-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 5px;
+}
+.model-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  text-align: left;
+  height: auto;
+  padding: 8px 10px;
+}
+.model-row[aria-checked="true"] {
+  border-color: var(--accent);
+}
+.model-name {
+  font-weight: 600;
+}
+.model-about {
+  grid-column: 1 / -1;
+  font-size: var(--fs-xs);
+  white-space: normal;
+}
+.model-status {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  align-self: center;
+}
+.model-status.recommended {
+  color: var(--accent);
+  font-weight: 600;
+}
+.model-status.slow,
+.model-status.memory {
+  color: var(--warn);
+}
+.model-status.unavailable {
+  color: var(--text-3);
+}
+.mode-label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--accent-soft);
+}
+
+.splitter {
+  background: var(--surface-0);
+  position: relative;
+  z-index: 3;
+  touch-action: none;
+}
+.splitter::after {
+  content: "";
+  position: absolute;
+  inset: 0 -3px;
+}
+.splitter.y::after {
+  inset: -3px 0;
+}
+.splitter.x {
+  cursor: col-resize;
+}
+.splitter.y {
+  cursor: row-resize;
+}
+.splitter:hover,
+.splitter.dragging {
+  background: var(--accent);
+}
+
+.topbar {
+  height: 44px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  background: var(--surface-1);
+  border-bottom: 1px solid var(--surface-0);
+}
+.wordmark {
+  font-weight: 600;
+  font-size: var(--fs-md);
+  letter-spacing: -0.005em;
+  margin-left: 4px;
+}
+.topbar-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--border-strong);
+  margin: 0 6px;
+}
+.bar-btn {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-2);
+  padding: 0 8px;
+}
+.bar-btn:hover:not(:disabled) {
+  color: var(--text-1);
+}
+.bar-btn[aria-expanded="true"] {
+  background: var(--surface-3);
+  color: var(--text-1);
+}
+.bar-btn.attention {
+  color: var(--warn);
+}
+.bar-btn.update-btn {
+  color: var(--accent);
+}
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--surface-4);
+  box-shadow: inset 0 0 0 1px var(--dot-ring);
+}
+.status-dot.on {
+  background: var(--ok);
+  box-shadow: 0 0 0 2px rgb(52 195 122 / 0.18);
+}
+.badge {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: var(--warn);
+}

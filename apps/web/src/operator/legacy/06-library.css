@@ -1,0 +1,327 @@
+/* ---- library */
+.library-head {
+  padding-left: 4px;
+}
+.tabs {
+  display: flex;
+  height: 100%;
+}
+.tab {
+  height: 100%;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-2);
+  box-shadow: inset 0 -2px 0 transparent;
+}
+.tab:hover:not(:disabled) {
+  background: transparent;
+  color: var(--text-1);
+}
+.tab[aria-selected="true"] {
+  color: var(--text-1);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.library-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.library-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+.library-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--surface-0);
+}
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.search {
+  flex: 1;
+  min-width: 160px;
+}
+.empty,
+.hint {
+  color: var(--text-3);
+  padding: 8px 12px;
+  font-size: var(--fs-sm);
+}
+
+.list {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: fixed;
+}
+.list col.wide {
+  width: 40%;
+}
+.list th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 28px;
+  padding: 0 12px;
+  text-align: left;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  background: var(--surface-1);
+  box-shadow: inset 0 -1px 0 var(--surface-0);
+}
+.list td {
+  height: 30px;
+  padding: 0 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-2);
+}
+.list td:first-child {
+  color: var(--text-1);
+}
+.list tbody tr:hover {
+  background: var(--surface-2);
+}
+.list tbody tr[aria-selected="true"] {
+  background: var(--accent-soft);
+}
+.list tr[draggable] {
+  cursor: grab;
+}
+.list .row-actions {
+  width: 112px;
+  text-align: right;
+  padding-right: 6px;
+}
+/* a row's buttons, in one line, the same size, shown on hover */
+.list .row-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  opacity: 0;
+}
+.list .row-buttons > span {
+  display: flex;
+}
+.list tr:hover .row-buttons,
+.list tr:focus-within .row-buttons,
+.list .row-buttons:has([aria-expanded="true"]) {
+  opacity: 1;
+}
+.list .row-buttons .icon-btn,
+.list .row-buttons .menu-trigger {
+  width: 26px;
+  height: 26px;
+}
+
+/* several songs selected */
+.selection-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--surface-0);
+}
+.selection-bar .menu-trigger {
+  width: auto;
+  padding: 0 10px;
+  gap: 6px;
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+  color: var(--text-1);
+}
+
+/* a menu whose button has words, not just an icon */
+.labelled-menu .menu-trigger {
+  width: auto;
+  padding: 0 10px;
+  gap: 6px;
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+  color: var(--text-1);
+}
+.row-mark {
+  margin-left: 6px;
+  vertical-align: -1px;
+  color: var(--text-3);
+}
+
+/* the song editor's links */
+.links-field {
+  gap: 6px;
+}
+.link-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 24px;
+  gap: 6px;
+  align-items: center;
+}
+.link-row input {
+  min-width: 0;
+  width: 100%;
+}
+.link-row .icon-btn {
+  width: 24px;
+  height: 24px;
+}
+.link-add {
+  align-self: flex-start;
+  height: 26px;
+}
+
+/* the media tab takes files dropped from the computer */
+.media-tab {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+.media-tab[data-dropping]::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 2px dashed var(--accent);
+  border-radius: var(--r-2);
+  background: var(--accent-soft);
+  pointer-events: none;
+}
+
+/* the songs tab: filters on the left */
+.songs-split {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.songs-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.song-filters {
+  flex: none;
+  width: 188px;
+  overflow: auto;
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-right: 1px solid var(--surface-0);
+}
+.filter-button {
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  justify-content: flex-start;
+  gap: 8px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-2);
+}
+.filter-button:hover:not(:disabled) {
+  color: var(--text-1);
+}
+.filter-button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--text-1);
+}
+.filter-button svg {
+  color: var(--text-3);
+}
+.filter-button[aria-pressed="true"] svg {
+  color: var(--accent);
+}
+.filter-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.filter-count {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+.filter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  margin-top: 8px;
+  padding: 0 2px 0 8px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.filter-head .icon-btn {
+  width: 24px;
+  height: 24px;
+}
+.filter-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.filter-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--r-1);
+}
+.filter-item[data-drop] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.filter-item .menu-root {
+  position: absolute;
+  right: 2px;
+}
+.filter-item .menu-trigger {
+  width: 24px;
+  height: 24px;
+  opacity: 0;
+  background: var(--surface-2);
+}
+.filter-item:hover .menu-trigger,
+.filter-item:focus-within .menu-trigger,
+.filter-item .menu-trigger[aria-expanded="true"] {
+  opacity: 1;
+}
+.filter-item:has(.menu-root):hover .filter-count,
+.filter-item:has(.menu-root):focus-within .filter-count {
+  visibility: hidden;
+}
+.filter-hint {
+  padding: 4px 8px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+.name-input {
+  width: 100%;
+  height: 28px;
+}

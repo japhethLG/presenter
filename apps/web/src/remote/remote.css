@@ -1,5 +1,5 @@
 /*
- * The remote (Remote.tsx): the operator window's look (operator.css tokens), for
+ * The remote (Remote.tsx): the operator window's look (shared/styles/tokens.css), for
  * a finger as well as a mouse. Three layouts: phone (a tab bar at the bottom),
  * tablet (Live beside Preview, the schedule and the library), desktop (the
  * operator window's columns). Nothing is wider than the screen; lists scroll in

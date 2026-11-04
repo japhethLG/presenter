@@ -20,10 +20,22 @@ const dirOf = (n) => `${root}.cache/look/${n}`;
 const load = (n, f) =>
   existsSync(`${dirOf(n)}/${f}`) ? JSON.parse(gunzipSync(readFileSync(`${dirOf(n)}/${f}`))) : null;
 
+/**
+ * A list value that repeats one entry ("0.12s, 0.12s, 0.12s"), as one ("0.12s"): CSS repeats a
+ * list that is shorter than the properties it applies to, so the two mean the same.
+ */
+const LISTS =
+  /^(transition|animation)-(duration|delay|timing-function|behavior|iteration-count|direction|fill-mode|play-state|composition)$/;
+function normal(prop, value) {
+  if (!LISTS.test(prop) || !value.includes(",")) return value;
+  const parts = value.split(/,(?![^(]*\))/).map((v) => v.trim());
+  return parts.every((v) => v === parts[0]) ? parts[0] : value;
+}
+
 /** A pass's elements as [path, {prop: value}] for the element, ::before, ::after. */
 function expand(pass) {
   const style = (i) =>
-    i < 0 ? null : Object.fromEntries(pass.props.map((p, k) => [p, pass.styles[i][k]]));
+    i < 0 ? null : Object.fromEntries(pass.props.map((p, k) => [p, normal(p, pass.styles[i][k])]));
   return pass.els.map(([path, s, before, after]) => ({
     path,
     el: style(s),
@@ -34,6 +46,18 @@ function expand(pass) {
 
 /** A path without its labels (test ids, ARIA labels, roles): elements are matched by tag and position. */
 const shape = (path) => path.replace(/\[[^\]]*\]/g, "");
+
+/** Whether a property's value can't be seen: the colour of a border, outline or rule not drawn. */
+function unseen(style, prop) {
+  const side = /^border-(top|right|bottom|left)-color$/.exec(prop)?.[1];
+  if (side)
+    return style[`border-${side}-style`] === "none" || style[`border-${side}-width`] === "0px";
+  if (prop === "outline-color")
+    return style["outline-style"] === "none" || style["outline-width"] === "0px";
+  if (prop === "column-rule-color") return style["column-rule-style"] === "none";
+  if (prop === "text-decoration-color") return style["text-decoration-line"] === "none";
+  return false;
+}
 
 function diffPass(x, y) {
   const out = [];
@@ -64,7 +88,8 @@ function diffPass(x, y) {
         continue;
       }
       for (const p of new Set([...Object.keys(s), ...Object.keys(t)]))
-        if (s[p] !== t[p]) out.push({ path: ex[i].path, part, prop: p, from: s[p], to: t[p] });
+        if (s[p] !== t[p] && !(unseen(s, p) && unseen(t, p)))
+          out.push({ path: ex[i].path, part, prop: p, from: s[p], to: t[p] });
     }
   return out;
 }

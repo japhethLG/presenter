@@ -1,5 +1,22 @@
 /* The operator window (and the planner): the app's stylesheet, then this page's hand-written styles, which are being moved to
    utilities (docs/styling.md) and sit below them meanwhile. */
 @import "../shared/styles/app.css";
+@import "../shared/slides/base.css" layer(base);
+@import "./base.css" layer(base);
 @import "../shared/slides/slides.css" layer(legacy);
-@import "./operator.css" layer(legacy);
+@import "./legacy/01-controls.css" layer(legacy);
+@import "./legacy/02-window.css" layer(legacy);
+@import "./legacy/03-panels.css" layer(legacy);
+@import "./legacy/04-schedule.css" layer(legacy);
+@import "./legacy/05-live.css" layer(legacy);
+@import "./legacy/06-library.css" layer(legacy);
+@import "./legacy/07-popovers.css" layer(legacy);
+@import "./legacy/08-remote-panel.css" layer(legacy);
+@import "./legacy/09-dialogs.css" layer(legacy);
+@import "./legacy/10-history.css" layer(legacy);
+@import "./legacy/11-editors.css" layer(legacy);
+@import "./legacy/12-library-tabs.css" layer(legacy);
+@import "./legacy/13-accounts.css" layer(legacy);
+@import "./legacy/14-saved-schedules.css" layer(legacy);
+@import "./legacy/15-settings.css" layer(legacy);
+@import "./legacy/16-office-and-deletes.css" layer(legacy);

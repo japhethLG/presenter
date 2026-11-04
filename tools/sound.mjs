@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { RATE } from "../apps/web/src/listen/speech.ts";
+import { RATE } from "../packages/listen/src/speech.ts";
 
 /** 16 kHz mono samples of any recording afconvert reads. */
 export function sound(file) {

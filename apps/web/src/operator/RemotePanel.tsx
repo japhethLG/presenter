@@ -124,7 +124,12 @@ function ComputerName({ name, rename }: { name: string; rename(name: string): vo
         maxLength={60}
         autoFocus
         onChange={(e) => setEditing(e.target.value)}
-        onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), setEditing(null))}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            setEditing(null);
+          }
+        }}
       />
       <button type="submit">Save</button>
     </form>

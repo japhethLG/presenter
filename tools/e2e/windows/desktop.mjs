@@ -76,7 +76,7 @@ const keepLog = () => writeFileSync(`${out}desktop-app.log`, log);
 const snapAll = async (tag) => {
   const wins = app.windows();
   for (const [i, w] of wins.entries())
-    log += `--- window ${i} ${w.url()}\n${await w.evaluate(() => [...document.querySelectorAll(".slideshow")].map((e) => `${e.tagName} ${e.className}`).join(", ") + "\n" + document.body.innerText.slice(0, 1500)).catch((e) => e.message)}\n`;
+    log += `--- window ${i} ${w.url()}\n${await w.evaluate(() => `${[...document.querySelectorAll(".slideshow")].map((e) => `${e.tagName} ${e.className}`).join(", ")}\n${document.body.innerText.slice(0, 1500)}`).catch((e) => e.message)}\n`;
   await Promise.all(
     wins.map((w, i) =>
       w.screenshot({ timeout: 5000 }).then(

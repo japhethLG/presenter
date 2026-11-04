@@ -100,9 +100,10 @@ async function start() {
   });
   // the app's fonts, where LibreOffice looks for them when it starts (fonts.ts)
   // (without them, LibreOffice still starts: its look-alikes instead)
-  const fonts = await appFonts().catch(
-    (e: Error) => (console.warn("LibreOffice without the app's fonts:", e.message), []),
-  );
+  const fonts = await appFonts().catch((e: Error) => {
+    console.warn("LibreOffice without the app's fonts:", e.message);
+    return [];
+  });
   const boot = (window as unknown as { Module: { preRun?: (() => void)[] } }).Module;
   boot.preRun = [
     () => {

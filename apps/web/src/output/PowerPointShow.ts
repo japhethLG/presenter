@@ -52,7 +52,11 @@ export class PowerPointShow {
     return done;
   }
 
-  constructor(private canvas: HTMLCanvasElement) {}
+  private canvas: HTMLCanvasElement;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+  }
 
   /** The companion connected; its pictures drawn as they come. */
   private async connect() {

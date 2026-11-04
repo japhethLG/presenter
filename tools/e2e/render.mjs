@@ -88,8 +88,11 @@ const measure = (dataUrl) =>
       let lo = W,
         hi = -1;
       for (let x = 0; x < W; x++) {
-        if (white(x, y)) (lo = Math.min(lo, x)), (hi = Math.max(hi, x)), whites++;
-        else if (dark(x, y)) darks++;
+        if (white(x, y)) {
+          lo = Math.min(lo, x);
+          hi = Math.max(hi, x);
+          whites++;
+        } else if (dark(x, y)) darks++;
       }
       const last = bands[bands.length - 1];
       if (hi < 0) continue;
@@ -105,11 +108,12 @@ const measure = (dataUrl) =>
       cBottom = -1;
     for (let y = split; y < H; y++)
       for (let x = 0; x < W; x++)
-        if (white(x, y))
-          (cLo = Math.min(cLo, x)),
-            (cHi = Math.max(cHi, x)),
-            (cTop = Math.min(cTop, y)),
-            (cBottom = Math.max(cBottom, y));
+        if (white(x, y)) {
+          cLo = Math.min(cLo, x);
+          cHi = Math.max(cHi, x);
+          cTop = Math.min(cTop, y);
+          cBottom = Math.max(cBottom, y);
+        }
     return {
       lines: lines.length,
       widths: lines.map((b) => +((b.hi - b.lo + 1) / W).toFixed(3)),
@@ -160,8 +164,10 @@ async function sideBySide(name, ew, mine) {
       const c = new OffscreenCanvas(x.width * 2 + 8, x.height);
       const g = c.getContext("2d");
       for (let i = 0; i < c.width; i += 16)
-        for (let j = 0; j < c.height; j += 16)
-          (g.fillStyle = (i + j) % 32 ? "#777" : "#999"), g.fillRect(i, j, 16, 16);
+        for (let j = 0; j < c.height; j += 16) {
+          g.fillStyle = (i + j) % 32 ? "#777" : "#999";
+          g.fillRect(i, j, 16, 16);
+        }
       g.drawImage(x, 0, 0);
       g.drawImage(y, x.width + 8, 0);
       const blob = await c.convertToBlob();

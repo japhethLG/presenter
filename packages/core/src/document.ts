@@ -109,7 +109,10 @@ export function itemStarts(text: string): number[] {
       if (/\d/.test(m[1]!) !== numbers) continue;
       const n = numbers ? Number(m[1]) : m[1]!.charCodeAt(0) - 96;
       if (n === 1 && next !== 1) end();
-      if (n === next) run.push(m.index!), next++;
+      if (n === next) {
+        run.push(m.index!);
+        next++;
+      }
     }
     end();
   }
@@ -162,7 +165,7 @@ export const SLIDE_KINDS: SlideKind[] = ["title", "section", "point", "text", "q
 export type LeftOutWhy = "cue" | "note" | "repeat";
 
 /**
- * What the AI chose (apps/server/server.js, `/api/ai/slides`): the document's
+ * What the AI chose (apps/server/src/ai/slides.ts, `/api/ai/slides`): the document's
  * outline as slides, by block numbers, never words.
  */
 export interface DocumentPlan {
@@ -195,7 +198,7 @@ const SLIDE_CHARS = 300;
 function byLine(blocks: DocBlock[]): DocBlock[][] {
   const out: DocBlock[][] = [];
   for (const b of blocks) {
-    if (out.at(-1)?.[0]!.line === b.line) out.at(-1)!.push(b);
+    if (out.at(-1)?.[0]?.line === b.line) out.at(-1)!.push(b);
     else out.push([b]);
   }
   return out;
@@ -210,7 +213,11 @@ function screens(blocks: DocBlock[]): string[][] {
   const out: string[][] = [];
   let size = Infinity;
   const add = (text: string, sameLine: boolean) => {
-    if (size + text.length > SLIDE_CHARS && size > 0) out.push([]), (size = 0), (sameLine = false);
+    if (size + text.length > SLIDE_CHARS && size > 0) {
+      out.push([]);
+      size = 0;
+      sameLine = false;
+    }
     const lines = out.at(-1)!;
     if (sameLine) lines[lines.length - 1] += ` ${text}`;
     else lines.push(text);
@@ -219,7 +226,10 @@ function screens(blocks: DocBlock[]): string[][] {
   for (const line of byLine(blocks)) {
     const whole = line.map((b) => b.text).join(" ");
     if (whole.length <= SLIDE_CHARS) add(whole, false);
-    else line.forEach((b, i) => add(b.text, i > 0));
+    else
+      line.forEach((b, i) => {
+        add(b.text, i > 0);
+      });
   }
   return out;
 }

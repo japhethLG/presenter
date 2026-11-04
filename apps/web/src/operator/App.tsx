@@ -1034,8 +1034,18 @@ function HeardStrip({
               className="heard-chip"
               title={`Heard: “${s.words}”. Click to preview; double-click to go live.`}
               disabled={!it}
-              onClick={() => it && (op.setPreview({ item: it, index: 0 }), shownVerse(it))}
-              onDoubleClick={() => it && (op.goLive(it, 0), shownVerse(it))}
+              onClick={() => {
+                if (it) {
+                  op.setPreview({ item: it, index: 0 });
+                  shownVerse(it);
+                }
+              }}
+              onDoubleClick={() => {
+                if (it) {
+                  op.goLive(it, 0);
+                  shownVerse(it);
+                }
+              }}
             >
               <span className="heard-ref">{bible ? passageRef(s.passage, bible.books) : ""}</span>
               <span className="heard-kind">{KIND_LABEL[s.kind]}</span>
@@ -1102,10 +1112,10 @@ function AlertsForm({ op }: { op: Operator }) {
         <h3>Message on the output</h3>
         <form
           className="field-row"
-          onSubmit={(e) => (
-            e.preventDefault(),
-            setAlerts({ ...alerts, message: drafts.message.trim() || undefined })
-          )}
+          onSubmit={(e) => {
+            e.preventDefault();
+            setAlerts({ ...alerts, message: drafts.message.trim() || undefined });
+          }}
         >
           <input
             aria-label="Alert message"
@@ -1127,10 +1137,10 @@ function AlertsForm({ op }: { op: Operator }) {
         <h3>Nursery number</h3>
         <form
           className="field-row"
-          onSubmit={(e) => (
-            e.preventDefault(),
-            setAlerts({ ...alerts, nursery: drafts.nursery.trim() || undefined })
-          )}
+          onSubmit={(e) => {
+            e.preventDefault();
+            setAlerts({ ...alerts, nursery: drafts.nursery.trim() || undefined });
+          }}
         >
           <input
             aria-label="Nursery number"
@@ -1152,7 +1162,10 @@ function AlertsForm({ op }: { op: Operator }) {
         <h3>Message to the stage display only</h3>
         <form
           className="field-row"
-          onSubmit={(e) => (e.preventDefault(), setStageMessage(drafts.stage.trim()))}
+          onSubmit={(e) => {
+            e.preventDefault();
+            setStageMessage(drafts.stage.trim());
+          }}
         >
           <input
             aria-label="Stage message"
@@ -1170,10 +1183,11 @@ function AlertsForm({ op }: { op: Operator }) {
         <h3>Countdown on the stage display</h3>
         <form
           className="field-row"
-          onSubmit={(e) => (
-            e.preventDefault(),
-            Number(drafts.timer) > 0 && setTimerEndsAt(Date.now() + Number(drafts.timer) * 60_000)
-          )}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (Number(drafts.timer) > 0)
+              setTimerEndsAt(Date.now() + Number(drafts.timer) * 60_000);
+          }}
         >
           <label className="suffix-input grow">
             <input
@@ -1270,7 +1284,10 @@ function SchedulePanel({
       >
         <SchedulePicker
           op={op}
-          onImportFile={() => (setPickerOpen(false), onImportFile())}
+          onImportFile={() => {
+            setPickerOpen(false);
+            onImportFile();
+          }}
           onDone={() => setPickerOpen(false)}
         />
       </Popover>
@@ -1278,7 +1295,12 @@ function SchedulePanel({
         className={`schedule-list ${dropTarget === "end" ? "drop-end" : ""}`}
         data-testid="schedule-list"
         aria-label="Schedule"
-        onDragOver={(e) => accepts(e) && (e.preventDefault(), setDropTarget("end"))}
+        onDragOver={(e) => {
+          if (accepts(e)) {
+            e.preventDefault();
+            setDropTarget("end");
+          }
+        }}
         onDragLeave={(e) => e.currentTarget === e.target && setDropTarget(null)}
         onDrop={(e) => drop(e)}
       >
@@ -1326,7 +1348,10 @@ function SchedulePanel({
                 {noting === item.id ? (
                   <NoteInput
                     initial={item.note ?? ""}
-                    onDone={(note) => (setNoting(null), note !== null && op.setNote(item.id, note))}
+                    onDone={(note) => {
+                      setNoting(null);
+                      if (note !== null) op.setNote(item.id, note);
+                    }}
                   />
                 ) : (
                   item.note && (
@@ -1341,22 +1366,34 @@ function SchedulePanel({
                 <IconButton
                   icon={StickyNote}
                   label={item.note ? "Edit the note" : "Add a note"}
-                  onClick={(e) => (e.stopPropagation(), setNoting(item.id))}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setNoting(item.id);
+                  }}
                 />
                 <IconButton
                   icon={ArrowUp}
                   label="Move up"
-                  onClick={(e) => (e.stopPropagation(), op.moveItem(item.id, -1))}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    op.moveItem(item.id, -1);
+                  }}
                 />
                 <IconButton
                   icon={ArrowDown}
                   label="Move down"
-                  onClick={(e) => (e.stopPropagation(), op.moveItem(item.id, 1))}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    op.moveItem(item.id, 1);
+                  }}
                 />
                 <IconButton
                   icon={X}
                   label="Remove"
-                  onClick={(e) => (e.stopPropagation(), op.removeItem(item.id))}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    op.removeItem(item.id);
+                  }}
                 />
               </span>
             </li>
@@ -1447,7 +1484,13 @@ function SchedulePicker({
               data-testid="saved-schedule"
               aria-current={s.id === op.schedule.id}
             >
-              <button type="button" onClick={() => (op.openScheduleById(s.id), onDone())}>
+              <button
+                type="button"
+                onClick={() => {
+                  op.openScheduleById(s.id);
+                  onDone();
+                }}
+              >
                 <span className="saved-title">{s.title || "Untitled schedule"}</span>
                 <span className="saved-meta">
                   {s.items.length} {s.items.length === 1 ? "item" : "items"} · {when(s.updated)}
@@ -1462,7 +1505,10 @@ function SchedulePicker({
                   {
                     label: "Duplicate",
                     icon: Copy,
-                    onSelect: () => (op.duplicateSchedule(s.id), onDone()),
+                    onSelect: () => {
+                      op.duplicateSchedule(s.id);
+                      onDone();
+                    },
                   },
                   {
                     label: "Delete",
@@ -1489,7 +1535,10 @@ function SchedulePicker({
         <button
           type="button"
           disabled={op.schedule.items.length === 0}
-          onClick={() => (op.downloadSchedule(), onDone())}
+          onClick={() => {
+            op.downloadSchedule();
+            onDone();
+          }}
         >
           <FileDown {...ICON} aria-hidden /> Export this one…
         </button>
@@ -1531,7 +1580,10 @@ function MediaControls({
   const seek = (to: number) => {
     setDragged(to);
     clearTimeout(seekTimer.current);
-    seekTimer.current = setTimeout(() => (op.seekMedia(to), setDragged(undefined)), 150);
+    seekTimer.current = setTimeout(() => {
+      op.seekMedia(to);
+      setDragged(undefined);
+    }, 150);
   };
   const why = !controllable
     ? "This site's player can't be told what to do from here: take it off the output instead"
@@ -1548,7 +1600,10 @@ function MediaControls({
         icon={RotateCcw}
         label="Back to the start"
         disabled={!controllable}
-        onClick={() => (op.seekMedia(0), op.setMediaPlaying(true))}
+        onClick={() => {
+          op.seekMedia(0);
+          op.setMediaPlaying(true);
+        }}
       />
       <span className="media-time" data-testid="media-at">
         {known ? clock(at) : "–:––"}

@@ -30,7 +30,7 @@ npm run desktop      # the Electron app; output goes full screen on a second dis
 
 The web version keeps its library on the sync server, under an account, and
 a copy in the browser. To make an account for `npm run dev`, run
-`DATA_DIR=apps/server/data node apps/server/server.js add-user <name>`. It
+`DATA_DIR=apps/server/data node apps/server/src/main.ts add-user <name>`. It
 prints a password, which its user can change in **Settings → Account**.
 
 Without internet, the web version keeps working: it keeps an offline copy of

@@ -1,6 +1,6 @@
 // Settings, Updates (the desktop app only): this app's version, and looking
 // for a newer one when asked, not only every few hours by itself
-// (apps/companion/updates.js). A newer one downloads in the background and is
+// (packages/electron-common/src/updates.ts). A newer one downloads in the background and is
 // put in on a restart, as when it's found by itself (the bar's "Restart to
 // update"). The web version updates itself (offline.ts): no section.
 import { useEffect, useState } from "react";

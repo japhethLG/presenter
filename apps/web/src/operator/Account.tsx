@@ -168,7 +168,13 @@ export function SyncButton({ onAccountSettings }: { onAccountSettings(): void })
                       : "Syncing…"}
                 </p>
                 <div className="field-row end">
-                  <button type="button" onClick={() => (setOpen(false), onAccountSettings())}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpen(false);
+                      onAccountSettings();
+                    }}
+                  >
                     <UserRound {...ICON} aria-hidden /> Account…
                   </button>
                   <button type="button" onClick={() => void syncNow()}>

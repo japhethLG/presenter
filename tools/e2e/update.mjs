@@ -1,4 +1,4 @@
-// End-to-end test of the apps' updates (apps/companion/updates.js), on a Mac,
+// End-to-end test of the apps' updates (packages/electron-common/src/updates.ts), on a Mac,
 // with the packaged apps: each copied into a folder of the test's own (an
 // install), a "newer" one made of it (version 99.0.0, signed again, in a disk
 // image), and a website of the test's own saying so (latest.json, with its
@@ -12,7 +12,6 @@ import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -20,10 +19,9 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { _electron } from "playwright-core";
-import { expect, expectEqual, out, run } from "./lib.mjs";
+import { expect, expectEqual, out, run, tempDir } from "./lib.mjs";
 
 const companionApp = process.env.E2E_COMPANION_APP;
 const desktopApp = process.env.E2E_APP;
@@ -37,7 +35,7 @@ const NEW = "99.0.0";
 const COMPANION_PORT = 47398;
 const lsregister =
   "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
-const home = mkdtempSync(`${tmpdir()}/presenter-update-e2e-`);
+const home = tempDir("update-home");
 const site = join(home, "site");
 mkdirSync(site);
 const plistVersion = (app) =>
@@ -59,7 +57,7 @@ const identity = /Authority=Presenter Developer/.test(signedBy)
 /** An app's archive (app.asar) with `version` in its package.json. */
 async function withVersion(asarFile, version) {
   const asar = await import("@electron/asar");
-  const dir = mkdtempSync(`${tmpdir()}/presenter-update-asar-`);
+  const dir = tempDir("update-asar");
   asar.extractAll(asarFile, dir);
   const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
   writeFileSync(join(dir, "package.json"), JSON.stringify({ ...pkg, version }, null, 2));
@@ -141,7 +139,7 @@ const env = {
   PRESENTER_TEST: "1",
   PRESENTER_UPDATE_URL: updateUrl,
   PRESENTER_COMPANION_PORT: String(COMPANION_PORT),
-  PRESENTER_COMPANION_USER_DATA: mkdtempSync(`${tmpdir()}/presenter-update-companion-`),
+  PRESENTER_COMPANION_USER_DATA: tempDir("update-companion"),
   PRESENTER_COMPANION_NO_OFFICE: "1",
 };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -212,7 +210,7 @@ const ok = await run("update e2e", [
     async () => {
       const desktopEnv = {
         ...env,
-        PRESENTER_USER_DATA: mkdtempSync(`${tmpdir()}/presenter-update-desktop-`),
+        PRESENTER_USER_DATA: tempDir("update-desktop"),
         PRESENTER_COMPANION_HOME: join(home, "Applications"),
         PRESENTER_REMOTE_PORT: "0",
       };

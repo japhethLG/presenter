@@ -32,12 +32,15 @@ function expand(pass) {
   }));
 }
 
+/** A path without its labels (test ids, ARIA labels, roles): elements are matched by tag and position. */
+const shape = (path) => path.replace(/\[[^\]]*\]/g, "");
+
 function diffPass(x, y) {
   const out = [];
   const ex = expand(x);
   const ey = expand(y);
-  if (ex.length !== ey.length || ex.some((e, i) => e.path !== ey[i].path)) {
-    const i = ex.findIndex((e, k) => e.path !== ey[k]?.path);
+  if (ex.length !== ey.length || ex.some((e, i) => shape(e.path) !== shape(ey[i].path))) {
+    const i = ex.findIndex((e, k) => shape(e.path) !== shape(ey[k]?.path ?? ""));
     out.push({
       structure: true,
       at: ex[i]?.path ?? ey[i]?.path ?? "(end)",

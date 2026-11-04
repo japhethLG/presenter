@@ -31,7 +31,7 @@ import { MediaPicker } from "./MediaPicker.tsx";
 import { ICON, IconButton } from "./ui.tsx";
 import { canCheckForUpdates, UpdatesSettings } from "./Updates.tsx";
 import { type Status, verdicts } from "../listen/check.ts";
-import { CHOICES, type ListenModel, modelBytes, partsOf } from "../listen/protocol.ts";
+import { CHOICES, type ListenModel, modelBytes, partsOf } from "@ewport/listen";
 import { companionStatus } from "../companion.ts";
 import { type Listening, listenChoice, measuredPace } from "./useListening.ts";
 
@@ -111,7 +111,10 @@ export function Settings({
     saveDevice(next);
     setD(next);
   };
-  const show = (s: SettingsSection) => setSection((lastSection = s));
+  const show = (s: SettingsSection) => {
+    lastSection = s;
+    setSection(s);
+  };
   // Escape closes it wherever the focus is (after a file dialog it is on the page, not in here)
   const close = useRef(onClose);
   close.current = onClose;
@@ -216,7 +219,10 @@ export function Settings({
                       type="button"
                       role="radio"
                       aria-checked={(d.appearance ?? "dark") === a}
-                      onClick={() => (change({ ...d, appearance: a }), applyAppearance(a))}
+                      onClick={() => {
+                        change({ ...d, appearance: a });
+                        applyAppearance(a);
+                      }}
                     >
                       {a === "system" ? "Match the computer" : a[0]!.toUpperCase() + a.slice(1)}
                     </button>

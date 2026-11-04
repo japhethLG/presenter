@@ -167,7 +167,13 @@ export function DocumentSlidesDialog({
   }, [plan, bible, blocks]);
   const songOf = (id: string) => op.songs.find((s) => s.id === id);
   const toggle = (key: string) =>
-    setLeft((s) => (s.has(key) ? (s.delete(key), new Set(s)) : new Set(s.add(key))));
+    setLeft((s) => {
+      if (s.has(key)) {
+        s.delete(key);
+        return new Set(s);
+      }
+      return new Set(s.add(key));
+    });
 
   async function add(newSchedule: boolean) {
     if (!plan) return;

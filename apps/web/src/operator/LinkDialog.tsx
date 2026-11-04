@@ -102,7 +102,10 @@ export function LinkDialog({
                   <input
                     value={title}
                     placeholder={embed.site}
-                    onChange={(e) => (setTitle(e.target.value), setNamed(true))}
+                    onChange={(e) => {
+                      setTitle(e.target.value);
+                      setNamed(true);
+                    }}
                   />
                 </label>
                 <ul className="muted">

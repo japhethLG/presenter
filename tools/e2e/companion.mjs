@@ -5,15 +5,14 @@
 //   node tools/e2e/companion.mjs                                                   the app from the repository
 //   E2E_COMPANION_APP="release/…/Presenter Companion.app" node tools/e2e/companion.mjs   a packaged one
 import { execFileSync, spawn } from "node:child_process";
-import { createReadStream, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createReadStream, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron } from "playwright-core";
-import { expect, expectEqual, root, run, unregisterBuilds } from "./lib.mjs";
+import { expect, expectEqual, root, run, tempDir, unregisterBuilds } from "./lib.mjs";
 
 const PORT = 47393;
-const profile = mkdtempSync(`${tmpdir()}/presenter-companion-e2e-`);
+const profile = tempDir("profile");
 // a speech model no page holds is let go after 2 s unused, not 15 minutes
 const env = {
   ...process.env,
@@ -54,7 +53,7 @@ const ok = await run(packaged ? "packaged companion e2e" : "companion e2e", [
   [
     "presenter.local (the remote, phase 4): asked for by name, it answers with this computer's address; nothing for another name",
     async () => {
-      const { createMdns, questions } = await import("../../apps/companion/mdns.js");
+      const { createMdns, questions } = await import("../../apps/companion/mdns.ts");
       const dgram = await import("node:dgram");
       // its own port and this computer only: never the real network's mDNS
       const mdnsPort = 45353;
@@ -72,8 +71,15 @@ const ok = await run(packaged ? "packaged companion e2e" : "companion e2e", [
             Buffer.from([0, 0, 1, 0, 1]),
           ]);
           const s = dgram.createSocket("udp4");
-          const t = setTimeout(() => (s.close(), resolve(null)), 1500);
-          s.on("message", (m) => (clearTimeout(t), s.close(), resolve(m)));
+          const t = setTimeout(() => {
+            s.close();
+            resolve(null);
+          }, 1500);
+          s.on("message", (m) => {
+            clearTimeout(t);
+            s.close();
+            resolve(m);
+          });
           s.send(q, mdnsPort, "127.0.0.1");
         });
       try {
@@ -182,7 +188,7 @@ const ok = await run(packaged ? "packaged companion e2e" : "companion e2e", [
       await new Promise((r) => site.listen(0, "127.0.0.1", r));
       const base = `http://127.0.0.1:${site.address().port}/`;
       // a reference said (macOS's say), with the pause around it a page cuts pieces at
-      const dir = mkdtempSync(join(tmpdir(), "presenter-said-"));
+      const dir = tempDir("said");
       execFileSync("say", [
         "-o",
         join(dir, "said.aiff"),
@@ -214,11 +220,10 @@ const ok = await run(packaged ? "packaged companion e2e" : "companion e2e", [
         const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws`, {
           headers: { Origin: "app://presenter" },
         });
-        await new Promise(
-          (resolve, reject) => (
-            (ws.onopen = resolve), (ws.onerror = () => reject(new Error("no WebSocket")))
-          ),
-        );
+        await new Promise((resolve, reject) => {
+          ws.onopen = resolve;
+          ws.onerror = () => reject(new Error("no WebSocket"));
+        });
         const waiting = new Map();
         ws.onmessage = (e) => {
           const m = JSON.parse(e.data);

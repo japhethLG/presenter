@@ -33,5 +33,5 @@ export function tcolor(value: number): string {
   const r = value & 0xff,
     g = (value >> 8) & 0xff,
     b = (value >> 16) & 0xff;
-  return "#" + [r, g, b].map((c) => c.toString(16).padStart(2, "0")).join("");
+  return `#${[r, g, b].map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 }

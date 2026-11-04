@@ -48,7 +48,10 @@ class Show {
   /** Told of a slide the show moved to, as it happens (`moved`). */
   onMove: (slide: number) => void = () => {};
 
-  constructor(private frame: HTMLIFrameElement) {
+  private frame: HTMLIFrameElement;
+
+  constructor(frame: HTMLIFrameElement) {
+    this.frame = frame;
     let ready: (ok: boolean) => void = () => {};
     this.office = new Promise((resolve) => (ready = resolve));
     this.listen = (e) => {
@@ -224,10 +227,15 @@ export function useSlideshow(
       if (stale || opened.current === `${e}\n${file}`) return;
       opened.current = `${e}\n${file}`;
       setReady(null);
-      if (!e) return (setLayer(null), report(file, false));
+      if (!e) {
+        setLayer(null);
+        return report(file, false);
+      }
       setLayer((l) => ({ engine: e, file, count: Number(count), key: (l?.key ?? 0) + 1 }));
     });
-    return () => void (stale = true);
+    return () => {
+      stale = true;
+    };
     // asked again as it goes live or comes off
   }, [want, Boolean(state.show)]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -235,22 +243,21 @@ export function useSlideshow(
   useEffect(() => {
     if (!layer || !element.current) return;
     const { file, count } = layer;
-    const s: Player = (show.current =
+    const s: Player =
       layer.engine === "powerpoint"
         ? new PowerPointShow(element.current)
-        : new Show(element.current));
+        : new Show(element.current);
+    show.current = s;
     let stale = false;
     void s
       .open(file, count)
-      .catch(
-        (e: Error) => (
-          console.warn(
-            `${layer.engine === "powerpoint" ? "PowerPoint" : "LibreOffice"} can't play ${file}:`,
-            e.message,
-          ),
-          false
-        ),
-      )
+      .catch((e: Error) => {
+        console.warn(
+          `${layer.engine === "powerpoint" ? "PowerPoint" : "LibreOffice"} can't play ${file}:`,
+          e.message,
+        );
+        return false;
+      })
       .then((ok) => {
         if (stale) return;
         if (!ok) {
@@ -273,18 +280,20 @@ export function useSlideshow(
   const lastLive = useRef<string | null>(null);
   useEffect(() => {
     const s = show.current;
-    if (!s || !ready || liveFile !== ready || liveIndex === undefined)
-      return void (lastLive.current = null);
+    if (!s || !ready || liveFile !== ready || liveIndex === undefined) {
+      lastLive.current = null;
+      return;
+    }
     const key = `${liveFile}\n${liveIndex}`;
     if (lastLive.current === key) return;
     const first = lastLive.current === null;
     lastLive.current = key;
     void s.goTo(liveIndex).then(
       () => !first && setInStep(true),
-      (e: Error) => (
-        console.warn(`The slideshow can't go to slide ${liveIndex + 1}:`, e.message),
-        setInStep(false)
-      ),
+      (e: Error) => {
+        console.warn(`The slideshow can't go to slide ${liveIndex + 1}:`, e.message);
+        setInStep(false);
+      },
     );
   }, [ready, liveFile, liveIndex]);
 
@@ -319,11 +328,10 @@ export function useSlideshow(
 
   const click = (file: string, action: "next" | "prev") => {
     const s = show.current;
-    if (!s || ready !== file)
-      return (
-        console.warn(`The slideshow isn't playing ${file} (${ready ?? "nothing"})`),
-        report(file, false)
-      );
+    if (!s || ready !== file) {
+      console.warn(`The slideshow isn't playing ${file} (${ready ?? "nothing"})`);
+      return report(file, false);
+    }
     void s.click(action).then(
       ({ index, past }) => {
         // a slide LibreOffice moved on to (or back to) itself: in step from here
@@ -338,10 +346,10 @@ export function useSlideshow(
           click: s.clicks,
         } satisfies BusMessage);
       },
-      (e: Error) => (
-        console.warn(`The slideshow can't take the click (${action}):`, e.message),
-        report(file, false)
-      ),
+      (e: Error) => {
+        console.warn(`The slideshow can't take the click (${action}):`, e.message);
+        return report(file, false);
+      },
     );
   };
 

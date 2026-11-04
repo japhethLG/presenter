@@ -9,10 +9,8 @@
 // and starts it with the test's settings: no login item, no menu bar icon, and
 // the system's record of it let go afterwards.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { _electron, chromium } from "playwright-core";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { _electron } from "playwright-core";
 import {
   expect,
   expectEqual,
@@ -22,13 +20,14 @@ import {
   root,
   run,
   startApi,
+  tempDir,
   TEST_PASSWORD,
   unregisterBuilds,
   watchErrors,
 } from "./lib.mjs";
 import { docx, pdf } from "../../packages/core/test/documentSamples.ts";
 
-const profile = mkdtempSync(`${tmpdir()}/presenter-e2e-`);
+const profile = tempDir("profile");
 // the remote on a port the system picks, so a test never clashes with a running app
 // LibreOffice from this repository's .cache (tools/office-files.mjs), not downloaded from the website
 // the companion on a port of its own, so a test never meets one this computer runs
@@ -69,13 +68,13 @@ if (left?.pid) {
 }
 const packagedApp = process.env.E2E_APP;
 /** Where a packaged app installs the companion, and the companion's own profile. */
-const companionHome = mkdtempSync(`${tmpdir()}/presenter-companion-home-`);
+const companionHome = tempDir("companion-home");
 const installedCompanion = `${companionHome}/Presenter Companion.app`;
 if (packagedApp) {
   // (the companion it installs leaves this Mac's PowerPoint and Word alone: a test never drives them)
   Object.assign(env, {
     PRESENTER_COMPANION_HOME: companionHome,
-    PRESENTER_COMPANION_USER_DATA: mkdtempSync(`${tmpdir()}/presenter-companion-`),
+    PRESENTER_COMPANION_USER_DATA: tempDir("companion-data"),
     PRESENTER_COMPANION_NO_OFFICE: "1",
   });
   // an older companion there already: the app replaces it
@@ -185,7 +184,7 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
       } else {
         // from the repository it installs none: Not running, then a companion (a stand-in) found
         await status.getByText("Not running: start it", { exact: false }).waitFor();
-        const { createCompanion } = await import("../../apps/companion/companion.js");
+        const { createCompanion } = await import("../../apps/companion/companion.ts");
         fake = createCompanion({ version: "9.9.9", port: COMPANION_PORT });
         await fake.start();
         await dialog.getByRole("button", { name: "Check again" }).click();

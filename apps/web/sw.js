@@ -68,15 +68,13 @@ self.addEventListener("fetch", (e) => {
   // the stored copy may vary on.
   const key = e.request.mode === "navigate" ? pageOf(url) : fileOf(url);
   e.respondWith(
-    caches
-      .open(CACHE)
-      .then(
-        async (cache) =>
-          (await cache.match(key, {
-            ignoreSearch: e.request.mode === "navigate",
-            ignoreVary: true,
-          })) ?? fetch(e.request),
-      ),
+    caches.open(CACHE).then(
+      async (cache) =>
+        (await cache.match(key, {
+          ignoreSearch: e.request.mode === "navigate",
+          ignoreVary: true,
+        })) ?? fetch(e.request),
+    ),
   );
 });
 

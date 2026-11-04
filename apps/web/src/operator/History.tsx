@@ -109,9 +109,10 @@ export function HistorySection({
   const [when, setWhen] = useState<When>("all");
   const [date, setDate] = useState("");
   const [byTab, setByTab] = useState(() => Boolean(device().historyByTab));
-  const group = (on: boolean) => (
-    saveDevice({ ...device(), historyByTab: on || undefined }), setByTab(on)
-  );
+  const group = (on: boolean) => {
+    saveDevice({ ...device(), historyByTab: on || undefined });
+    setByTab(on);
+  };
   // the tabs folded away, by tab
   const [folded, setFolded] = useState<string[]>(() => device().historyFolded ?? []);
   const fold = (tab: string) => {
@@ -297,13 +298,14 @@ export function HistorySection({
                                 startDrag(ev, { kind: "new", item: item as NewScheduleItem })
                               }
                               // again at the slide that was on screen when it left Live
-                              onClick={() => (
-                                op.setPreview({ item: op.historyItem(e), index: lastShown(e) }),
-                                shownVerse(e.item)
-                              )}
-                              onDoubleClick={() => (
-                                op.goLive(op.historyItem(e), lastShown(e)), shownVerse(e.item)
-                              )}
+                              onClick={() => {
+                                op.setPreview({ item: op.historyItem(e), index: lastShown(e) });
+                                shownVerse(e.item);
+                              }}
+                              onDoubleClick={() => {
+                                op.goLive(op.historyItem(e), lastShown(e));
+                                shownVerse(e.item);
+                              }}
                             >
                               <span className="history-time">{time(e.at)}</span>
                               <Icon
@@ -339,16 +341,18 @@ export function HistorySection({
                                   icon={Plus}
                                   label="Add to schedule"
                                   disabled={status === "deleted"}
-                                  onClick={(ev) => (
-                                    ev.stopPropagation(), op.addToSchedule(item as NewScheduleItem)
-                                  )}
+                                  onClick={(ev) => {
+                                    ev.stopPropagation();
+                                    op.addToSchedule(item as NewScheduleItem);
+                                  }}
                                 />
                                 <IconButton
                                   icon={X}
                                   label="Delete from the history"
-                                  onClick={(ev) => (
-                                    ev.stopPropagation(), void op.deleteHistory([e.id])
-                                  )}
+                                  onClick={(ev) => {
+                                    ev.stopPropagation();
+                                    void op.deleteHistory([e.id]);
+                                  }}
                                 />
                               </span>
                             </li>

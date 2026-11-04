@@ -135,15 +135,15 @@ function EmbedPlayer({ embed }: { embed: Embed }) {
       referrerPolicy="strict-origin-when-cross-origin"
       // the player may not listen yet when the frame says it has loaded
       onLoad={() =>
-        [300, 1500].forEach((ms) =>
+        [300, 1500].forEach((ms) => {
           setTimeout(() => {
             send(now.current.playing);
             if (now.current.muted) sendMuted(true);
             // Vimeo's player says it's ready once asked to
             if (embed.control === "vimeo")
               post({ method: "addEventListener", value: "timeupdate" });
-          }, ms),
-        )
+          }, ms);
+        })
       }
     />
   );

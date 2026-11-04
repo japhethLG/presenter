@@ -143,7 +143,7 @@ describe.skipIf(!existsSync(extract))("EasyWorship reference data", () => {
 describe.skipIf(!existsSync(extract))("EasyWorship demo package", () => {
   it("imports songs, themes and media from the .ewpck", async () => {
     const SQL = await initSqlJs();
-    const pkg = readEwPackage(readFileSync(extract + "plugins/Packages/demo.v5.ewpck"), SQL);
+    const pkg = readEwPackage(readFileSync(`${extract}plugins/Packages/demo.v5.ewpck`), SQL);
     expect(pkg.songs).toHaveLength(223);
     expect(pkg.themes).toHaveLength(75);
     expect(pkg.media.map((m) => m.path)).toContain("Videos/EWM-ewm_fs_bg#1.HD720.mp4");
@@ -165,7 +165,7 @@ describe.skipIf(!existsSync(extract))("EasyWorship demo package", () => {
 describe.skipIf(!existsSync(extract))("ids", () => {
   it("are unique, since the app stores songs and themes by id", async () => {
     const SQL = await initSqlJs();
-    const pkg = readEwPackage(readFileSync(extract + "plugins/Packages/demo.v5.ewpck"), SQL);
+    const pkg = readEwPackage(readFileSync(`${extract}plugins/Packages/demo.v5.ewpck`), SQL);
     expect(new Set(pkg.songs.map((s) => s.id)).size).toBe(pkg.songs.length);
     expect(new Set(pkg.themes.map((t) => t.id)).size).toBe(pkg.themes.length);
   });
@@ -204,7 +204,7 @@ describe.skipIf(!existsSync(profile))("EasyWorship profile folder", () => {
 describe.skipIf(!existsSync(extract))("EasyWorship presentations", () => {
   it("reads the demo's Introduction: text, a box background, per-slide transition and auto-advance", async () => {
     const SQL = await initSqlJs();
-    const pkg = readEwPackage(readFileSync(extract + "plugins/Packages/demo.v5.ewpck"), SQL);
+    const pkg = readEwPackage(readFileSync(`${extract}plugins/Packages/demo.v5.ewpck`), SQL);
     expect(pkg.presentations.map((p) => p.title)).toEqual(["Introduction"]);
     const [intro] = pkg.presentations;
     expect(intro!.slides).toHaveLength(2);
@@ -228,7 +228,7 @@ describe.skipIf(!existsSync(extract))("EasyWorship schedule files", () => {
   // schema (here the demo's own, plus a song and a picture) and media/.
   async function build() {
     const SQL = await initSqlJs();
-    const pkg = unzipSync(readFileSync(extract + "plugins/Packages/demo.v5.ewpck"));
+    const pkg = unzipSync(readFileSync(`${extract}plugins/Packages/demo.v5.ewpck`));
     const db = new SQL.Database(pkg["Data/PresentationLayouts.db"]!);
     db.exec(`
       update presentation set group_level = 5;

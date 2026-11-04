@@ -481,12 +481,18 @@ function Songs(props: LibraryProps) {
                       <IconButton
                         icon={Plus}
                         label="Add to schedule"
-                        onClick={(e) => (e.stopPropagation(), onAdd(songItem(s)))}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onAdd(songItem(s));
+                        }}
                       />
                       <IconButton
                         icon={Pencil}
                         label="Edit song"
-                        onClick={(e) => (e.stopPropagation(), onEditSong(s))}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onEditSong(s);
+                        }}
                       />
                       <span
                         onClick={(e) => e.stopPropagation()}
@@ -567,7 +573,10 @@ function NameInput({
       onBlur={finish}
       onKeyDown={(e) => {
         if (e.key === "Enter") e.currentTarget.blur();
-        if (e.key === "Escape") e.stopPropagation(), onDone(null);
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          onDone(null);
+        }
       }}
     />
   );
@@ -628,7 +637,10 @@ function SongFilters({
               <NameInput
                 initial={c.title}
                 label="Collection name"
-                onDone={(title) => (setEditing(null), title && onSaveCollection({ ...c, title }))}
+                onDone={(title) => {
+                  setEditing(null);
+                  if (title) onSaveCollection({ ...c, title });
+                }}
               />
             </li>
           ) : (
@@ -675,12 +687,16 @@ function SongFilters({
                     label: "Delete",
                     icon: Trash2,
                     danger: true,
-                    onSelect: () =>
-                      confirm(
-                        `Delete the collection "${c.title}"? Its songs stay in the library.`,
-                      ) &&
-                      (onDeleteCollection(c),
-                      isOn({ kind: "collection", id: c.id }) && setFilter({ kind: "all" })),
+                    onSelect: () => {
+                      if (
+                        confirm(
+                          `Delete the collection "${c.title}"? Its songs stay in the library.`,
+                        )
+                      ) {
+                        onDeleteCollection(c);
+                        if (isOn({ kind: "collection", id: c.id })) setFilter({ kind: "all" });
+                      }
+                    },
                   },
                 ]}
               />
@@ -730,11 +746,10 @@ function SongFilters({
 const searches = new WeakMap<EwBible, VerseSearch>();
 const searchOf = (bible: EwBible) => {
   let s = searches.get(bible);
-  if (!s)
-    searches.set(
-      bible,
-      (s = new VerseSearch(bible.books.flatMap((b) => bible.bookVerses(b.number)))),
-    );
+  if (!s) {
+    s = new VerseSearch(bible.books.flatMap((b) => bible.bookVerses(b.number)));
+    searches.set(bible, s);
+  }
   return s;
 };
 /** A verse's text, the words searched for marked. */
@@ -1080,7 +1095,10 @@ function Presentations({
                 <IconButton
                   icon={Plus}
                   label="Add to schedule"
-                  onClick={(e) => (e.stopPropagation(), onAdd(presentationItem(p)))}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onAdd(presentationItem(p));
+                  }}
                 />
                 <CardMenu
                   label={`Actions for ${p.title}`}
@@ -1256,7 +1274,12 @@ function Media({
     <div
       className="media-tab"
       data-dropping={dropping || undefined}
-      onDragOver={(e) => hasFiles(e) && (e.preventDefault(), setDropping(true))}
+      onDragOver={(e) => {
+        if (hasFiles(e)) {
+          e.preventDefault();
+          setDropping(true);
+        }
+      }}
       onDragLeave={(e) =>
         !e.currentTarget.contains(e.relatedTarget as Node | null) && setDropping(false)
       }
@@ -1331,7 +1354,10 @@ function Media({
                       <IconButton
                         icon={Plus}
                         label="Add to schedule"
-                        onClick={(e) => (e.stopPropagation(), onAdd(mediaItem(path)))}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onAdd(mediaItem(path));
+                        }}
                       />
                       <CardMenu
                         label={`Actions for ${fileName(path)}`}
@@ -1396,7 +1422,10 @@ function Media({
                       <IconButton
                         icon={Plus}
                         label="Add to schedule"
-                        onClick={(e) => (e.stopPropagation(), onAdd(linkItem(l)))}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onAdd(linkItem(l));
+                        }}
                       />
                       <CardMenu
                         label={`Actions for ${l.title}`}

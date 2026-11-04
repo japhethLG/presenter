@@ -233,7 +233,9 @@ async function step(action, index) {
 
 // one message at a time: a slideshow's start takes a while, and what comes after waits for it
 let queue = Promise.resolve();
-zeta.thrPort.onmessage = (e) => void (queue = queue.then(() => handle(e)));
+zeta.thrPort.onmessage = (e) => {
+  queue = queue.then(() => handle(e));
+};
 
 async function handle(e) {
   const { cmd, id } = e.data;

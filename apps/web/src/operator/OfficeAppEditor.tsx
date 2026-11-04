@@ -57,7 +57,10 @@ function OfficeAppEditor({ title, name, bytes, isNew, pdf = false, save: keep, o
         setState("saving");
         keeping.current = keeping.current.then(() =>
           keep(file, made, app).then(
-            () => (setSaved(new Date()), setState((s) => (s === "saving" ? "open" : s))),
+            () => {
+              setSaved(new Date());
+              setState((s) => (s === "saving" ? "open" : s));
+            },
             (err: Error) => setState({ error: err.message }),
           ),
         );

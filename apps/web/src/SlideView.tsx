@@ -93,7 +93,11 @@ function MediaVideo({ url, fill }: { url: string; fill: Extract<Fill, { kind: "v
     // Live's monitor: as the output is; with no output saying, as the operator asked
     const playing = output ? ctx.playing : (ctx.follow?.playing ?? ctx.playing);
     v.muted = output ? ctx.muted : true;
-    if (!playing) return void (v.pause(), report(true));
+    if (!playing) {
+      v.pause();
+      report(true);
+      return;
+    }
     v.play().catch(() => {
       // sound refused: muted, then
       v.muted = true;
@@ -130,7 +134,10 @@ function MediaVideo({ url, fill }: { url: string; fill: Extract<Fill, { kind: "v
         if (at) e.currentTarget.currentTime = at;
         report(true);
       }}
-      onTimeUpdate={(e) => (videoTimes.set(fill.file, e.currentTarget.currentTime), report())}
+      onTimeUpdate={(e) => {
+        videoTimes.set(fill.file, e.currentTarget.currentTime);
+        report();
+      }}
       onPlay={() => report(true)}
       onPause={() => report(true)}
       onVolumeChange={() => report(true)}

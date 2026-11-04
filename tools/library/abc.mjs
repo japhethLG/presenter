@@ -58,7 +58,10 @@ export function songFromAbc(text, id) {
     if (/^w:/.test(l)) {
       wordsVoice ??= voice;
       if (voice !== wordsVoice) continue;
-      if (!block) blocks.push((block = []));
+      if (!block) {
+        block = [];
+        blocks.push(block);
+      }
       block.push(l.slice(2));
     } else if (l.trim() && !/^%/.test(l)) block = null;
   }
@@ -67,7 +70,9 @@ export function songFromAbc(text, id) {
   const refrain = [];
   for (const b of blocks) {
     if (b.length === 1 && verseCount > 1) append(refrain, syllables(b[0]));
-    else b.forEach((l, i) => append(verses[i], syllables(l)));
+    else {
+      for (const [i, l] of b.entries()) append(verses[i], syllables(l));
+    }
   }
 
   // The refrain's first words often share a music line with the end of verse 1,
@@ -94,7 +99,10 @@ export function songFromAbc(text, id) {
   let extra = null;
   for (const l of header("W")) {
     const m = /^(\d+)\.\s*(.*)$/.exec(l);
-    if (m) sections.push((extra = { label: `Verse ${m[1]}`, lines: [] }));
+    if (m) {
+      extra = { label: `Verse ${m[1]}`, lines: [] };
+      sections.push(extra);
+    }
     const line = tidy(m ? m[2] : l);
     // some W: lines hold two of the poem's lines
     if (line && extra) extra.lines.push(...(line.length > 44 ? byPunctuation(line) : [line]));
@@ -130,6 +138,7 @@ export function syllables(line) {
     parts.forEach((p, i) => {
       if (!p) return;
       out.push({
+        // biome-ignore lint/suspicious/noControlCharactersInRegex: NUL marks a hyphen held in a syllable
         text: p.replace(/\u0000/g, "-").replace(/~/g, " "),
         startsWord: i === 0 && !joinNext,
       });

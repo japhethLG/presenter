@@ -86,7 +86,7 @@ function clicksOf(xml: string): number {
   for (let at = seq.index + seq[0].length; xml.startsWith("<p:par>", at); ) {
     const group = parAt(xml, at);
     if (
-      /^<p:par><p:cTn [^>]*><p:stCondLst>[^]*?<\/p:stCondLst>/
+      /^<p:par><p:cTn [^>]*><p:stCondLst>[\s\S]*?<\/p:stCondLst>/
         .exec(group)?.[0]
         .includes('delay="indefinite"')
     )

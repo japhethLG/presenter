@@ -42,8 +42,11 @@ const status = async () => {
     return null;
   }
 };
-let s;
-for (let i = 0; i < 100 && !(s = await status()); i++) await new Promise((r) => setTimeout(r, 200));
+let s = await status();
+for (let i = 0; i < 100 && !s; i++) {
+  await new Promise((r) => setTimeout(r, 200));
+  s = await status();
+}
 if (!s) fail("the companion doesn't answer");
 for (let i = 0; i < 30 && !s.editing?.pptx; i++) {
   await new Promise((r) => setTimeout(r, 500));

@@ -6,8 +6,7 @@
 //
 // Needs reference/extract (tools/re/extract.sh) and Google Chrome.
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 import { unzipSync, zipSync } from "fflate";
@@ -28,6 +27,7 @@ import {
   run,
   signInIfAsked,
   startApi,
+  tempDir,
   TEST_PASSWORD,
   watchErrors,
 } from "./lib.mjs";
@@ -53,7 +53,7 @@ const server = process.env.E2E_URL
     );
 // The microphone, for listening for verses: Chrome's stand-in, saying a reference (macOS's say), again and again.
 const SAID = "Please turn with me to the gospel of John, chapter three, verse sixteen.";
-const microphone = join(mkdtempSync(join(tmpdir(), "presenter-e2e-")), "said.wav");
+const microphone = join(tempDir("microphone"), "said.wav");
 execFileSync("say", ["-o", `${microphone}.aiff`, SAID]);
 execFileSync("afconvert", [
   "-f",
@@ -182,9 +182,19 @@ async function colourIn(locator) {
 }
 /** Waits for a confirmation, answers yes, and returns what it asked. */
 const confirmed = (page) =>
-  new Promise((resolve) => page.once("dialog", (d) => (resolve(d.message()), void d.accept())));
+  new Promise((resolve) =>
+    page.once("dialog", (d) => {
+      resolve(d.message());
+      void d.accept();
+    }),
+  );
 const declined = (page) =>
-  new Promise((resolve) => page.once("dialog", (d) => (resolve(d.message()), void d.dismiss())));
+  new Promise((resolve) =>
+    page.once("dialog", (d) => {
+      resolve(d.message());
+      void d.dismiss();
+    }),
+  );
 const LIVE_NOTE = "It is live: deleting it takes it off the output.";
 /** Whether closing the tab would ask first (the browser's "Leave site?"): the app cancels its beforeunload. */
 const leaveAsks = (p) =>
@@ -359,20 +369,23 @@ async function standInPowerPoint() {
   let at = { slide: 1, click: 0, from: 1, done: false };
   const powerpoint = {
     available: async () => true,
-    open: async (bytes) => (asked.push(`open ${bytes.length > 1000}`), "deck"),
-    pdf: async () => (
-      asked.push("pdf"),
-      pdfOf([
+    open: async (bytes) => {
+      asked.push(`open ${bytes.length > 1000}`);
+      return "deck";
+    },
+    pdf: async () => {
+      asked.push("pdf");
+      return pdfOf([
         [0.8, 0, 0],
         [0, 0.6, 0],
         [0, 0, 0.8],
-      ])
-    ),
-    show: async (id, from) => (
-      asked.push(`show from ${from}`),
-      (at = { slide: from, click: 0, from, done: false }),
-      "PowerPoint Slide Show - [deck]"
-    ),
+      ]);
+    },
+    show: async (_id, from) => {
+      asked.push(`show from ${from}`);
+      at = { slide: from, click: 0, from, done: false };
+      return "PowerPoint Slide Show - [deck]";
+    },
     async step(id, action) {
       asked.push(action);
       if (action === "next") {
@@ -389,7 +402,7 @@ async function standInPowerPoint() {
     close: async () => void asked.push("close"),
   };
   const capture = {
-    async watch(title, onFrame) {
+    async watch(_title, onFrame) {
       const timer = setInterval(() => onFrame(pictures[at.slide - 1]), 50);
       return { stop: async () => clearInterval(timer) };
     },
@@ -1075,7 +1088,7 @@ const ok = await run("web e2e", [
           const debug = pattern.test(value)
             ? ""
             : await output.evaluate(
-                (sel) =>
+                (_sel) =>
                   [...document.querySelectorAll(".track-text .track-layer")]
                     .map(
                       (el) =>
@@ -1399,14 +1412,14 @@ const ok = await run("web e2e", [
   [
     "the same presentation with the companion: PowerPoint plays it (a stand-in here, behind the real companion), its window's pictures drawn on the output, a click at a time; a slide chosen in Live starts its show there; a deck added then is drawn by PowerPoint, and edited in PowerPoint (a stand-in too), each save there coming back",
     async () => {
-      const { createCompanion } = await import("../../apps/companion/companion.js");
+      const { createCompanion } = await import("../../apps/companion/companion.ts");
       const port = 47394;
       const { powerpoint, capture, asked, shown } = await standInPowerPoint();
       // Office as the companion drives it to edit a file: what it was asked, and the user's saves there, by hand
       let edited;
       const editing = {
         kinds: () => ({ pptx: true, docx: true }),
-        async edit(bytes, name, options) {
+        async edit(_bytes, name, options) {
           asked.push(`edit ${name}${options.pdf ? " with its PDF" : ""}`);
           edited = options;
           return { stop() {}, done: async () => void asked.push("done") };
@@ -1586,7 +1599,7 @@ const ok = await run("web e2e", [
   [
     "Live's tabs: a verse in the middle of the sermon leaves its PowerPoint show as it was, at its slide and click; Back returns there, a deck in Preview meanwhile not taking its place; 1, 2, 3 pick a tab; Media its own; a tab closed; History by tab",
     async () => {
-      const { createCompanion } = await import("../../apps/companion/companion.js");
+      const { createCompanion } = await import("../../apps/companion/companion.ts");
       const port = 47394;
       const { powerpoint, capture, asked, shown } = await standInPowerPoint();
       const companion = createCompanion({
@@ -2110,7 +2123,7 @@ const ok = await run("web e2e", [
       await scheduleItem(page, "E2E Test Song").click();
       await panel(page, "Preview").getByRole("button", { name: "Edit song" }).click();
       // while it is live, the question says deleting takes it off the output
-      let asked = declined(page);
+      const asked = declined(page);
       await page.getByRole("button", { name: "Delete song" }).click();
       expect((await asked).includes(LIVE_NOTE), `the question says it is live: ${await asked}`);
       await scheduleItem(page, "Amazing Grace").dblclick();
@@ -3135,9 +3148,9 @@ const ok = await run("web e2e", [
         "Listen is off, and says why",
       );
 
-      // the companion, running the models natively (apps/companion/listen.js), each downloaded from this site the first time
-      const { createCompanion } = await import("../../apps/companion/companion.js");
-      const { createListening } = await import("../../apps/companion/listen.js");
+      // the companion, running the models natively (apps/companion/listen.ts), each downloaded from this site the first time
+      const { createCompanion } = await import("../../apps/companion/companion.ts");
+      const { createListening } = await import("../../apps/companion/listen.ts");
       // kept between runs: 2 GB
       const listening = createListening({ dataDir: `${root}.cache/e2e/companion-listen` });
       // a port of its own (the system picks): never a companion this computer may be running
@@ -3390,7 +3403,7 @@ const ok = await run("web e2e", [
         await settings.getByRole("button", { name: "Listening" }).click();
         await settings.getByRole("checkbox", { name: "Autopilot" }).check();
         await settings.getByRole("button", { name: "Close" }).click();
-        const reading = join(mkdtempSync(join(tmpdir(), "presenter-reading-")), "reading");
+        const reading = join(tempDir("reading"), "reading");
         execFileSync("say", [
           "-o",
           `${reading}.aiff`,
@@ -3453,7 +3466,7 @@ const ok = await run("web e2e", [
 
         // read on past what's up (0.21.1): a verse alone said, then the next read without a word of it ("Honest Conversation",
         // 1 Peter 2:11, then 12): the passage up again to the verse being read, on its last slide
-        const onward = join(mkdtempSync(join(tmpdir(), "presenter-reading-")), "onward");
+        const onward = join(tempDir("reading"), "onward");
         execFileSync("say", [
           "-o",
           `${onward}.aiff`,
@@ -4692,7 +4705,7 @@ const ok = await run("web e2e", [
           .querySelector(".track-layer:not(.leaving) [data-testid=page-image] .layer")
           ?.style.background.includes("url("),
       );
-      let shown = await outputPage();
+      const shown = await outputPage();
       expectEqual(
         [shown.top, shown.width === shown.screen, shown.height > shown.width],
         [0, true, true],
@@ -5214,7 +5227,7 @@ const ok = await run("web e2e", [
       const before = await outputState(output);
       const sameBrowser = await context.newPage();
       watchErrors(sameBrowser, errors);
-      await sameBrowser.goto(URL + "plan");
+      await sameBrowser.goto(`${URL}plan`);
       await sameBrowser.getByTestId("topbar").waitFor();
       await sameBrowser.waitForTimeout(500);
       expectEqual(
@@ -5417,8 +5430,8 @@ const ok = await run("web e2e", [
   [
     "the remote on the local network (0.26): paired by its QR code's address, it shows Live as it looks and steps it; previews from the library and goes live; kept paired; removed, shut out",
     async () => {
-      const { createCompanion } = await import("../../apps/companion/companion.js");
-      const { createRemoteRelay } = await import("../../apps/companion/remote.js");
+      const { createCompanion } = await import("../../apps/companion/companion.ts");
+      const { createRemoteRelay } = await import("../../apps/companion/remote.ts");
       const port = 47396;
       // (a port of its own: the companion started again later is at the same address, as on a real computer)
       const relay = createRemoteRelay({ port: 47398, host: "127.0.0.1" });
@@ -5634,13 +5647,11 @@ const ok = await run("web e2e", [
         const home = new globalThis.WebSocket(
           `${URL.replace(/^http/, "ws")}api/remote/host?${new globalThis.URLSearchParams({ token, session: "e2e-home-laptop", name: "Home laptop" })}`,
         );
-        await new Promise(
-          (resolve, reject) => (
-            (home.onopen = resolve),
-            (home.onerror = () =>
-              reject(new Failure("the second computer couldn't connect to the relay")))
-          ),
-        );
+        await new Promise((resolve, reject) => {
+          home.onopen = resolve;
+          home.onerror = () =>
+            reject(new Failure("the second computer couldn't connect to the relay"));
+        });
         try {
           const two = await context.newPage();
           watchErrors(two, errors);
@@ -6196,7 +6207,10 @@ const ok = await run("web e2e", [
           d.name === "window-management" ? Promise.resolve({ state: "granted" }) : query(d);
         const real = window.open;
         window.opened = [];
-        window.open = (...args) => (window.opened.push(args), real.apply(window, args));
+        window.open = (...args) => {
+          window.opened.push(args);
+          return real.apply(window, args);
+        };
       });
       const p = await open(two);
       const [popup] = await Promise.all([
@@ -6242,7 +6256,7 @@ const ok = await run("web e2e", [
   [
     "the companion app, in Settings: not running; the downloads the site has; running, it answers this site's pages and no other",
     async () => {
-      const { createCompanion } = await import("../../apps/companion/companion.js");
+      const { createCompanion } = await import("../../apps/companion/companion.ts");
       const origin = new globalThis.URL(page.url()).origin;
       // a port of its own: never a companion this computer may be running
       const port = 47398;
@@ -6286,7 +6300,9 @@ const ok = await run("web e2e", [
       let allowed = false;
       const capture = {
         allowed: async () => allowed,
-        ask: async () => void (allowed = true),
+        ask: async () => {
+          allowed = true;
+        },
         watch: async () => ({ stop: async () => {} }),
       };
       const companion = createCompanion({

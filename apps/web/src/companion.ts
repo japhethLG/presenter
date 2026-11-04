@@ -91,7 +91,10 @@ export class CompanionConnection {
   /** It went away (quit, or the connection closed). */
   onClose: () => void = () => {};
 
-  private constructor(private ws: WebSocket) {
+  private ws: WebSocket;
+
+  private constructor(ws: WebSocket) {
+    this.ws = ws;
     ws.binaryType = "arraybuffer";
     ws.onmessage = (e: MessageEvent<string | ArrayBuffer>) => {
       if (typeof e.data === "string") {
@@ -104,9 +107,16 @@ export class CompanionConnection {
         if ("event" in m) {
           const files = (m.file !== undefined ? 1 : 0) + (m.pdf !== undefined ? 1 : 0);
           const event: CompanionEvent = { event: m.event, doc: m.doc };
-          return files ? void (this.awaitingEvent = { event, files }) : this.onEvent(event);
+          if (files) {
+            this.awaitingEvent = { event, files };
+            return;
+          }
+          return this.onEvent(event);
         }
-        if (m.ok && m.file !== undefined) return void (this.awaitingFile = m);
+        if (m.ok && m.file !== undefined) {
+          this.awaitingFile = m;
+          return;
+        }
         return this.replies.get(m.id)?.(m);
       }
       const bytes = new Uint8Array(e.data);
@@ -125,7 +135,9 @@ export class CompanionConnection {
       }
     };
     ws.onclose = () => {
-      this.replies.forEach((r, id) => r({ id, ok: false, error: "the companion went away" }));
+      this.replies.forEach((r, id) => {
+        r({ id, ok: false, error: "the companion went away" });
+      });
       this.onClose();
     };
   }

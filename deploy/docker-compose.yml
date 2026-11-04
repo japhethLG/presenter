@@ -2,7 +2,7 @@
 # (the main proxy's ~/caddy/Caddyfile strips the prefix; the app uses relative paths):
 #
 #   presenter      a small Caddy: the pages, and /api/ passed to the sync server
-#   presenter-api  the sync server (apps/server/server.js): accounts, libraries, files
+#   presenter-api  the sync server (apps/server, bundled as server.js): accounts, libraries, files
 #
 # Both join the main proxy's network, so no host port is published.
 # tools/deploy.sh puts this folder at ~/Desktop/experiments/presenter on clawd. The

@@ -31,7 +31,10 @@ export function lyricsSections(paragraphs: string[]): SongSection[] {
       current = { label, lines: [] };
       sections.push(current);
     } else {
-      if (!current) sections.push((current = { label, lines: [] }));
+      if (!current) {
+        current = { label, lines: [] };
+        sections.push(current);
+      }
       current.lines.push(line);
     }
   }

@@ -5,7 +5,7 @@
 // on and the answer back. The operator window turns the text heard into
 // suggestions (useListening.ts).
 //
-// The companion downloads a model's files (apps/web/listen.json: 330 MB to a
+// The companion downloads a model's files (packages/listen/models.json: 330 MB to a
 // gigabyte) the first time, from the site this page is from (the desktop
 // app's pages: from the companion's own), and keeps them.
 //
@@ -16,8 +16,8 @@ import {
   type ListenRequest,
   partsOf,
   type WorkerRequest,
-} from "./protocol.ts";
-import { RATE } from "./speech.ts";
+} from "@ewport/listen";
+import { RATE } from "@ewport/listen";
 
 const reply = (message: ListenReply, transfer: Transferable[] = []) =>
   parent.postMessage(message, location.origin, transfer);
@@ -60,7 +60,11 @@ function newPart(): Part {
 }
 parts.push(newPart());
 
-const toAll = (m: WorkerRequest) => parts.forEach((p) => p.worker.postMessage(m));
+const toAll = (m: WorkerRequest) => {
+  parts.forEach((p) => {
+    p.worker.postMessage(m);
+  });
+};
 
 let audio: AudioContext | undefined;
 let stream: MediaStream | undefined;
@@ -110,20 +114,22 @@ async function start(device?: string): Promise<void> {
     channels.map((c) => c.port1),
     channels.map((c) => c.port1),
   );
-  parts.forEach((p, i) =>
-    p.worker.postMessage({ type: "port", port: channels[i]!.port2 }, [channels[i]!.port2]),
-  );
+  parts.forEach((p, i) => {
+    p.worker.postMessage({ type: "port", port: channels[i]!.port2 }, [channels[i]!.port2]);
+  });
   if (audio.state !== "running") await audio.resume();
   const track = stream.getAudioTracks()[0];
   reply({ type: "listening", device: track?.label ?? "" });
-  track?.addEventListener(
-    "ended",
-    () => (stop(), reply({ type: "failed", message: "The microphone went away." })),
-  );
+  track?.addEventListener("ended", () => {
+    stop();
+    reply({ type: "failed", message: "The microphone went away." });
+  });
 }
 
 function stop(): void {
-  stream?.getTracks().forEach((t) => t.stop());
+  stream?.getTracks().forEach((t) => {
+    t.stop();
+  });
   void audio?.close();
   stream = undefined;
   audio = undefined;

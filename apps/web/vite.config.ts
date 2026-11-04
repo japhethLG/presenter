@@ -4,11 +4,11 @@ import { createReadStream, existsSync, readdirSync, readFileSync, statSync } fro
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
-import listen from "./listen.json" with { type: "json" };
+import listen from "@ewport/listen/models.json" with { type: "json" };
 import office from "./office.json" with { type: "json" };
 
 // The sync server (apps/server) runs beside the dev and preview servers.
-// (WebSockets too: the remote's online relay, apps/server/remote-relay.js)
+// (WebSockets too: the remote's online relay, apps/server/src/remote-relay.ts)
 const api = {
   "/api": { target: `http://127.0.0.1:${process.env.PRESENTER_API_PORT ?? 8790}`, ws: true },
 };
@@ -99,7 +99,9 @@ function officeFiles(): Plugin {
   let building = false;
   return {
     name: "office-files",
-    configResolved: (config) => void (building = config.command === "build"),
+    configResolved: (config) => {
+      building = config.command === "build";
+    },
     configureServer: (server) => void server.middlewares.use(serve),
     configurePreviewServer: (server) => void server.middlewares.use(serve),
     buildStart() {
@@ -175,7 +177,7 @@ function remoteFiles(): Plugin {
       const entry = Object.values(bundle).find(
         (o) => o.type === "chunk" && o.isEntry && o.name === "remote",
       );
-      if (!entry || entry.type !== "chunk") return;
+      if (entry?.type !== "chunk") return;
       // the entry and all it loads: chunks, their styles and their assets (fonts)
       const seen = new Set<string>();
       const walk = (name: string) => {

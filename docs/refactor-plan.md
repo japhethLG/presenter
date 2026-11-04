@@ -1,6 +1,11 @@
 # Refactor plan: project structure
 
-Status: proposal (2026-11-04). Nothing here has been done yet.
+Status: in progress (started 2026-11-04). You chose:
+- all six phases;
+- a **full Tailwind migration with a component library**, with the UI looking exactly as it does today;
+- conventional developer formatting throughout.
+
+The Tailwind section below records the decision.
 
 ## The short version
 
@@ -23,9 +28,9 @@ ships on its own.
 
 | # | Finding | Evidence |
 |---|---|---|
-| 1 | **Apps reach into other apps' folders** | `apps/companion/listen-worker.js` imports `../web/src/listen/speech.ts` and `transducer.ts`. `apps/companion/listen.js` reads `../web/listen.json`. `tools/package-desktop.mjs` copies those into `listen-src/` so the packaged app still finds them. `apps/desktop/main.js` loads `../web/dist/`. |
-| 2 | **Contracts are defined more than once** | The list of synced stores appears in `apps/server/server.js` (`STORES`) and again in `apps/web/src/store.ts` (`SMALL` and its types). The remote's messages are typed in `apps/web/src/remote/protocol.ts`, but `apps/companion/remote.js` and `apps/server/remote-relay.js` handle them untyped, with their own string literals (`"name"`, `"lan"`, …). |
-| 3 | **Electron code is duplicated** | `housekeeping.js` is identical in `apps/desktop` and `apps/companion`. The two `updates.js` files differ in about 38 lines (names and paths). |
+| 1 | **Apps reach into other apps' folders** | `apps/companion/listen-worker.ts` imports `../web/src/listen/speech.ts` and `transducer.ts`. `apps/companion/listen.ts` reads `../web/listen.json`. `tools/package-desktop.mjs` copies those into `listen-src/` so the packaged app still finds them. `apps/desktop/main.ts` loads `../web/dist/`. |
+| 2 | **Contracts are defined more than once** | The list of synced stores appears in `apps/server/server.js` (`STORES`) and again in `apps/web/src/store.ts` (`SMALL` and its types). The remote's messages are typed in `apps/web/src/remote/protocol.ts`, but `apps/companion/remote.ts` and `apps/server/remote-relay.js` handle them untyped, with their own string literals (`"name"`, `"lan"`, …). |
+| 3 | **Electron code is duplicated** | `housekeeping.ts` is identical in `apps/desktop` and `apps/companion`. The two `updates.ts` files differ in about 38 lines (names and paths). |
 | 4 | **Packaging and deploy use hand-kept file lists** | `tools/deploy.sh` copies `server.js`, `remote-relay.js`, `ai-helper.mjs` and `package.json` by name. `tools/package-desktop.mjs` lists each companion file. A new file silently goes missing from a release unless someone remembers to add it to the list; this has happened before. |
 | 5 | **The operator window's state is one hook** | `apps/web/src/operator/useOperator.ts` is 1,921 lines and returns about 300 values. `App.tsx` (1,348 lines, 15 components) uses `op.` 226 times, and `op` is passed as a prop in 26 places. Every feature (library, schedule, Live, decks, media, alerts, output windows) lives in the same closure. |
 | 6 | **Other big files** | `Library.tsx` has 1,213 lines and 10 components. `Remote.tsx` has 905 lines and 15. `useRemoteHost.ts` has 603 lines. `server.js` has 932 lines: one `if` chain routes every request, and accounts, sync, AI prompts and schemas, link fetching and oEmbed are all in the same file. |
@@ -63,7 +68,7 @@ flowchart LR
   companion -. "imports ../web/src/listen/*.ts" .-> web
   companion -. "reads ../web/listen.json" .-> web
   desktop -. "loads ../web/dist" .-> web
-  desktop == "housekeeping.js, updates.js copied" ==> companion
+  desktop == "housekeeping.ts, updates.ts copied" ==> companion
   web -. "STORES list, remote messages: written twice" .- server
   web -. "remote messages, untyped" .- companion
 ```
@@ -151,7 +156,7 @@ tools/
   - `apps/web/vite.config.ts`: its inputs, `routePage` and the plugins that
     copy files;
   - `sw.js`'s file list;
-  - `apps/desktop/main.js` (`../web/dist`);
+  - `apps/desktop/main.ts` (`../web/dist`);
   - the e2e's file paths.
 - **One branch per phase**, merged and deployed once it's green, as with
   features.
@@ -190,7 +195,7 @@ This phase fixes findings 1–4.
    catalogue (`listen.json`). The web worker and the companion's
    listen-worker import it, so the `../web/src/listen` reach-in and the
    `listen-src` copy go away.
-3. **`packages/electron-common`:** `housekeeping.js`, and one `updates.js`
+3. **`packages/electron-common`:** `housekeeping.ts`, and one `updates.ts`
    that takes the app's name and paths as arguments.
 4. **No more hand lists:**
    - The server is bundled into one `dist/server.js` (Vite 8 runs on
@@ -263,44 +268,69 @@ The phase is done in two steps, each passing the e2e before the next starts.
    to `re/`, `library/` and `e2e/`. Update the `package.json` scripts, the
    docs and the memory notes that name these paths.
 
-## Tailwind
+## Tailwind and the component library (decided)
 
 **lucide-react isn't why the project doesn't use Tailwind.** Lucide is a set of
-icon components that draw SVG. It works with any styling, Tailwind included
-(`<Monitor className="size-4" />`). The project uses hand-written CSS with
-custom-property tokens because the UI was written that way from the start.
-Tailwind was never chosen or rejected.
+icon components that draw SVG, and it works with any styling. The project used
+hand-written CSS only because the UI was written that way from the start.
 
-What needs fixing either way is finding 7: the tokens copied three times and
-the 3,385-line file. Phase 5 fixes that. Tailwind would build on the same
-tokens anyway, through its `@theme` variables.
+You decided on a full migration with a proper component library, with the UI
+looking exactly as it does today. How it's done:
 
-**Recommendation: stay with plain CSS, split by feature, on shared tokens
-(Phase 5), and don't move to Tailwind.** Here is the cost and benefit for this
-codebase:
+- **Tailwind 4 through `@tailwindcss/vite`.** The theme is the design system's
+  own tokens, and Tailwind's default theme is reset.
+  - The root font size is 13px, so Tailwind's rem-based defaults
+    (spacing, radii) would come out wrong. Every token is in px.
+  - The tokens are:
+    - colours: surfaces, borders, text, accent, live, warn, ok;
+    - a 4px spacing step;
+    - radii, type sizes, shadow and easing.
+  - The light theme and the songs page's palette override the colour tokens
+    under `:root[data-theme="light"]` and the songs page's root.
+- **Kept as CSS:** a single global stylesheet for the things that aren't a
+  component's own:
+  - `@theme`;
+  - base element styles;
+  - `@font-face`, keyframes and scrollbars;
+  - the styles for DOM the app doesn't render itself (pdf.js, LibreOffice
+    frames).
+- **The component library lives in `apps/web/src/shared/ui/`:**
+  - Button, IconButton, Field/Input, Select, Checkbox/Switch, Menu, Popover,
+    Dialog, Toast, Tabs, Badge/Chip, Card, Panel, Empty and Kbd, along with
+    the slide components.
+  - Variants use `class-variance-authority`, and classes are merged with
+    `cn()` (`clsx` + `tailwind-merge`).
+  - Each component renders the same element as today, so the DOM doesn't
+    change.
+- **Stable hooks:** elements that the tests or the code need to find get a
+  `data-slot="…"` name (the convention of Tailwind component libraries).
+  The e2e locators that used CSS classes move to these or to roles.
+- **Proof that nothing changed:**
+  - `tools/e2e/look.mjs` records every element's computed style, and its
+    `::before`/`::after`, at each screenshot and before each click of the web
+    and layout e2e. It records them as they are, with every element hovered,
+    and with every element focused.
+  - `tools/e2e/look-compare.mjs` compares a run against two baseline runs
+    recorded on main before any change. Whatever differs between those two
+    baseline runs is noise, such as clocks.
+  - The migration is done when the comparison shows no differences.
 
-- **Cost:**
-  - About 890 `className`s in 37 component files get rewritten as
-    utilities, replacing about 4,600 lines of CSS.
-  - The 66 e2e locators that use CSS classes have to change.
-  - The stylesheet's comments, which explain why each layout is the way it
-    is, are lost.
-  - The dense layouts (Live's tabs, the monitors, the schedule's hover
-    actions) are the easiest places to regress.
-- **Benefit:** mostly for new UI, which would be faster to write and could
-  never leave dead CSS behind. The existing screens gain nothing a user
-  would see.
-- **What to avoid:** keeping both systems side by side long-term, which would
-  make the styling messier than it is now.
+## Formatting and conventions
 
-If you want Tailwind anyway, it would come after Phase 5, one feature folder
-at a time, until no plain CSS is left. Its support for Vite 8 needs checking
-before starting.
-
-## Decisions for you
-
-1. Which phases to do, and in what order. I'd start with Phases 1 and 2: they
-   are small to medium, they remove the most real risk (missing files in a
-   release, contracts drifting apart), and they make the later phases safer.
-2. Tailwind: plain CSS with shared tokens (recommended), or a full migration
-   after Phase 5.
+- Biome formats at 100 columns. The whole repo was reformatted once, and that
+  commit is listed in `.git-blame-ignore-revs`.
+- Biome's linter is on, with the recommended rules. The exceptions are in
+  `biome.json`:
+  - Non-null assertions are allowed: `noUncheckedIndexedAccess` is on, and `!`
+    marks an index that has been checked.
+  - The e2e reads `innerText`, because the tests read what a person sees.
+  - Hook dependencies are checked by hand until Phase 4 splits
+    `useOperator`.
+  - The accessibility rules that would change elements (a `div` with a click
+    handler that should be a `button`) are deferred. Fixing them changes the
+    UI, which this refactor doesn't.
+- TypeScript is everywhere except the e2e scripts:
+  - `tsconfig.base.json` is strict, with `noUncheckedIndexedAccess` and
+    `erasableSyntaxOnly`.
+  - Node and Electron run the `.ts` files directly, so only erasable syntax is
+    allowed (no enums, no parameter properties).

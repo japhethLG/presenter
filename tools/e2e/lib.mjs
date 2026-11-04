@@ -1,13 +1,25 @@
 // Shared by the end-to-end tests: paths, the EasyWorship reference files, a
 // scenario runner, and checks that run inside the app's pages.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { lookScenario } from "./look.mjs";
+import { looking, lookScenario, lookWritten } from "./look.mjs";
 
 export const root = fileURLToPath(new URL("../../", import.meta.url));
 export const out = process.env.E2E_OUT ?? `${root}tools/e2e/out`;
 mkdirSync(out, { recursive: true });
+
+/**
+ * This run's temporary files (profiles, accounts' data, recordings), all under one folder that is
+ * removed when the run ends, however it ends.
+ */
+const runTemp = mkdtempSync(join(tmpdir(), "presenter-e2e-run-"));
+process.on("exit", () => rmSync(runTemp, { recursive: true, force: true }));
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => process.exit(130));
+/** A new temporary folder for this run (gone when it ends). */
+export const tempDir = (name) => mkdtempSync(join(runTemp, `${name}-`));
 
 export const ref = {
   pkg: `${root}reference/extract/plugins/Packages/demo.v5.ewpck`,
@@ -42,17 +54,22 @@ export async function run(name, scenarios) {
     } catch (e) {
       failed++;
       console.log(`  ✗ ${title}\n      ${e instanceof Failure ? e.message : e.stack}`);
-      break;
+      // E2E_CONTINUE=1 (and while recording how the UI looks): on to the next scenario
+      if (!process.env.E2E_CONTINUE && !looking) break;
     }
   }
   console.log(
     failed ? `${name}: FAILED` : `${name}: all ${scenarios.length} passed; screenshots in ${out}`,
   );
+  await lookWritten();
   return failed === 0;
 }
 
 /** Collects uncaught page errors and console errors from a page. */
 export function watchErrors(page, errors) {
+  // E2E_VERBOSE=1: every console message of the pages, as it comes (to see what led up to a failure)
+  if (process.env.E2E_VERBOSE)
+    page.on("console", (m) => console.log(`      [${m.type()}] ${m.text().slice(0, 300)}`));
   page.on("pageerror", (e) => errors.push(`${page.url()}: ${e.message}`));
   page.on(
     "console",
@@ -110,13 +127,11 @@ export const outputState = (page) =>
  * so it starts with an empty library).
  */
 export async function startApi(port) {
-  const { mkdtempSync, rmSync } = await import("node:fs");
-  const { tmpdir } = await import("node:os");
   const { createServer } = await import("node:http");
   const { addUser, cleanFiles, createApi, openData, renameUser, setSongsAccount } = await import(
-    "../../apps/server/server.js"
+    "../../apps/server/src/index.ts"
   );
-  const dir = mkdtempSync(`${tmpdir()}/presenter-e2e-`);
+  const dir = tempDir("api");
   const data = openData(dir);
   for (let i = 1; i <= TEST_ACCOUNTS; i++) addUser(data, `e2e-${i}`, TEST_PASSWORD);
   // the tests' pictures are on this machine: links to it may be fetched here.

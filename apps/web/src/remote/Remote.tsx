@@ -43,7 +43,7 @@ import { clock, followedAt } from "../MediaPlayback.ts";
 import { SlideView } from "../SlideView.tsx";
 import type { Connection, RemoteClient } from "./client.ts";
 import { found } from "./Computers.tsx";
-import type { RemoteItem, RemoteLibrary, RemoteSlides, RemoteState } from "./protocol.ts";
+import type { RemoteItem, RemoteLibrary, RemoteSlides, RemoteState } from "@ewport/protocol";
 
 const ICON = { size: 18, strokeWidth: 1.75, "aria-hidden": true } as const;
 
@@ -574,7 +574,10 @@ function LibraryPanel({
     () =>
       void client
         .ask<RemoteLibrary>({ what: "library" })
-        .then((l) => (setLib(l), setBible((b) => b ?? l.defaultBible ?? l.bibles[0]?.id)))
+        .then((l) => {
+          setLib(l);
+          setBible((b) => b ?? l.defaultBible ?? l.bibles[0]?.id);
+        })
         .catch(() => undefined),
     [client],
   );
@@ -616,7 +619,10 @@ function LibraryPanel({
         bible,
         text,
       })
-      .catch((e: Error) => (setNote(e.message), undefined));
+      .catch((e: Error) => {
+        setNote(e.message);
+        return undefined;
+      });
     if (!a) return;
     if (a.passage) {
       setVerses(undefined);

@@ -3,9 +3,9 @@
 // page runs none), from what it is (memory, the companion and the models it
 // runs) and how fast it read: the Omnilingual 300M times a few seconds of sound
 // once in the companion, and each model's cost is scaled from what it costs on
-// an Apple M4 (apps/web/listen.json `m4`). Speed seen while listening, when
+// an Apple M4 (packages/listen/models.json `m4`). Speed seen while listening, when
 // there is some, counts over the estimate.
-import { type ListenModel, partsOf } from "./protocol.ts";
+import { type ListenModel, partsOf } from "@ewport/listen";
 
 export interface Machine {
   /** Memory, in GB (the companion's word for it). */

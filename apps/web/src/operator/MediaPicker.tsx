@@ -70,7 +70,10 @@ export function MediaPicker({
             const chosen = [...(e.target.files ?? [])];
             e.target.value = "";
             const path = (await onUpload(chosen)).find((p) => p.startsWith(folder));
-            if (path) onChange(path), setOpen(false);
+            if (path) {
+              onChange(path);
+              setOpen(false);
+            }
           }}
         />
       </div>
@@ -83,7 +86,10 @@ export function MediaPicker({
               className="bg-file-option"
               aria-pressed={f === value}
               title={nameOf(f)}
-              onClick={() => (onChange(f), setOpen(false))}
+              onClick={() => {
+                onChange(f);
+                setOpen(false);
+              }}
             >
               <SlideView slide={mediaSlide(f)} theme={null} width={96} still />
               <span>{nameOf(f)}</span>

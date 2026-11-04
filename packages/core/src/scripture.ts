@@ -58,7 +58,7 @@ export function parsePassage(input: string, books: BibleBook[]): Passage | undef
   const chapterCount = (c: number) => book.chapters[c - 1] ?? 0;
   // In one-chapter books (Obadiah, Philemon, 2–3 John, Jude) "Jude 3" means verse 3.
   if (book.chapters.length === 1 && !m[3] && !m[5])
-    return parsePassage(`${m[1]} 1:${m[2]}${m[4] ? "-" + m[4] : ""}`, books);
+    return parsePassage(`${m[1]} 1:${m[2]}${m[4] ? `-${m[4]}` : ""}`, books);
   const chapter = Number(m[2]);
   if (!chapterCount(chapter)) return undefined;
 

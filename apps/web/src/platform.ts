@@ -8,7 +8,8 @@ import { getFile } from "./sync.ts";
 let sql: Promise<SqlJsStatic> | undefined;
 export const sqlJs = () => (sql ??= initSqlJs({ locateFile: () => wasmUrl }));
 
-export type OutputMode = "normal" | "black" | "clear" | "logo";
+export type { OutputMode } from "@ewport/protocol";
+import type { OutputMode } from "@ewport/protocol";
 
 export interface LiveState {
   slide: SlideContent | null;
@@ -101,8 +102,9 @@ export const knownMediaUrl = (path: string) => lastUrl.get(path);
 export const forgetMediaUrl = (path: string) => void lastUrl.delete(path);
 /** Where pictures and videos come from instead of this device's library (the remote: from the operator page, src/remote/). */
 let mediaSource: ((path: string) => Promise<string | undefined>) | undefined;
-export const setMediaSource = (source: (path: string) => Promise<string | undefined>) =>
-  void (mediaSource = source);
+export const setMediaSource = (source: (path: string) => Promise<string | undefined>) => {
+  mediaSource = source;
+};
 export async function mediaUrl(path: string): Promise<string | undefined> {
   if (mediaSource) {
     const url = await mediaSource(path);
@@ -135,14 +137,14 @@ export function openLink(url: string) {
 
 // ---- the desktop app's extras (apps/desktop/preload.cjs); absent in a browser
 
-/** A newer version of the desktop app (apps/companion/updates.js): `manual` when it can't replace itself (run from its disk image, say). */
+/** A newer version of the desktop app (packages/electron-common/src/updates.ts): `manual` when it can't replace itself (run from its disk image, say). */
 export interface DesktopUpdate {
   version: string;
   manual?: boolean;
 }
 
 /**
- * Looking for a newer version, as asked (apps/companion/updates.js check):
+ * Looking for a newer version, as asked (packages/electron-common/src/updates.ts check):
  * nothing newer; one being downloaded (it's ready, onReady, once it is); one
  * ready to restart into; one this copy can't put in itself; or why it couldn't
  * look, or doesn't.

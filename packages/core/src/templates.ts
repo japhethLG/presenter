@@ -17,15 +17,7 @@ import {
   type TemplateDesign,
   type TemplateLook,
 } from "./designs.ts";
-import type {
-  Fill,
-  Presentation,
-  PresentationSlide,
-  Rect,
-  SlideKind,
-  TextBox,
-  Theme,
-} from "./model.ts";
+import type { Presentation, PresentationSlide, Rect, SlideKind, TextBox, Theme } from "./model.ts";
 import { defaultTheme } from "./slides.ts";
 
 const BASE = defaultTheme("song").text!;
@@ -226,8 +218,8 @@ export function templateSlide(
 /** A font by its family alone: `"Georgia", sans-serif`, as PowerPoint files give it, is Georgia. */
 const family = (font: string | undefined) =>
   font
-    ?.split(",")[0]!
-    .trim()
+    ?.split(",")[0]
+    ?.trim()
     .replace(/^["']|["']$/g, "") || undefined;
 
 /**

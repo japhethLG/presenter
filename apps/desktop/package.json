@@ -3,11 +3,15 @@
   "version": "0.26.5",
   "private": true,
   "type": "module",
-  "main": "main.js",
+  "main": "main.ts",
   "scripts": {
     "start": "npm run build -w @ewport/web && env -u ELECTRON_RUN_AS_NODE electron ."
   },
   "devDependencies": {
     "electron": "^45.0.0"
+  },
+  "dependencies": {
+    "@ewport/core": "^0.1.0",
+    "@ewport/electron-common": "^0.1.0"
   }
 }

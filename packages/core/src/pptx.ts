@@ -484,7 +484,10 @@ class Context {
       for (const r of p.children) {
         if (r.name === "a:r" || r.name === "a:fld") {
           own[own.length - 1] += child(r, "a:t")?.text ?? "";
-          if (!first && (child(r, "a:t")?.text ?? "").trim()) (first = r), (firstLevel = lvl);
+          if (!first && (child(r, "a:t")?.text ?? "").trim()) {
+            first = r;
+            firstLevel = lvl;
+          }
         } else if (r.name === "a:br") own.push("");
       }
       // a bullet, on its first line: the paragraph's own, else its level's (none on titles); "buNone" turns it off

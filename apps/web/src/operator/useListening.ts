@@ -34,7 +34,7 @@ import {
   type ListenRequest,
   MODELS,
   partsOf,
-} from "../listen/protocol.ts";
+} from "@ewport/listen";
 import { desktop } from "../platform.ts";
 import { device, saveDevice } from "../store.ts";
 

@@ -1,4 +1,4 @@
-// Fetches speech models for listening for verses (apps/web/listen.json) into
+// Fetches speech models for listening for verses (packages/listen/models.json) into
 // .cache/listen/<folder>/, once, and checks each file against its pinned
 // SHA-256. The site serves them from there (tools/deploy.sh), as do the dev and
 // test servers.
@@ -19,13 +19,13 @@ import { pipeline } from "node:stream/promises";
 import { pathToFileURL } from "node:url";
 
 const root = join(import.meta.dirname, "..");
-export const catalog = JSON.parse(readFileSync(join(root, "apps/web/listen.json"), "utf8"));
+export const catalog = JSON.parse(readFileSync(join(root, "packages/listen/models.json"), "utf8"));
 export const DEFAULT_MODEL = "omni-300m";
 export const modelOf = (id) => {
   const model = catalog.models.find((m) => m.id === id);
   if (!model)
     throw new Error(
-      `no model "${id}" in apps/web/listen.json (${catalog.models.map((m) => m.id).join(", ")})`,
+      `no model "${id}" in packages/listen/models.json (${catalog.models.map((m) => m.id).join(", ")})`,
     );
   return model;
 };
@@ -54,7 +54,7 @@ export async function listenFiles(id = DEFAULT_MODEL) {
     await pipeline(Readable.fromWeb(res.body), createWriteStream(`${file}.part`));
     if ((await sha(`${file}.part`)) !== want.sha256)
       throw new Error(
-        `${model.id} ${name}: not the pinned file (its SHA-256 differs); see apps/web/listen.json`,
+        `${model.id} ${name}: not the pinned file (its SHA-256 differs); see packages/listen/models.json`,
       );
     renameSync(`${file}.part`, file);
   }

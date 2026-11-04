@@ -1,5 +1,5 @@
 // Keeps this device's library (store.ts) in step with the server
-// (apps/server/server.js): it sends the outbox, then fetches what changed
+// (apps/server): it sends the outbox, then fetches what changed
 // since the last time. It runs after every change, every few seconds, and when
 // the network comes back. Without a connection the app carries on with its own
 // copy and catches up later.
@@ -119,7 +119,7 @@ export async function signIn(
   name: string,
   password: string,
 ): Promise<string | null> {
-  let res;
+  let res: Response;
   try {
     res = await fetch(new URL("api/login", server), {
       method: "POST",
@@ -288,7 +288,7 @@ export async function linkInfo(url: string): Promise<{ title?: string; thumbnail
   }
 }
 
-// ---- AI: slides and verses from a document (the server asks Claude: apps/server/server.js aiSlides)
+// ---- AI: slides and verses from a document (the server asks Claude: apps/server/src/api/routes/ai.ts)
 
 /**
  * A document's outline as slides, its Bible passages and songs, by AI

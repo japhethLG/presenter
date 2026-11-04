@@ -62,14 +62,20 @@ export function rtfParagraphs(rtf: string): string[] {
         i += 2;
       } else if (next === "\n" || next === "\r") {
         // "\" + newline is a paragraph mark
-        if (!skipped()) paragraphs.push(current), (current = "");
+        if (!skipped()) {
+          paragraphs.push(current);
+          current = "";
+        }
         i += 2;
       } else if (/[a-z]/i.test(next)) {
         const m = /^\\([a-z]+)(-?\d+)? ?/i.exec(rtf.slice(i, i + 40))!;
         const [, word, arg] = m;
         i += m[0].length;
         if (word === "par" || word === "line") {
-          if (!skipped()) paragraphs.push(current), (current = "");
+          if (!skipped()) {
+            paragraphs.push(current);
+            current = "";
+          }
           pendingSkip = 0;
         } else if (word === "tab") emit("\t");
         else if (word === "uc") ucSkip = Number(arg ?? 1);

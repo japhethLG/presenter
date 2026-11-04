@@ -55,8 +55,8 @@ const hex = (color: string | undefined, fallback: string) => {
 /** A font by its family alone: `"Georgia", sans-serif` is Georgia; the app's own is Tahoma. */
 const family = (font: string | undefined) =>
   font
-    ?.split(",")[0]!
-    .trim()
+    ?.split(",")[0]
+    ?.trim()
     .replace(/^["']|["']$/g, "") || "Tahoma";
 const rels = (list: [string, string, string][]) =>
   `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list

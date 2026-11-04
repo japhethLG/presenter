@@ -15,7 +15,7 @@
 // server says so).
 //
 // Two ways in (phase 3): the local network, through the companion; and
-// online, through the account's server (apps/server/remote-relay.js), for a
+// online, through the account's server (apps/server/src/remote-relay.ts), for a
 // device that can't reach this computer, or loses it. This page holds both
 // whenever it can, so a remote that falls back online finds it there.
 import {
@@ -44,7 +44,7 @@ import {
   type RemoteSlides,
   type RemoteState,
   type ToRemote,
-} from "../remote/protocol.ts";
+} from "@ewport/protocol";
 import { device, doc, docs, putDoc, type RemoteDevice, saveDevice } from "../store.ts";
 import type { Operator } from "./useOperator.ts";
 
@@ -123,11 +123,10 @@ const plain = (s: string) => searchText(s).trim();
 const searches = new WeakMap<EwBible, VerseSearch>();
 const searchOf = (bible: EwBible) => {
   let s = searches.get(bible);
-  if (!s)
-    searches.set(
-      bible,
-      (s = new VerseSearch(bible.books.flatMap((b) => bible.bookVerses(b.number)))),
-    );
+  if (!s) {
+    s = new VerseSearch(bible.books.flatMap((b) => bible.bookVerses(b.number)));
+    searches.set(bible, s);
+  }
   return s;
 };
 
@@ -354,7 +353,6 @@ export function useRemoteHost(op: Operator) {
   // ---- what they ask, and what they do
 
   async function hello(r: Remote, m: Extract<FromRemote, { t: "hello" }>) {
-    const op = opRef.current;
     if (m.v !== PROTOCOL)
       return send(r, {
         t: "denied",
@@ -532,8 +530,10 @@ export function useRemoteHost(op: Operator) {
       case "media":
         if (!op.liveMedia) return "No video is live.";
         if (c.action === "play" || c.action === "pause") op.setMediaPlaying(c.action === "play");
-        else if (c.action === "start") op.seekMedia(0), op.setMediaPlaying(true);
-        else if (c.action === "seek") op.seekMedia(c.to);
+        else if (c.action === "start") {
+          op.seekMedia(0);
+          op.setMediaPlaying(true);
+        } else if (c.action === "seek") op.seekMedia(c.to);
         else if (c.action === "mute") op.setMediaMuted(true);
         else op.askSound();
         return;
@@ -632,8 +632,10 @@ export function useRemoteHost(op: Operator) {
         signedIn: via === "online" && Boolean(m.signedIn),
         sent: {},
       });
-    else if (m.t === "gone") remotes.current.delete(key), listConnected();
-    else if (m.t === "from") fromRemote(via, conn, m.msg as FromRemote);
+    else if (m.t === "gone") {
+      remotes.current.delete(key);
+      listConnected();
+    } else if (m.t === "from") fromRemote(via, conn, m.msg as FromRemote);
   }
   const forget = (via: Via) => {
     for (const [k, r] of remotes.current) if (r.via === via) remotes.current.delete(k);
@@ -677,8 +679,11 @@ export function useRemoteHost(op: Operator) {
       setStatus({ phase: "starting" });
       const s = await companionStatus(1500);
       if (stopped) return;
-      if (!s)
-        return (setStatus({ phase: "no-companion" }), void (retry = setTimeout(connect, 5000)));
+      if (!s) {
+        setStatus({ phase: "no-companion" });
+        retry = setTimeout(connect, 5000);
+        return;
+      }
       if (!s.remote?.lan) return setStatus({ phase: "old-companion" });
       const socket = new WebSocket(`${(await companionBase()).replace(/^http/, "ws")}/remote-host`);
       socket.binaryType = "arraybuffer";

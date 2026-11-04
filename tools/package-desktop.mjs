@@ -13,7 +13,7 @@
 //   release/Presenter-<version>-<arm64|x64>.dmg, -win32-x64.zip            the desktop app
 //
 // The desktop app carries the companion as an archive, with its version
-// (apps/desktop/companion-install.js), never as an app inside its own: the
+// (apps/desktop/companion-install.ts), never as an app inside its own: the
 // system would take that one for the companion.
 //
 // Windows builds are made on a Mac and not signed: Windows SmartScreen warns
@@ -32,6 +32,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { packager } from "@electron/packager";
+import { build as bundle } from "rolldown";
 import { root, unregisterBuilds } from "./e2e/lib.mjs";
 
 const version = JSON.parse(readFileSync(`${root}apps/desktop/package.json`, "utf8")).version;
@@ -62,80 +63,49 @@ execFileSync("npm", ["run", "build", "-w", "@ewport/web"], { cwd: root, stdio: "
 if (targets.some((t) => t.startsWith("darwin")))
   execFileSync(`${root}tools/build-capture.sh`, { stdio: "inherit" });
 
-/** A folder with an app's files: its main process, and a package.json naming it. */
-function stage(name, files, extra = () => {}) {
+/**
+ * A folder with an app: its main process bundled (entries: TypeScript source → JavaScript beside
+ * it, with the workspace packages it imports), the files it loads by path (`assets`), and a
+ * package.json naming it. Electron, ONNX Runtime and Node's own modules stay outside the bundle.
+ */
+async function stage(name, { entries, assets, manifest }) {
   const dir = `${build}/stage-${name}`;
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  for (const [from, to] of files)
+  for (const [from, to] of entries)
+    await bundle({
+      input: from,
+      platform: "node",
+      external: ["electron", "onnxruntime-node", /^node:/],
+      output: { file: `${dir}/${to}`, format: "esm" },
+      logLevel: "warn",
+    });
+  for (const [from, to] of assets)
     cpSync(from, `${dir}/${to}`, { recursive: true, dereference: true });
-  extra(dir);
+  writeFileSync(
+    `${dir}/package.json`,
+    JSON.stringify({ ...manifest, version, main: "main.js", type: "module" }, null, 2),
+  );
   return dir;
 }
-const companionStage = stage(
-  "companion",
-  [
-    ...[
-      "main.js",
-      "companion.js",
-      "powerpoint.js",
-      "editing.js",
-      "windows.js",
-      "capture.js",
-      "capture.html",
-      "capture-preload.cjs",
-      "housekeeping.js",
-      "updates.js",
-      "listen.js",
-      "listen-worker.js",
-      // the remote on the local network (0.26), and presenter.local
-      "remote.js",
-      "mdns.js",
-      "icon.png",
-    ].map((f) => [`${root}apps/companion/${f}`, f]),
-    // listening for verses natively: the speech models it runs, and the page's code that reads them (Electron's Node runs TypeScript as it is)
-    [`${root}apps/web/listen.json`, "listen.json"],
-    ...["speech.ts", "transducer.ts"].map((f) => [
-      `${root}apps/web/src/listen/${f}`,
-      `listen-src/${f}`,
-    ]),
+const companion = (f) => [`${root}apps/companion/${f}`, f];
+const companionStage = await stage("companion", {
+  entries: [
+    [`${root}apps/companion/main.ts`, "main.js"],
+    // a utility process of its own (listen.ts), for each speech model
+    [`${root}apps/companion/listen-worker.ts`, "listen-worker.js"],
   ],
-  (dir) =>
-    writeFileSync(
-      `${dir}/package.json`,
-      JSON.stringify(
-        {
-          name: "presenter-companion",
-          productName: "Presenter Companion",
-          version,
-          main: "main.js",
-          type: "module",
-        },
-        null,
-        2,
-      ),
-    ),
-);
-const desktopStage = stage(
-  "desktop",
-  [
-    ...["main.js", "preload.cjs", "companion-install.js", "housekeeping.js", "updates.js"].map(
-      (f) => [`${root}apps/desktop/${f}`, f],
-    ),
-    // shared with the web version (apps/desktop/screens.ts is a link to it)
-    [`${root}packages/core/src/screens.ts`, "screens.ts"],
+  assets: ["capture.html", "capture-preload.cjs", "icon.png"].map(companion),
+  manifest: { name: "presenter-companion", productName: "Presenter Companion" },
+});
+const desktopStage = await stage("desktop", {
+  entries: [[`${root}apps/desktop/main.ts`, "main.js"]],
+  assets: [
+    [`${root}apps/desktop/preload.cjs`, "preload.cjs"],
     [`${root}apps/web/dist`, "web"],
   ],
-  (dir) =>
-    writeFileSync(
-      `${dir}/package.json`,
-      JSON.stringify(
-        { name: "presenter", productName: "Presenter", version, main: "main.js", type: "module" },
-        null,
-        2,
-      ),
-    ),
-);
+  manifest: { name: "presenter", productName: "Presenter" },
+});
 
 /** A zip for Windows: the files alone, without a Mac's resource forks and attributes (they come out as "._" files). */
 const PLAIN = ["--norsrc", "--noextattr", "--noqtn"];
@@ -197,7 +167,7 @@ for (const target of targets) {
   };
 
   // ---- Presenter Companion: no window, no dock icon; started by its own link, presenter-companion://
-  // with ONNX Runtime for Node for this platform alone (listen-worker.js; none for Intel Macs)
+  // with ONNX Runtime for Node for this platform alone (listen-worker.ts; none for Intel Macs)
   rmSync(`${companionStage}/node_modules`, { recursive: true, force: true });
   const ort = `${root}node_modules/onnxruntime-node`;
   const binary = `bin/napi-v6/${platform}/${arch}`;
@@ -224,7 +194,7 @@ for (const target of targets) {
     },
     protocols: [{ name: "Presenter Companion", schemes: ["presenter-companion"] }],
     extendInfo: { LSUIElement: true },
-    // in its Resources, outside the asar, to be run: a Mac's capture helper (capture.js), Windows's PowerShell (windows.js)
+    // in its Resources, outside the asar, to be run: a Mac's capture helper (capture.ts), Windows's PowerShell (windows.ts)
     extraResource:
       platform === "darwin"
         ? [`${root}apps/companion/bin/capture-window`]

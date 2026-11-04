@@ -31,7 +31,10 @@ function hexTileFrames(): Keyframe[] {
     rows = Math.ceil(STAGE_H / (1.5 * r)) + 2,
     cols = Math.ceil(STAGE_W / w) + 2;
   let seed = 7;
-  const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const random = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
   const cells: { x: number; y: number; start: number }[] = [];
   for (let row = -1; row < rows; row++)
     for (let col = -1; col < cols; col++)
@@ -118,7 +121,8 @@ function frames(t: Transition, opaque: boolean): Frames {
       };
     }
     case "hextile":
-      return { in: (hexFrames ??= hexTileFrames()), out: fadeOut, easing: "linear" };
+      hexFrames ??= hexTileFrames();
+      return { in: hexFrames, out: fadeOut, easing: "linear" };
     case "pageflip": {
       // the old slide turns over like a page about its far edge, half see-through (pageTransparency 50)
       const fromRight = t.direction !== "right";

@@ -155,7 +155,10 @@ export function framesFromFile(
     ] as const) {
       const found = box(role);
       if (found) frame[part] = found;
-      else if (own[part]) (frame[part] = own[part]), (lost = true);
+      else if (own[part]) {
+        frame[part] = own[part];
+        lost = true;
+      }
     }
     if (lost) fallbacks.push(layout);
     frames[layout] = frame;

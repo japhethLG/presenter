@@ -2,7 +2,7 @@
 // piece by piece, and the references it would suggest. For trying the speech
 // model on real sermons before a service (docs/roadmap.md, 9, "The
 // experiment"). It cuts and reads the sound as the app does
-// (apps/web/src/listen/speech.ts), with the same model, run natively.
+// (packages/listen/src/speech.ts), with the same model, run natively.
 //
 // usage: node tools/listen.mjs <recording> [--bible <zefania.xml>] [--model <id>] [--threads 4] [--key <key.json>]
 //        node tools/listen.mjs --replay <its output> [--bible <zefania.xml>] [--key <key.json>]
@@ -10,7 +10,7 @@
 //   "[12:34] text" a piece, "  → John 3:16" for each suggestion, and a count
 //   at the end. With a Bible (Zefania XML, as the app imports), verses quoted
 //   without their reference are found too, in its words. --model is a model
-//   of apps/web/listen.json (omni-300m when not given: omni-1b, nemotron-en),
+//   of packages/listen/models.json (omni-300m when not given: omni-1b, nemotron-en),
 //   or a folder with an Omnilingual model.int8.onnx and tokens.txt;
 //   --replay hears an earlier run's transcript again, without the model: for
 //   changes to what's made of the words (packages/core spoken.ts, quoted.ts,
@@ -54,8 +54,8 @@ import {
   Pieces,
   RATE,
   readTokens,
-} from "../apps/web/src/listen/speech.ts";
-import { Transducer } from "../apps/web/src/listen/transducer.ts";
+} from "../packages/listen/src/speech.ts";
+import { Transducer } from "../packages/listen/src/transducer.ts";
 import { catalog, listenFiles } from "./listen-files.mjs";
 import { sound } from "./sound.mjs";
 

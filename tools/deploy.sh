@@ -12,6 +12,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 STAGE="$(mktemp -d)"
+# the stage holds a copy of the whole site (LibreOffice, the speech models, the downloads): gone when this ends
+trap 'rm -rf "$STAGE"' EXIT
 DRY=0; DIRTY=0
 for a in "$@"; do case "$a" in --dry-run) DRY=1 ;; --allow-dirty) DIRTY=1 ;; *) echo "unknown option $a"; exit 2 ;; esac; done
 if [ $DIRTY = 0 ] && [ -n "$(git -C "$ROOT" status --porcelain -- apps/web apps/server packages deploy)" ]; then
@@ -21,13 +23,16 @@ fi
 (cd "$ROOT" && npm run build --silent)
 # LibreOffice for the browser (apps/web/office.json): fetched and checked once, kept in .cache
 OFFICE="$(node "$ROOT/tools/office-files.mjs")"
-# the speech models for listening for verses (apps/web/listen.json), likewise
+# the speech models for listening for verses (packages/listen/models.json), likewise
 LISTEN="$(node "$ROOT/tools/listen-files.mjs" all)"
 
 cp "$ROOT/deploy/docker-compose.yml" "$ROOT/deploy/Caddyfile" "$STAGE/"
 cp -R "$ROOT/apps/web/dist" "$STAGE/site"
 mkdir "$STAGE/server"
-cp "$ROOT/apps/server/server.js" "$ROOT/apps/server/remote-relay.js" "$ROOT/apps/server/ai-helper.mjs" "$ROOT/apps/server/package.json" "$STAGE/server/"
+# the server, bundled: server.js and ai-helper.mjs (apps/server/build.ts)
+npm run build -w @ewport/server >/dev/null
+cp "$ROOT"/apps/server/dist/* "$STAGE/server/"
+printf '{ "type": "module", "private": true }\n' > "$STAGE/server/package.json"
 cp "$ROOT/deploy/presenter-ai.service" "$STAGE/"
 # render.html is for the render check only
 rm -f "$STAGE/site/render.html"
@@ -49,7 +54,7 @@ for f in "$C_MAC" "$C_INTEL" "$C_WIN" "$D_MAC" "$D_INTEL" "$D_WIN"; do [ -f "$RO
 if [ "$ALL_BUILT" = 1 ]; then
   mkdir -p "$STAGE/site/download"
   for f in "$C_MAC" "$C_INTEL" "$C_WIN" "$D_MAC" "$D_INTEL" "$D_WIN"; do cp -p "$ROOT/release/$f" "$STAGE/site/download/"; done
-  # each file's SHA-256 and size: what the apps' updates check a download against (apps/companion/updates.js)
+  # each file's SHA-256 and size: what the apps' updates check a download against (packages/electron-common/src/updates.ts)
   FILES="$(for f in "$C_MAC" "$C_INTEL" "$C_WIN" "$D_MAC" "$D_INTEL" "$D_WIN"; do
     printf '"%s":{"sha256":"%s","size":%s}\n' "$f" "$(shasum -a 256 "$ROOT/release/$f" | cut -d' ' -f1)" "$(stat -f%z "$ROOT/release/$f")"
   done | paste -sd, -)"

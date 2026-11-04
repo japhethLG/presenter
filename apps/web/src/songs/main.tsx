@@ -151,7 +151,14 @@ function Songs() {
   );
 
   if (panel === "sign-in")
-    return <SignInPanel onDone={(ok) => (setPanel(null), ok && checkEditor())} />;
+    return (
+      <SignInPanel
+        onDone={(ok) => {
+          setPanel(null);
+          if (ok) checkEditor();
+        }}
+      />
+    );
   if (panel === "add" || (panel === "edit" && song))
     return (
       <SongForm
@@ -408,7 +415,13 @@ function SongForm({
   const setLink = (i: number, patch: Partial<SongLink>) =>
     setLinks(links.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const toggle = (id: string) =>
-    setInCollections((s) => (s.has(id) ? (s.delete(id), new Set(s)) : new Set(s.add(id))));
+    setInCollections((s) => {
+      if (s.has(id)) {
+        s.delete(id);
+        return new Set(s);
+      }
+      return new Set(s.add(id));
+    });
   // an edit waits for the whole song, so nothing typed meanwhile is overwritten by it
   if (songId && !whole)
     return (

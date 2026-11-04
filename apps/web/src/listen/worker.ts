@@ -9,14 +9,14 @@
 // said, not at the next pause. A piece read too late to matter is skipped
 // (`behind`).
 //
-// Two families of model (apps/web/listen.json):
+// Two families of model (packages/listen/models.json):
 // - Meta's Omnilingual (CTC): a character every 20 ms, from sound of any length;
 //   its cost grows with the sound read.
 // - A streaming transducer (NVIDIA's Nemotron, transducer.ts): the sound as it
 //   comes, a tenth of a second at a time, nothing read twice.
-import type { CompanionAsk, ListenReply, WorkerRequest } from "./protocol.ts";
-import { EarlyReading, heldBack, type Piece, Pieces, RATE, type Word } from "./speech.ts";
-import type { Heard } from "./transducer.ts";
+import type { CompanionAsk, ListenReply, WorkerRequest } from "@ewport/listen";
+import { EarlyReading, heldBack, type Piece, Pieces, RATE, type Word } from "@ewport/listen";
+import type { Heard } from "@ewport/listen";
 
 const reply = (message: ListenReply, transfer: Transferable[] = []) =>
   postMessage(message, { transfer });
@@ -219,7 +219,9 @@ async function companion(m: Extract<WorkerRequest, { type: "load" }>): Promise<v
   }
 }
 
-onmessage = async (e: MessageEvent<WorkerRequest | { type: "port"; port: MessagePort }>) => {
+globalThis.onmessage = async (
+  e: MessageEvent<WorkerRequest | { type: "port"; port: MessagePort }>,
+) => {
   const m = e.data;
   try {
     if (m.type === "load") {

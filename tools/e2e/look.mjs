@@ -7,8 +7,10 @@
 // Tailwind, docs/refactor-plan.md) is shown to leave it so.
 //
 // Off unless LOOK is set: lookAt(browser) does nothing then.
-import { mkdirSync, writeFileSync } from "node:fs";
-import { gzipSync } from "node:zlib";
+import { mkdirSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -50,7 +52,10 @@ function readStyles(skip) {
     const values = props.map((p) => cs.getPropertyValue(p));
     const key = values.join("\u0001");
     let i = index.get(key);
-    if (i === undefined) index.set(key, (i = styles.push(values) - 1));
+    if (i === undefined) {
+      i = styles.push(values) - 1;
+      index.set(key, i);
+    }
     return i;
   };
   const els = [];
@@ -74,7 +79,8 @@ function readStyles(skip) {
     for (const child of el.children) walk(child, `${here}>${n++}`);
   };
   walk(document.documentElement, "");
-  return { props, styles, els };
+  // As a string: parsed here, not in the tests' process (which may be running Presenter Companion).
+  return JSON.stringify({ props, styles, els });
 }
 
 /** Every element of the page in a forced state (hover, focus-visible), read, then let go. */
@@ -106,6 +112,10 @@ async function forced(page, states) {
 }
 
 const taken = new Map();
+/** Snapshots still being written. */
+const pending = [];
+/** Waits until every snapshot is written: before a run exits. */
+export const lookWritten = () => Promise.all(pending);
 async function snapshot(page, label, full) {
   if (!page || page.isClosed()) return;
   let key = `${scenario}--${label}`;
@@ -114,16 +124,15 @@ async function snapshot(page, label, full) {
   taken.set(key, n);
   if (n > 1) key += `-${n}`;
   try {
-    const passes = { normal: await page.evaluate(readStyles, [...SKIP]) };
+    const passes = [`"normal":${await page.evaluate(readStyles, [...SKIP])}`];
     if (full) {
-      passes.hover = await forced(page, ["hover"]);
-      passes.focus = await forced(page, ["focus", "focus-visible", "focus-within"]);
+      passes.push(`"hover":${await forced(page, ["hover"])}`);
+      passes.push(`"focus":${await forced(page, ["focus", "focus-visible", "focus-within"])}`);
     }
-    const viewport = page.viewportSize();
-    writeFileSync(
-      `${dir}/${key}.json.gz`,
-      gzipSync(JSON.stringify({ url: page.url(), viewport, passes })),
-    );
+    const head = JSON.stringify({ url: page.url(), viewport: page.viewportSize() }).slice(0, -1);
+    const json = `${head},"passes":{${passes.join(",")}}}`;
+    // Compressed off the main thread and written in the background.
+    pending.push(promisify(gzip)(json).then((gz) => writeFile(`${dir}/${key}.json.gz`, gz)));
   } catch {
     // the page went (navigated, closed) while it was read: no snapshot
   }

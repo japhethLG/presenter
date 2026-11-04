@@ -92,8 +92,10 @@ export function SongEditor({ song, isNew, theme, onSave, onDelete, onClose }: Pr
       }}
       onKeyDown={(e) => {
         if (e.key === "Escape") close();
-        if (e.key === "s" && (e.metaKey || e.ctrlKey))
-          e.preventDefault(), e.currentTarget.requestSubmit();
+        if (e.key === "s" && (e.metaKey || e.ctrlKey)) {
+          e.preventDefault();
+          e.currentTarget.requestSubmit();
+        }
       }}
     >
       <header className="panel-head">

@@ -1,4 +1,4 @@
-// The apps' updates on Windows (apps/companion/updates.js), in the VM, as run.sh runs it (Electron as Node), with
+// The apps' updates on Windows (packages/electron-common/src/updates.ts), in the VM, as run.sh runs it (Electron as Node), with
 // the unpacked companion and desktop app as its arguments: each copied as an install, and a website of the test's
 // own (.cache/win/update-site, update-site.mjs: version 99.0.0) served here. The companion takes it by itself once
 // nothing uses it; the desktop app offers "Restart to update", and comes back as the new one.
@@ -6,7 +6,6 @@ import { execFileSync, spawn } from "node:child_process";
 import {
   cpSync,
   existsSync,
-  mkdirSync,
   mkdtempSync,
   openSync,
   readdirSync,

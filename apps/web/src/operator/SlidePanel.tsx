@@ -156,10 +156,10 @@ export function SlidePanel({
             }
             onPointerDown={
               movable
-                ? (e) => (
-                    e.currentTarget.setPointerCapture(e.pointerId),
-                    (drag.current = { x: e.clientX, y: e.clientY })
-                  )
+                ? (e) => {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    drag.current = { x: e.clientX, y: e.clientY };
+                  }
                 : undefined
             }
             onPointerMove={

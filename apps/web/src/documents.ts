@@ -78,7 +78,10 @@ export async function readPdf(
         height: item.height || Math.abs(item.transform[3] as number) || 12,
       };
       line.text += item.str;
-      if (item.hasEOL) lines.push(line), (line = null);
+      if (item.hasEOL) {
+        lines.push(line);
+        line = null;
+      }
     }
     if (line) lines.push(line);
     let paragraph = "";
@@ -197,7 +200,10 @@ function startOffice(onStatus: (s: string) => void): Promise<HTMLIFrameElement> 
   let timer = 0;
   let listen = (_: MessageEvent<OfficeReply>) => {};
   return new Promise<HTMLIFrameElement>((resolve, reject) => {
-    const fail = (message: string) => (frame.remove(), reject(new Error(message)));
+    const fail = (message: string) => {
+      frame.remove();
+      reject(new Error(message));
+    };
     // slow church internet: the first download can take minutes
     timer = window.setTimeout(
       () => fail("LibreOffice took too long to start (is the internet connected?)"),

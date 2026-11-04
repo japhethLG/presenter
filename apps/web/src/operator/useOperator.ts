@@ -54,7 +54,6 @@ import {
   type Theme,
   backLive,
   closeLive,
-  liveTabOf,
   liveTabs,
   mapLive,
   NO_LIVE_TABS,
@@ -293,7 +292,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   const [editingFile, setEditingFile] = useState<EditingFile | null>(null);
   // a slide template made by AI from a description (TemplateAi.tsx)
   const [aiTemplateOpen, setAiTemplateOpen] = useState(false);
-  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const [, setDropTarget] = useState<string | null>(null);
   // alerts on the output, and a message for the stage display
   const [alerts, setAlerts] = useState<{ message?: string; nursery?: string }>({});
   const [alertsOpen, setAlertsOpen] = useState(false);
@@ -819,9 +818,10 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     const quiet = () => {};
     const office =
       !pdf && by === "PowerPoint"
-        ? await officePdf(name, bytes).catch(
-            (e: Error) => (console.warn(`PowerPoint couldn't draw ${name}:`, e.message), null),
-          )
+        ? await officePdf(name, bytes).catch((e: Error) => {
+            console.warn(`PowerPoint couldn't draw ${name}:`, e.message);
+            return null;
+          })
         : null;
     // PowerPoint unable after all: LibreOffice
     const drew: Drawer = pdf || office ? by : "LibreOffice";
@@ -1442,7 +1442,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
 
   /** A schedule saved by EasyWorship (docs/formats.md, "Schedules"; not yet tried on a real one). */
   async function openEwSchedule(file: File) {
-    let ew;
+    let ew: ReturnType<typeof readEwScheduleFile>;
     try {
       ew = readEwScheduleFile(new Uint8Array(await file.arrayBuffer()), await sqlJs());
     } catch (e) {
@@ -1692,7 +1692,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
 
   async function openSchedule(file: File) {
     if (!/\.json$/i.test(file.name)) return openEwSchedule(file);
-    let opened;
+    let opened: ReturnType<typeof unpackSchedule>;
     try {
       opened = unpackSchedule(await file.text());
     } catch (e) {
@@ -1750,13 +1750,23 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   const backTo = previousLive(tabs) ? tabs.shown[previousLive(tabs)!] : undefined;
   /** Back to the tab on the output before (Backspace, the phone remote's Back), as it was left. */
   // (none of Live's own controls in a window another presents for: what it shows is that one's)
-  const back = () => passive || (setResumed(true), setTabs(backLive));
+  const back = () => {
+    if (passive) return;
+    setResumed(true);
+    setTabs(backLive);
+  };
   /** A tab with something in it on the output, as it was left. */
-  const switchTab = (tab: LiveTab) =>
-    passive || (setResumed(true), setTabs((t) => switchLive(t, tab)));
+  const switchTab = (tab: LiveTab) => {
+    if (passive) return;
+    setResumed(true);
+    setTabs((t) => switchLive(t, tab));
+  };
   /** A tab emptied (its × in Live): the one before it goes on the output if it was there. */
-  const closeTab = (tab: LiveTab) =>
-    passive || (setResumed(true), setTabs((t) => closeLive(t, tab)));
+  const closeTab = (tab: LiveTab) => {
+    if (passive) return;
+    setResumed(true);
+    setTabs((t) => closeLive(t, tab));
+  };
 
   /** Through the live item's slides, and past its end or start into the next or previous item. */
   const move = useCallback(
@@ -1963,7 +1973,10 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   const [mediaMuted, setMediaMuted] = useState(false);
   const [soundAsk, setSoundAsk] = useState(0);
   /** Sound on: asked again even if it's already wanted, as the output's browser may have refused it. */
-  const askSound = () => (setMediaMuted(false), setSoundAsk((n) => n + 1));
+  const askSound = () => {
+    setMediaMuted(false);
+    setSoundAsk((n) => n + 1);
+  };
   const [mediaReport, setMediaReport] = useState<
     (import("../MediaPlayback.ts").MediaReport & { key: string; when: number }) | undefined
   >();

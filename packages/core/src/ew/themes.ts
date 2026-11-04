@@ -30,7 +30,7 @@ const ResourceType = { Video: 1, Image: 2, Text: 6, Color: 8, Gradient: 9 } as c
 export function mediaPath(original: string): string {
   return original.replace(
     /^<(\w+)>/,
-    (_, folder: string) => folder[0]!.toUpperCase() + folder.slice(1) + "/",
+    (_, folder: string) => `${folder[0]!.toUpperCase()}${folder.slice(1)}/`,
   );
 }
 

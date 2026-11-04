@@ -3,7 +3,7 @@
 // - the local network: Presenter Companion on that computer served this page
 //   (http://192.168.x.x:7700/), and relays (apps/companion/remote.js);
 // - online: the account's server (https://…/presenter/remote#session=…),
-//   for a device that can't reach that computer (apps/server/remote-relay.js).
+//   for a device that can't reach that computer (apps/server/src/remote-relay.ts).
 // A page from the companion falls back online when the local network drops,
 // and back again when it returns (a page from the website can't reach the
 // local network at all: browsers don't let it). It says who it is (its device
@@ -17,7 +17,7 @@ import {
   type RemoteCommand,
   type RemoteState,
   type ToRemote,
-} from "./protocol.ts";
+} from "@ewport/protocol";
 
 const TOKEN = "presenter.remoteDevice";
 /** The online way to the computer presenting, as the local page was last told it. */
@@ -177,8 +177,10 @@ export class RemoteClient {
         return this.onConnection({ phase: "out", why: m.why, reload: m.reload });
       }
       if (m.t === "state") return this.onState(m);
-      if (m.t === "answer" && m.ok && m.size !== undefined)
-        return void (this.fileFor = { id: m.id, type: m.type ?? "application/octet-stream" });
+      if (m.t === "answer" && m.ok && m.size !== undefined) {
+        this.fileFor = { id: m.id, type: m.type ?? "application/octet-stream" };
+        return;
+      }
       if (m.t === "done" || m.t === "answer") this.waiting.get(m.id)?.(m);
     };
     ws.onclose = () => {
@@ -255,10 +257,10 @@ export class RemoteClient {
   command(c: RemoteCommand): Promise<string | undefined> {
     const id = ++this.next;
     return new Promise((resolve) => {
-      this.waiting.set(
-        id,
-        (m) => (this.waiting.delete(id), resolve(m.ok ? undefined : (m.why ?? "Not done."))),
-      );
+      this.waiting.set(id, (m) => {
+        this.waiting.delete(id);
+        resolve(m.ok ? undefined : (m.why ?? "Not done."));
+      });
       this.send({ t: "cmd", id, ...c } as FromRemote);
     });
   }

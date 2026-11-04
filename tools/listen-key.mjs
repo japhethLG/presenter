@@ -29,7 +29,7 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { RATE } from "../apps/web/src/listen/speech.ts";
+import { RATE } from "../packages/listen/src/speech.ts";
 import { sound, wav } from "./sound.mjs";
 
 const args = process.argv.slice(2);

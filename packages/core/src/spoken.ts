@@ -68,7 +68,9 @@ const NAMES: BookName[] = (() => {
       out.push({ book, words });
   };
   for (const table of [BOOK_NAMES.en!, BOOK_NAMES.ceb!])
-    table.forEach(([name], i) => add(NUMBERED.get(i + 1) ?? i + 1, name));
+    table.forEach(([name], i) => {
+      add(NUMBERED.get(i + 1) ?? i + 1, name);
+    });
   SPOKEN.split("|").forEach((group, i) => {
     const book = SPOKEN_BOOKS[i]!;
     // multi-word names are written whole; the rest are one word each
@@ -142,7 +144,9 @@ const UNITS: Record<string, number> = {};
 const TEENS: Record<string, number> = {};
 const TENS: Record<string, number> = {};
 const words = (table: Record<string, number>, s: string, from: number, step = 1) =>
-  s.split("|").forEach((group, i) => group.split(" ").forEach((w) => (table[w] = from + i * step)));
+  s.split("|").forEach((group, i) => {
+    for (const w of group.split(" ")) table[w] = from + i * step;
+  });
 // English; Spanish as said in Cebuano and Tagalog; Cebuano's own
 words(
   UNITS,

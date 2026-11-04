@@ -94,7 +94,7 @@ export function useAutopilot(op: Operator, listening: Listening & { bible?: EwBi
     const o = autopilotOf(device().listenAutopilot);
     const { op } = now.current;
     const shown = o.on ? (o.to === "live" ? op.live : op.preview) : null;
-    if (!shown || shown.item.type !== "scripture") return undefined;
+    if (shown?.item.type !== "scripture") return undefined;
     const item = shown.item;
     const key = `${item.bibleId}|${item.passage}`;
     const at = Date.now() / 1000;

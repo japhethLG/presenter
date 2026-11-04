@@ -18,6 +18,7 @@ import type {
   Theme,
   Transition,
 } from "@ewport/core";
+import { BIG_STORES, type BigStoreName, SMALL_STORES, type SmallStoreName } from "@ewport/protocol";
 
 export interface StoredBible {
   id: string;
@@ -85,7 +86,7 @@ export interface Collection {
   songIds: string[];
 }
 
-interface BigStores {
+interface BigStores extends Record<BigStoreName, unknown> {
   songs: Song;
   themes: Theme;
   presentations: Presentation;
@@ -94,7 +95,7 @@ interface BigStores {
   /** What went live (core/history.ts); entries are only added, and updated once when they leave Live. */
   history: HistoryEntry;
 }
-interface SmallStores {
+interface SmallStores extends Record<SmallStoreName, unknown> {
   schedules: SavedSchedule;
   collections: Collection;
   settings: Settings;
@@ -103,8 +104,8 @@ interface SmallStores {
 export type BigStore = keyof BigStores;
 export type SmallStore = keyof SmallStores;
 export type Store = BigStore | SmallStore;
-export const BIG: BigStore[] = ["songs", "themes", "presentations", "bibles", "media", "history"];
-export const SMALL: SmallStore[] = ["schedules", "collections", "settings", "remoteDevices"];
+export const BIG: BigStore[] = [...BIG_STORES];
+export const SMALL: SmallStore[] = [...SMALL_STORES];
 
 /** One change waiting to go to the server; `data` null is a delete. */
 export interface Change {
@@ -135,7 +136,7 @@ export const whenChanged = (callback: () => void) => (onChange = callback);
 let opening: Promise<IDBDatabase> | undefined;
 
 function db(): Promise<IDBDatabase> {
-  return (opening ??= new Promise<IDBDatabase>((resolve, reject) => {
+  opening ??= new Promise<IDBDatabase>((resolve, reject) => {
     // 2 added presentations; 3 the files and the outbox (records name their file by hash); 4 the history
     const req = indexedDB.open("presenter", 4);
     req.onupgradeneeded = () => {
@@ -159,7 +160,8 @@ function db(): Promise<IDBDatabase> {
       opening = undefined;
     };
     return d;
-  }));
+  });
+  return opening;
 }
 
 const done = <T>(req: IDBRequest<T>) =>
@@ -191,9 +193,12 @@ export async function get<S extends BigStore>(
 const mediaChannel =
   typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("presenter-media");
 const mediaListeners = new Set<() => void>();
-if (mediaChannel) mediaChannel.onmessage = () => mediaListeners.forEach((f) => f());
+if (mediaChannel)
+  mediaChannel.onmessage = () => {
+    for (const f of mediaListeners) f();
+  };
 function mediaChanged() {
-  mediaListeners.forEach((f) => f());
+  for (const f of mediaListeners) f();
   mediaChannel?.postMessage("changed");
 }
 /** Told when media records change, here or in another window; returns how to stop. */
@@ -283,7 +288,7 @@ async function replacedFiles(store: string, values: unknown[]): Promise<string[]
   const out: string[] = [];
   for (const v of values as (StoredMedia | StoredBible)[]) {
     const old = await get(store, keyOf(store, v as never));
-    if (old && old.hash && old.hash !== v.hash) out.push(old.hash);
+    if (old?.hash && old.hash !== v.hash) out.push(old.hash);
   }
   return out;
 }
@@ -400,7 +405,7 @@ export interface DeviceSettings {
   /** Listening for verses (operator/useListening.ts): the microphone (the default one when absent), and the Bible suggestions are in (the first when absent). */
   listenDevice?: string;
   listenBible?: string;
-  /** The speech model (apps/web/listen.json, or "both"; omni-300m when absent), run in Presenter Companion. */
+  /** The speech model (packages/listen/models.json, or "both"; omni-300m when absent), run in Presenter Companion. */
   listenModel?: string;
   /** Speed seen while listening, by model, in the companion: seconds of work per second of speech. */
   listenMeasured?: Record<string, number>;
@@ -487,9 +492,8 @@ export async function receive(changes: Change[]): Promise<void> {
     if (!mine.length) continue;
     const all = smallAll(store);
     for (const c of mine)
-      c.data === null
-        ? delete all[c.id]
-        : (all[c.id] = { updated: c.updated, data: c.data as never });
+      if (c.data === null) delete all[c.id];
+      else all[c.id] = { updated: c.updated, data: c.data as never };
     write(`docs.${store}`, all);
   }
 }

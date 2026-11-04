@@ -70,7 +70,7 @@ export const scenarios = [
       // it goes full screen, or, where the browser wants a click first (headless Chrome on
       // http://localhost), the note asks for one
       await popup.waitForFunction(
-        () => document.fullscreenElement || document.querySelector(".fill-note"),
+        () => document.fullscreenElement || document.querySelector("[data-slot=fill-note]"),
       );
       // the settings name the screens, and automatic means the projector
       await p.getByRole("button", { name: "Settings" }).click();
@@ -98,7 +98,7 @@ export const scenarios = [
   [
     "the companion app, in Settings: not running; the downloads the site has; running, it answers this site's pages and no other",
     async () => {
-      const { createCompanion } = await import("../../apps/companion/companion.ts");
+      const { createCompanion } = await import("../../../apps/companion/companion.ts");
       const origin = new globalThis.URL(page.url()).origin;
       // a port of its own: never a companion this computer may be running
       const port = 47398;

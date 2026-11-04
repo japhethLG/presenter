@@ -16,8 +16,8 @@ export const scenarios = [
   [
     "the remote on the local network (0.26): paired by its QR code's address, it shows Live as it looks and steps it; previews from the library and goes live; kept paired; removed, shut out",
     async () => {
-      const { createCompanion } = await import("../../apps/companion/companion.ts");
-      const { createRemoteRelay } = await import("../../apps/companion/remote.ts");
+      const { createCompanion } = await import("../../../apps/companion/companion.ts");
+      const { createRemoteRelay } = await import("../../../apps/companion/remote.ts");
       const port = 47396;
       // (a port of its own: the companion started again later is at the same address, as on a real computer)
       const relay = createRemoteRelay({ port: 47398, host: "127.0.0.1" });

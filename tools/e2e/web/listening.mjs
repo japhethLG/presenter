@@ -46,8 +46,8 @@ export const scenarios = [
       );
 
       // the companion, running the models natively (apps/companion/listen.ts), each downloaded from this site the first time
-      const { createCompanion } = await import("../../apps/companion/companion.ts");
-      const { createListening } = await import("../../apps/companion/listen.ts");
+      const { createCompanion } = await import("../../../apps/companion/companion.ts");
+      const { createListening } = await import("../../../apps/companion/listen.ts");
       // kept between runs: 2 GB
       const listening = createListening({ dataDir: `${root}.cache/e2e/companion-listen` });
       // a port of its own (the system picks): never a companion this computer may be running

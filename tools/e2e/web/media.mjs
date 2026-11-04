@@ -416,7 +416,7 @@ export const scenarios = [
       expectEqual(await colourIn(mediaCard(page, "E2E Red.png")), BLUE, "the new file on its card");
       await mediaCard(page, "E2E Red.png").dblclick();
       await scheduleItem(page, "E2E Red.png").dblclick();
-      await output.waitForFunction(() => !document.querySelector(".leaving"));
+      await output.waitForFunction(() => !document.querySelector("[data-state=leaving]"));
       expectEqual(
         await colourIn(output.locator("[data-slot=track-background]")),
         BLUE,

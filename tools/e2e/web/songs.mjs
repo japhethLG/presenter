@@ -44,7 +44,7 @@ export const scenarios = [
       // settled first: no transition running, and the same twice in a row
       await output.waitForFunction(
         () =>
-          !document.querySelector(".leaving") &&
+          !document.querySelector("[data-state=leaving]") &&
           [...document.querySelectorAll("video")].every((v) => v.readyState >= 2),
       );
       let before = await shown();

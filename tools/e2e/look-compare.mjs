@@ -27,6 +27,8 @@ const load = (n, f) =>
 const LISTS =
   /^(transition|animation)-(duration|delay|timing-function|behavior|iteration-count|direction|fill-mode|play-state|composition)$/;
 function normal(prop, value) {
+  // a blob: URL is new on every run; whether there is a picture is what's compared
+  if (value.includes("blob:")) value = value.replace(/blob:[^")]+/g, "blob:");
   if (!LISTS.test(prop) || !value.includes(",")) return value;
   const parts = value.split(/,(?![^(]*\))/).map((v) => v.trim());
   return parts.every((v) => v === parts[0]) ? parts[0] : value;

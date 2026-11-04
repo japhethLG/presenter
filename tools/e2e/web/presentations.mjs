@@ -70,7 +70,7 @@ export const scenarios = [
         "the title as the deck styles it, and its picture",
       );
       expect(await output.getByText("• First point").isVisible(), "the bulleted body");
-      await output.waitForFunction(() => !document.querySelector(".leaving"));
+      await output.waitForFunction(() => !document.querySelector("[data-state=leaving]"));
       await output.screenshot({ path: `${out}/output-pptx.png` });
       // what is actually on top in the middle of the title (the DOM can hold text that is covered)
       const onTop = await output.evaluate(() => {
@@ -86,7 +86,7 @@ export const scenarios = [
       // then LibreOffice's drawing, in its place, live: its hidden slide left out, as the app leaves it out
       await drawnBy(page, "Sunday");
       await output.locator("[data-testid=drawn-slide]").waitFor();
-      await output.waitForFunction(() => !document.querySelector(".leaving"));
+      await output.waitForFunction(() => !document.querySelector("[data-state=leaving]"));
       expectEqual(
         await output.getByText("Welcome & Worship").count(),
         0,
@@ -215,7 +215,7 @@ export const scenarios = [
         .getByRole("img", { name: "Slideshow" });
       await tag.waitFor({ timeout: 120_000 });
       await output.locator("iframe[data-slot=slideshow][data-state=covering]").waitFor();
-      await output.waitForFunction(() => !document.querySelector(".leaving"));
+      await output.waitForFunction(() => !document.querySelector("[data-state=leaving]"));
       expectEqual(
         await output.locator("[data-testid=drawn-slide]").count(),
         0,
@@ -282,7 +282,7 @@ export const scenarios = [
   [
     "the same presentation with the companion: PowerPoint plays it (a stand-in here, behind the real companion), its window's pictures drawn on the output, a click at a time; a slide chosen in Live starts its show there; a deck added then is drawn by PowerPoint, and edited in PowerPoint (a stand-in too), each save there coming back",
     async () => {
-      const { createCompanion } = await import("../../apps/companion/companion.ts");
+      const { createCompanion } = await import("../../../apps/companion/companion.ts");
       const port = 47394;
       const { powerpoint, capture, asked, shown } = await standInPowerPoint();
       // Office as the companion drives it to edit a file: what it was asked, and the user's saves there, by hand
@@ -481,7 +481,7 @@ export const scenarios = [
   [
     "Live's tabs: a verse in the middle of the sermon leaves its PowerPoint show as it was, at its slide and click; Back returns there, a deck in Preview meanwhile not taking its place; 1, 2, 3 pick a tab; Media its own; a tab closed; History by tab",
     async () => {
-      const { createCompanion } = await import("../../apps/companion/companion.ts");
+      const { createCompanion } = await import("../../../apps/companion/companion.ts");
       const port = 47394;
       const { powerpoint, capture, asked, shown } = await standInPowerPoint();
       const companion = createCompanion({

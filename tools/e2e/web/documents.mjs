@@ -534,7 +534,7 @@ export const scenarios = [
       );
       await page.getByRole("button", { name: "Go live", exact: true }).click();
       await output.locator("[data-testid=drawn-slide]").waitFor();
-      await output.waitForFunction(() => !document.querySelector(".leaving"));
+      await output.waitForFunction(() => !document.querySelector("[data-state=leaving]"));
       await output.screenshot({ path: `${out}/output-pptx-drawn.png` });
       await tab(page, "Songs");
     },

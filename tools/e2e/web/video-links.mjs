@@ -78,7 +78,7 @@ export const scenarios = [
       // live: the output plays it, Live shows a still
       await scheduleItem(page, "Welcome Video").dblclick();
       await output.waitForFunction(() =>
-        document.querySelector("iframe.embed-frame")?.src.includes("youtube.com/embed/AbCdEfGhIjK"),
+        document.querySelector("iframe[data-kind=embed-frame]")?.src.includes("youtube.com/embed/AbCdEfGhIjK"),
       );
       await output.waitForFunction(() => window.told.includes("playVideo"), null, {
         timeout: 10_000,
@@ -111,12 +111,12 @@ export const scenarios = [
       // Clear keeps a video, like a picture; Black takes it off
       await press(page, "c");
       await output.waitForTimeout(400);
-      expectEqual(await output.locator("iframe.embed-frame").count(), 1, "still there in Clear");
+      expectEqual(await output.locator("iframe[data-kind=embed-frame]").count(), 1, "still there in Clear");
       await press(page, "c");
       await press(page, "b");
-      await output.waitForFunction(() => !document.querySelector("iframe.embed-frame"));
+      await output.waitForFunction(() => !document.querySelector("iframe[data-kind=embed-frame]"));
       await press(page, "b");
-      await output.waitForFunction(() => document.querySelector("iframe.embed-frame"));
+      await output.waitForFunction(() => document.querySelector("iframe[data-kind=embed-frame]"));
       await output.screenshot({ path: `${out}/output-embed.png` });
 
       // a video of the library's (0.24): on the output with its controls under Live; paused and sought there, the output's follows
@@ -145,7 +145,7 @@ export const scenarios = [
       );
       // the YouTube video live again, as the rest of this scenario has it
       await scheduleItem(page, "Welcome Video").dblclick();
-      await output.waitForFunction(() => document.querySelector("iframe.embed-frame"));
+      await output.waitForFunction(() => document.querySelector("iframe[data-kind=embed-frame]"));
 
       // a picture at a link: downloaded into the library
       // (here a site of the test's own on this machine; against a deployed copy, that site's icon)
@@ -221,7 +221,7 @@ export const scenarios = [
       await deleteIt();
       expect((await asked).includes(LIVE_NOTE), `the question says it is live: ${await asked}`);
       await card.waitFor({ state: "detached" });
-      await output.waitForFunction(() => !document.querySelector("iframe.embed-frame"));
+      await output.waitForFunction(() => !document.querySelector("iframe[data-kind=embed-frame]"));
       expectEqual(await thumbs(page, "Live").count(), 0, "nothing live");
       await context.unroute(/^https:\/\/www\.youtube\.com\/embed\//);
       await context.unroute(/^https:\/\/i\.ytimg\.com\//);

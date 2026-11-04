@@ -99,6 +99,8 @@ async function forced(page, states) {
         cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: states }).catch(() => {}),
       ),
     );
+    // the app's transitions (120 ms) run to their end before the styles are read
+    await page.waitForTimeout(300);
     const read = await page.evaluate(readStyles, [...SKIP]);
     await Promise.all(
       nodeIds.map((nodeId) =>

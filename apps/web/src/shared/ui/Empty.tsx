@@ -3,9 +3,8 @@ import type { HTMLAttributes, ReactNode, Ref } from "react";
 import { cn } from "./cn.ts";
 
 /**
- * What an empty list shows: what it is for, and how to fill it (the old `.empty-state`).
- * The root keeps the `empty-state` class: the schedule's CSS finds it as the list's next sibling
- * (`.schedule-list:has(+ .empty-state)`), until that rule moves.
+ * What an empty list shows: what it is for, and how to fill it. Its root is
+ * `data-slot="empty-state"`: the schedule's list finds it as its next sibling.
  */
 export function Empty({
   icon: Icon,
@@ -23,7 +22,7 @@ export function Empty({
     <div
       data-slot="empty-state"
       className={cn(
-        "empty-state flex flex-col items-center text-center gap-1.5 py-8 px-5 text-fg-subtle",
+        "flex flex-col items-center text-center gap-1.5 py-8 px-5 text-fg-subtle",
         className,
       )}
       {...rest}

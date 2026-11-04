@@ -19,7 +19,6 @@ import { LinkDialog } from "../documents/LinkDialog.tsx";
 import { SlideView } from "../../shared/slides/SlideView.tsx";
 import { startDrag } from "../state/drag.ts";
 import {
-  BG_CLEAR,
   Button,
   cn,
   Empty,
@@ -30,6 +29,7 @@ import {
   type MenuEntry,
   Spacer,
   TEXT,
+  segmentVariants,
 } from "../../shared/ui/index.ts";
 import type { NewItem, LibraryProps } from "./types.ts";
 import { Card, CARD_ACTION, CARD_W, CardMenu } from "./Card.tsx";
@@ -48,12 +48,7 @@ export const hasFiles = (e: React.DragEvent) => e.dataTransfer.types.includes("F
  * Show all, pictures, videos…: buttons in a well, the chosen one raised. Chosen, it stays so under
  * the pointer (its rule came after `button:hover`, at the same specificity).
  */
-const SEGMENT = cn(
-  "h-5.5 border-0 border-none border-current text-fg-muted text-sm",
-  BG_CLEAR,
-  "aria-checked:bg-surface-4 aria-checked:bg-position-[initial] aria-checked:text-fg",
-  "aria-checked:enabled:hover:bg-surface-4",
-);
+const SEGMENT = segmentVariants({ size: "sm" });
 
 export function Media({
   media,

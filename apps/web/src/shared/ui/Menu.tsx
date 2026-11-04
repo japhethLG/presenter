@@ -62,8 +62,7 @@ const HINT_LIT =
 
 /**
  * A button that opens a list of actions. Arrow keys move through it; Escape closes it.
- * `className` is for the root (which keeps the `menu-root` class: a library rule finds it with
- * `:has(.menu-root)`), `triggerClassName` and `listClassName` for the button and the list.
+ * `className` is for the root, `triggerClassName` and `listClassName` for the button and the list.
  * Tests find the list by `data-slot="menu"`. Other props go on the root.
  */
 export function Menu({
@@ -111,7 +110,7 @@ export function Menu({
     items[(at + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
   };
   return (
-    <div className={cn("menu-root relative", className)} {...rest} ref={mergeRefs(root, outer)}>
+    <div className={cn("relative", className)} {...rest} ref={mergeRefs(root, outer)}>
       <button
         type="button"
         className={cn(TRIGGER, triggerClassName)}

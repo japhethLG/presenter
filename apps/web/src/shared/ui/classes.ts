@@ -21,6 +21,12 @@ export const FONT_INHERIT = "[:where(&)]:[font:inherit]";
  */
 export const BG_CLEAR = "bg-transparent bg-position-[0_0]";
 
+/** A labelled field: a `<label>` with its small label over the control (the old `.field`). */
+export const FIELD_LABEL = "flex flex-col gap-1 text-fg-muted text-xs font-medium";
+
+/** A checkbox and its words: a `<label>` around a Checkbox (the old `.check`). */
+export const CHECK_LABEL = "flex items-center gap-1.5 text-md text-fg cursor-pointer";
+
 /** Text styles for any element. */
 export const TEXT = {
   /** Secondary text: `.muted`. */

@@ -1,33 +1,24 @@
 // The classes the document dialogs share (importing a document or a lyric sheet, the slides and
 // verses AI makes of one), and the fields and checkboxes the editors have too (docs/styling.md).
-import { BG_CLEAR, cn } from "../../shared/ui/index.ts";
+import { segmentVariants } from "../../shared/ui/index.ts";
 
 /** A labelled field (`<label>`, the old `.field`): its small label over the control. */
-export const FIELD_LABEL = "flex flex-col gap-1 text-fg-muted text-xs font-medium";
+export { FIELD_LABEL } from "../../shared/ui/index.ts";
 
 /** A short field's control (the old `.field.small input`). */
 export const SMALL_INPUT = "w-19";
 
 /** A checkbox and its words (`<label>`, the old `.check`). */
-export const CHECK = "flex items-center gap-1.5 text-md text-fg cursor-pointer";
+export { CHECK_LABEL as CHECK } from "../../shared/ui/index.ts";
 
 /** What went wrong, under a form (the old `.form-error`). */
 export const FORM_ERROR = "text-danger text-sm";
 
 /** A choice of a few (the old `.segmented`, `role="radiogroup"`). */
-export const SEGMENTED = "flex p-0.5 gap-0.5 rounded-sm bg-field border border-line-strong";
+export { SEGMENTED } from "../../shared/ui/index.ts";
 
-/**
- * One choice of it (`.segmented button`, at the document import's size), on a Button: no border,
- * clear until pointed at. The chosen one stays so under the pointer and pressed (its rule
- * outranked the button's hover and pressed ones).
- */
-export const SEGMENT = cn(
-  "h-6.5 py-0 px-2.5 border-0 border-none border-current text-fg-muted text-md",
-  BG_CLEAR,
-  "aria-checked:bg-surface-4 aria-checked:bg-position-[initial] aria-checked:text-fg",
-  "aria-checked:enabled:hover:bg-surface-4 aria-checked:enabled:active:bg-surface-4",
-);
+/** One choice of it, on a Button. */
+export const SEGMENT = segmentVariants({ size: "md" });
 
 /** The import dialogs' size (DocumentImport, LyricSheetImport). */
 export const DOCUMENT_DIALOG = "w-[min(760px,94vw)] max-h-[min(720px,92vh)]";

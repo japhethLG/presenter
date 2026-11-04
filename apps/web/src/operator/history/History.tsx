@@ -42,6 +42,7 @@ import {
   IconButton,
   Input,
   Select,
+  segmentVariants,
 } from "../../shared/ui/index.ts";
 import { shownVerse } from "../state/shownVerse.ts";
 import { useOperatorContext } from "../state/OperatorContext.tsx";
@@ -92,12 +93,7 @@ const TOGGLE = cn(
   "enabled:hover:active:bg-transparent enabled:hover:active:bg-position-[0_0]",
 );
 /** One of the two ways to list it (a segmented control); the one chosen stays so under the pointer. */
-const SEGMENT = cn(
-  BARE,
-  "flex-1 h-5.5 px-2.5 text-fg-muted text-sm",
-  "aria-checked:bg-surface-4 aria-checked:bg-position-[initial] aria-checked:text-fg",
-  "aria-checked:enabled:hover:bg-surface-4",
-);
+const SEGMENT = cn(segmentVariants({ size: "sm" }), "flex-1");
 /** A tab's heading, which folds it (always first in its group, so with no line above it). */
 const TAB = cn(
   BARE,

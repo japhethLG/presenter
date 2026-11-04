@@ -85,10 +85,49 @@ function PairCode({ code, changes, lasts }: { code: string; changes: number; las
   );
 }
 
+/** What remotes call this computer, choosing between the account's computers; renamed here. */
+function ComputerName({ name, rename }: { name: string; rename(name: string): void }) {
+  const [editing, setEditing] = useState<string | null>(null);
+  if (editing === null)
+    return (
+      <p className="remote-computer muted small">
+        <span>
+          Remotes see this computer as <strong data-testid="remote-computer">{name}</strong>
+        </span>
+        <button type="button" className="link-btn" onClick={() => setEditing(name)}>
+          Rename
+        </button>
+      </p>
+    );
+  const done = () => {
+    rename(editing);
+    setEditing(null);
+  };
+  return (
+    <form
+      className="remote-computer"
+      onSubmit={(e) => {
+        e.preventDefault();
+        done();
+      }}
+    >
+      <input
+        aria-label="This computer's name"
+        value={editing}
+        maxLength={60}
+        autoFocus
+        onChange={(e) => setEditing(e.target.value)}
+        onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), setEditing(null))}
+      />
+      <button type="submit">Save</button>
+    </form>
+  );
+}
+
 type Row = { id: string; name: string; connected?: ConnectedRemote; seen?: number; paired: boolean };
 
 export function RemotePanel({ host, presenting }: { host: RemoteHost; presenting: boolean }) {
-  const { on, turn, status, online, connected, code, codeChanges, codeLasts, pairUrls, typeUrls, onlinePairUrl, devices, removeDevice } = host;
+  const { on, turn, status, online, connected, code, codeChanges, codeLasts, pairUrls, typeUrls, onlinePairUrl, devices, removeDevice, computer, renameComputer } = host;
   // one list: each paired device (connected now or when last seen), then the ones in without pairing (signed in to the account)
   const rows: Row[] = [
     ...devices.map((d) => ({ id: d.id, name: d.name, seen: d.seen, paired: true, connected: connected.find((c) => c.device === d.id) })),
@@ -185,6 +224,7 @@ export function RemotePanel({ host, presenting }: { host: RemoteHost; presenting
             ) : online.phase === "connecting" ? (
               <p className="muted small remote-note">Online: not connected (no internet?); trying again.</p>
             ) : null}
+            <ComputerName name={computer} rename={renameComputer} />
           </>
         )}
       </section>

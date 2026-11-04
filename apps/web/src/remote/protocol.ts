@@ -95,6 +95,8 @@ export type ToRemote =
       t: "welcome";
       v: number;
       device: { id: string; name: string; token?: string };
+      /** What the computer it controls is called. */
+      computer?: string;
       /** Both ways to this computer: its addresses on the local network, and the online relay (its server and session). */
       via: { lan?: string[]; online?: { server: string; session: string } };
     }

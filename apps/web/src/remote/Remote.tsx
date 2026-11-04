@@ -42,6 +42,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { clock, followedAt } from "../MediaPlayback.ts";
 import { SlideView } from "../SlideView.tsx";
 import type { Connection, RemoteClient } from "./client.ts";
+import { found } from "./Computers.tsx";
 import type { RemoteItem, RemoteLibrary, RemoteSlides, RemoteState } from "./protocol.ts";
 
 const ICON = { size: 18, strokeWidth: 1.75, "aria-hidden": true } as const;
@@ -725,10 +726,27 @@ function TopBar({
     <header className="top">
       <span className="wordmark">Presenter</span>
       <span className="eyebrow">Remote</span>
-      <span className={`pill ${tone}`} data-testid="remote-route" title={conn.phase === "in" ? `${label} · ${conn.device.name}` : label}>
+      <span
+        className={`pill ${tone}`}
+        data-testid="remote-route"
+        title={conn.phase === "in" ? `${label} · controlling ${conn.computer ?? "the presenting computer"} · this device: ${conn.device.name}` : label}
+      >
         <Icon {...ICON} size={14} />
-        <span className="pill-text">{conn.phase === "in" ? `${label} · ${conn.device.name}` : label}</span>
+        <span className="pill-text">{conn.phase === "in" ? `${label} · ${conn.computer ?? conn.device.name}` : label}</span>
       </span>
+      {/* the website's page, the account having more than one computer with the remote on: another of them */}
+      {client.onlinePage && found.computers.length > 1 && (
+        <button
+          type="button"
+          className="link small"
+          onClick={() => {
+            location.hash = "choose";
+            location.reload();
+          }}
+        >
+          Switch computer
+        </button>
+      )}
       {/* online, from the website: the local network is only a link to tap (a page from the website can't reach it itself) */}
       {conn.phase === "in" && client.onlinePage && conn.lan?.[0] && device && (
         <a className="link small" href={`${conn.lan[0]}#device=${device}`}>

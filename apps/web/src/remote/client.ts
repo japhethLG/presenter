@@ -52,7 +52,7 @@ const stored = () => read(TOKEN);
 
 export type Connection =
   | { phase: "connecting" }
-  | { phase: "in"; device: { id: string; name: string }; via: "lan" | "online"; lan?: string[] }
+  | { phase: "in"; device: { id: string; name: string }; via: "lan" | "online"; lan?: string[]; computer?: string }
   | { phase: "out"; why: string; reload?: boolean }
   | { phase: "lost" }
   /** Online, the computer presenting isn't connected (yet). */
@@ -131,7 +131,7 @@ export class RemoteClient {
         const session = this.onlinePage ? fragment().get("session") : undefined;
         const keep = new URLSearchParams({ ...(session ? { session } : {}), ...(token && m.device.id !== "account" ? { device: token } : {}) }).toString();
         history.replaceState(null, "", keep ? `#${keep}` : location.pathname);
-        return this.onConnection({ phase: "in", device: { id: m.device.id, name: m.device.name }, via: this.via, lan: m.via.lan });
+        return this.onConnection({ phase: "in", device: { id: m.device.id, name: m.device.name }, via: this.via, lan: m.via.lan, computer: m.computer });
       }
       if (m.t === "denied") {
         this.stopped = true;

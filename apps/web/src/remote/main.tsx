@@ -3,37 +3,41 @@
 import { createRoot } from "react-dom/client";
 import { setMediaSource } from "../platform.ts";
 import { RemoteClient } from "./client.ts";
+import { ChooseComputer, found, listComputers, pick, signInToken } from "./Computers.tsx";
 import { Remote } from "./Remote.tsx";
 import "../slides.css";
 import "./remote.css";
 
-/**
- * The website's remote page (not the companion's, which is served at "/"), opened without saying which
- * computer: signed in to the account here, the computer presenting for it (the newest), found online.
- */
-async function findSession() {
-  if (location.pathname === "/" || new URLSearchParams(location.hash.slice(1)).get("session")) return;
-  let token: string | undefined;
-  try {
-    token = (JSON.parse(localStorage.getItem("presenter.account") ?? "null") as { token?: string } | null)?.token;
-  } catch {}
-  if (!token) return;
-  const r = await fetch(new URL("api/remote/sessions", location.href), { headers: { Authorization: `Bearer ${token}` } }).catch(() => null);
-  const sessions = r?.ok ? ((await r.json()) as { sessions: { session: string }[] }).sessions : [];
-  if (sessions[0]) history.replaceState(null, "", `#session=${sessions[0].session}`);
-}
-
-await findSession();
 const root = createRoot(document.getElementById("root")!);
-if (location.pathname !== "/" && !new URLSearchParams(location.hash.slice(1)).get("session"))
-  // the website's page, not signed in, not told which computer
-  root.render(
-    <p className="banner" style={{ margin: 16 }}>
-      Open the remote from the code on the presenting computer (its Remote button), or sign in to the church&apos;s account on this browser first.
-    </p>,
-  );
-else {
+const fragment = () => new URLSearchParams(location.hash.slice(1));
+
+function start() {
   const client = new RemoteClient();
   setMediaSource((path) => client.file(path));
   root.render(<Remote client={client} />);
+}
+
+// the companion's page (at "/"), or the website's told which computer: that one
+if (location.pathname === "/" || fragment().get("session")) start();
+else {
+  // the website's page, not told which computer: signed in to the account here, its computers with the remote on
+  const token = signInToken();
+  const computers = token ? await listComputers(token) : null;
+  if (!token || !computers)
+    root.render(
+      <p className="banner" style={{ margin: 16 }}>
+        Open the remote from the code on the presenting computer (its Remote button), or sign in to the church&apos;s account on this browser first.
+      </p>,
+    );
+  else {
+    found.computers = computers;
+    const go = (session: string) => {
+      history.replaceState(null, "", `#session=${session}`);
+      start();
+    };
+    const choosing = fragment().has("choose");
+    const sure = pick(computers, choosing);
+    if (sure) go(sure.session);
+    else root.render(<ChooseComputer token={token} first={computers} choosing={choosing} onChoose={(c) => go(c.session)} />);
+  }
 }

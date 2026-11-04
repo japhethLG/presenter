@@ -38,7 +38,7 @@ import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { createRemoteRelay } from "./remote-relay.js";
 
-export const STORES = ["songs", "themes", "presentations", "bibles", "media", "history", "schedules", "collections", "settings"];
+export const STORES = ["songs", "themes", "presentations", "bibles", "media", "history", "schedules", "collections", "settings", "remoteDevices"];
 const MAX_JSON = 64 * 1024 * 1024;
 const MAX_FILE = 4 * 1024 * 1024 * 1024;
 const PAGE = 500;

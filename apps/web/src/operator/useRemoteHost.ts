@@ -8,8 +8,9 @@
 // Who may: a device paired by the QR code, or by the same 6-digit code typed
 // on it (each code good for ten minutes; five wrong ones from one address
 // shut it out for five), which is then given a token of its own to keep. The tokens are
-// kept in the account's settings as hashes (remoteDevices), so every computer
-// of the account knows the same devices, and each can be removed. And a
+// kept in the account's library as hashes, one record per device (the
+// remoteDevices store), so every computer of the account knows the same
+// devices, and each can be removed. And a
 // device signed in to the same account, without pairing (online only: the
 // server says so).
 //
@@ -21,9 +22,9 @@ import { embedOf, type EwBible, formatRef, LIVE_TAB_TITLES, liveTabs, parsePassa
 import { useCallback, useEffect, useRef, useState } from "react";
 import { companionBase, companionStatus } from "../companion.ts";
 import { mediaUrl } from "../platform.ts";
-import { account, isDesktop } from "../sync.ts";
+import { account, isDesktop, onRemoteChange } from "../sync.ts";
 import { PROTOCOL, type FromRemote, type RemoteCommand, type RemoteItem, type RemoteLibrary, type RemoteSlides, type RemoteState, type ToRemote } from "../remote/protocol.ts";
-import { device, saveDevice } from "../store.ts";
+import { device, doc, docs, putDoc, type RemoteDevice, saveDevice } from "../store.ts";
 import type { Operator } from "./useOperator.ts";
 
 /** How long a pairing code (in the QR code, or typed) lets a device in. */
@@ -58,6 +59,16 @@ export interface ConnectedRemote {
   address: string;
   device?: string;
 }
+
+/** What a computer is called before the companion says or it's renamed: "Mac (desktop app)", "Windows computer (browser)". */
+function guessComputer() {
+  const ua = navigator.userAgent;
+  const kind = /Macintosh/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows computer" : /Linux/.test(ua) ? "Linux computer" : "Computer";
+  return `${kind} (${isDesktop ? "desktop app" : "browser"})`;
+}
+
+/** The paired devices (the account's, synced), oldest first. */
+const pairedDevices = () => docs("remoteDevices").sort((a, b) => a.paired - b.paired);
 
 const randomText = (bytes: number) =>
   btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(bytes))))
@@ -101,6 +112,17 @@ export function useRemoteHost(op: Operator) {
   const sockets = useRef<Record<Via, WebSocket | null>>({ lan: null, online: null });
   const remotes = useRef(new Map<string, Remote>());
   const [online, setOnline] = useState<OnlineStatus>({ phase: "off" });
+  /** What this computer is called to a remote choosing between the account's computers: as renamed here, else as the companion says, else a guess. */
+  const [named, setNamed] = useState(() => device().computerName);
+  const [companionName, setCompanionName] = useState<string>();
+  const computer = named || companionName || guessComputer();
+  const computerRef = useRef(computer);
+  computerRef.current = computer;
+  const renameComputer = (name: string) => {
+    const n = name.trim().slice(0, 60) || undefined;
+    saveDevice({ ...device(), computerName: n });
+    setNamed(n);
+  };
   /** This computer's id with the online relay: the same each time, so a paired remote finds it again. */
   const session = useRef(device().remoteSession ?? "");
   if (!session.current) {
@@ -111,6 +133,25 @@ export function useRemoteHost(op: Operator) {
   const lanUrls = useRef<string[]>([]);
   const opRef = useRef(op);
   opRef.current = op;
+
+  /** The paired devices (the account's, synced), oldest first. */
+  const [devices, setDevices] = useState<RemoteDevice[]>(pairedDevices);
+  const saveRemoteDevice = (d: RemoteDevice) => {
+    putDoc("remoteDevices", d.id, d);
+    setDevices(pairedDevices());
+  };
+  useEffect(() => onRemoteChange((stores) => void (stores.has("remoteDevices") && setDevices(pairedDevices()))), []);
+  // before 0.26.5 they were one list in the settings: moved, once, by the first computer to see it (a device's newer "last seen" kept)
+  useEffect(() => {
+    const old = op.settings.remoteDevices;
+    if (!old) return;
+    for (const d of old) {
+      const kept = doc("remoteDevices", d.id);
+      if (!kept || (d.seen ?? 0) > (kept.seen ?? 0)) putDoc("remoteDevices", d.id, d);
+    }
+    op.saveSettings({ ...op.settings, remoteDevices: undefined });
+    setDevices(pairedDevices());
+  }, [op.settings.remoteDevices]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** When the code showing changes for the next. */
   const [codeChanges, setCodeChanges] = useState(() => Date.now() + PAIR_MS / 2);
@@ -215,7 +256,7 @@ export function useRemoteHost(op: Operator) {
       r.name = `${r.name} (signed in)`;
       return welcome(r);
     }
-    const devices = op.settings.remoteDevices ?? [];
+    const devices = docs("remoteDevices");
     if (m.device) {
       const hash = await sha256(m.device);
       const known = devices.find((d) => d.hash === hash);
@@ -223,7 +264,7 @@ export function useRemoteHost(op: Operator) {
         r.device = known.id;
         r.name = known.name;
         // when it was last seen, once a day at most (each change syncs)
-        if (!known.seen || Date.now() - known.seen > 86_400_000) op.saveSettings({ ...op.settings, remoteDevices: devices.map((d) => (d.id === known.id ? { ...d, seen: Date.now() } : d)) });
+        if (!known.seen || Date.now() - known.seen > 86_400_000) saveRemoteDevice({ ...known, seen: Date.now() });
         return welcome(r);
       }
     }
@@ -240,7 +281,7 @@ export function useRemoteHost(op: Operator) {
       const token = randomText(24);
       const id = crypto.randomUUID();
       r.device = id;
-      op.saveSettings({ ...op.settings, remoteDevices: [...devices, { id, name: r.name, hash: await sha256(token), paired: Date.now(), seen: Date.now() }] });
+      saveRemoteDevice({ id, name: r.name, hash: await sha256(token), paired: Date.now(), seen: Date.now() });
       return welcome(r, token);
     }
     if (pair) {
@@ -263,6 +304,7 @@ export function useRemoteHost(op: Operator) {
       t: "welcome",
       v: PROTOCOL,
       device: { id: r.device ?? "account", name: r.name, ...(token ? { token } : {}) },
+      computer: computerRef.current,
       via: { lan: lanUrls.current.length ? lanUrls.current : undefined, online: a && sockets.current.online ? { server: a.server, session: session.current } : undefined },
     });
     tell(r, state().full);
@@ -455,6 +497,7 @@ export function useRemoteHost(op: Operator) {
           else setStatus({ phase: "elsewhere" });
         } else if (m.t === "lan") {
           lanUrls.current = m.error ? [] : (m.urls as string[]);
+          if (typeof m.computer === "string") setCompanionName(m.computer);
           setStatus(m.error ? { phase: "error", why: String(m.error) } : { phase: "ready", urls: m.urls as string[], local: (m.local as string | undefined) ?? undefined });
         } else relayed("lan", m);
       };
@@ -486,7 +529,7 @@ export function useRemoteHost(op: Operator) {
       setOnline({ phase: "connecting" });
       const url = new URL("api/remote/host", a.server);
       url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-      url.search = new URLSearchParams({ token: a.token, session: session.current, name: isDesktop ? "The desktop app" : "A browser" }).toString();
+      url.search = new URLSearchParams({ token: a.token, session: session.current, name: computerRef.current }).toString();
       const socket = new WebSocket(url);
       socket.binaryType = "arraybuffer";
       sockets.current.online = socket;
@@ -521,9 +564,8 @@ export function useRemoteHost(op: Operator) {
   }, [output]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a device removed (here or on another computer): shut out now
-  const devices = op.settings.remoteDevices;
   useEffect(() => {
-    const ids = new Set((devices ?? []).map((d) => d.id));
+    const ids = new Set(devices.map((d) => d.id));
     for (const r of remotes.current.values())
       if (r.welcomed && r.device && !ids.has(r.device)) {
         send(r, { t: "denied", why: "This device was removed from the remote.", code: true });
@@ -537,19 +579,25 @@ export function useRemoteHost(op: Operator) {
     if (next) setCode(newCode());
   };
   const removeDevice = (id: string) => {
-    const op = opRef.current;
-    op.saveSettings({ ...op.settings, remoteDevices: (op.settings.remoteDevices ?? []).filter((d) => d.id !== id) });
+    putDoc("remoteDevices", id, null);
+    setDevices(pairedDevices());
   };
   /** Where a device pairs: the remote's addresses, with the pairing code after # (never sent over the network as an address). */
   // (the QR code has the first: an address, which every device resolves; presenter.local is listed for typing)
   const pairUrls = status.phase === "ready" ? [...status.urls, ...(status.local ? [status.local] : [])].map((u) => `${u}#pair=${code}`) : [];
+  // the name known later (the companion said it) or changed: the account's server lists this computer by it
+  useEffect(() => {
+    const s = sockets.current.online;
+    if (s?.readyState === WebSocket.OPEN) s.send(JSON.stringify({ t: "name", name: computer }));
+  }, [computer, online.phase]);
+
   /** The second way in, online, for a device that can't reach this computer. */
   const onlinePairUrl = online.phase === "ready" ? `${online.url}&pair=${code}` : undefined;
 
   /** The addresses to type on a device (then the code), presenter.local first where it answers. */
   const typeUrls = status.phase === "ready" ? [...(status.local ? [status.local] : []), ...status.urls] : [];
 
-  return { on, turn, status, online, connected, code, codeChanges, codeLasts: PAIR_MS / 2, pairUrls, typeUrls, onlinePairUrl, devices: devices ?? [], removeDevice };
+  return { on, turn, status, online, connected, code, codeChanges, codeLasts: PAIR_MS / 2, pairUrls, typeUrls, onlinePairUrl, devices, removeDevice, computer, renameComputer };
 }
 
 export type RemoteHost = ReturnType<typeof useRemoteHost>;

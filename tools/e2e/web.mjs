@@ -3686,6 +3686,15 @@ const ok = await run("web e2e", [
           .getByText(/iPhone|Android|A device|Mac/)
           .waitFor();
         expectEqual(await popover.getByTestId("remote-devices").getByRole("listitem").count(), 1, "one device paired, connected now: one row");
+        // kept one record per device, not a list in the settings (two computers pairing at once can't undo each other)
+        expectEqual(
+          await page.evaluate(() => [
+            Object.keys(JSON.parse(localStorage.getItem("presenter.docs.remoteDevices") ?? "{}")).length,
+            JSON.parse(localStorage.getItem("presenter.docs.settings") ?? "{}").main?.data?.remoteDevices,
+          ]),
+          [1, undefined],
+          "the paired device, in its own store",
+        );
         expect(/^On · 1 connected$/.test(await popover.getByTestId("remote-state").innerText()), "the panel's state: on, one connected");
         await popover.screenshot({ path: `${out}/remote-panel-devices.png` });
         // from the library: previewed on the operator's Preview, then taken live from the phone
@@ -3756,13 +3765,52 @@ const ok = await run("web e2e", [
         await farPage.screenshot({ path: `${out}/remote-online.png` });
         await far.close();
         // signed in to the account on this browser: the website's remote page lets it in without pairing
+        // (the pill names the computer it controls; its own name, "(signed in)", is in its title)
+        await panelOpen();
+        const thisComputer = await popover.getByTestId("remote-computer").innerText();
         const mine = await context.newPage();
         await mine.goto(`${URL}remote`);
-        await mine
-          .getByTestId("remote-route")
-          .getByText(/^Online · .*signed in/)
-          .waitFor({ timeout: 20_000 });
+        await mine.getByTestId("remote-route").getByText(`Online · ${thisComputer}`).waitFor({ timeout: 20_000 });
+        expect(/signed in/.test((await mine.getByTestId("remote-route").getAttribute("title")) ?? ""), "signed in, as its title says");
+        expect(!(await mine.getByRole("button", { name: "Switch computer" }).isVisible()), "one computer on: nothing to switch to");
         await mine.close();
+        // two computers of the account with the remote on (another, at home, on another network): the website's remote asks which
+        const token = await page.evaluate(() => JSON.parse(localStorage.getItem("presenter.account")).token);
+        const home = new globalThis.WebSocket(`${URL.replace(/^http/, "ws")}api/remote/host?${new globalThis.URLSearchParams({ token, session: "e2e-home-laptop", name: "Home laptop" })}`);
+        await new Promise((resolve, reject) => ((home.onopen = resolve), (home.onerror = () => reject(new Failure("the second computer couldn't connect to the relay")))));
+        try {
+          const two = await context.newPage();
+          watchErrors(two, errors);
+          await two.goto(`${URL}remote`);
+          const choose = two.getByRole("region", { name: "Choose a computer" });
+          await choose.getByRole("button", { name: /Home laptop/ }).waitFor({ timeout: 15_000 });
+          await two.screenshot({ path: `${out}/remote-choose.png` });
+          await choose.getByRole("button", { name: new RegExp(thisComputer.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) }).click();
+          await two.getByTestId("remote-route").getByText(`Online · ${thisComputer}`).waitFor({ timeout: 20_000 });
+          await two.getByRole("button", { name: "Switch computer" }).waitFor();
+          // opened again: the one chosen, without asking
+          await two.goto(`${URL}remote`);
+          await two.getByTestId("remote-route").getByText(`Online · ${thisComputer}`).waitFor({ timeout: 20_000 });
+          // renamed on the operator ("Booth PC"), then Switch computer: asked again, by the new name
+          await panelOpen();
+          await popover.getByRole("button", { name: "Rename" }).click();
+          await popover.getByLabel("This computer's name").fill("Booth PC");
+          await popover.getByRole("button", { name: "Save" }).click();
+          await popover.getByTestId("remote-computer").getByText("Booth PC").waitFor();
+          await two.getByRole("button", { name: "Switch computer" }).click();
+          const again = two.getByRole("region", { name: "Choose a computer" });
+          await again.getByRole("button", { name: /Booth PC.*Last used/ }).waitFor({ timeout: 15_000 });
+          await two.screenshot({ path: `${out}/remote-choose-again.png` });
+          // (back to the companion's name for it)
+          await panelOpen();
+          await popover.getByRole("button", { name: "Rename" }).click();
+          await popover.getByLabel("This computer's name").fill("");
+          await popover.getByRole("button", { name: "Save" }).click();
+          await popover.getByTestId("remote-computer").getByText(thisComputer).waitFor();
+          await two.close();
+        } finally {
+          home.close();
+        }
         // the local network gone (the companion stopped): the phone goes online by itself, and back when it returns
         await companion.stop();
         await phone
@@ -3808,6 +3856,24 @@ const ok = await run("web e2e", [
           .first()
           .click();
         await phone.getByText("This device was removed from the remote.").waitFor({ timeout: 10_000 });
+        // a computer still on 0.26.4 or before: its paired devices a list in the settings, synced here; moved to their own records
+        const legacy = { id: "e2e-old-tablet", name: "Old tablet", hash: "0".repeat(64), paired: 1, seen: Date.now() - 3 * 86_400_000 };
+        await page.evaluate(async (legacy) => {
+          const a = JSON.parse(localStorage.getItem("presenter.account"));
+          const main = JSON.parse(localStorage.getItem("presenter.docs.settings") ?? "{}").main?.data ?? {};
+          const r = await fetch(new URL("api/docs", a.server), {
+            method: "POST",
+            headers: { Authorization: `Bearer ${a.token}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ docs: [{ store: "settings", id: "main", updated: Date.now() + 1000, data: { ...main, remoteDevices: [legacy] } }] }),
+          });
+          if (!r.ok) throw new Error(`the old computer's settings: ${r.status}`);
+        }, legacy);
+        await panelOpen();
+        await popover.getByTestId("remote-devices").getByText("Old tablet").waitFor({ timeout: 30_000 });
+        await popover.getByTestId("remote-devices").getByText("Last seen 3 days ago").waitFor();
+        await page.waitForFunction(() => !JSON.parse(localStorage.getItem("presenter.docs.settings") ?? "{}").main?.data?.remoteDevices, null, { timeout: 10_000 });
+        await popover.getByRole("button", { name: "Remove Old tablet" }).click();
+        await popover.getByText("Old tablet").waitFor({ state: "detached" });
         await popover.getByRole("button", { name: "Turn off" }).click();
         await page.keyboard.press("Escape");
       } finally {

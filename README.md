@@ -486,6 +486,7 @@ npm run typecheck
 npm test             # unit tests, plus tests on EasyWorship's own files if reference/extract exists
 npm run e2e          # build, then the browser and desktop end-to-end tests
 E2E_DEV=1 node tools/e2e/web.mjs   # the browser tests against the dev server instead
+node tools/e2e/web.mjs --to media  # the browser tests up to and including one group
 ```
 
 The end-to-end tests need `reference/extract` (from `tools/re/extract.sh`)
@@ -497,7 +498,13 @@ draws Word and PowerPoint files as pages.
 The browser tests start their own sync server, with a throwaway data folder
 and accounts `e2e-1`, `e2e-2`…. Each browser context signs in to its own.
 
-- **`tools/e2e/web.mjs`** drives headless Chrome through these scenarios:
+- **`tools/e2e/web.mjs`** drives headless Chrome through these scenarios.
+  They are in `tools/e2e/web/`, a file per area, with the servers, Chrome and
+  the shared helpers in `web/setup.mjs`. They run in order, each building on
+  the ones before, so `--to <group>` runs a prefix, `--only` runs the groups
+  that stand alone (`library`, `accounts`, `account-rename`), and
+  `E2E_LIST=1` prints the titles without starting anything. The header of
+  `web.mjs` has the details. The scenarios cover:
   - an empty start;
   - importing the demo package and three Bibles, and rejecting other files;
   - song search;

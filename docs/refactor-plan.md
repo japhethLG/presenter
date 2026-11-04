@@ -131,7 +131,7 @@ tools/
   release/   package-desktop.mjs, deploy.sh, icons.mjs, build-capture.sh
   dev/       office-files, listen-files, listen-key, listen, sound
   re/  library/
-  e2e/       lib.mjs + web/<scenario>.mjs, desktop, companion, update, layout, render, windows/
+  e2e/       lib.mjs + web.mjs (web/setup.mjs, web/<area>.mjs), desktop, companion, update, layout, render, windows/
 ```
 
 ## Rules for every phase
@@ -261,9 +261,13 @@ The phase is done in two steps, each passing the e2e before the next starts.
 
 ### Phase 6: tests and tools (`refactor/tests`, medium)
 
-1. Split `tools/e2e/web.mjs` into one file per scenario under
-   `tools/e2e/web/`, sharing `lib.mjs`. Add `node tools/e2e/web.mjs <name>`
-   to run just one scenario.
+1. Split `tools/e2e/web.mjs` into files by area under `tools/e2e/web/`:
+   `setup.mjs` (the servers, Chrome, the helpers and the shared state) and one
+   file per group of scenarios (`library.mjs`, `live.mjs`, `media.mjs`, …),
+   sharing `lib.mjs`. `web.mjs` runs them in order. The scenarios build on
+   each other, so a single one can't run on its own: `--to <group>` runs the
+   groups up to that one, and `--only` runs the few groups that use nothing
+   the others leave. `E2E_LIST=1` prints the titles without starting anything.
 2. Group the tools as shown in the layout above: `release/` and `dev/`, next
    to `re/`, `library/` and `e2e/`. Update the `package.json` scripts, the
    docs and the memory notes that name these paths.

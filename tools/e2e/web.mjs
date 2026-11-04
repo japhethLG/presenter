@@ -3685,7 +3685,9 @@ const ok = await run("web e2e", [
           .getByTestId("remote-connected")
           .getByText(/iPhone|Android|A device|Mac/)
           .waitFor();
-        expectEqual(await popover.getByTestId("remote-devices").getByRole("listitem").count(), 1, "one device paired");
+        expectEqual(await popover.getByTestId("remote-devices").getByRole("listitem").count(), 1, "one device paired, connected now: one row");
+        expect(/^On · 1 connected$/.test(await popover.getByTestId("remote-state").innerText()), "the panel's state: on, one connected");
+        await popover.screenshot({ path: `${out}/remote-panel-devices.png` });
         // from the library: previewed on the operator's Preview, then taken live from the phone
         await phone.getByRole("tab", { name: "Library" }).click();
         await phone.getByLabel("Search songs").fill("A Heart Like");
@@ -3737,7 +3739,7 @@ const ok = await run("web e2e", [
         // online (phase 3): the second way in, through the account's server, for a device that can't reach this computer
         await panelOpen();
         // (folded away while this network works: opened)
-        await popover.getByText("Can't reach it on this network? Online instead").click({ timeout: 20_000 });
+        await popover.getByText("Not on this network? Connect online").click({ timeout: 20_000 });
         const onlineUrl = await popover.getByTestId("remote-online-url").innerText();
         expect(/\/remote#session=[\w-]+&pair=[\w-]+$/.test(onlineUrl), `the online address: ${onlineUrl}`);
         const far = await browser.newContext({ viewport: { width: 390, height: 844 } });

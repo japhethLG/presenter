@@ -1,11 +1,12 @@
 // The remote's panel (the top bar's Remote): on or off for this computer,
-// where to open it (a QR code that pairs a device, and the address), the
-// devices connected now, and the paired ones, each removable. The remote
-// itself runs in useRemoteHost.ts (docs/remote.md).
+// how a device gets in (a QR code that pairs it, or an address and a code
+// typed on it), the online way in, and the devices: the paired ones and the
+// ones connected now, in one list. The remote itself runs in useRemoteHost.ts
+// (docs/remote.md).
 import qrcode from "qrcode-generator";
-import { useMemo } from "react";
-import { X } from "lucide-react";
-import type { RemoteHost } from "./useRemoteHost.ts";
+import { useEffect, useMemo, useState } from "react";
+import { Check, Copy, X } from "lucide-react";
+import type { ConnectedRemote, RemoteHost } from "./useRemoteHost.ts";
 import { IconButton } from "./ui.tsx";
 
 /** A QR code as an SVG path: one square a dark module. */
@@ -33,18 +34,96 @@ const ago = (t?: number) => {
   return days < 1 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
 };
 
+const bare = (u: string) => u.replace(/\/$/, "");
+
+/** An address with a button that copies it. */
+function Address({ url, testId }: { url: string; testId?: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(t);
+  }, [copied]);
+  return (
+    <div className="remote-address">
+      <code data-testid={testId}>{bare(url)}</code>
+      <IconButton
+        icon={copied ? Check : Copy}
+        label={copied ? "Copied" : `Copy ${bare(url)}`}
+        onClick={() =>
+          void navigator.clipboard?.writeText(bare(url)).then(
+            () => setCopied(true),
+            () => {},
+          )
+        }
+      />
+    </div>
+  );
+}
+
+/** The code to type, and how long until the next one shows. */
+function PairCode({ code, changes, lasts }: { code: string; changes: number; lasts: number }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const left = Math.max(0, changes - now);
+  const s = Math.ceil(left / 1000);
+  return (
+    <div className="remote-code-box">
+      <p className="remote-code" data-testid="remote-code" aria-label={`Pairing code ${code}`}>
+        {`${code.slice(0, 3)} ${code.slice(3)}`}
+      </p>
+      <div className="remote-code-meter" aria-hidden>
+        <span style={{ width: `${(left / lasts) * 100}%` }} />
+      </div>
+      <p className="muted small" title="A code lets a device in for ten minutes after it shows.">
+        New code in {Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}
+      </p>
+    </div>
+  );
+}
+
+type Row = { id: string; name: string; connected?: ConnectedRemote; seen?: number; paired: boolean };
+
 export function RemotePanel({ host, presenting }: { host: RemoteHost; presenting: boolean }) {
-  const { on, turn, status, online, connected, code, pairUrls, typeUrls, onlinePairUrl, devices, removeDevice } = host;
+  const { on, turn, status, online, connected, code, codeChanges, codeLasts, pairUrls, typeUrls, onlinePairUrl, devices, removeDevice } = host;
+  // one list: each paired device (connected now or when last seen), then the ones in without pairing (signed in to the account)
+  const rows: Row[] = [
+    ...devices.map((d) => ({ id: d.id, name: d.name, seen: d.seen, paired: true, connected: connected.find((c) => c.device === d.id) })),
+    ...connected.filter((c) => !c.device || !devices.some((d) => d.id === c.device)).map((c) => ({ id: c.key, name: c.name, paired: false, connected: c })),
+  ].sort((a, b) => Number(!!b.connected) - Number(!!a.connected));
+  const live = connected.length;
+  const chip = !on
+    ? { text: "Off", tone: "off" }
+    : status.phase === "ready"
+      ? { text: live ? `On · ${live} connected` : "On", tone: "on" }
+      : status.phase === "starting"
+        ? { text: "Starting", tone: "off" }
+        : onlinePairUrl
+          ? { text: live ? `Online only · ${live} connected` : "Online only", tone: "warn" }
+          : { text: "Not reachable", tone: "warn" };
+  const [primary, ...others] = typeUrls;
   return (
     <div className="popover-body remote-panel">
       <section>
-        <h3>Remote</h3>
-        <p className="muted">
-          Phones, tablets and laptops control the service: Live and Preview as they look, the schedule and the library. They change nothing in the library. On this network, Presenter Companion on this
-          computer serves it; where that can&apos;t be reached, it goes through the account&apos;s server, online.
-        </p>
+        <header className="remote-head">
+          <h3>Remote</h3>
+          <span className={`remote-chip ${chip.tone}`} data-testid="remote-state">
+            <span className="dot" aria-hidden />
+            {chip.text}
+          </span>
+          {on && (
+            <button type="button" className="remote-turn-off" onClick={() => turn(false)}>
+              Turn off
+            </button>
+          )}
+        </header>
+
         {!on ? (
-          <div className="field-row end">
+          <div className="remote-off">
+            <p className="muted">Control the service from a phone, tablet or laptop: Live, Preview, the schedule and the library.</p>
             <button type="button" className="primary" onClick={() => turn(true)}>
               Turn on
             </button>
@@ -53,9 +132,9 @@ export function RemotePanel({ host, presenting }: { host: RemoteHost; presenting
           <>
             {status.phase === "starting" && <p className="muted">Starting…</p>}
             {status.phase === "no-companion" && (
-              <p className="warn-text">Presenter Companion isn&apos;t running on this computer: the remote needs it. Install or start it (Settings, Companion app).</p>
+              <p className="warn-text">Presenter Companion isn&apos;t running on this computer, and this network needs it. Install or start it (Settings, Companion app).</p>
             )}
-            {status.phase === "old-companion" && <p className="warn-text">Update Presenter Companion to use the remote (its menu, Check for Updates).</p>}
+            {status.phase === "old-companion" && <p className="warn-text">Update Presenter Companion to use the remote on this network (its menu, Check for Updates).</p>}
             {status.phase === "elsewhere" && (
               <p className="warn-text">
                 {presenting
@@ -64,84 +143,77 @@ export function RemotePanel({ host, presenting }: { host: RemoteHost; presenting
               </p>
             )}
             {status.phase === "error" && <p className="warn-text">{status.why}</p>}
-            {status.phase === "ready" && (
+
+            {status.phase === "ready" && primary && (
               <div className="remote-pair">
                 <QrCode text={pairUrls[0]!} label="QR code to open the remote and pair a device" />
                 <div className="remote-pair-text">
-                  <p>Scan it with a phone or tablet on this network: the remote opens, and the device stays paired.</p>
-                  <p className="muted">Or open this on the device, and enter the code:</p>
-                  <ul className="remote-urls">
-                    {typeUrls.map((u) => (
-                      <li key={u}>
-                        <code data-testid="remote-address">{u.replace(/\/$/, "")}</code>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="remote-code" data-testid="remote-code" aria-label={`Pairing code ${code}`}>
-                    {`${code.slice(0, 3)} ${code.slice(3)}`}
-                  </p>
-                  <p className="muted small">A code lets a device in for ten minutes; it changes every five.</p>
+                  <p className="remote-step">Scan with a device on this network, or open</p>
+                  <Address url={primary} testId="remote-address" />
+                  {others.length > 0 && (
+                    <details className="remote-others">
+                      <summary>
+                        {others.length} other address{others.length === 1 ? "" : "es"}
+                      </summary>
+                      {others.map((u) => (
+                        <Address key={u} url={u} testId="remote-address" />
+                      ))}
+                    </details>
+                  )}
+                  <p className="remote-step">and enter</p>
+                  <PairCode code={code} changes={codeChanges} lasts={codeLasts} />
                 </div>
               </div>
             )}
+
             {/* the second way in: online, for a device that can't reach this computer (the network keeps devices apart, a firewall) */}
             {onlinePairUrl ? (
               <details className="remote-online" open={status.phase !== "ready" && status.phase !== "starting"}>
-                <summary>Can&apos;t reach it on this network? Online instead</summary>
+                <summary>Not on this network? Connect online</summary>
                 <div className="remote-pair">
                   <QrCode text={onlinePairUrl} label="QR code to open the remote online and pair a device" />
                   <div className="remote-pair-text">
-                    <p>Through the account&apos;s server: needs the internet on both. A device that came in on this network switches online by itself when it loses it.</p>
-                    <code data-testid="remote-online-url">{onlinePairUrl}</code>
+                    <p className="muted">Through the account&apos;s server; needs the internet on both. A device on this network switches online by itself if it loses it.</p>
+                    <code className="remote-online-url" data-testid="remote-online-url">
+                      {onlinePairUrl}
+                    </code>
                   </div>
                 </div>
               </details>
-            ) : (
-              <p className="muted small">
-                {online.phase === "signed-out"
-                  ? "Online: sign in to the church's account to reach this computer online too."
-                  : online.phase === "connecting"
-                    ? "Online: not connected (no internet?); trying again."
-                    : null}
-              </p>
-            )}
-            {connected.length > 0 && (
-              <>
-                <h4 className="eyebrow">Connected now</h4>
-                <ul className="remote-devices" data-testid="remote-connected">
-                  {connected.map((c) => (
-                    <li key={c.key}>
-                      <span>
-                        {c.name} <span className="muted">{c.via === "online" ? "online" : c.address.replace(/^::ffff:/, "")}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-            <div className="field-row end">
-              <button type="button" onClick={() => turn(false)}>
-                Turn off
-              </button>
-            </div>
-          </>
-        )}
-        {devices.length > 0 && (
-          <>
-            <h4 className="eyebrow">Paired devices</h4>
-            <ul className="remote-devices" data-testid="remote-devices">
-              {devices.map((d) => (
-                <li key={d.id}>
-                  <span>
-                    {d.name} <span className="muted">last seen {ago(d.seen)}</span>
-                  </span>
-                  <IconButton icon={X} label={`Remove ${d.name}`} onClick={() => removeDevice(d.id)} />
-                </li>
-              ))}
-            </ul>
+            ) : online.phase === "signed-out" ? (
+              <p className="muted small remote-note">Sign in to the church&apos;s account to reach this computer online too.</p>
+            ) : online.phase === "connecting" ? (
+              <p className="muted small remote-note">Online: not connected (no internet?); trying again.</p>
+            ) : null}
           </>
         )}
       </section>
+
+      {rows.length > 0 && (
+        <section className="remote-devices-box">
+          <h4 className="eyebrow">Devices</h4>
+          <ul className="remote-devices" data-testid="remote-devices">
+            {rows.map((r) => {
+              const c = r.connected;
+              const where = c ? (c.via === "online" ? "Online" : `This network · ${c.address.replace(/^::ffff:/, "")}`) : `Last seen ${ago(r.seen)}`;
+              return (
+                <li key={r.id} className={c ? `on ${c.via}` : "away"} data-testid={c ? "remote-connected" : undefined}>
+                  <span className="dot" aria-hidden />
+                  <span className="remote-device">
+                    <span className="name">{r.name}</span>
+                    <span className="muted small">
+                      {c ? "Connected · " : ""}
+                      {where}
+                      {r.paired ? "" : " · signed in"}
+                    </span>
+                  </span>
+                  {r.paired && <IconButton icon={X} label={`Remove ${r.name}`} onClick={() => removeDevice(r.id)} />}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

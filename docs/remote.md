@@ -1,6 +1,8 @@
 # The remote: design
 
-Status: proposal, 4 November 2026. It replaces the desktop app's phone remote
+Status: agreed 4 November 2026 (the remote may take anything live, from the
+library too; anyone who has paired, or is signed in, may use it; a second, online
+way in; tried on a real phone at church once the local remote is built). It replaces the desktop app's phone remote
 (`apps/desktop/remote.js`), which is desktop-only, local-network-only, and
 unaware of the account. Nothing here is built yet.
 
@@ -103,7 +105,10 @@ sequenceDiagram
 
 ## Who may connect: pairing
 
-- **Anyone who has paired.** The remote panel in the operator window shows a
+- **Signed in to the account: no pairing.** A device already signed in to the
+  church's account (the website, the desktop app) opens the remote without
+  scanning anything; its sign-in is its access.
+- **Anyone else, once paired.** The remote panel in the operator window shows a
   QR code. Scanning it pairs the device: it gets its own device token, kept
   until removed, so a team member pairs once.
 - **The token travels in the address** (after `#`), in the QR code and in the

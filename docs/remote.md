@@ -207,6 +207,17 @@ carries a protocol version; a mismatch says to reload.
    answering only for that name). Local HTTPS needs a domain whose DNS a
    service of ours answers, and certificates for it: not built.*
 
+## The page (0.26.2)
+
+Laid out for the screen it's on (`src/remote/Remote.tsx`, `remote.css`): a
+phone has a tab bar at the bottom (Live, Schedule, Library, Preview) and,
+away from Live, a slim Live bar with Previous and Next; a tablet, or a phone
+on its side, has Live beside Preview, the schedule and the library; a laptop
+has the operator window's columns. Rows of the schedule and the library
+preview with a tap, and go live with their play button (`live-item`). Checked
+at 360, 390 and 430 wide, a phone on its side, tablets both ways, and 1280,
+1440 and 1920: nothing wider than the screen.
+
 ## Testing
 
 - The e2e can test the companion's relay on this computer with a "phone"

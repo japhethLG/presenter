@@ -294,6 +294,12 @@ export function useRemoteHost(op: Operator) {
         op.setPreview({ item: item as ScheduleItem, index: c.index ?? 0 });
         return;
       }
+      case "live-item": {
+        const item = itemOf(c.item);
+        if (!item) return "It isn't there any more.";
+        op.goLive(item as ScheduleItem, c.index ?? 0);
+        return;
+      }
       case "preview-slide":
         if (!op.preview || op.preview.item.id !== c.itemId) return "Preview had changed: shown as it is now.";
         op.setPreview({ ...op.preview, index: c.index });

@@ -64,6 +64,8 @@ export type RemoteCommand =
   | { cmd: "preview"; item: RemoteItem; index?: number }
   | { cmd: "preview-slide"; itemId: string; index: number }
   | { cmd: "go-live"; itemId: string; index: number }
+  /** Something of the schedule or the library straight to the output, from its first slide (a row's play button). */
+  | { cmd: "live-item"; item: RemoteItem; index?: number }
   | { cmd: "media"; action: "play" | "pause" | "start" | "mute" | "sound" }
   | { cmd: "media"; action: "seek"; to: number }
   /** Alerts on the output (phase 4): a message, a nursery number; absent, taken off. */

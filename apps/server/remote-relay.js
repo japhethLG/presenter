@@ -7,7 +7,7 @@
 //
 // The operator page presenting, signed in to its account, holds
 //   wss://…/api/remote/host?token=<its sign-in>&session=<its computer's id>&name=<what to call it>
-// and says { t: "to", conn, msg }, { t: "bin", conn } then a binary message, { t: "drop", conn };
+// and says { t: "to", conn, msg }, { t: "bin", conn } then a binary message, { t: "drop", conn }, { t: "name", name };
 // it is told { t: "open", conn, address, signedIn }, { t: "from", conn, msg }, { t: "gone", conn }.
 // A remote opens
 //   wss://…/api/remote/ws?session=<id>[&token=<a sign-in to the same account: let in without pairing>]
@@ -116,6 +116,8 @@ export function createRemoteRelay({ userOf, address }) {
         } catch {
           return;
         }
+        // what the computer is called, now known (or renamed): for a remote choosing between the account's computers
+        if (m.t === "name") return void (h.name = String(m.name ?? "").slice(0, 60) || h.name);
         const r = remotes.get(m.conn);
         if (!r || r.session !== session) return;
         if (m.t === "to") send(r.conn, m.msg);

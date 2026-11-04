@@ -3349,3 +3349,37 @@ button.primary .kbd {
   font-variant-numeric: tabular-nums;
   color: var(--text-1);
 }
+.remote-computer {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control);
+}
+.remote-computer > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.remote-computer strong {
+  color: var(--text-1);
+  font-weight: 500;
+}
+.remote-computer input {
+  flex: 1;
+  min-width: 0;
+}
+.remote-computer .link-btn {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: var(--fs-sm);
+}
+.remote-computer .link-btn:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+}

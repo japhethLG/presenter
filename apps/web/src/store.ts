@@ -49,8 +49,20 @@ export interface Settings {
   liveTabs?: LiveTabGrouping;
   /** The default Bible (its abbreviation): the Scripture tab opens on it, and verses from documents and listening are in it. The first, by abbreviation, when absent or deleted. */
   bibleId?: string;
-  /** The devices paired with the remote (docs/remote.md): each one's token kept only as its SHA-256. */
-  remoteDevices?: { id: string; name: string; hash: string; paired: number; seen?: number }[];
+  /** Before 0.26.5, the devices paired with the remote: moved to their own store (remoteDevices) the first time a newer version sees them. */
+  remoteDevices?: RemoteDevice[];
+}
+
+/**
+ * A device paired with the remote (docs/remote.md), its token kept only as its SHA-256.
+ * One record each, so two computers pairing, removing or noting "last seen" at once never undo each other.
+ */
+export interface RemoteDevice {
+  id: string;
+  name: string;
+  hash: string;
+  paired: number;
+  seen?: number;
 }
 
 export interface SavedSchedule extends Schedule {
@@ -78,12 +90,13 @@ interface SmallStores {
   schedules: SavedSchedule;
   collections: Collection;
   settings: Settings;
+  remoteDevices: RemoteDevice;
 }
 export type BigStore = keyof BigStores;
 export type SmallStore = keyof SmallStores;
 export type Store = BigStore | SmallStore;
 export const BIG: BigStore[] = ["songs", "themes", "presentations", "bibles", "media", "history"];
-export const SMALL: SmallStore[] = ["schedules", "collections", "settings"];
+export const SMALL: SmallStore[] = ["schedules", "collections", "settings", "remoteDevices"];
 
 /** One change waiting to go to the server; `data` null is a delete. */
 export interface Change {
@@ -325,6 +338,8 @@ export interface DeviceSettings {
   companion?: boolean;
   /** The remote is on, on this computer (Presenter Companion relays it on the local network). */
   remoteOn?: boolean;
+  /** What this computer is called to a remote choosing between the account's computers (the Remote panel renames it). */
+  computerName?: string;
   /** This computer's id with the remote's online relay (useRemoteHost.ts). */
   remoteSession?: string;
   /** The History panel's list: in one list (absent), or under Live's tabs. */

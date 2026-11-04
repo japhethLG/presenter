@@ -17,12 +17,13 @@
 //   { t: "to", conn, msg }            a message for a remote; { t: "bin", conn } then a binary message for it
 //   { t: "drop", conn }               that remote shut out
 // and is told:
-//   { t: "lan", port, urls } | { t: "lan", error }   where the remote is to be found, or why it isn't
+//   { t: "lan", port, urls, local, computer } | { t: "lan", error }   where the remote is to be found, or why it isn't
 //   { t: "chosen", yes }               whether its messages are the ones relayed (one page presents for this computer)
 //   { t: "open", conn, address } / { t: "from", conn, msg } / { t: "gone", conn }
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
-import { networkInterfaces } from "node:os";
+import { execFileSync } from "node:child_process";
+import { hostname, networkInterfaces } from "node:os";
 import { webSocket } from "./companion.js";
 
 /** Where it listens unless told otherwise (PRESENTER_REMOTE_PORT). */
@@ -33,6 +34,22 @@ const handshake = (req, socket) =>
   socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept(req.headers["sec-websocket-key"])}\r\n\r\n`);
 
 /** The addresses other devices on the network can reach: real networks first, then the rest (VPNs, virtual machines). */
+/** What the computer is called, for a remote choosing between the account's computers: "Booth PC", "Japheth's MacBook Pro". */
+export function computerName() {
+  if (process.platform === "darwin")
+    try {
+      const name = execFileSync("scutil", ["--get", "ComputerName"], { encoding: "utf8", timeout: 2000 }).trim();
+      if (name) return name.slice(0, 60);
+    } catch {}
+  return (
+    hostname()
+      .replace(/\.local$/i, "")
+      .replace(/[-_]+/g, " ")
+      .trim()
+      .slice(0, 60) || "A computer"
+  );
+}
+
 export function lanAddresses() {
   const all = Object.entries(networkInterfaces()).flatMap(([name, list]) => (list ?? []).filter((i) => i.family === "IPv4" && !i.internal).map((i) => ({ name, address: i.address })));
   const virtual = (n) => /^(utun|tun|tap|vbox|vmnet|veth|docker|br-|bridge|zt|tailscale|wg|vEthernet|VirtualBox|VMware|Hyper-V)/i.test(n);
@@ -100,9 +117,10 @@ export function createRemoteRelay({ port = REMOTE_PORT, host = "0.0.0.0", log = 
 
   /** Where the remote is: the addresses, and presenter.local when answered for. */
   let local;
+  const computer = computerName();
   const lanMessage = () => {
     const at = server.address().port;
-    return { t: "lan", port: at, urls: (host === "0.0.0.0" ? lanAddresses() : [host]).map((ip) => `http://${ip}:${at}/`), local };
+    return { t: "lan", port: at, urls: (host === "0.0.0.0" ? lanAddresses() : [host]).map((ip) => `http://${ip}:${at}/`), local, computer };
   };
 
   async function stopListening() {

@@ -120,6 +120,11 @@ sequenceDiagram
   new local address after the router reassigns it is another origin again.
 - **Both paths check the same token.** The operator page registers each paired
   device's token (as a hash) with the companion and with the server.
+- **Paired devices are the account's**, one record each (the `remoteDevices`
+  store, 0.26.5; before, one list in the settings, which two computers could
+  overwrite: a pairing made on one lost when the other noted a "last seen",
+  and that phone shut out). The first newer computer to see the old list moves
+  it over.
 - **Every paired device is listed** in the operator window, with **Remove**,
   in one list with the devices connected now (0.26.4): a green dot on this
   network (with its address), blue online, grey with when it was last seen.
@@ -145,6 +150,15 @@ sequenceDiagram
   ("Booth PC"). A remote keeps the session it was paired through. Each session
   has an id that's the same on both paths, so falling back online keeps the
   same target.
+- **Each computer has a name** (0.26.5): what the computer calls itself, as the
+  companion reads it (the Mac's Computer Name, Windows' host name), renamed in
+  the Remote panel ("Remotes see this computer as …"). The remote's top bar
+  shows the computer it controls.
+- **The website's remote, signed in, not told which computer** (no QR code):
+  one computer with the remote on, it goes there; more than one, it asks
+  ("Choose a computer") and remembers the choice; it goes straight back to it
+  while that one is on. **Switch computer**, in its top bar, asks again. None
+  on: it says so, and goes to one as soon as it's turned on.
 
 ## What the remote shows, and how
 

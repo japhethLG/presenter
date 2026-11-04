@@ -1,0 +1,84 @@
+/*
+ * The design system's tokens: colours, sizes, radii and type. Tailwind's theme (app.css) is
+ * built on them; a component never names a colour or size of its own.
+ *
+ * Dark by default. The light theme (Settings → Appearance; "system" follows the computer, set as
+ * data-theme by operator/main.tsx) redefines the colours. The slides, Preview and Live keep their
+ * own colours: they show what the screens show. Every text colour passes WCAG AA (4.5:1) on
+ * every surface, in both themes (tools/e2e/layout.mjs checks).
+ */
+:root {
+  /* surfaces, back to front */
+  --surface-0: #0d0e10; /* behind the panels: the lines between them */
+  --surface-1: #16171a; /* panels */
+  --surface-2: #1d1e22; /* bars, buttons, fields */
+  --surface-3: #25272c; /* hover */
+  --surface-4: #2e3036; /* pressed */
+  --field: #111215;
+  --border: #26282d;
+  --border-strong: #363940;
+  --text-1: #ebecee;
+  --text-2: #a2a5ac;
+  --text-3: #8e9299; /* every text colour passes WCAG AA (4.5:1) on every surface (tools/e2e/layout.mjs checks) */
+  --accent: #3d8bfd; /* selection and focus */
+  --accent-fill: #2b6bd6; /* behind white text */
+  --accent-soft: rgb(61 139 253 / 0.16);
+  --live: #f45a4e; /* on air */
+  --live-fill: #d6362b;
+  --live-soft: rgb(239 68 56 / 0.14);
+  --warn: #e8a33d;
+  --ok: #34c37a;
+  --danger-text: #ff8a80;
+  --accent-hover: #3274e0;
+  --live-hover: #e03b2f;
+  --field-hover: #43464e; /* a field's border under the pointer */
+  --hover-ring: #50545c; /* around a thumbnail under the pointer */
+  --scroll-hover: #3a3d44;
+  --dot-ring: #4a4d55;
+  --selected-fade: #1c2a3f; /* --accent-soft over a panel, as a solid colour */
+  --monitor-well: #0a0a0b; /* around Preview and Live */
+  --backdrop: rgb(0 0 0 / 0.6);
+  --r-1: 4px;
+  --r-2: 6px;
+  --control: 28px; /* height of buttons and fields */
+  --head: 36px; /* height of panel headers */
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 15px;
+  --shadow: 0 12px 32px rgb(0 0 0 / 0.5), 0 0 0 1px var(--border-strong);
+  --ease: 120ms ease-out;
+}
+
+:root[data-theme="light"] {
+  --surface-0: #d5d8de;
+  --surface-1: #ffffff;
+  --surface-2: #f5f6f8;
+  --surface-3: #eaecf0;
+  --surface-4: #dfe2e7;
+  --field: #ffffff;
+  --border: #e2e4e9;
+  --border-strong: #c9cdd4;
+  --text-1: #1a1c20;
+  --text-2: #4a4f58;
+  --text-3: #5f646e;
+  --accent: #1d6ae0;
+  --accent-fill: #1d6ae0;
+  --accent-soft: rgb(29 106 224 / 0.12);
+  --live: #c0281d;
+  --live-fill: #c0281d;
+  --live-soft: rgb(192 40 29 / 0.1);
+  --warn: #9a5a00;
+  --ok: #17824b;
+  --danger-text: #c0281d;
+  --accent-hover: #185bc2;
+  --live-hover: #b8261c;
+  --field-hover: #aeb3bc;
+  --hover-ring: #9aa0a9;
+  --scroll-hover: #bfc3ca;
+  --dot-ring: #b3b8c0;
+  --selected-fade: #e3edfc;
+  --monitor-well: #e4e6ea;
+  --backdrop: rgb(16 20 28 / 0.35);
+  --shadow: 0 12px 32px rgb(16 24 40 / 0.16), 0 0 0 1px var(--border-strong);
+}

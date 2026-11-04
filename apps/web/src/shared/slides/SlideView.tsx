@@ -271,7 +271,7 @@ function FitText({
       )}
       <div
         ref={inner}
-        className={`text-fit${box.shadow ? " shadow" : ""}${box.outline ? " outline" : ""}`}
+        className={`text-fit${box.shadow ? " shadow" : ""}${box.outline ? " outlined" : ""}`}
         style={{
           fontSize: size,
           textAlign: box.align,

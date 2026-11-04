@@ -13,7 +13,7 @@ import { MediaPlaybackContext, type MediaReport } from "../shared/slides/MediaPl
 import { useFillScreen } from "../shared/slides/FillScreen.tsx";
 import { useSlideshow } from "./Slideshow.tsx";
 import { DEFAULT_TRANSITION, PAGE_VIEW } from "@ewport/core";
-import "../shared/slides/slides.css";
+import "./styles.css";
 
 // The audience screen: shows whatever the operator window broadcasts.
 function Output() {

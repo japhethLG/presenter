@@ -1,3 +1,4 @@
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -251,7 +252,15 @@ function offlineCopy(): Plugin {
 // Pages: the operator console and the output and stage windows it opens.
 export default defineConfig({
   base: "./",
-  plugins: [react(), officeFiles(), listenFiles(), remoteFiles(), offlineCopy(), pageRoutes()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    officeFiles(),
+    listenFiles(),
+    remoteFiles(),
+    offlineCopy(),
+    pageRoutes(),
+  ],
   worker: { format: "es" },
   server: { proxy: api },
   preview: { proxy: api },

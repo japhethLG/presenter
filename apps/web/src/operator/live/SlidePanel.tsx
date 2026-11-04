@@ -209,7 +209,7 @@ export function SlidePanel({
         {slides.length === 0 ? (
           <p className="thumbs-empty">{empty}</p>
         ) : (
-          <ol className={`thumbs ${strip ? "strip" : "grid"}`} ref={list}>
+          <ol className={`thumbs ${strip ? "strip" : "tiles"}`} ref={list}>
             {slides.map((s, i) => (
               <li
                 key={i}

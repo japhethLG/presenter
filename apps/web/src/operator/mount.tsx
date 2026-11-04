@@ -7,8 +7,7 @@ import { SignInPage } from "./settings/Account.tsx";
 import { App } from "./App.tsx";
 import { followAppearance } from "./state/appearance.ts";
 import { startOffline } from "../shared/platform/offline.ts";
-import "../shared/slides/slides.css";
-import "./operator.css";
+import "./styles.css";
 
 /** The web version needs an account (its library is on the server); the desktop app works without one. */
 function Root({ planner }: { planner: boolean }) {

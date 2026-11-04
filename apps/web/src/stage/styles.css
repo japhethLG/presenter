@@ -1,0 +1,4 @@
+/* The stage display: the app's stylesheet, then this page's hand-written styles, which are being moved to
+   utilities (docs/styling.md) and sit below them meanwhile. */
+@import "../shared/styles/app.css";
+@import "../shared/slides/slides.css" layer(legacy);

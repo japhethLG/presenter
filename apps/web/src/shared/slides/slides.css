@@ -65,7 +65,7 @@ body {
   --drop: 0 0 transparent;
   text-shadow: var(--outline), var(--drop);
 }
-.text-fit.outline {
+.text-fit.outlined {
   --outline:
     0.055em 0em 0 #000, 0.051em 0.021em 0 #000, 0.039em 0.039em 0 #000, 0.021em 0.051em 0 #000, 0em 0.055em 0 #000, -0.021em 0.051em 0 #000, -0.039em 0.039em 0 #000, -0.051em 0.021em 0 #000, -0.055em 0em 0 #000, -0.051em -0.021em 0 #000, -0.039em -0.039em 0 #000, -0.021em -0.051em 0 #000, -0em -0.055em 0 #000, 0.021em -0.051em 0 #000, 0.039em -0.039em 0 #000, 0.051em -0.021em 0 #000;
 }

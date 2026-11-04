@@ -95,7 +95,7 @@ export function AlertsForm() {
               setTimerEndsAt(Date.now() + Number(drafts.timer) * 60_000);
           }}
         >
-          <label className="suffix-input grow">
+          <label className="suffix-input wide">
             <input
               aria-label="Countdown minutes"
               type="number"

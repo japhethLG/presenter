@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { outputBus, type BusMessage, type LiveState } from "../shared/platform/platform.ts";
 import { useFillScreen } from "../shared/slides/FillScreen.tsx";
-import "../shared/slides/slides.css";
+import "./styles.css";
 
 function slideText(s: LiveState["slide"] | undefined): string[] {
   if (!s) return [];

@@ -87,7 +87,7 @@ export function SongFilters({
     <nav className="song-filters" aria-label="Song filters">
       <button
         type="button"
-        className="filter"
+        className="filter-button"
         aria-pressed={isOn({ kind: "all" })}
         onClick={() => setFilter({ kind: "all" })}
       >
@@ -135,7 +135,7 @@ export function SongFilters({
             >
               <button
                 type="button"
-                className="filter"
+                className="filter-button"
                 aria-pressed={isOn({ kind: "collection", id: c.id })}
                 onClick={() => setFilter({ kind: "collection", id: c.id })}
               >
@@ -192,7 +192,7 @@ export function SongFilters({
               <li key={tag} className="filter-item">
                 <button
                   type="button"
-                  className="filter"
+                  className="filter-button"
                   aria-pressed={isOn({ kind: "tag", tag })}
                   onClick={() => setFilter({ kind: "tag", tag })}
                 >

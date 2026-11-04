@@ -1126,10 +1126,10 @@ button.primary .kbd {
   width: 76px;
   padding-right: 26px;
 }
-.suffix-input.grow {
+.suffix-input.wide {
   flex: 1;
 }
-.suffix-input.grow input {
+.suffix-input.wide input {
   width: 100%;
   padding-right: 36px;
 }
@@ -1152,7 +1152,7 @@ button.primary .kbd {
   display: flex;
   gap: 8px;
 }
-.thumbs.grid {
+.thumbs.tiles {
   flex-wrap: wrap;
   align-content: flex-start;
   overflow: auto;
@@ -1442,7 +1442,7 @@ button.primary .kbd {
   gap: 2px;
   border-right: 1px solid var(--surface-0);
 }
-.filter {
+.filter-button {
   width: 100%;
   height: 28px;
   padding: 0 8px;
@@ -1452,17 +1452,17 @@ button.primary .kbd {
   border-color: transparent;
   color: var(--text-2);
 }
-.filter:hover:not(:disabled) {
+.filter-button:hover:not(:disabled) {
   color: var(--text-1);
 }
-.filter[aria-pressed="true"] {
+.filter-button[aria-pressed="true"] {
   background: var(--accent-soft);
   color: var(--text-1);
 }
-.filter svg {
+.filter-button svg {
   color: var(--text-3);
 }
-.filter[aria-pressed="true"] svg {
+.filter-button[aria-pressed="true"] svg {
   color: var(--accent);
 }
 .filter-name {

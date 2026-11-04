@@ -25,7 +25,7 @@ import {
   signIn,
   signOut,
 } from "../shared/data/sync.ts";
-import "./songs.css";
+import "./styles.css";
 
 interface PageSong {
   id: string;

@@ -5,8 +5,7 @@ import { setMediaSource } from "../shared/platform/platform.ts";
 import { RemoteClient } from "./client.ts";
 import { ChooseComputer, found, listComputers, pick, signInToken } from "./Computers.tsx";
 import { Remote } from "./Remote.tsx";
-import "../shared/slides/slides.css";
-import "./remote.css";
+import "./styles.css";
 
 const root = createRoot(document.getElementById("root")!);
 const fragment = () => new URLSearchParams(location.hash.slice(1));

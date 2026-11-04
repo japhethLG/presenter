@@ -1,9 +1,9 @@
 // Fetches speech models for listening for verses (packages/listen/models.json) into
 // .cache/listen/<folder>/, once, and checks each file against its pinned
-// SHA-256. The site serves them from there (tools/deploy.sh), as do the dev and
+// SHA-256. The site serves them from there (tools/release/deploy.sh), as do the dev and
 // test servers.
 //
-// usage: node tools/listen-files.mjs [<model id>… | all]   (prints each folder; omni-300m when none is named)
+// usage: node tools/dev/listen-files.mjs [<model id>… | all]   (prints each folder; omni-300m when none is named)
 import { createHash } from "node:crypto";
 import {
   createReadStream,
@@ -18,7 +18,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { pathToFileURL } from "node:url";
 
-const root = join(import.meta.dirname, "..");
+const root = join(import.meta.dirname, "../..");
 export const catalog = JSON.parse(readFileSync(join(root, "packages/listen/models.json"), "utf8"));
 export const DEFAULT_MODEL = "omni-300m";
 export const modelOf = (id) => {

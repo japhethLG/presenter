@@ -1,6 +1,6 @@
 {
   "name": "@ewport/server",
-  "version": "0.1.0",
+  "version": "0.26.5",
   "private": true,
   "type": "module",
   "main": "src/index.ts",
@@ -12,6 +12,6 @@
     "@types/node": "^26.6.5"
   },
   "dependencies": {
-    "@ewport/protocol": "^0.1.0"
+    "@ewport/protocol": "*"
   }
 }

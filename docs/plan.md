@@ -56,7 +56,7 @@ and as an Electron desktop app. Started 27 October 2026.
   - Settings shared by an account (the logo, the default themes, the
     transition) sync. Settings of one computer (screens, appearance) don't.
 - **The web version is deployed** on clawd at `/presenter/`
-  (`tools/deploy.sh`).
+  (`tools/release/deploy.sh`).
 
 ## Phases
 

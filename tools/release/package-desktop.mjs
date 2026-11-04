@@ -2,9 +2,9 @@
 // carries the companion, to install it), for this computer or for the targets
 // named:
 //
-//   node tools/package-desktop.mjs                          this computer's (npm run release)
-//   node tools/package-desktop.mjs darwin-arm64 darwin-x64 win32-x64   (npm run release:all)
-//   node tools/package-desktop.mjs darwin-x64              an Intel Mac's (it runs under Rosetta here, to test)
+//   node tools/release/package-desktop.mjs                          this computer's (npm run release)
+//   node tools/release/package-desktop.mjs darwin-arm64 darwin-x64 win32-x64   (npm run release:all)
+//   node tools/release/package-desktop.mjs darwin-x64              an Intel Mac's (it runs under Rosetta here, to test)
 //
 // A Mac build is release/<app>-<platform>-<arch>/<app>.app and a disk image;
 // a Windows build is the folder release/<app>-win32-x64 and a zip of it:
@@ -33,16 +33,14 @@ import {
 } from "node:fs";
 import { packager } from "@electron/packager";
 import { build as bundle } from "rolldown";
-import { root, unregisterBuilds } from "./e2e/lib.mjs";
+import { root, unregisterBuilds } from "../e2e/lib.mjs";
 
-const version = JSON.parse(readFileSync(`${root}apps/desktop/package.json`, "utf8")).version;
-const companionVersion = JSON.parse(
-  readFileSync(`${root}apps/companion/package.json`, "utf8"),
-).version;
-if (companionVersion !== version)
-  throw new Error(
-    `the desktop app is ${version} and the companion ${companionVersion}: they are released together`,
-  );
+// one version for the whole repo (npm run set-version -- <version>): both apps are released at it
+const versionOf = (dir) => JSON.parse(readFileSync(`${root}${dir}package.json`, "utf8")).version;
+const version = versionOf("");
+for (const app of ["apps/desktop/", "apps/companion/"])
+  if (versionOf(app) !== version)
+    throw new Error(`${app} is ${versionOf(app)}, the repo ${version}: npm run set-version -- ${version}`);
 const electron = JSON.parse(
   readFileSync(`${root}node_modules/electron/package.json`, "utf8"),
 ).version;
@@ -61,7 +59,7 @@ for (const t of targets)
 execFileSync("npm", ["run", "build", "-w", "@ewport/web"], { cwd: root, stdio: "inherit" });
 // a Mac's capture helper (apps/companion/native/capture-window/), for Apple-chip and Intel Macs at once
 if (targets.some((t) => t.startsWith("darwin")))
-  execFileSync(`${root}tools/build-capture.sh`, { stdio: "inherit" });
+  execFileSync(`${root}tools/release/build-capture.sh`, { stdio: "inherit" });
 
 /**
  * A folder with an app: its main process bundled (entries: TypeScript source → JavaScript beside

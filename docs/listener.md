@@ -148,6 +148,6 @@ flowchart LR
 | Reading on past the passage | next 3 verses, same chapter | preachers read on without naming verses | `scripture.ts` (`versesAfter`) |
 
 To see these rules at work on a recorded sermon:
-`node tools/listen.mjs <recording> --stream --model <id> --bible <bible.xml> --autopilot`.
+`node tools/dev/listen.mjs <recording> --stream --model <id> --bible <bible.xml> --autopilot`.
 Add `--save <file.jsonl>` to keep what the model heard. `--events <file.jsonl>`
 replays it with the current rules, without running the model.

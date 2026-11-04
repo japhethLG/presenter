@@ -269,7 +269,7 @@ export async function startCompanion(waitMs = 15_000): Promise<CompanionStatus |
   return null;
 }
 
-/** The downloads the site has (tools/deploy.sh writes download/latest.json): file names under download/, the companion's, and the desktop app's (0.5 and later). */
+/** The downloads the site has (tools/release/deploy.sh writes download/latest.json): file names under download/, the companion's, and the desktop app's (0.5 and later). */
 export interface Downloads {
   mac?: string;
   macIntel?: string;

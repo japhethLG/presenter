@@ -1,6 +1,6 @@
 // Updates for the desktop app and Presenter Companion, from the website (the
 // desktop app links this file, as it does housekeeping.ts). The site says what
-// its newest version is (download/latest.json, tools/deploy.sh): its files, and
+// its newest version is (download/latest.json, tools/release/deploy.sh): its files, and
 // each file's SHA-256 and size. A newer one is downloaded in the background,
 // checked against its SHA-256, and unpacked beside the app ("staged"). It goes
 // in when the app quits: a small script waits for this process to end, puts
@@ -57,7 +57,7 @@ interface FileAbout {
   size?: number;
 }
 
-/** The site's download/latest.json (tools/deploy.sh): the companion's files at its top, the desktop app's under "desktop". */
+/** The site's download/latest.json (tools/release/deploy.sh): the companion's files at its top, the desktop app's under "desktop". */
 export interface Latest extends Files {
   version: string;
   desktop?: Files;

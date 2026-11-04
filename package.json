@@ -1,6 +1,7 @@
 {
   "name": "easyworship-port",
   "private": true,
+  "version": "0.26.5",
   "type": "module",
   "workspaces": [
     "packages/*",
@@ -11,16 +12,17 @@
     "build": "npm run build -w @ewport/web",
     "test": "vitest run",
     "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/protocol --noEmit && tsc -p packages/listen --noEmit && tsc -p packages/electron-common --noEmit && tsc -p apps/web --noEmit && tsc -p apps/server --noEmit && tsc -p apps/desktop --noEmit && tsc -p apps/companion --noEmit",
-    "e2e": "npm run build && node tools/office-files.mjs > /dev/null && node tools/listen-files.mjs all > /dev/null && node tools/e2e/web.mjs && node tools/e2e/layout.mjs && node tools/e2e/desktop.mjs && node tools/e2e/companion.mjs && node tools/e2e/render.mjs",
+    "e2e": "npm run build && node tools/dev/office-files.mjs > /dev/null && node tools/dev/listen-files.mjs all > /dev/null && node tools/e2e/web.mjs && node tools/e2e/layout.mjs && node tools/e2e/desktop.mjs && node tools/e2e/companion.mjs && node tools/e2e/render.mjs",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm test && npm run e2e",
     "lint": "biome lint .",
     "format": "biome format --write .",
     "format:check": "biome format .",
-    "release": "node tools/package-desktop.mjs && E2E_APP=\"release/apps.noindex/Presenter-darwin-arm64/Presenter.app\" node tools/e2e/desktop.mjs && E2E_COMPANION_APP=\"release/apps.noindex/Presenter Companion-darwin-arm64/Presenter Companion.app\" node tools/e2e/companion.mjs && E2E_COMPANION_APP=\"release/apps.noindex/Presenter Companion-darwin-arm64/Presenter Companion.app\" E2E_APP=\"release/apps.noindex/Presenter-darwin-arm64/Presenter.app\" node tools/e2e/update.mjs",
+    "release": "node tools/release/package-desktop.mjs && E2E_APP=\"release/apps.noindex/Presenter-darwin-arm64/Presenter.app\" node tools/e2e/desktop.mjs && E2E_COMPANION_APP=\"release/apps.noindex/Presenter Companion-darwin-arm64/Presenter Companion.app\" node tools/e2e/companion.mjs && E2E_COMPANION_APP=\"release/apps.noindex/Presenter Companion-darwin-arm64/Presenter Companion.app\" E2E_APP=\"release/apps.noindex/Presenter-darwin-arm64/Presenter.app\" node tools/e2e/update.mjs",
     "desktop": "npm start -w @ewport/desktop",
     "companion": "npm start -w @ewport/companion",
     "server": "DATA_DIR=apps/server/data PORT=8790 node --disable-warning=ExperimentalWarning apps/server/src/main.ts",
-    "release:all": "node tools/package-desktop.mjs darwin-arm64 darwin-x64 win32-x64 && E2E_APP=\"release/apps.noindex/Presenter-darwin-arm64/Presenter.app\" node tools/e2e/desktop.mjs && E2E_COMPANION_APP=\"release/apps.noindex/Presenter Companion-darwin-arm64/Presenter Companion.app\" node tools/e2e/companion.mjs && E2E_COMPANION_APP=\"release/apps.noindex/Presenter Companion-darwin-arm64/Presenter Companion.app\" E2E_APP=\"release/apps.noindex/Presenter-darwin-arm64/Presenter.app\" node tools/e2e/update.mjs"
+    "release:all": "node tools/release/package-desktop.mjs darwin-arm64 darwin-x64 win32-x64 && E2E_APP=\"release/apps.noindex/Presenter-darwin-arm64/Presenter.app\" node tools/e2e/desktop.mjs && E2E_COMPANION_APP=\"release/apps.noindex/Presenter Companion-darwin-arm64/Presenter Companion.app\" node tools/e2e/companion.mjs && E2E_COMPANION_APP=\"release/apps.noindex/Presenter Companion-darwin-arm64/Presenter Companion.app\" E2E_APP=\"release/apps.noindex/Presenter-darwin-arm64/Presenter.app\" node tools/e2e/update.mjs",
+    "set-version": "npm version --workspaces --include-workspace-root --no-git-tag-version --allow-same-version"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.4",

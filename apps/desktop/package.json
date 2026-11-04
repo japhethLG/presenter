@@ -11,7 +11,7 @@
     "electron": "^45.0.0"
   },
   "dependencies": {
-    "@ewport/core": "^0.1.0",
-    "@ewport/electron-common": "^0.1.0"
+    "@ewport/core": "*",
+    "@ewport/electron-common": "*"
   }
 }

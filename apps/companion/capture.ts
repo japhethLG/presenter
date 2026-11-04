@@ -31,7 +31,7 @@ import { powershell } from "./windows.ts";
 
 const page = fileURLToPath(new URL("./capture.html", import.meta.url));
 const preload = fileURLToPath(new URL("./capture-preload.cjs", import.meta.url));
-/** The Mac's capture helper: in the app's Resources, or built here (tools/build-capture.sh). */
+/** The Mac's capture helper: in the app's Resources, or built here (tools/release/build-capture.sh). */
 const helper = app.isPackaged
   ? join(process.resourcesPath, "capture-window")
   : fileURLToPath(new URL("./bin/capture-window", import.meta.url));

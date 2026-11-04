@@ -44,7 +44,7 @@ const plistVersion = (app) =>
     ["-extract", "CFBundleShortVersionString", "raw", join(app, "Contents/Info.plist")],
     { encoding: "utf8" },
   ).trim();
-/** What the build signed with (tools/package-desktop.mjs): the same again for the newer copy. */
+/** What the build signed with (tools/release/package-desktop.mjs): the same again for the newer copy. */
 const signedBy = execFileSync("sh", ["-c", `codesign -dvv "${companionApp}" 2>&1`], {
   encoding: "utf8",
 });

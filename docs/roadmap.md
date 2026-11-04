@@ -434,7 +434,7 @@ of the time natively (4 threads); in Chrome's WebAssembly on 4 threads, about
 20% on an M4. Cebuano was tried only on synthesized speech (Meta's MMS TTS):
 book names and Spanish numbers come through, misheard more than English.
 
-`node tools/listen.mjs <recording> [--bible <zefania.xml>]` runs a recording
+`node tools/dev/listen.mjs <recording> [--bible <zefania.xml>]` runs a recording
 through the same steps and prints the transcript and the suggestions: the way
 to try a church's own sermons.
 
@@ -471,10 +471,10 @@ to try a church's own sermons.
   (suggesting a wrong Psalm 20); on the English sermon, about the same.
 
 **An answer key** (2 November). Gemini, which hears audio, listed every
-reference in the English sermon (`tools/listen-key.mjs`): 79, of which 21 an
+reference in the English sermon (`tools/dev/listen-key.mjs`): 79, of which 21 an
 operator would show; the rest are phrases quoted in passing ("God manifest in
 the flesh"), allusions (Jesus at twelve in the temple) and books named. Scored
-against it (`tools/listen.mjs --replay … --key …`), the 1B's transcript found
+against it (`tools/dev/listen.mjs --replay … --key …`), the 1B's transcript found
 20 of the 21 and suggested 3 wrong verses, all from numbers misheard:
 "Proverbs 16:20" heard as "proverbs 620" (now the chapter being read, 16, when
 its last figure matches), "twenty eightand" ("eight" run into "and", now
@@ -485,7 +485,7 @@ words are split), and "every one that", in hundreds of verses, broke the
 quote's row (a run too common to count now bridges it). After: 21 of 21, none
 wrong; Whisper small the same, the 300M 19 and one wrong, Whisper base 20 and
 one wrong, all from garbled words.
-- A verbatim transcript (`tools/listen-key.mjs --transcript`: Gemini writes
+- A verbatim transcript (`tools/dev/listen-key.mjs --transcript`: Gemini writes
   down the words, numbers as said, no references picked out), replayed,
   shows what the app makes of words heard right; and read through by Claude
   it gave a second key, 46 references, 23 to show. Heard right, two more
@@ -525,7 +525,7 @@ Cebuano with English throughout. Its 8 references to show were all said or
 read in English inside Cebuano sentences ("Mao bitaw ang Matthew six
 thirty-three"). Read whole, the 300M and the 1B found all 8, none wrong;
 Whisper small, told English, 8 and one wrong; Whisper base 7 and two wrong.
-- How soon, as the app hears it (`tools/listen.mjs --stream`: the early
+- How soon, as the app hears it (`tools/dev/listen.mjs --stream`: the early
   readings of the piece going on, every 1.5 s, at the model's speed in a page
   on an M4; `--key` says how long after each reference was begun it was
   suggested, and whether, after autopilot's wait, it was on the output before
@@ -706,7 +706,7 @@ sound on asks again.
 - Which of the Light models (and Nemotron 1120 ms) to keep, once tried at the
   church.
 - Parakeet TDT 0.6B v3, maybe: offline (read in pieces), no Cebuano.
-- Bisaya sermons, recorded at the church, through `tools/listen.mjs` and an
+- Bisaya sermons, recorded at the church, through `tools/dev/listen.mjs` and an
   answer key: the 1B's lead on Cebuano is from synthesized speech so far.
 - Omnilingual 3B (native only, about 3 GB): Meta publishes it as PyTorch;
   converting it to ONNX is next. The 7B (about 25 GB at full precision) needs
@@ -760,7 +760,7 @@ a sermon.
 these details:
 - LibreOffice runs in the browser as planned, in a hidden frame opened for one
   conversion and removed after. Its files are served from clawd, not
-  ZetaOffice's CDN, whose free terms aren't stated. `tools/office-files.mjs`
+  ZetaOffice's CDN, whose free terms aren't stated. `tools/dev/office-files.mjs`
   pins them by SHA-256.
 - Pages are drawn 2880 pixels across, as WebP, so zooming in stays sharp.
 - Live scrolls and zooms a page from a small toolbar on the Live monitor. The
@@ -1051,9 +1051,9 @@ breaks sign-ins, so they stay "presenter" whatever the name.
 
 | Identifier                                                                        | Where                                                                   | What changing it would do                                                                                                                                         |
 | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Electron's user data folder                                                       | named after the app (`productName` in `tools/package-desktop.mjs`)      | The desktop app would start with an empty library. Pin the old folder before renaming.                                                                            |
+| Electron's user data folder                                                       | named after the app (`productName` in `tools/release/package-desktop.mjs`)      | The desktop app would start with an empty library. Pin the old folder before renaming.                                                                            |
 | The `app://presenter` origin                                                      | `apps/desktop/main.ts`                                                  | The desktop app's IndexedDB and localStorage belong to it.                                                                                                        |
-| The bundle ID `io.github.japhethlg.presenter`                                     | `tools/package-desktop.mjs`                                             | macOS would treat the renamed app as a different app.                                                                                                             |
+| The bundle ID `io.github.japhethlg.presenter`                                     | `tools/release/package-desktop.mjs`                                             | macOS would treat the renamed app as a different app.                                                                                                             |
 | The server address `…/presenter/`                                                 | stored by every signed-in app; the library's owner key is `name@server` | A new address would sign everyone out, and the web version would download the library again. Keep `/presenter/` working for good, even if a new address is added. |
 | IndexedDB `presenter`, localStorage `presenter.*`, the channel `presenter-output` | `store.ts`, `sync.ts`, `platform.ts`                                    | These can simply stay as they are.                                                                                                                                |
 

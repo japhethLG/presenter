@@ -54,7 +54,9 @@
         // shared/ui's fields are the inputs inside a label
         "noLabelWithoutControl": {
           "level": "error",
-          "options": { "inputComponents": ["Input", "Select", "Textarea", "Checkbox", "ColorInput"] }
+          "options": {
+            "inputComponents": ["Input", "Select", "Textarea", "Checkbox", "ColorInput"]
+          }
         }
       }
     }

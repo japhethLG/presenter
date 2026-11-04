@@ -1,5 +1,5 @@
 {
-  "about": "The speech models listening for verses can use (docs/roadmap.md, 9; apps/web/src/listen/), each run natively by Presenter Companion (ONNX Runtime for Node; apps/companion/listen.js), for the website and the desktop app: a page doesn't run them. Not in git: tools/listen-files.mjs downloads a model's files from its source into .cache/listen/<folder>/ and checks each against its SHA-256; the site serves them at listen/<folder>/ (tools/deploy.sh), and the companion downloads them from there once and keeps them. m4: measured on an Apple M4, natively (seconds of work per second of speech; memory), for the system check's estimates.",
+  "about": "The speech models listening for verses can use (docs/roadmap.md, 9; apps/web/src/listen/), each run natively by Presenter Companion (ONNX Runtime for Node; apps/companion/listen.js), for the website and the desktop app: a page doesn't run them. Not in git: tools/dev/listen-files.mjs downloads a model's files from its source into .cache/listen/<folder>/ and checks each against its SHA-256; the site serves them at listen/<folder>/ (tools/release/deploy.sh), and the companion downloads them from there once and keeps them. m4: measured on an Apple M4, natively (seconds of work per second of speech; memory), for the system check's estimates.",
   "models": [
     {
       "id": "omni-300m",

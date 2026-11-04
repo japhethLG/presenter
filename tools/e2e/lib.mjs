@@ -254,7 +254,7 @@ export async function signInIfAsked(page, name) {
 /**
  * The packaged apps in release/apps.noindex are no installs: the Mac's record of them
  * (made as they are signed and run) let go, or a presenter-companion:// link
- * on this computer would start one of them (tools/package-desktop.mjs,
+ * on this computer would start one of them (tools/release/package-desktop.mjs,
  * and the packaged apps' tests after their run).
  */
 export function unregisterBuilds() {

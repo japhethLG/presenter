@@ -1,12 +1,12 @@
 // Draws the web app's PNG icons from apps/web/public/icon.svg (for installing
 // it: browsers want 192 and 512 pixel PNGs). Run after changing the SVG:
 //
-//   node tools/icons.mjs
+//   node tools/release/icons.mjs
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 
-const dir = new URL("../apps/web/public/", import.meta.url);
+const dir = new URL("../../apps/web/public/", import.meta.url);
 const svg = readFileSync(new URL("icon.svg", dir), "utf8");
 const browser = await chromium.launch({
   channel: "chrome",

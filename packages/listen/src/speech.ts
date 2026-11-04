@@ -1,7 +1,7 @@
 // Speech to text for listening for verses (docs/roadmap.md, 9), without the
 // browser: the microphone's sound cut into pieces at the speaker's pauses, and
 // a piece's text from the model's output. The listening frame (main.ts) and
-// the test tool (tools/listen.mjs) both use it.
+// the test tool (tools/dev/listen.mjs) both use it.
 //
 // The model is Meta's Omnilingual ASR, CTC 300M, as sherpa-onnx exports it
 // (int8): 1,600 languages, Cebuano and English among them, one at a time or
@@ -114,7 +114,7 @@ export interface Piece {
  * readings in a row agree on are settled, and later readings start at the last
  * settled word, a second before it for context, so each costs about the same
  * however long the piece runs. Omnilingual's words, with when each was said.
- * The listening worker and tools/listen.mjs --stream both read through it.
+ * The listening worker and tools/dev/listen.mjs --stream both read through it.
  */
 export class EarlyReading {
   private s: { piece: number; settled: string[]; until: number; tentative: Word[] } | null = null;

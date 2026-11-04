@@ -1,10 +1,10 @@
-// Sound files for the listening tools (tools/listen.mjs, tools/listen-key.mjs):
+// Sound files for the listening tools (tools/dev/listen.mjs, tools/dev/listen-key.mjs):
 // any recording macOS's afconvert reads, as 16 kHz mono samples, and back.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { RATE } from "../packages/listen/src/speech.ts";
+import { RATE } from "../../packages/listen/src/speech.ts";
 
 /** 16 kHz mono samples of any recording afconvert reads. */
 export function sound(file) {

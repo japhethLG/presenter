@@ -58,7 +58,7 @@ use it without asking.
 
 ## How the build uses it
 
-`tools/package-desktop.mjs` (`signingIdentity`) looks in the keychain for
+`tools/release/package-desktop.mjs` (`signingIdentity`) looks in the keychain for
 "Presenter Developer" and signs both apps with it (`codesign --force --deep
 --sign <SHA-1>`); it says which as it starts ("signing with Presenter
 Developer (04D992A6…)"). Without it, it signs ad hoc and says so.
@@ -71,7 +71,7 @@ same, given its SHA-1, and macOS's permissions go by the designated
 requirement above, not by trust. Nothing needs to be trusted, and no password
 is asked.
 
-The capture helper (`capture-window`, `tools/build-capture.sh`) stays signed
+The capture helper (`capture-window`, `tools/release/build-capture.sh`) stays signed
 ad hoc: macOS counts its screen recording as the companion's, which starts it.
 
 ## Another Mac
@@ -115,5 +115,5 @@ codesign -dr - "release/apps.noindex/Presenter Companion-darwin-arm64/Presenter 
 
 - Never commit `signing/`, never attach it to an issue or a message, and
   leave it out when the project folder is copied, zipped or shared.
-- The website never gets it: `tools/deploy.sh` copies only the web build, the
+- The website never gets it: `tools/release/deploy.sh` copies only the web build, the
   LibreOffice files and the downloads.

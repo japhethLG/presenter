@@ -90,7 +90,7 @@ Other computers:
 - `tools/e2e/windows/run.sh` builds the Windows apps and tests them with
   real PowerPoint and Word, in a Parallels VM ("Windows 11", or
   `E2E_WINDOWS_VM`) with Office installed and activated (its license accepted) and a user signed in.
-- `node tools/package-desktop.mjs darwin-x64` builds the Intel Mac apps,
+- `node tools/release/package-desktop.mjs darwin-x64` builds the Intel Mac apps,
   `release/PresenterCompanion-<version>-x64.dmg` and `release/Presenter-<version>-x64.dmg`. To test it on an Apple Silicon Mac
   (under Rosetta), run
   `E2E_APP="release/apps.noindex/Presenter-darwin-x64/Presenter.app" node tools/e2e/desktop.mjs`.
@@ -98,7 +98,7 @@ Other computers:
 Presenter Companion runs from the repository with `npm run companion`. On a
 Mac it plays PowerPoint slideshows into the output through a small helper,
 `capture-window`. A Mac build makes it; for `npm run companion`, build it once
-with `tools/build-capture.sh` (it needs Apple's Command Line Tools:
+with `tools/release/build-capture.sh` (it needs Apple's Command Line Tools:
 `xcode-select --install`). The companion asks once for permission to record
 the screen.
 
@@ -221,7 +221,7 @@ A model downloads (into Presenter Companion) the first time it's used.
 Settings → Listening shows the model chosen with its state (Not downloaded,
 Downloaded, Ready to listen: loaded in Presenter Companion, and when it was
 last tested here) and its one next step: Download and test before a service,
-Load and test, or Test again. To try one on a recorded sermon: `node tools/listen.mjs
+Load and test, or Test again. To try one on a recorded sermon: `node tools/dev/listen.mjs
 sermon.mp3 [--bible bible.xml] [--model omni-1b]`.
 
 **Settings** (the gear in the top bar, or Settings… in the main menu) has
@@ -492,7 +492,7 @@ node tools/e2e/web.mjs --to media  # the browser tests up to and including one g
 The end-to-end tests need `reference/extract` (from `tools/re/extract.sh`)
 and Google Chrome. They are muted, and the Electron windows stay hidden.
 `npm run e2e` also fetches LibreOffice for the browser once
-(`tools/office-files.mjs`, about 60 MB, kept in `.cache/office/`), which
+(`tools/dev/office-files.mjs`, about 60 MB, kept in `.cache/office/`), which
 draws Word and PowerPoint files as pages.
 
 The browser tests start their own sync server, with a throwaway data folder
@@ -598,14 +598,14 @@ Screenshots go to `tools/e2e/out/`.
 
 ## Deploying the web version
 
-`tools/deploy.sh` builds the web version and puts it on clawd at
+`tools/release/deploy.sh` builds the web version and puts it on clawd at
 <https://bigclawdprojects.crabdance.com/presenter/>, with the sync server
 beside it:
 
 - It deploys what is committed (pass `--allow-dirty` to override).
 - `--dry-run` only stages it.
 - It puts LibreOffice for the browser (`.cache/office/`, fetched and checked
-  by `tools/office-files.mjs`) beside the site, under `office/<version>/`.
+  by `tools/dev/office-files.mjs`) beside the site, under `office/<version>/`.
   The first deploy of a version sends about 330 MB; later ones skip it.
 - The deployed commit is in `/presenter/version.json`.
 - The accounts and libraries are in the Docker volume `presenter-data`, which

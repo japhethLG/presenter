@@ -1,4 +1,4 @@
-// Presenter Companion, as the desktop app carries it (tools/package-desktop.mjs:
+// Presenter Companion, as the desktop app carries it (tools/release/package-desktop.mjs:
 // an archive and its version in the app's Resources, never a runnable copy
 // there, which the system could take for the companion): installed where
 // there is none, upgraded over an older one (stopped first), and left alone

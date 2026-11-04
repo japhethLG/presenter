@@ -9,7 +9,7 @@
 //   node main.ts songs-account [name]           the account the public songs page shows
 //   node main.ts clean-files [--dry-run]        delete the files no record names any more (also daily)
 //
-// Deployed, it is bundled as server.js (tools/deploy.sh): `node server.js add-user <name>`.
+// Deployed, it is bundled as server.js (tools/release/deploy.sh): `node server.js add-user <name>`.
 import { createServer } from "node:http";
 import { resolve } from "node:path";
 import {

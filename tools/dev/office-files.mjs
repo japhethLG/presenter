@@ -3,7 +3,7 @@
 // SHA-256: the site's "latest" folder moves, the pinned files don't. Each file
 // is kept as is and brotli-compressed (.br), which the site serves as stored.
 //
-// usage: node tools/office-files.mjs   (prints the folder)
+// usage: node tools/dev/office-files.mjs   (prints the folder)
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -13,7 +13,7 @@ import { brotliCompress, brotliDecompressSync, constants } from "node:zlib";
 
 const brotli = promisify(brotliCompress);
 
-const root = join(import.meta.dirname, "..");
+const root = join(import.meta.dirname, "../..");
 const office = JSON.parse(readFileSync(join(root, "apps/web/office.json"), "utf8"));
 export const officeDir = join(root, ".cache/office", office.version);
 

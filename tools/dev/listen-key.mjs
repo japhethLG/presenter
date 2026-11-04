@@ -1,16 +1,16 @@
 // An answer key for listening for verses: every Bible reference a recorded
 // sermon makes, when, and how (said in full, in part, read without its
 // reference, quoted in passing, alluded to), as Gemini hears the recording.
-// tools/listen.mjs --key scores the app's suggestions against it. With
+// tools/dev/listen.mjs --key scores the app's suggestions against it. With
 // --transcript, Gemini only writes down what's said, word for word, with no
-// references picked out: a transcript tools/listen.mjs --replay hears (what
+// references picked out: a transcript tools/dev/listen.mjs --replay hears (what
 // the app makes of words heard right), and one to find the references in by
 // reading it. Gemini
 // listens through the Antigravity CLI (agy), part by part (10.5 minutes, each
 // told where the last one left off), so the recording goes to Google: only
 // for sermons that may be shared. The keys stay out of git, like the sermons.
 //
-// usage: node tools/listen-key.mjs <recording> [--transcript] [--out <file>] [--model gemini-3.8-flash-high] [--agy <path>]
+// usage: node tools/dev/listen-key.mjs <recording> [--transcript] [--out <file>] [--model gemini-3.8-flash-high] [--agy <path>]
 //   any sound file macOS's afconvert reads; writes <recording>.key.json unless
 //   --out says otherwise: { recording, model, events: [{ at, end, ref, kind, said, show, note }] },
 //   times in seconds. With --transcript, <recording>.transcript.txt: "[12:34] words" a sentence,
@@ -29,7 +29,7 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { RATE } from "../packages/listen/src/speech.ts";
+import { RATE } from "../../packages/listen/src/speech.ts";
 import { sound, wav } from "./sound.mjs";
 
 const args = process.argv.slice(2);
@@ -37,7 +37,7 @@ const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : u
 const recording = args.find((a, i) => !a.startsWith("--") && !args[i - 1]?.startsWith("--"));
 if (!recording) {
   console.error(
-    "usage: node tools/listen-key.mjs <recording> [--transcript] [--out <file>] [--model gemini-3.8-flash-high] [--agy <path>]",
+    "usage: node tools/dev/listen-key.mjs <recording> [--transcript] [--out <file>] [--model gemini-3.8-flash-high] [--agy <path>]",
   );
   process.exit(2);
 }

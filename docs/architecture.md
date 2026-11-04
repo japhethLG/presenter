@@ -450,9 +450,9 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     isolate the whole operator window and block its video players. Firefox
     and Safari don't have the header yet, and are asked for Chrome or a PDF.
   - Its files (`soffice.*`, 281 MB, 55 MB compressed) aren't in git or in a
-    build. `tools/office-files.mjs` downloads the pinned version once into
+    build. `tools/dev/office-files.mjs` downloads the pinned version once into
     `.cache/office/<version>/`, checks each file's SHA-256 and compresses it.
-    The dev and test servers serve them from there, and `tools/deploy.sh`
+    The dev and test servers serve them from there, and `tools/release/deploy.sh`
     puts them beside the site, which sends them compressed as stored.
   - The offline copy keeps them in a cache of their own, the first time
     they're used, and keeps that cache across builds until the version
@@ -580,7 +580,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
         the screen's edge instead, macOS keeps 40 points of it on the screen.)
     - The companion captures that window with `capture-window`
       (`apps/companion/native/capture-window/main.swift`, ScreenCaptureKit, built by
-      `tools/build-capture.sh` into the app's Resources), without the
+      `tools/release/build-capture.sh` into the app's Resources), without the
       pointer, and sends its pictures, 1920×1080 JPEGs at up to 30 a second
       (measured: 29.5, about 290 KB each), which the output draws on a
       canvas over the stage. Everything is PowerPoint's own: Morph, 3D
@@ -714,9 +714,9 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     a choice made of two catalog models, `parts`) is the 1B and Nemotron
     listening together: a worker each, the first to suggest a verse showing it. (Whisper was a choice from 0.10 to 0.14, through
     Transformers.js; retired in 0.15: Nemotron does English better, streaming,
-    and Whisper has no Cebuano.) Each model's files are pinned by SHA-256; `tools/listen-files.mjs
+    and Whisper has no Cebuano.) Each model's files are pinned by SHA-256; `tools/dev/listen-files.mjs
     [id|all]` puts them in `.cache/listen/<folder>/`, the dev and test servers
-    serve them from there by name, `tools/deploy.sh` puts them on the site at
+    serve them from there by name, `tools/release/deploy.sh` puts them on the site at
     `listen/<folder>/`, and the companion downloads them from there once and
     keeps them in its user data (`listen/`). What a browser or the desktop app
     kept before 0.16 (the worker's cache `listen-model`, Transformers.js's,
@@ -750,7 +750,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     going on gets 3.5%). Of a sentence still going on, suggestions come only from
     `speech.ts heldBack`: all but its last word, and no number that may still
     grow ("Matthew six thirty"… three). The class runs in the companion and in
-    `tools/listen.mjs` (onnxruntime-node: about 0.08 s a second of speech on
+    `tools/dev/listen.mjs` (onnxruntime-node: about 0.08 s a second of speech on
     an M4; in a page it was 0.35).
   - Presenter Companion runs the models, for the website and the desktop app
     alike: `apps/companion/listen.ts`, a utility process a model
@@ -853,30 +853,30 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     preaching usually begins). `useAutopilot` then puts the passage up again
     to that verse, on its last slide ("1 Peter 2:11" read on to 12: "1 Peter
     2:11-12"), and follows that.
-  - `node tools/listen.mjs <recording> --stream --follow "<passage>"
+  - `node tools/dev/listen.mjs <recording> --stream --follow "<passage>"
     [--follow-key <json>]` follows a passage as the app would, and with each
     verse's start times says how late each move was. `--autopilot`
     (`--quotes`) prints what autopilot puts on the screen, and when, from its
     suggestions and following what it shows; `--save <file.jsonl>` keeps what
     the model heard, as it came, for `--events <file.jsonl>` to replay with
     this tree's rules, without the model.
-  - `node tools/listen.mjs <recording> --stream [--key <key.json>]` hears it
+  - `node tools/dev/listen.mjs <recording> --stream [--key <key.json>]` hears it
     as the app does while the speaker speaks (the early readings, at the
     model's speed in the companion, `--pace` otherwise) and says how soon each
     reference was suggested and whether autopilot had it up in time;
     `--early` prints each early reading.
-  - `node tools/listen.mjs <recording> [--model <id>]` runs a recording
+  - `node tools/dev/listen.mjs <recording> [--model <id>]` runs a recording
     through the same steps, natively (onnxruntime-node), for trying a church's sermons and comparing models.
     `--replay <its output>` hears the transcript again without the model (for
     changes to `spoken.ts`, `quoted.ts`, `hearing.ts`); `--key <key.json>`
     scores the suggestions against an answer key: references to show found
-    and missed, suggestions the key hasn't. `tools/listen-key.mjs <recording>`
+    and missed, suggestions the key hasn't. `tools/dev/listen-key.mjs <recording>`
     makes the key: Gemini (3.8 Flash, through the Antigravity CLI, `agy`)
     listens to the recording in 10.5-minute parts, each told where the last
     left off, and lists every reference with its time, kind (said in full, in
     part, read, quoted, alluded to, a book named) and whether an operator would
     show it. The recording goes to Google, so only sermons that may be shared;
-    keys and recordings stay out of git. `tools/sound.mjs` reads and writes
+    keys and recordings stay out of git. `tools/dev/sound.mjs` reads and writes
     the sound for both.
   - The desktop app asks macOS for the microphone
     (`NSMicrophoneUsageDescription`, `systemPreferences.askForMediaAccess`).
@@ -945,7 +945,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
 shared `@ewport/protocol`. It runs as TypeScript in development
 (`npm run server`; Node strips the types) and is bundled into plain
 JavaScript for deploying (`npm run build -w @ewport/server`: `dist/server.js`
-and `dist/ai-helper.mjs`, which `tools/deploy.sh` copies).
+and `dist/ai-helper.mjs`, which `tools/release/deploy.sh` copies).
 
 ```mermaid
 flowchart LR
@@ -1143,7 +1143,7 @@ and Word (`powerpoint.ts`, `editing.ts`, `capture.ts`, the Swift helper in
 `packages/electron-common/src/updates.ts`, shared by both apps (the desktop app links it, as
 it does `housekeeping.ts`):
 
-- **What's new:** `download/latest.json` on the site (`tools/deploy.sh`) names
+- **What's new:** `download/latest.json` on the site (`tools/release/deploy.sh`) names
   each app's file for each computer and, under `files`, its SHA-256 and size.
   Each app looks at it 30–60 s after it starts and every 4 hours
   (`PRESENTER_UPDATE_URL` points the tests at a site of their own).

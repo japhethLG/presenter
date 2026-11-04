@@ -1,12 +1,12 @@
 {
   "name": "@ewport/protocol",
-  "version": "0.1.0",
+  "version": "0.26.5",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@ewport/core": "^0.1.0"
+    "@ewport/core": "*"
   }
 }

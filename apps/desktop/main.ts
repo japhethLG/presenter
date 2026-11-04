@@ -44,7 +44,7 @@ import { createUpdater } from "@ewport/electron-common";
 import type { ScreenInfo, WindowKind } from "@ewport/core/screens";
 import { placeWindow, realScreens } from "@ewport/core/screens";
 
-// The web build: next to this file in the packaged app (tools/package-desktop.mjs),
+// The web build: next to this file in the packaged app (tools/release/package-desktop.mjs),
 // in apps/web/dist when run from the repository.
 const packaged = fileURLToPath(new URL("./web/", import.meta.url));
 const web = existsSync(packaged)

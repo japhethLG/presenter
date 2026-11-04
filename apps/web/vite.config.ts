@@ -52,8 +52,8 @@ function pageRoutes(): Plugin {
  * LibreOffice for the browser (src/office/main.ts): its frame gets the header
  * that isolates it, zetajs's scripts and the frame's worker script go into the
  * build under office/, and the dev and test servers serve LibreOffice itself
- * (office/<version>/soffice.*) from .cache/office (tools/office-files.mjs). The
- * site serves those files from beside the build (tools/deploy.sh).
+ * (office/<version>/soffice.*) from .cache/office (tools/dev/office-files.mjs). The
+ * site serves those files from beside the build (tools/release/deploy.sh).
  */
 export const OFFICE_ISOLATION = "isolate-and-credentialless";
 function officeFiles(): Plugin {
@@ -87,7 +87,7 @@ function officeFiles(): Plugin {
     if (!file) return next();
     if (!existsSync(file)) {
       res.statusCode = 404;
-      return res.end("LibreOffice's files aren't here yet: run node tools/office-files.mjs");
+      return res.end("LibreOffice's files aren't here yet: run node tools/dev/office-files.mjs");
     }
     res.setHeader("Content-Type", types[file.split(".").pop()!] ?? "application/octet-stream");
     if (String(req.headers["accept-encoding"] ?? "").includes("br") && existsSync(`${file}.br`)) {
@@ -116,8 +116,8 @@ function officeFiles(): Plugin {
 /**
  * Listening for verses: the dev and test servers serve the speech models
  * (listen/<version>/*), for Presenter Companion to download, from .cache/listen
- * (tools/listen-files.mjs). The site serves them from beside the build
- * (tools/deploy.sh).
+ * (tools/dev/listen-files.mjs). The site serves them from beside the build
+ * (tools/release/deploy.sh).
  */
 function listenFiles(): Plugin {
   const serve = (
@@ -134,7 +134,7 @@ function listenFiles(): Plugin {
     if (!existsSync(file)) {
       res.statusCode = 404;
       return res.end(
-        `The speech model isn't here yet: run node tools/listen-files.mjs ${model.id}`,
+        `The speech model isn't here yet: run node tools/dev/listen-files.mjs ${model.id}`,
       );
     }
     res.setHeader(

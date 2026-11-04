@@ -16,7 +16,7 @@ VERSION="$(node -p "require('$ROOT/apps/desktop/package.json').version")"
 case "$ROOT" in "$HOME"/*) ;; *) echo "the repository must be under the home folder (the VM's Z:)"; exit 1 ;; esac
 WINROOT="Z:\\$(echo "${ROOT#"$HOME"/}" | sed 's#/#\\#g')"
 
-[ "${1:-}" = "--no-build" ] || node "$ROOT/tools/package-desktop.mjs" win32-x64
+[ "${1:-}" = "--no-build" ] || node "$ROOT/tools/release/package-desktop.mjs" win32-x64
 
 # the fixtures: a deck with click animations, a Word document (the browser tests' own)
 mkdir -p "$ROOT/.cache/win/fixtures" "$ROOT/.cache/win/out"
@@ -30,7 +30,7 @@ mkdir -p "$ROOT/.cache/win/fixtures" "$ROOT/.cache/win/out"
 
 # Electron for Windows, as the packager downloaded it: the tests' Node
 ELECTRON_ZIP="$(find "$HOME/Library/Caches/electron" -name "electron-v*-win32-x64.zip" | sort | tail -1)"
-[ -n "$ELECTRON_ZIP" ] || { echo "no Electron for Windows in ~/Library/Caches/electron (node tools/package-desktop.mjs win32-x64 downloads it)"; exit 1; }
+[ -n "$ELECTRON_ZIP" ] || { echo "no Electron for Windows in ~/Library/Caches/electron (node tools/release/package-desktop.mjs win32-x64 downloads it)"; exit 1; }
 win() { prlctl exec "$VM" --current-user "$@"; }
 zpath() { echo "Z:\\$(echo "${1#"$HOME"/}" | sed 's#/#\\#g')"; }
 win powershell -NoProfile -Command "

@@ -177,7 +177,7 @@ const ok = await run(packaged ? "packaged companion e2e" : "companion e2e", [
       );
       if (!listening.native)
         return console.log("      (no native build of ONNX Runtime here: skipped)");
-      // the site, its models (tools/listen-files.mjs all)
+      // the site, its models (tools/dev/listen-files.mjs all)
       const site = createServer((req, res) =>
         createReadStream(
           join(root, ".cache/listen", decodeURIComponent(new URL(req.url, "http://x").pathname)),

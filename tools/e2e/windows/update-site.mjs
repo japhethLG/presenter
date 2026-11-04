@@ -43,7 +43,7 @@ for (const [which, out] of Object.entries(names)) {
   writeFileSync(join(unpacked, "package.json"), JSON.stringify({ ...pkg, version: NEW }, null, 2));
   rmSync(archive);
   await asar.createPackage(unpacked, archive);
-  // as tools/package-desktop.mjs zips for Windows: the app's folder, without a Mac's resource forks and attributes
+  // as tools/release/package-desktop.mjs zips for Windows: the app's folder, without a Mac's resource forks and attributes
   execFileSync("ditto", [
     "-c",
     "-k",

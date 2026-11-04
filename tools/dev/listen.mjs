@@ -4,8 +4,8 @@
 // experiment"). It cuts and reads the sound as the app does
 // (packages/listen/src/speech.ts), with the same model, run natively.
 //
-// usage: node tools/listen.mjs <recording> [--bible <zefania.xml>] [--model <id>] [--threads 4] [--key <key.json>]
-//        node tools/listen.mjs --replay <its output> [--bible <zefania.xml>] [--key <key.json>]
+// usage: node tools/dev/listen.mjs <recording> [--bible <zefania.xml>] [--model <id>] [--threads 4] [--key <key.json>]
+//        node tools/dev/listen.mjs --replay <its output> [--bible <zefania.xml>] [--key <key.json>]
 //   any sound file macOS's afconvert reads (mp3, m4a, wav…); prints
 //   "[12:34] text" a piece, "  → John 3:16" for each suggestion, and a count
 //   at the end. With a Bible (Zefania XML, as the app imports), verses quoted
@@ -15,7 +15,7 @@
 //   --replay hears an earlier run's transcript again, without the model: for
 //   changes to what's made of the words (packages/core spoken.ts, quoted.ts,
 //   hearing.ts). --key scores the suggestions against an answer key
-//   (tools/listen-key.mjs): the references to show found, those missed, and
+//   (tools/dev/listen-key.mjs): the references to show found, those missed, and
 //   suggestions the key hasn't.
 //   --stream hears the recording as the app does while the speaker speaks:
 //   the piece going on read early every 1.5 s (speech.ts EarlyReading), each
@@ -33,24 +33,24 @@
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import * as ort from "onnxruntime-node";
-import { Following } from "../packages/core/src/following.ts";
-import { Hearing } from "../packages/core/src/hearing.ts";
-import { BOOK_NAMES, openBible, readZefania } from "../packages/core/src/openBible.ts";
-import { VerseIndex } from "../packages/core/src/quoted.ts";
+import { Following } from "../../packages/core/src/following.ts";
+import { Hearing } from "../../packages/core/src/hearing.ts";
+import { BOOK_NAMES, openBible, readZefania } from "../../packages/core/src/openBible.ts";
+import { VerseIndex } from "../../packages/core/src/quoted.ts";
 import {
   formatRef,
   parsePassage,
   passageRef,
   passageVerses,
   versesAfter,
-} from "../packages/core/src/scripture.ts";
+} from "../../packages/core/src/scripture.ts";
 import {
   AUTOPILOT,
   decide,
   inPassage,
   worthShowing,
-} from "../apps/web/src/operator/listening/autopilot.ts";
-import { KJV_VERSES } from "../packages/core/test/fixtures/kjvVerses.ts";
+} from "../../apps/web/src/operator/listening/autopilot.ts";
+import { KJV_VERSES } from "../../packages/core/test/fixtures/kjvVerses.ts";
 import {
   decodeWords,
   EarlyReading,
@@ -59,8 +59,8 @@ import {
   Pieces,
   RATE,
   readTokens,
-} from "../packages/listen/src/speech.ts";
-import { Transducer } from "../packages/listen/src/transducer.ts";
+} from "../../packages/listen/src/speech.ts";
+import { Transducer } from "../../packages/listen/src/transducer.ts";
 import { catalog, listenFiles } from "./listen-files.mjs";
 import { sound } from "./sound.mjs";
 
@@ -74,7 +74,7 @@ const stream = args.includes("--stream");
 const EARLY = 1.5;
 if (!recording && !replay && !option("--events")) {
   console.error(
-    "usage: node tools/listen.mjs <recording> [--bible <zefania.xml>] [--model <id>] [--threads 4]",
+    "usage: node tools/dev/listen.mjs <recording> [--bible <zefania.xml>] [--model <id>] [--threads 4]",
   );
   process.exit(2);
 }

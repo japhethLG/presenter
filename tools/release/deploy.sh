@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the web version and deploys it to clawd, as the game ports' tools/deploy.sh
+# Builds the web version and deploys it to clawd, as the game ports' tools/release/deploy.sh
 # do: ssh clawd, ~/Desktop/experiments/presenter (deploy/docker-compose.yml: a static
 # Caddy and the sync server, on the main proxy's network), at
 # https://bigclawdprojects.crabdance.com/presenter/. The accounts and libraries are
@@ -8,9 +8,9 @@
 # It deploys what is committed: uncommitted changes to the app stop it (--allow-dirty
 # deploys anyway). The build's commit is in version.json next to the pages.
 #
-# usage: tools/deploy.sh [--dry-run] [--allow-dirty]
+# usage: tools/release/deploy.sh [--dry-run] [--allow-dirty]
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 STAGE="$(mktemp -d)"
 # the stage holds a copy of the whole site (LibreOffice, the speech models, the downloads): gone when this ends
 trap 'rm -rf "$STAGE"' EXIT
@@ -22,9 +22,9 @@ fi
 
 (cd "$ROOT" && npm run build --silent)
 # LibreOffice for the browser (apps/web/office.json): fetched and checked once, kept in .cache
-OFFICE="$(node "$ROOT/tools/office-files.mjs")"
+OFFICE="$(node "$ROOT/tools/dev/office-files.mjs")"
 # the speech models for listening for verses (packages/listen/models.json), likewise
-LISTEN="$(node "$ROOT/tools/listen-files.mjs" all)"
+LISTEN="$(node "$ROOT/tools/dev/listen-files.mjs" all)"
 
 cp "$ROOT/deploy/docker-compose.yml" "$ROOT/deploy/Caddyfile" "$STAGE/"
 cp -R "$ROOT/apps/web/dist" "$STAGE/site"

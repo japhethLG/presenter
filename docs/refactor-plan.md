@@ -28,10 +28,10 @@ ships on its own.
 
 | # | Finding | Evidence |
 |---|---|---|
-| 1 | **Apps reach into other apps' folders** | `apps/companion/listen-worker.ts` imports `../web/src/listen/speech.ts` and `transducer.ts`. `apps/companion/listen.ts` reads `../web/listen.json`. `tools/package-desktop.mjs` copies those into `listen-src/` so the packaged app still finds them. `apps/desktop/main.ts` loads `../web/dist/`. |
+| 1 | **Apps reach into other apps' folders** | `apps/companion/listen-worker.ts` imports `../web/src/listen/speech.ts` and `transducer.ts`. `apps/companion/listen.ts` reads `../web/listen.json`. `tools/release/package-desktop.mjs` copies those into `listen-src/` so the packaged app still finds them. `apps/desktop/main.ts` loads `../web/dist/`. |
 | 2 | **Contracts are defined more than once** | The list of synced stores appears in `apps/server/server.js` (`STORES`) and again in `apps/web/src/store.ts` (`SMALL` and its types). The remote's messages are typed in `apps/web/src/remote/protocol.ts`, but `apps/companion/remote.ts` and `apps/server/remote-relay.js` handle them untyped, with their own string literals (`"name"`, `"lan"`, …). |
 | 3 | **Electron code is duplicated** | `housekeeping.ts` is identical in `apps/desktop` and `apps/companion`. The two `updates.ts` files differ in about 38 lines (names and paths). |
-| 4 | **Packaging and deploy use hand-kept file lists** | `tools/deploy.sh` copies `server.js`, `remote-relay.js`, `ai-helper.mjs` and `package.json` by name. `tools/package-desktop.mjs` lists each companion file. A new file silently goes missing from a release unless someone remembers to add it to the list; this has happened before. |
+| 4 | **Packaging and deploy use hand-kept file lists** | `tools/release/deploy.sh` copies `server.js`, `remote-relay.js`, `ai-helper.mjs` and `package.json` by name. `tools/release/package-desktop.mjs` lists each companion file. A new file silently goes missing from a release unless someone remembers to add it to the list; this has happened before. |
 | 5 | **The operator window's state is one hook** | `apps/web/src/operator/useOperator.ts` is 1,921 lines and returns about 300 values. `App.tsx` (1,348 lines, 15 components) uses `op.` 226 times, and `op` is passed as a prop in 26 places. Every feature (library, schedule, Live, decks, media, alerts, output windows) lives in the same closure. |
 | 6 | **Other big files** | `Library.tsx` has 1,213 lines and 10 components. `Remote.tsx` has 905 lines and 15. `useRemoteHost.ts` has 603 lines. `server.js` has 932 lines: one `if` chain routes every request, and accounts, sync, AI prompts and schemas, link fetching and oEmbed are all in the same file. |
 | 7 | **Styles: one huge file, tokens copied three times** | There are 4,624 lines of CSS, 3,385 of them in `operator/operator.css`. Its 40-odd sections cover every feature. `operator.css`, `remote/remote.css` and `songs/songs.css` each define the same colour tokens in their own `:root` block (`--accent: #3d8bfd`, `--warn: #e8a33d`, …), so a colour change has to be made in three places. |
@@ -151,7 +151,7 @@ tools/
   Installed copies update themselves from the site, so a renamed path would
   strand them.
 - **Hard-coded paths get checked in every phase that moves files:**
-  - `tools/deploy.sh` and `tools/package-desktop.mjs`;
+  - `tools/release/deploy.sh` and `tools/release/package-desktop.mjs`;
   - `deploy/Caddyfile`;
   - `apps/web/vite.config.ts`: its inputs, `routePage` and the plugins that
     copy files;

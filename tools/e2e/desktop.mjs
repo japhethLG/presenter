@@ -29,7 +29,7 @@ import { docx, pdf } from "../../packages/core/test/documentSamples.ts";
 
 const profile = tempDir("profile");
 // the remote on a port the system picks, so a test never clashes with a running app
-// LibreOffice from this repository's .cache (tools/office-files.mjs), not downloaded from the website
+// LibreOffice from this repository's .cache (tools/dev/office-files.mjs), not downloaded from the website
 // the companion on a port of its own, so a test never meets one this computer runs
 const COMPANION_PORT = 47397;
 const env = {

@@ -33,7 +33,16 @@ import {
 } from "@ewport/core";
 import { device, saveDevice } from "../../shared/data/store.ts";
 import { startDrag } from "../state/drag.ts";
-import { ICON, IconButton } from "../../shared/ui/index.ts";
+import {
+  BG_CLEAR,
+  Button,
+  cn,
+  Eyebrow,
+  ICON,
+  IconButton,
+  Input,
+  Select,
+} from "../../shared/ui/index.ts";
 import { shownVerse } from "../state/shownVerse.ts";
 import { useOperatorContext } from "../state/OperatorContext.tsx";
 
@@ -67,6 +76,58 @@ function dayOf(t: number) {
           year: ago > 300 ? "numeric" : undefined,
         });
 }
+/** How many there are, in small figures. */
+const COUNT = "text-fg-subtle text-xs tabular-nums";
+const ELLIPSIS = "min-w-0 overflow-hidden text-ellipsis whitespace-nowrap";
+/** A button with no border nor background of its own: `border: 0` and `background: transparent`. */
+const BARE = cn(BG_CLEAR, "border-0 border-none border-current");
+/**
+ * The header's button that opens and closes the History: the header shows the pointer, so it shows
+ * nothing under it, pressed meanwhile too (its hover rule outranked `:active`).
+ */
+const TOGGLE = cn(
+  BARE,
+  "flex-1 min-w-0 h-7.5 justify-start gap-1.5 px-2 rounded-none text-fg-muted",
+  "enabled:hover:bg-transparent enabled:hover:bg-position-[0_0]",
+  "enabled:hover:active:bg-transparent enabled:hover:active:bg-position-[0_0]",
+);
+/** One of the two ways to list it (a segmented control); the one chosen stays so under the pointer. */
+const SEGMENT = cn(
+  BARE,
+  "flex-1 h-5.5 px-2.5 text-fg-muted text-sm",
+  "aria-checked:bg-surface-4 aria-checked:bg-position-[initial] aria-checked:text-fg",
+  "aria-checked:enabled:hover:bg-surface-4",
+);
+/** A tab's heading, which folds it (always first in its group, so with no line above it). */
+const TAB = cn(
+  BARE,
+  "flex items-center gap-1 w-full h-auto pt-2 pr-3 pb-1 pl-1.5 rounded-none text-left",
+  "text-[10px] font-bold tracking-[0.06em] uppercase text-fg-muted hover:text-fg",
+);
+/** An entry: under the pointer or with focus in it, its actions cover its mark. */
+const ROW = cn(
+  "group/row relative flex items-center gap-2 h-7 py-0 pr-1.5 pl-3 cursor-default select-none",
+  "[&[draggable=true]]:cursor-grab hover:bg-surface-2 aria-selected:bg-accent-soft",
+  // with the slides it showed, it grows to fit
+  "has-[[data-testid=history-slides]]:h-auto has-[[data-testid=history-slides]]:min-h-7",
+  "has-[[data-testid=history-slides]]:py-0.75",
+);
+const ACTIONS = cn(
+  "absolute right-1 top-1 flex pl-3 opacity-0 pointer-events-none [transition:opacity_var(--ease)]",
+  "bg-[linear-gradient(to_right,transparent,var(--surface-2)_12px)]",
+  "group-aria-selected/row:bg-[linear-gradient(to_right,transparent,var(--selected-fade)_12px)]",
+  "group-hover/row:opacity-100 group-hover/row:pointer-events-auto",
+  "group-focus-within/row:opacity-100 group-focus-within/row:pointer-events-auto",
+);
+/** Changed or deleted since, by its colour. */
+const MARK = cn(
+  "flex-none w-1.5 h-1.5 rounded-[3px]",
+  "group-data-[status=changed]/row:bg-warn group-data-[status=deleted]/row:bg-danger",
+  "group-hover/row:invisible group-focus-within/row:invisible",
+);
+const FILTER = "flex-1 min-w-0 h-6.5 text-sm";
+const EMPTY = "py-1.5 px-3 text-sm text-fg-subtle";
+
 /** The newest this many are listed; a search or a date looks through all. */
 const SHOWN = 300;
 
@@ -143,25 +204,25 @@ export function HistorySection({ open, onToggle }: { open: boolean; onToggle(): 
 
   return (
     <section
-      className="side-section history-section"
+      className="flex-1 min-h-0 flex flex-col border-t border-t-surface-0"
       aria-label="History"
       data-open={open || undefined}
     >
-      <div className="side-section-head">
-        <button
-          type="button"
-          className="side-section-toggle"
-          aria-expanded={open}
-          onClick={onToggle}
-        >
+      <div className="flex-none flex items-center h-7.5 pr-1 hover:bg-surface-2">
+        <Button type="button" className={TOGGLE} aria-expanded={open} onClick={onToggle}>
           {open ? <ChevronDown {...ICON} aria-hidden /> : <ChevronRight {...ICON} aria-hidden />}
-          <span className="eyebrow">History</span>
-          {op.history.length > 0 && <span className="filter-count">{op.history.length}</span>}
-        </button>
+          <Eyebrow>History</Eyebrow>
+          {op.history.length > 0 && (
+            <span className={cn(COUNT, "ml-auto")} data-slot="filter-count">
+              {op.history.length}
+            </span>
+          )}
+        </Button>
         {open && op.history.length > 0 && (
           <IconButton
             icon={Trash2}
             label="Clear history"
+            className="w-6 h-6"
             onClick={() =>
               confirm(
                 `Clear all ${op.history.length} ${op.history.length === 1 ? "entry" : "entries"} of the history? Every computer on the account loses them.`,
@@ -171,19 +232,20 @@ export function HistorySection({ open, onToggle }: { open: boolean; onToggle(): 
         )}
       </div>
       {open && (
-        <div className="side-section-body">
+        <div className="flex-1 min-h-0 flex flex-col">
           {op.history.length > 0 && (
-            <div className="history-filters">
-              <input
-                className="history-search"
+            <div className="flex-none flex flex-col gap-1 pt-0.5 px-2 pb-1.5">
+              <Input
+                className="h-6.5 text-sm"
                 type="search"
                 aria-label="Search the history"
                 placeholder="Search what was shown"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
-              <div className="history-dates">
-                <select
+              <div className="flex gap-1">
+                <Select
+                  className={FILTER}
                   aria-label="When"
                   value={when}
                   onChange={(e) => setWhen(e.target.value as When)}
@@ -193,9 +255,10 @@ export function HistorySection({ open, onToggle }: { open: boolean; onToggle(): 
                       {label}
                     </option>
                   ))}
-                </select>
+                </Select>
                 {when === "date" && (
-                  <input
+                  <Input
+                    className={FILTER}
                     type="date"
                     aria-label="Date"
                     value={date}
@@ -205,36 +268,38 @@ export function HistorySection({ open, onToggle }: { open: boolean; onToggle(): 
                 )}
               </div>
               <div
-                className="segmented history-grouping"
+                className="flex p-0.5 gap-0.5 rounded-sm bg-field border border-line-strong"
                 role="radiogroup"
                 aria-label="List the history"
               >
-                <button
+                <Button
                   type="button"
+                  className={SEGMENT}
                   role="radio"
                   aria-checked={!byTab}
                   onClick={() => group(false)}
                 >
                   One list
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  className={SEGMENT}
                   role="radio"
                   aria-checked={byTab}
                   title="Under Live's tabs: Words, Presentations, Media"
                   onClick={() => group(true)}
                 >
                   By tab
-                </button>
+                </Button>
               </div>
             </div>
           )}
-          <div className="history-list">
+          <div className="flex-1 min-h-0 overflow-auto pb-1.5">
             {!op.history.length && (
-              <p className="history-empty">What goes live is listed here, to show again.</p>
+              <p className={EMPTY}>What goes live is listed here, to show again.</p>
             )}
             {op.history.length > 0 && !groups.length && (
-              <p className="history-empty">Nothing shown matches.</p>
+              <p className={EMPTY}>Nothing shown matches.</p>
             )}
             {groups.map(({ tab, days }) => (
               <div
@@ -243,9 +308,10 @@ export function HistorySection({ open, onToggle }: { open: boolean; onToggle(): 
                 aria-label={tab ? LIVE_TAB_TITLES[tab] : undefined}
               >
                 {tab && (
-                  <button
+                  <Button
                     type="button"
-                    className="history-tab"
+                    className={TAB}
+                    data-slot="history-tab"
                     aria-expanded={!folded.includes(tab)}
                     onClick={() => fold(tab)}
                   >
@@ -255,16 +321,21 @@ export function HistorySection({ open, onToggle }: { open: boolean; onToggle(): 
                       <ChevronDown {...ICON} aria-hidden />
                     )}
                     <span>{LIVE_TAB_TITLES[tab]}</span>
-                    <span className="filter-count">
+                    <span
+                      className={cn(COUNT, "ml-auto normal-case tracking-[0]")}
+                      data-slot="filter-count"
+                    >
                       {days.reduce((n, d) => n + d.entries.length, 0)}
                     </span>
-                  </button>
+                  </Button>
                 )}
                 {!(tab && folded.includes(tab)) &&
                   days.map((d) => (
                     <div key={d.day} role="group" aria-label={d.day}>
-                      <div className="history-day">{d.day}</div>
-                      <ul>
+                      <div className="sticky top-0 z-1 py-1 px-3 bg-surface-1 text-xs font-semibold text-fg-subtle">
+                        {d.day}
+                      </div>
+                      <ul className="list-none m-0 p-0">
                         {d.entries.map((e) => {
                           const now = op.currentSlides(e.item);
                           const status = historyStatus(e, now.length ? now : null);
@@ -275,7 +346,7 @@ export function HistorySection({ open, onToggle }: { open: boolean; onToggle(): 
                           return (
                             <li
                               key={e.id}
-                              className="history-row"
+                              className={ROW}
                               data-testid="history-entry"
                               data-status={status}
                               aria-selected={isPreview}
@@ -300,20 +371,22 @@ export function HistorySection({ open, onToggle }: { open: boolean; onToggle(): 
                                 shownVerse(e.item);
                               }}
                             >
-                              <span className="history-time">{time(e.at)}</span>
+                              <span className="flex-none w-13 text-xs text-fg-subtle tabular-nums whitespace-nowrap">
+                                {time(e.at)}
+                              </span>
                               <Icon
-                                className="item-icon"
+                                className="flex-none text-fg-subtle"
                                 size={14}
                                 strokeWidth={1.75}
                                 aria-hidden
                               />
-                              <span className="history-text">
-                                <span className="history-title" data-testid="history-title">
+                              <span className="flex-1 min-w-0 flex flex-col">
+                                <span className={ELLIPSIS} data-testid="history-title">
                                   {e.item.title}
                                 </span>
                                 {labels.length > 0 && (
                                   <span
-                                    className="history-slides"
+                                    className={cn(ELLIPSIS, "text-xs text-fg-subtle -mt-px")}
                                     data-testid="history-slides"
                                     title={labels.join(" · ")}
                                   >
@@ -323,16 +396,17 @@ export function HistorySection({ open, onToggle }: { open: boolean; onToggle(): 
                               </span>
                               {status !== "same" && (
                                 <span
-                                  className={`history-mark ${status}`}
+                                  className={MARK}
                                   aria-label={
                                     status === "changed" ? "Changed since" : "Deleted since"
                                   }
                                 />
                               )}
-                              <span className="item-actions">
+                              <span className={ACTIONS} data-slot="item-actions">
                                 <IconButton
                                   icon={Plus}
                                   label="Add to schedule"
+                                  className="w-6 h-6"
                                   disabled={status === "deleted"}
                                   onClick={(ev) => {
                                     ev.stopPropagation();
@@ -342,6 +416,7 @@ export function HistorySection({ open, onToggle }: { open: boolean; onToggle(): 
                                 <IconButton
                                   icon={X}
                                   label="Delete from the history"
+                                  className="w-6 h-6"
                                   onClick={(ev) => {
                                     ev.stopPropagation();
                                     void op.deleteHistory([e.id]);

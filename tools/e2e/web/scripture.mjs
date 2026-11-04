@@ -50,7 +50,7 @@ export const scenarios = [
       const found = page.getByTestId("verse-found");
       await found.first().waitFor();
       expect(
-        /Peter 2:12$/.test(await found.first().locator(".verse-result-ref").innerText()),
+        /Peter 2:12$/.test(await found.first().locator("[data-slot=verse-result-ref]").innerText()),
         `1 Peter 2:12 first: ${await found.first().innerText()}`,
       );
       expectEqual(
@@ -58,7 +58,7 @@ export const scenarios = [
         ["Having", "your", "conversation", "honest"],
         "the words marked (each time they come)",
       );
-      await found.first().locator(".verse-result-main").click();
+      await found.first().locator("[data-slot=verse-result-main]").click();
       expect(/Peter 2:12$/.test((await thumbLabels(page, "Preview"))[0]), "previewed");
       await found
         .first()
@@ -76,7 +76,7 @@ export const scenarios = [
       await bibleSelect(page).selectOption({ label: "Reina-Valera Antigua" });
       await input.fill("tal manera amo dios");
       expect(
-        /Juan 3:16$/.test(await found.first().locator(".verse-result-ref").innerText()),
+        /Juan 3:16$/.test(await found.first().locator("[data-slot=verse-result-ref]").innerText()),
         `Juan 3:16: ${await found.first().innerText()}`,
       );
       await input.fill("zzqx words no verse has");

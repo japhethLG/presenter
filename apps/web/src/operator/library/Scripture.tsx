@@ -11,8 +11,48 @@ import {
   type EwBible,
 } from "@ewport/core";
 import { lastShownVerse, onShownVerse, type ShownVerse, typedVerse } from "../state/shownVerse.ts";
-import { Empty, ICON, IconButton, Menu } from "../../shared/ui/index.ts";
+import {
+  BG_CLEAR,
+  Button,
+  cn,
+  Empty,
+  EmptyActions,
+  Eyebrow,
+  ICON,
+  IconButton,
+  Input,
+  Menu,
+  Select,
+  TEXT,
+} from "../../shared/ui/index.ts";
 import type { LibraryProps, NewItem } from "./types.ts";
+import { HINT, HINT_WARN, SEARCH, TOOLBAR } from "./classes.ts";
+
+/** A column of the picker: books, chapters or verses, a line between them. */
+const COLUMN = "min-h-0 overflow-auto pt-2 px-3 pb-3";
+const NEXT_COLUMN = "border-l border-l-surface-0";
+/** A column's title. */
+const COLUMN_TITLE = "block mt-1 mb-1.5 mx-0";
+/**
+ * A book: a quiet row, accent-soft while chosen. Its pointer rule outranked the chosen one and
+ * `button:active`, so under the pointer it is surface-2, chosen or pressed too.
+ */
+const BOOK = cn(
+  "w-full justify-start h-6.5 px-2 border-0 border-none border-current",
+  "enabled:hover:bg-surface-2 enabled:hover:active:bg-surface-2",
+  "aria-pressed:bg-accent-soft aria-pressed:bg-position-[initial] aria-pressed:text-fg",
+);
+/** The chapters' or verses' numbers. */
+const NUMBERS = "grid grid-cols-[repeat(auto-fill,minmax(36px,1fr))] gap-1";
+/**
+ * A number, accent while chosen; chosen, it stays so under the pointer and pressed (its rule came
+ * after `button:hover` and `button:active`, at the same specificity).
+ */
+const NUMBER = cn(
+  "p-0 text-sm tabular-nums text-fg-muted",
+  "aria-pressed:bg-accent-fill aria-pressed:border-accent-fill aria-pressed:text-white",
+  "aria-pressed:enabled:hover:bg-accent-fill aria-pressed:enabled:active:bg-accent-fill",
+);
 
 /** Each Bible's verses, ready to search by their words (made the first time a search needs them). */
 const searches = new WeakMap<EwBible, VerseSearch>();
@@ -74,11 +114,11 @@ export function Scripture({
     return (
       <Empty icon={BookOpen} title="No Bibles yet">
         Import EasyWorship Bibles (.ewb files), or free Bibles in Zefania XML (.xml files).
-        <span className="empty-actions">
-          <button type="button" className="primary" onClick={onImport}>
+        <EmptyActions>
+          <Button type="button" variant="primary" onClick={onImport}>
             <Download {...ICON} aria-hidden /> Import files…
-          </button>
-        </span>
+          </Button>
+        </EmptyActions>
       </Empty>
     );
   const passage = parsePassage(ref, bible.books);
@@ -125,8 +165,8 @@ export function Scripture({
 
   return (
     <>
-      <div className="library-toolbar">
-        <select
+      <div data-slot="library-toolbar" className={TOOLBAR}>
+        <Select
           aria-label="Bible"
           value={bible.abbrev}
           onChange={(e) => setBibleId(e.target.value)}
@@ -136,8 +176,8 @@ export function Scripture({
               {bibles.get(id)!.name}
             </option>
           ))}
-        </select>
-        {bible.abbrev === defaultBible && <span className="muted">Default</span>}
+        </Select>
+        {bible.abbrev === defaultBible && <span className={TEXT.muted}>Default</span>}
         <Menu
           label="Bible actions"
           trigger={<Ellipsis {...ICON} aria-hidden />}
@@ -157,24 +197,24 @@ export function Scripture({
             },
           ]}
         />
-        <input
-          className="search"
+        <Input
+          className={SEARCH}
           aria-label="Reference"
           placeholder="Reference (Jn 3:16-18) or words of a verse"
           value={ref}
           onChange={(e) => choose(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && item() && onAdd(item()!)}
         />
-        <button
+        <Button
           type="button"
-          className="primary"
+          variant="primary"
           disabled={!passage}
           onClick={() => item() && onAdd(item()!)}
         >
           <Plus {...ICON} aria-hidden /> Add to schedule
-        </button>
+        </Button>
       </div>
-      <p className={`hint ${notFound || (results && !results.total) ? "warn" : ""}`}>
+      <p className={cn(HINT, (notFound || (results && !results.total)) && HINT_WARN)}>
         {results
           ? results.total === 0
             ? `No verse in ${bible.name} has these words.`
@@ -190,26 +230,47 @@ export function Scripture({
                 : "Type a reference, or pick a book, chapter and verses."}
       </p>
       {results ? (
-        <ul className="verse-results" aria-label="Verses found">
+        <ul
+          className="list-none m-0 pt-0 px-2 pb-2 flex-1 min-h-0 overflow-y-auto flex flex-col"
+          aria-label="Verses found"
+        >
           {results.found.map(({ verse: v }) => {
             const at = refOf(v);
             return (
               <li
                 key={`${v.book}-${v.chapter}-${v.verse}`}
-                className="verse-result"
+                className="flex items-start gap-1 border-b border-b-line"
                 data-testid="verse-found"
               >
-                <button
+                <Button
                   type="button"
-                  className="verse-result-main"
+                  data-slot="verse-result-main"
+                  className={cn(
+                    "flex-1 min-w-0 h-auto grid grid-cols-[9.5em_1fr] gap-2.5 py-1.75 px-1.5",
+                    "text-left whitespace-normal border-0 border-none border-current",
+                    BG_CLEAR,
+                  )}
                   title="Click to preview; double-click to add to the schedule"
                   onClick={() => item(at) && onPreview({ ...item(at)!, title: at } as NewItem)}
                   onDoubleClick={() => item(at) && onAdd(item(at)!)}
                 >
-                  <span className="verse-result-ref">{at}</span>
-                  <span className="verse-result-text">{marked(v.text, ref)}</span>
-                </button>
+                  <span
+                    data-slot="verse-result-ref"
+                    className="font-semibold whitespace-nowrap tabular-nums"
+                  >
+                    {at}
+                  </span>
+                  <span
+                    className={cn(
+                      "text-fg-muted leading-[1.45]",
+                      "[&_mark]:bg-transparent [&_mark]:bg-position-[0_0] [&_mark]:text-fg [&_mark]:font-semibold",
+                    )}
+                  >
+                    {marked(v.text, ref)}
+                  </span>
+                </Button>
                 <IconButton
+                  className="mt-1"
                   icon={CornerDownRight}
                   label={`Open ${at} in its chapter`}
                   onClick={() => choose(at)}
@@ -219,58 +280,69 @@ export function Scripture({
           })}
         </ul>
       ) : (
-        <div className="picker">
-          <div className="picker-col books-col" role="group" aria-label="Books">
+        <div className="flex-1 min-h-0 grid grid-cols-[minmax(160px,220px)_minmax(0,1fr)_minmax(0,1fr)] border-t border-t-surface-0">
+          <div
+            className={cn(COLUMN, "pt-2 px-1 pb-3 [&>div+div]:mt-2.5")}
+            role="group"
+            aria-label="Books"
+          >
             {[
               ["Old Testament", bible.books.slice(0, half)],
               ["New Testament", bible.books.slice(half)],
             ].map(([title, list]) =>
               (list as BibleBook[]).length ? (
                 <div key={title as string}>
-                  <h4 className="eyebrow">{title as string}</h4>
+                  <Eyebrow as="h4" className={cn(COLUMN_TITLE, "py-0 px-2")}>
+                    {title as string}
+                  </Eyebrow>
                   {(list as BibleBook[]).map((b) => (
-                    <button
+                    <Button
                       key={b.number}
                       type="button"
-                      className="pick-row"
+                      variant="ghost"
+                      className={BOOK}
                       aria-pressed={book?.number === b.number}
                       onClick={() => choose(`${b.name} `)}
                     >
                       {b.name}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               ) : null,
             )}
           </div>
-          <div className="picker-col" role="group" aria-label="Chapters">
-            <h4 className="eyebrow">{book ? `${book.name}: chapter` : "Chapter"}</h4>
+          <div className={cn(COLUMN, NEXT_COLUMN)} role="group" aria-label="Chapters">
+            <Eyebrow as="h4" className={COLUMN_TITLE}>
+              {book ? `${book.name}: chapter` : "Chapter"}
+            </Eyebrow>
             {book && (
-              <div className="numbers">
+              <div className={NUMBERS}>
                 {book.chapters.map((_, i) => (
-                  <button
+                  <Button
                     key={i}
                     type="button"
+                    className={NUMBER}
                     aria-pressed={chapter === i + 1}
                     onClick={() => choose(`${book.name} ${i + 1}`)}
                   >
                     {i + 1}
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
           </div>
-          <div className="picker-col" role="group" aria-label="Verses">
-            <h4 className="eyebrow">
+          <div className={cn(COLUMN, NEXT_COLUMN)} role="group" aria-label="Verses">
+            <Eyebrow as="h4" className={COLUMN_TITLE}>
               {book && chapter ? `${book.name} ${chapter}: verse` : "Verse"}
-            </h4>
+            </Eyebrow>
             {book && chapter && (
-              <div className="numbers">
+              <div className={NUMBERS}>
                 {Array.from({ length: book.chapters[chapter - 1] ?? 0 }, (_, i) => i + 1).map(
                   (v) => (
-                    <button
+                    <Button
                       key={v}
                       type="button"
+                      className={NUMBER}
                       aria-pressed={
                         Boolean(inPassage(v)) &&
                         Boolean(
@@ -289,7 +361,7 @@ export function Scripture({
                       }}
                     >
                       {v}
-                    </button>
+                    </Button>
                   ),
                 )}
               </div>

@@ -16,10 +16,35 @@ import {
   type AccountInfo,
   type SyncStatus,
 } from "../../shared/data/sync.ts";
-import { ICON, Popover } from "../../shared/ui/index.ts";
+import {
+  Button,
+  cn,
+  FieldRow,
+  ICON,
+  Input,
+  Popover,
+  PopoverBody,
+  TEXT,
+} from "../../shared/ui/index.ts";
+import { FIELD_LABEL, H3, ROW, SECTION } from "./classes.ts";
 
 /** The server the desktop app offers first: where the web version lives. */
 const DEFAULT_SERVER = "https://bigclawdprojects.crabdance.com/presenter/";
+
+/** What went wrong, under a form (the old `.form-error`). */
+const FORM_ERROR = "text-danger text-sm";
+
+/**
+ * The top bar's sync button (`.bar-btn.sync-btn`): a ghost button, lit while its popover is open;
+ * offline it is in the warning colour, which outranked the open and pointed-at colours.
+ */
+const SYNC_BUTTON = cn(
+  "px-2",
+  "aria-expanded:bg-surface-3 aria-expanded:bg-position-[initial] aria-expanded:text-fg",
+  "data-[state=offline]:text-warn data-[state=offline]:enabled:hover:text-warn",
+);
+/** The syncing icon turning (`.spin`), still with reduced motion. */
+const SPIN = "animate-[spin_1s_linear_infinite] motion-reduce:animate-none";
 
 export function useSyncStatus(): SyncStatus {
   const [s, setS] = useState(syncStatus);
@@ -36,7 +61,7 @@ function SignInForm({ withServer, onDone }: { withServer: boolean; onDone(): voi
   const [busy, setBusy] = useState(false);
   return (
     <form
-      className="sign-in-form"
+      className="flex flex-col gap-2.5"
       aria-label="Sign in"
       onSubmit={async (e) => {
         e.preventDefault();
@@ -50,14 +75,21 @@ function SignInForm({ withServer, onDone }: { withServer: boolean; onDone(): voi
       }}
     >
       {withServer && (
-        <label className="field">
+        <label className={FIELD_LABEL}>
           <span>Server</span>
-          <input type="url" required value={server} onChange={(e) => setServer(e.target.value)} />
+          <Input
+            type="url"
+            className="w-full"
+            required
+            value={server}
+            onChange={(e) => setServer(e.target.value)}
+          />
         </label>
       )}
-      <label className="field">
+      <label className={FIELD_LABEL}>
         <span>User name</span>
-        <input
+        <Input
+          className="w-full"
           autoComplete="username"
           required
           autoFocus
@@ -65,10 +97,11 @@ function SignInForm({ withServer, onDone }: { withServer: boolean; onDone(): voi
           onChange={(e) => setName(e.target.value)}
         />
       </label>
-      <label className="field">
+      <label className={FIELD_LABEL}>
         <span>Password</span>
-        <input
+        <Input
           type="password"
+          className="w-full"
           autoComplete="current-password"
           required
           value={password}
@@ -76,13 +109,13 @@ function SignInForm({ withServer, onDone }: { withServer: boolean; onDone(): voi
         />
       </label>
       {error && (
-        <p className="form-error" role="alert">
+        <p className={FORM_ERROR} role="alert">
           {error}
         </p>
       )}
-      <button type="submit" className="primary" disabled={busy}>
+      <Button type="submit" variant="primary" className="self-stretch mt-1" disabled={busy}>
         {busy ? "Signing in…" : "Sign in"}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -90,10 +123,12 @@ function SignInForm({ withServer, onDone }: { withServer: boolean; onDone(): voi
 /** The web version's first page: its library is on the server, under an account. */
 export function SignInPage({ planner = false, onDone }: { planner?: boolean; onDone(): void }) {
   return (
-    <main className="sign-in-page">
-      <div className="sign-in-card">
-        <h1 className="wordmark">{planner ? "Presenter · Planner" : "Presenter"}</h1>
-        <p className="muted">
+    <main className="h-screen flex items-center justify-center p-4">
+      <div className="w-[min(360px,100%)] flex flex-col gap-3 p-6 bg-surface-1 rounded-[8px] [box-shadow:0_0_0_1px_var(--border)]">
+        <h1 className="font-semibold text-lg tracking-[-0.005em] ml-1 p-0">
+          {planner ? "Presenter · Planner" : "Presenter"}
+        </h1>
+        <p className={TEXT.muted}>
           {planner
             ? "Sign in with your church's account to prepare services: its songs, Bibles and schedules. Whoever runs the service sees your changes."
             : "Sign in to your church's library. Your songs, schedules and media are kept on the server and on this computer."}
@@ -129,10 +164,12 @@ export function SyncButton({ onAccountSettings }: { onAccountSettings(): void })
           : { icon: CloudOff, label: "Sync off" };
   return (
     <>
-      <button
+      <Button
         type="button"
+        variant="ghost"
         ref={button}
-        className={`bar-btn sync-btn ${status.state}`}
+        className={SYNC_BUTTON}
+        data-state={status.state}
         aria-label={`Sync: ${label}`}
         aria-expanded={open}
         title={
@@ -142,11 +179,11 @@ export function SyncButton({ onAccountSettings }: { onAccountSettings(): void })
         }
         onClick={() => setOpen((o) => !o)}
       >
-        <Icon {...ICON} aria-hidden className={status.state === "syncing" ? "spin" : undefined} />{" "}
-        <span className="sync-label">{label}</span>
-      </button>
+        <Icon {...ICON} aria-hidden className={status.state === "syncing" ? SPIN : undefined} />{" "}
+        <span>{label}</span>
+      </Button>
       <Popover label="Sync" open={open} onClose={() => setOpen(false)} anchor={button}>
-        <div className="popover-body">
+        <PopoverBody>
           <section>
             <h3>Sync</h3>
             {a ? (
@@ -160,15 +197,15 @@ export function SyncButton({ onAccountSettings }: { onAccountSettings(): void })
                     </>
                   )}
                 </p>
-                <p className="muted">
+                <p className={TEXT.muted}>
                   {status.state === "synced"
                     ? `Everything is saved on the server. Last synced ${ago(status.at)}.`
                     : status.state === "offline"
                       ? `Can't reach the server. ${status.waiting} ${status.waiting === 1 ? "change is" : "changes are"} kept on this computer and will be sent when the connection is back.`
                       : "Syncing…"}
                 </p>
-                <div className="field-row end">
-                  <button
+                <FieldRow end>
+                  <Button
                     type="button"
                     onClick={() => {
                       setOpen(false);
@@ -176,21 +213,21 @@ export function SyncButton({ onAccountSettings }: { onAccountSettings(): void })
                     }}
                   >
                     <UserRound {...ICON} aria-hidden /> Account…
-                  </button>
-                  <button type="button" onClick={() => void syncNow()}>
+                  </Button>
+                  <Button type="button" onClick={() => void syncNow()}>
                     <RefreshCw {...ICON} aria-hidden /> Sync now
-                  </button>
-                  <button type="button" onClick={() => void signOut().then(() => setOpen(false))}>
+                  </Button>
+                  <Button type="button" onClick={() => void signOut().then(() => setOpen(false))}>
                     <LogOut {...ICON} aria-hidden /> Sign out
-                  </button>
-                </div>
+                  </Button>
+                </FieldRow>
                 {!isDesktop && (
-                  <p className="muted">Signing out removes the library from this computer.</p>
+                  <p className={TEXT.muted}>Signing out removes the library from this computer.</p>
                 )}
               </>
             ) : (
               <>
-                <p className="muted">
+                <p className={TEXT.muted}>
                   The library is only on this computer. Sign in to an account to keep it on a server
                   and share it with your other computers.
                 </p>
@@ -198,11 +235,16 @@ export function SyncButton({ onAccountSettings }: { onAccountSettings(): void })
               </>
             )}
           </section>
-        </div>
+        </PopoverBody>
       </Popover>
     </>
   );
 }
+
+/** A row of a section's actions and a note (`.settings-actions`); tests find it by `data-slot`. */
+const ACTIONS = "flex items-center gap-2.5 flex-wrap";
+/** One of the account's facts (`.settings-facts dd`), ending in "…" when long. */
+const FACT = "m-0 text-fg min-w-0 overflow-hidden text-ellipsis";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -217,9 +259,9 @@ export function AccountSettings() {
   }, [token]);
   if (!a)
     return (
-      <section className="settings-section" aria-label="Account">
-        <h3>Account</h3>
-        <p className="muted">
+      <section data-slot="settings-section" className={SECTION} aria-label="Account">
+        <h3 className={H3}>Account</h3>
+        <p className={TEXT.muted}>
           The library is only on this computer. Sign in to an account to keep it on a server and
           share it with your other computers.
         </p>
@@ -228,21 +270,23 @@ export function AccountSettings() {
     );
   return (
     <>
-      <section className="settings-section" aria-label="Account">
-        <h3>Account</h3>
-        <dl className="settings-facts">
-          <div>
-            <dt>User name</dt>
-            <dd data-testid="account-user">{a.name}</dd>
+      <section data-slot="settings-section" className={SECTION} aria-label="Account">
+        <h3 className={H3}>Account</h3>
+        <dl className="m-0 grid grid-cols-[max-content_1fr] gap-[6px_16px] text-md">
+          <div className="contents">
+            <dt className="text-fg-subtle">User name</dt>
+            <dd className={FACT} data-testid="account-user">
+              {a.name}
+            </dd>
           </div>
-          <div>
-            <dt>Server</dt>
-            <dd>{new URL(a.server).host}</dd>
+          <div className="contents">
+            <dt className="text-fg-subtle">Server</dt>
+            <dd className={FACT}>{new URL(a.server).host}</dd>
           </div>
           {info && (
-            <div>
-              <dt>Since</dt>
-              <dd>
+            <div className="contents">
+              <dt className="text-fg-subtle">Since</dt>
+              <dd className={FACT}>
                 {new Date(info.created).toLocaleDateString([], {
                   year: "numeric",
                   month: "long",
@@ -252,33 +296,33 @@ export function AccountSettings() {
             </div>
           )}
           {info && (
-            <div>
-              <dt>Signed in on</dt>
-              <dd data-testid="account-devices">
+            <div className="contents">
+              <dt className="text-fg-subtle">Signed in on</dt>
+              <dd className={FACT} data-testid="account-devices">
                 {plural(info.devices, "computer or browser", "computers and browsers")}
               </dd>
             </div>
           )}
         </dl>
         {info === null && (
-          <p className="muted">
+          <p className={TEXT.muted}>
             Can't reach the server just now; the details above are this computer's.
           </p>
         )}
-        <p className="muted">
+        <p className={TEXT.muted}>
           The user name can't be changed here. Ask whoever runs the server for a new account.
         </p>
       </section>
       <SongsPage shown={info?.songsPage} />
       <PasswordForm name={a.name} onChanged={() => void accountInfo().then(setInfo)} />
-      <section className="settings-section" aria-label="Signing out">
-        <h3>Signing out</h3>
+      <section data-slot="settings-section" className={SECTION} aria-label="Signing out">
+        <h3 className={H3}>Signing out</h3>
         <OtherDevices count={info?.devices} onDone={() => void accountInfo().then(setInfo)} />
-        <div className="settings-actions">
-          <button type="button" onClick={() => void signOut()}>
+        <div data-slot="settings-actions" className={ACTIONS}>
+          <Button type="button" onClick={() => void signOut()}>
             <LogOut {...ICON} aria-hidden /> Sign out
-          </button>
-          <span className="muted">
+          </Button>
+          <span className={TEXT.muted}>
             {isDesktop
               ? "The library stays on this computer; it stops syncing."
               : "The library is removed from this browser; it stays on the server."}
@@ -297,7 +341,8 @@ function PasswordForm({ name, onChanged }: { name: string; onChanged(): void }) 
   const [busy, setBusy] = useState(false);
   return (
     <form
-      className="settings-section password-form"
+      data-slot="settings-section"
+      className={SECTION}
       aria-label="Change password"
       onSubmit={async (e) => {
         e.preventDefault();
@@ -319,12 +364,12 @@ function PasswordForm({ name, onChanged }: { name: string; onChanged(): void }) 
         onChanged();
       }}
     >
-      <h3>Password</h3>
+      <h3 className={H3}>Password</h3>
       {/* for password managers: whose password this is */}
-      <input type="text" autoComplete="username" value={name} readOnly hidden />
-      <label className="field">
+      <Input type="text" autoComplete="username" value={name} readOnly hidden />
+      <label className={FIELD_LABEL}>
         <span>Current password</span>
-        <input
+        <Input
           type="password"
           autoComplete="current-password"
           required
@@ -332,10 +377,10 @@ function PasswordForm({ name, onChanged }: { name: string; onChanged(): void }) 
           onChange={(e) => setCurrent(e.target.value)}
         />
       </label>
-      <div className="row">
-        <label className="field">
+      <div className={ROW}>
+        <label className={cn(FIELD_LABEL, "flex-1 min-w-0")}>
           <span>New password</span>
-          <input
+          <Input
             type="password"
             autoComplete="new-password"
             required
@@ -343,9 +388,9 @@ function PasswordForm({ name, onChanged }: { name: string; onChanged(): void }) 
             onChange={(e) => setNext(e.target.value)}
           />
         </label>
-        <label className="field">
+        <label className={cn(FIELD_LABEL, "flex-1 min-w-0")}>
           <span>New password again</span>
-          <input
+          <Input
             type="password"
             autoComplete="new-password"
             required
@@ -356,17 +401,19 @@ function PasswordForm({ name, onChanged }: { name: string; onChanged(): void }) 
       </div>
       {message && (
         <p
-          className={message.error ? "form-error" : "form-note"}
+          className={message.error ? FORM_ERROR : "text-fg-muted text-sm"}
           role={message.error ? "alert" : "status"}
         >
           {message.text}
         </p>
       )}
-      <div className="settings-actions">
-        <button type="submit" disabled={busy}>
+      <div data-slot="settings-actions" className={ACTIONS}>
+        <Button type="submit" disabled={busy}>
           {busy ? "Changing…" : "Change password"}
-        </button>
-        <span className="muted">At least 8 characters. Your other computers are signed out.</span>
+        </Button>
+        <span className={TEXT.muted}>
+          At least 8 characters. Your other computers are signed out.
+        </span>
       </div>
     </form>
   );
@@ -377,8 +424,8 @@ function OtherDevices({ count, onDone }: { count: number | undefined; onDone(): 
   if (count === undefined) return null;
   const others = count - 1;
   return (
-    <div className="settings-actions">
-      <button
+    <div data-slot="settings-actions" className={ACTIONS}>
+      <Button
         type="button"
         disabled={others < 1}
         onClick={async () => {
@@ -391,8 +438,8 @@ function OtherDevices({ count, onDone }: { count: number | undefined; onDone(): 
         }}
       >
         Sign out of other computers
-      </button>
-      <span className="muted" role="status">
+      </Button>
+      <span className={TEXT.muted} role="status">
         {note ||
           (others < 1
             ? "This is the only one signed in."
@@ -408,17 +455,17 @@ function SongsPage({ shown }: { shown: boolean | undefined }) {
   const [copied, setCopied] = useState(false);
   if (shown === undefined) return null;
   return (
-    <section className="settings-section" aria-label="Songs page">
-      <h3>Songs page</h3>
+    <section data-slot="settings-section" className={SECTION} aria-label="Songs page">
+      <h3 className={H3}>Songs page</h3>
       {shown ? (
         <>
-          <p className="muted">
+          <p className={TEXT.muted}>
             Anyone with this address can read this library's songs on a phone, without signing in,
             and filter them by collection. Signed in, they can add songs from there.
           </p>
-          <div className="settings-actions">
+          <div data-slot="settings-actions" className={ACTIONS}>
             <a
-              className="choir-link"
+              className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-accent text-sm"
               href={url}
               target="_blank"
               rel="noopener noreferrer"
@@ -426,16 +473,16 @@ function SongsPage({ shown }: { shown: boolean | undefined }) {
             >
               {url}
             </a>
-            <button
+            <Button
               type="button"
               onClick={() => void navigator.clipboard.writeText(url).then(() => setCopied(true))}
             >
               {copied ? "Copied" : "Copy"}
-            </button>
+            </Button>
           </div>
         </>
       ) : (
-        <p className="muted">
+        <p className={TEXT.muted}>
           The songs page shows the church's account's songs, not this one's. Whoever runs the server
           chooses it (<code>songs-account</code>).
         </p>

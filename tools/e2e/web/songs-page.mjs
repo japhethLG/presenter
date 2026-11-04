@@ -144,7 +144,7 @@ export const scenarios = [
           await page
             .getByTestId("collection")
             .filter({ hasText: "Advent" })
-            .locator(".filter-count")
+            .locator("[data-slot=filter-count]")
             .textContent(),
           "3",
           "in the Advent collection",

@@ -538,10 +538,9 @@ export function Stage({
   const scale = width / size.w;
   return (
     <StageSizeContext.Provider value={size}>
-      {/* the class "stage-frame" styles nothing here: operator/legacy/11-editors.css (.theme-preview .stage-frame) still finds it by it */}
       <div
         data-slot="stage-frame"
-        className={`stage-frame relative isolate flex-none overflow-hidden ${transparent ? "m-0 bg-transparent" : "bg-black"}`}
+        className={`relative isolate flex-none overflow-hidden ${transparent ? "m-0 bg-transparent" : "bg-black"}`}
         style={{ width, height: size.h * scale }}
       >
         <div

@@ -11,6 +11,7 @@ import {
 import type { OutputMode } from "../../shared/platform/platform.ts";
 import { PageViewContext, SlideView, STAGE_W } from "../../shared/slides/SlideView.tsx";
 import { TransitionStage } from "../../shared/slides/TransitionStage.tsx";
+import { cn, Eyebrow, Panel, PanelHead, PanelTitle } from "../../shared/ui/index.ts";
 
 function useSize<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -24,6 +25,13 @@ function useSize<T extends HTMLElement>() {
   }, []);
   return [ref, size] as const;
 }
+
+/** Live's title: red, after a red dot with a soft ring. */
+const LIVE_EYEBROW = [
+  "text-live inline-flex items-center gap-1.5",
+  "before:content-[''] before:w-[7px] before:h-[7px] before:rounded-[50%] before:bg-live",
+  "before:[box-shadow:0_0_0_3px_var(--live-soft)]",
+].join(" ");
 
 export const THUMB_W = 144;
 // one row of thumbnails: the slide, its label strip, the padding around them
@@ -117,23 +125,33 @@ export function SlidePanel({
     list.current?.children[index]?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [index, slides]);
 
-  const name = kind === "live" ? "Live" : "Preview";
+  const live = kind === "live";
+  const name = live ? "Live" : "Preview";
   // the monitor's pixels in the stage's units
   const toStage = width ? STAGE_W / width : 1;
   const drag = useRef<{ x: number; y: number } | null>(null);
   const movable = page && pageView && onPageView ? { page, view: pageView, set: onPageView } : null;
   return (
-    <section className={`panel slide-panel ${kind}`} aria-label={name}>
-      <header className="panel-head">
-        <span className="eyebrow">{name}</span>
-        {tabs ?? <span className="panel-title">{title ?? ""}</span>}
-        {kind === "live" && mode && mode !== "normal" && <span className="mode-tag">{mode}</span>}
+    <Panel aria-label={name}>
+      <PanelHead className="gap-2.5">
+        <Eyebrow className={cn(live && LIVE_EYEBROW)}>{name}</Eyebrow>
+        {tabs ?? <PanelTitle>{title ?? ""}</PanelTitle>}
+        {live && mode && mode !== "normal" && (
+          <span className="text-xs font-semibold uppercase tracking-[0.06em] py-0.5 px-1.5 rounded-sm bg-live-fill text-white">
+            {mode}
+          </span>
+        )}
         {tag}
-      </header>
-      <div className="slide-body" ref={bodyRef}>
-        <div className="monitor-wrap">
+      </PanelHead>
+      <div className="flex-1 min-h-0 flex flex-col" ref={bodyRef}>
+        <div className="flex-none flex justify-center p-3 bg-monitor-well">
           <div
-            className={`monitor ${title ? "on-air" : ""}${movable ? " movable" : ""}`}
+            className={cn(
+              "group/monitor relative bg-black [box-shadow:0_0_0_1px_var(--border)]",
+              // on air: Live, with something on it
+              live && title && "[box-shadow:0_0_0_1px_var(--live)]",
+              movable && "cursor-grab touch-none active:cursor-grabbing",
+            )}
             data-testid="monitor"
             style={{ width, height: (width * 9) / 16 }}
             title={
@@ -194,9 +212,9 @@ export function SlidePanel({
                 ))}
             </PageViewContext.Provider>
             {monitorTools && (
-              // its clicks are the tools', not a drag of the page under them
+              // its clicks are the tools', not a drag of the page under them; a video's span the monitor's foot
               <div
-                className="monitor-tools"
+                className="absolute right-2 bottom-2 cursor-default has-[[data-slot=media-controls]]:left-2"
                 onPointerDown={(e) => e.stopPropagation()}
                 onWheel={(e) => e.stopPropagation()}
               >
@@ -205,34 +223,68 @@ export function SlidePanel({
             )}
           </div>
         </div>
-        <div className="slide-bar">{bar}</div>
+        <div
+          data-slot="slide-bar"
+          className="flex-none h-10 flex items-center gap-2 px-2 border-y border-y-surface-0 bg-surface-1"
+        >
+          {bar}
+        </div>
         {slides.length === 0 ? (
-          <p className="thumbs-empty">{empty}</p>
+          <p className="p-4 text-fg-subtle text-sm">{empty}</p>
         ) : (
-          <ol className={`thumbs ${strip ? "strip" : "tiles"}`} ref={list}>
-            {slides.map((s, i) => (
-              <li
-                key={i}
-                className="thumb"
-                data-testid="slide-thumb"
-                aria-current={i === index}
-                onClick={() => onSelect(i)}
-                onDoubleClick={() => onActivate?.(i)}
-              >
-                <div className="thumb-frame">
-                  <SlideView slide={s} theme={theme} width={THUMB_W} still />
-                </div>
-                <div className="thumb-meta">
-                  <span className="thumb-label" data-testid="slide-label">
-                    {s.label || i + 1}
-                  </span>
-                  {s.label && <span className="thumb-num">{i + 1}</span>}
-                </div>
-              </li>
-            ))}
+          <ol
+            data-slot="thumbs"
+            data-layout={strip ? "strip" : "tiles"}
+            className={cn(
+              "list-none m-0 p-2 flex-1 min-h-0 flex gap-2",
+              strip
+                ? "flex-nowrap overflow-x-auto overflow-y-hidden items-start"
+                : "flex-wrap content-start overflow-auto",
+            )}
+            ref={list}
+          >
+            {slides.map((s, i) => {
+              const at = i === index;
+              return (
+                <li
+                  key={i}
+                  className="group/thumb flex-none w-36 cursor-pointer select-none"
+                  data-testid="slide-thumb"
+                  aria-current={at}
+                  onClick={() => onSelect(i)}
+                  onDoubleClick={() => onActivate?.(i)}
+                >
+                  <div
+                    className={cn(
+                      "rounded-[3px] overflow-hidden [transition:box-shadow_var(--ease)]",
+                      // the current slide's ring, pointed at or not
+                      at
+                        ? live
+                          ? "[box-shadow:0_0_0_2px_var(--live)]"
+                          : "[box-shadow:0_0_0_2px_var(--accent)]"
+                        : "[box-shadow:0_0_0_1px_var(--border-strong)] group-hover/thumb:[box-shadow:0_0_0_1px_var(--hover-ring)]",
+                    )}
+                  >
+                    <SlideView slide={s} theme={theme} width={THUMB_W} still />
+                  </div>
+                  <div className="flex justify-between gap-1.5 h-5.5 items-center px-0.5 text-xs">
+                    <span
+                      className={cn(
+                        "text-fg-muted overflow-hidden text-ellipsis whitespace-nowrap",
+                        at && "text-fg font-medium",
+                      )}
+                      data-testid="slide-label"
+                    >
+                      {s.label || i + 1}
+                    </span>
+                    {s.label && <span className="text-fg-subtle tabular-nums">{i + 1}</span>}
+                  </div>
+                </li>
+              );
+            })}
           </ol>
         )}
       </div>
-    </section>
+    </Panel>
   );
 }

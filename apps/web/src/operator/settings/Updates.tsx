@@ -10,6 +10,8 @@ import {
   type DesktopUpdate,
   type UpdateCheck,
 } from "../../shared/platform/platform.ts";
+import { Button, TEXT } from "../../shared/ui/index.ts";
+import { H3, ROW, SECTION } from "./classes.ts";
 
 /** The website's downloads, for a copy that can't put an update in itself. */
 const DOWNLOADS = "https://bigclawdprojects.crabdance.com/presenter/";
@@ -69,23 +71,23 @@ export function UpdatesSettings({ live }: { live: boolean }) {
   };
   const done = check && check !== "checking" ? check : null;
   return (
-    <section className="settings-section" aria-label="Updates">
-      <h3>Presenter {version}</h3>
-      <p className="muted">
+    <section data-slot="settings-section" className={SECTION} aria-label="Updates">
+      <h3 className={H3}>Presenter {version}</h3>
+      <p className={TEXT.muted}>
         It looks for a newer version on the website by itself every few hours, and downloads it in
         the background. Restart to use it; quitting puts it in too.
       </p>
-      <p className="update-status" role="status" data-testid="update-status">
+      <p className="text-md min-h-[1.4em]" role="status" data-testid="update-status">
         {check === "checking" ? "Checking…" : done ? said(done) : ""}
       </p>
-      <div className="row">
-        <button type="button" onClick={() => void look()} disabled={check === "checking"}>
+      <div className={ROW}>
+        <Button type="button" onClick={() => void look()} disabled={check === "checking"}>
           Check for updates
-        </button>
+        </Button>
         {done?.state === "ready" && (
-          <button
+          <Button
             type="button"
-            className="primary"
+            variant="primary"
             onClick={() =>
               (!live ||
                 confirm(
@@ -95,12 +97,12 @@ export function UpdatesSettings({ live }: { live: boolean }) {
             }
           >
             Restart to update
-          </button>
+          </Button>
         )}
         {done?.state === "manual" && (
-          <button type="button" onClick={() => openLink(DOWNLOADS)}>
+          <Button type="button" onClick={() => openLink(DOWNLOADS)}>
             Download it
-          </button>
+          </Button>
         )}
       </div>
     </section>

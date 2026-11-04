@@ -7,7 +7,21 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import type { OfficeReply, OfficeRequest } from "../../office/main.ts";
-import { IconButton } from "../../shared/ui/index.ts";
+import {
+  Button,
+  cn,
+  Dialog,
+  DialogHeader,
+  DialogTitle,
+  IconButton,
+  Spacer,
+  TEXT,
+} from "../../shared/ui/index.ts";
+import { FORM_ERROR } from "../documents/classes.ts";
+
+/** What the header says (the file, how it is going), ending in "…" when the header is full. */
+const NOTE = "text-sm whitespace-nowrap overflow-hidden text-ellipsis min-w-0";
+const MUTED = cn(TEXT.muted, NOTE);
 import type { EditingFile } from "../state/useOperator.ts";
 
 /** How long LibreOffice takes to draw a document it has opened (about a second here, on a laptop), with room to spare. */
@@ -86,41 +100,45 @@ export function OfficeEditor({
   const busy = state === "starting" || state === "opening" || state === "saving";
 
   return (
-    <div className="modal-backdrop office-editor-backdrop">
-      <div className="modal office-editor" role="dialog" aria-label={`Edit ${name}`}>
-        <header>
-          <h2>{title}</h2>
-          <span className="muted">{name}, in LibreOffice</span>
-          <span className="spacer" />
-          {state === "starting" && (
-            <span className="muted">
-              Starting LibreOffice… (the first time, it downloads about 50 MB)
-            </span>
-          )}
-          {state === "opening" && <span className="muted">Opening {name}…</span>}
-          {state === "saving" && (
-            <span className="muted">{pdf ? "Saving, and drawing it again…" : "Saving…"}</span>
-          )}
-          {typeof state === "object" && (
-            <span className="form-error" role="alert">
-              {state.error}
-            </span>
-          )}
-          <button type="button" onClick={close} disabled={state === "saving"}>
-            Cancel
-          </button>
-          <button type="button" className="primary" onClick={save} disabled={state !== "open"}>
-            Save
-          </button>
-          <IconButton icon={X} label="Close" onClick={close} disabled={state === "saving"} />
-        </header>
-        <iframe
-          ref={frame}
-          className={busy ? "loading" : undefined}
-          title="LibreOffice"
-          src={new URL("office.html?edit", document.baseURI).href}
-        />
-      </div>
-    </div>
+    <Dialog
+      data-slot="office-editor"
+      className="w-[calc(100vw_-_32px)] h-[calc(100vh_-_32px)] max-w-none max-h-none"
+      aria-label={`Edit ${name}`}
+    >
+      <DialogHeader className="gap-2.5">
+        <DialogTitle>{title}</DialogTitle>
+        <span className={MUTED}>{name}, in LibreOffice</span>
+        <Spacer />
+        {state === "starting" && (
+          <span className={MUTED}>
+            Starting LibreOffice… (the first time, it downloads about 50 MB)
+          </span>
+        )}
+        {state === "opening" && <span className={MUTED}>Opening {name}…</span>}
+        {state === "saving" && (
+          <span className={MUTED}>{pdf ? "Saving, and drawing it again…" : "Saving…"}</span>
+        )}
+        {typeof state === "object" && (
+          <span className={cn(FORM_ERROR, NOTE)} role="alert">
+            {state.error}
+          </span>
+        )}
+        <Button type="button" onClick={close} disabled={state === "saving"}>
+          Cancel
+        </Button>
+        <Button type="button" variant="primary" onClick={save} disabled={state !== "open"}>
+          Save
+        </Button>
+        <IconButton icon={X} label="Close" onClick={close} disabled={state === "saving"} />
+      </DialogHeader>
+      {/* hidden till LibreOffice has drawn the document: till then, its Start Center */}
+      <iframe
+        ref={frame}
+        className="flex-1 min-h-0 w-full border-0 border-none border-current bg-[#2a2b2f] data-[state=loading]:invisible"
+        data-state={busy ? "loading" : undefined}
+        title="LibreOffice"
+        src={new URL("office.html?edit", document.baseURI).href}
+      />
+    </Dialog>
   );
 }

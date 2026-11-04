@@ -9,9 +9,23 @@ import {
 } from "@ewport/core";
 import { SlideView } from "../../shared/slides/SlideView.tsx";
 import { startDrag } from "../state/drag.ts";
-import { ICON, Menu, type MenuEntry } from "../../shared/ui/index.ts";
+import {
+  Button,
+  cn,
+  Eyebrow,
+  ICON,
+  Menu,
+  type MenuEntry,
+  Spacer,
+  TEXT,
+} from "../../shared/ui/index.ts";
 import type { LibraryProps } from "./types.ts";
-import { Card, CARD_W } from "./Card.tsx";
+import { Card, CARD_ACTION, CARD_W } from "./Card.tsx";
+import { BODY, CARD_GRID, HINT } from "./classes.ts";
+
+/** A section's header: its title, how many, and its buttons, smaller than a toolbar's. */
+const SECTION_HEAD = "flex items-center gap-2 pt-3 px-3 pb-0";
+const SECTION_BUTTON = "h-6.5 text-sm";
 
 const SAMPLE = {
   label: "",
@@ -62,22 +76,24 @@ export function Themes({
       : { label: "Delete", icon: Trash2, danger: true, onSelect: () => onDeleteTheme(t) };
   const currentTemplate = templateOf(settings.presentationTemplateId, themes).id;
   return (
-    <div className="library-body">
+    <div
+      className={cn(BODY, "[&>section+section]:border-t [&>section+section]:border-t-surface-0")}
+    >
       {(["song", "scripture"] as const).map((kind) => {
         const list = themesOf(kind, themes);
         const current =
           (kind === "song" ? settings.songThemeId : settings.scriptureThemeId) ?? `default-${kind}`;
         return (
-          <section key={kind} className="theme-section">
-            <header className="section-head">
-              <h3 className="eyebrow">{kind === "song" ? "Song themes" : "Scripture themes"}</h3>
-              <span className="muted">{list.length}</span>
-              <span className="spacer" />
-              <button type="button" onClick={() => onEditTheme(kind)}>
+          <section key={kind}>
+            <header className={SECTION_HEAD}>
+              <Eyebrow as="h3">{kind === "song" ? "Song themes" : "Scripture themes"}</Eyebrow>
+              <span className={TEXT.muted}>{list.length}</span>
+              <Spacer />
+              <Button type="button" className={SECTION_BUTTON} onClick={() => onEditTheme(kind)}>
                 <Plus {...ICON} aria-hidden /> New {kind} theme
-              </button>
+              </Button>
             </header>
-            <ul className="card-grid">
+            <ul className={CARD_GRID}>
               {list.map((t) => {
                 return (
                   <Card
@@ -91,7 +107,7 @@ export function Themes({
                     actions={
                       <Menu
                         label="Theme actions"
-                        className="card-menu"
+                        triggerClassName={CARD_ACTION}
                         trigger={<Ellipsis {...ICON} aria-hidden />}
                         align="end"
                         entries={[
@@ -119,23 +135,23 @@ export function Themes({
           </section>
         );
       })}
-      <section className="theme-section" aria-label="Slide templates">
-        <header className="section-head">
-          <h3 className="eyebrow">Slide templates</h3>
-          <span className="muted">{templates.length}</span>
-          <span className="spacer" />
-          <button type="button" onClick={onTemplateByAi}>
+      <section aria-label="Slide templates">
+        <header className={SECTION_HEAD}>
+          <Eyebrow as="h3">Slide templates</Eyebrow>
+          <span className={TEXT.muted}>{templates.length}</span>
+          <Spacer />
+          <Button type="button" className={SECTION_BUTTON} onClick={onTemplateByAi}>
             <Sparkles {...ICON} aria-hidden /> Make one with AI…
-          </button>
-          <button type="button" onClick={() => onEditTemplate("new")}>
+          </Button>
+          <Button type="button" className={SECTION_BUTTON} onClick={() => onEditTemplate("new")}>
             <Plus {...ICON} aria-hidden /> New template
-          </button>
+          </Button>
         </header>
-        <p className="muted section-note">
+        <p className={cn(TEXT.muted, "mt-0 mx-0 mb-2.5")}>
           The look of slides made from a document, and of new presentations. A template is edited in
           LibreOffice: an example of each kind of slide, styled as the slides should be.
         </p>
-        <ul className="card-grid">
+        <ul className={CARD_GRID}>
           {templates.map((t) => {
             return (
               <Card
@@ -156,7 +172,7 @@ export function Themes({
                 actions={
                   <Menu
                     label={`Actions for ${t.title}`}
-                    className="card-menu"
+                    triggerClassName={CARD_ACTION}
                     trigger={<Ellipsis {...ICON} aria-hidden />}
                     align="end"
                     entries={[
@@ -183,7 +199,7 @@ export function Themes({
           })}
         </ul>
       </section>
-      <p className="hint">Drag a theme onto a schedule item to use it for that item only.</p>
+      <p className={HINT}>Drag a theme onto a schedule item to use it for that item only.</p>
     </div>
   );
 }

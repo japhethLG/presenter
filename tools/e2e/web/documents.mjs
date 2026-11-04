@@ -106,9 +106,9 @@ export const scenarios = [
         ),
       });
       let dialog = page.getByRole("dialog", { name: "Songs from Choir Sheet.docx" });
-      await dialog.locator(".document-item-title").first().waitFor();
+      await dialog.locator("[data-slot=document-item-title]").first().waitFor();
       expectEqual(
-        await dialog.locator(".document-item-title").allInnerTexts(),
+        await dialog.locator("[data-slot=document-item-title]").allInnerTexts(),
         ["Doc Hymn One", "Doc Hymn Two"],
         "the songs found",
       );
@@ -300,14 +300,16 @@ export const scenarios = [
       }
       expect(
         await ai
-          .locator(".passage-sentence")
+          .locator("[data-slot=passage-sentence]")
           .first()
           .innerText()
           .then((s) => s.includes("Saved through faith (Ephesians 2:8)")),
         "with the sentence it came from",
       );
       // the template's rules and bars are boxes with no words
-      const words = (await ai.locator(".document-slides [data-slot=text-fit]").allInnerTexts())
+      const words = (
+        await ai.locator("[data-slot=document-slides] [data-slot=text-fit]").allInnerTexts()
+      )
         .flatMap((w) => w.split("\n"))
         .filter(Boolean);
       const sentences = [

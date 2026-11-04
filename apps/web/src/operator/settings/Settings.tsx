@@ -28,7 +28,32 @@ import { applyAppearance } from "../state/appearance.ts";
 import { AccountSettings } from "./Account.tsx";
 import { CompanionSettings } from "./Companion.tsx";
 import { MediaPicker } from "../documents/MediaPicker.tsx";
-import { ICON, IconButton } from "../../shared/ui/index.ts";
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  DialogHeader,
+  DialogTitle,
+  Eyebrow,
+  ICON,
+  IconButton,
+  Input,
+  Select,
+  Spacer,
+  TEXT,
+  cn,
+} from "../../shared/ui/index.ts";
+import {
+  CHECK,
+  FIELD_LABEL,
+  H3,
+  ROW,
+  SCOPE,
+  SECTION,
+  SEGMENT,
+  SEGMENTED,
+  WARN,
+} from "./classes.ts";
 import { canCheckForUpdates, UpdatesSettings } from "./Updates.tsx";
 import { type Status, verdicts } from "../../listen/check.ts";
 import { CHOICES, type ListenModel, modelBytes, partsOf } from "@ewport/listen";
@@ -124,164 +149,173 @@ export function Settings({
     return () => removeEventListener("keydown", onKey);
   }, []);
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal settings" role="dialog" aria-label="Settings">
-        <header>
-          <h2>Settings</h2>
-          <span className="spacer" />
-          <IconButton icon={X} label="Close" autoFocus onClick={onClose} />
-        </header>
-        <div className="settings-split">
-          <nav className="settings-nav" aria-label="Settings sections">
-            {sections.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                aria-current={section === id || undefined}
-                onClick={() => show(id)}
-              >
-                <Icon {...ICON} aria-hidden /> {label}
-              </button>
-            ))}
-          </nav>
-          <div className="settings-body">
-            {section === "account" && <AccountSettings />}
-            {section === "logo" && (
-              <section className="settings-section" aria-label="Logo">
-                <h3>
-                  Logo <span className="scope">Every computer on the account</span>
-                </h3>
-                <p className="muted">
-                  What the Logo button (L) shows on the output in place of the slides: your church's
-                  logo, or a welcome picture.
-                </p>
-                <MediaPicker
-                  kind="image"
-                  value={logo ?? ""}
-                  media={media}
-                  label="a logo"
-                  onUpload={onUpload}
-                  onChange={onLogo}
-                  extra={
-                    logo && (
-                      <button type="button" onClick={() => onLogo(undefined)}>
-                        Remove
-                      </button>
-                    )
-                  }
-                />
-              </section>
-            )}
-            {section === "live" && (
-              <section className="settings-section" aria-label="Live's tabs">
-                <h3>
-                  Live&apos;s tabs <span className="scope">Every computer on the account</span>
-                </h3>
-                <p className="muted">
-                  Each kind of thing that goes live has a tab in Live, which keeps what it showed
-                  last and where: a verse shown in the middle of the sermon leaves the sermon&apos;s
-                  slides where they were. Back (Backspace) returns to the tab on the output before;
-                  1, 2, 3 pick a tab.
-                </p>
-                <div className="segmented" role="radiogroup" aria-label="Songs and verses">
-                  {(
-                    [
-                      ["words", "Songs and verses together (Words)"],
-                      ["apart", "Songs and verses apart (Songs, Bible)"],
-                    ] as const
-                  ).map(([g, label]) => (
-                    <button
-                      key={g}
-                      type="button"
-                      role="radio"
-                      aria-checked={liveTabs === g}
-                      onClick={() => onLiveTabs(g)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <p className="muted">
-                  Presentations (PowerPoint, PDFs and documents) and Media (pictures and videos)
-                  each have their own tab.
-                </p>
-              </section>
-            )}
-            {section === "appearance" && (
-              <section className="settings-section" aria-label="Appearance">
-                <h3>
-                  Appearance <span className="scope">This computer</span>
-                </h3>
-                <div className="segmented" role="radiogroup" aria-label="Appearance">
-                  {(["dark", "light", "system"] as const).map((a) => (
-                    <button
-                      key={a}
-                      type="button"
-                      role="radio"
-                      aria-checked={(d.appearance ?? "dark") === a}
-                      onClick={() => {
-                        change({ ...d, appearance: a });
-                        applyAppearance(a);
-                      }}
-                    >
-                      {a === "system" ? "Match the computer" : a[0]!.toUpperCase() + a.slice(1)}
-                    </button>
-                  ))}
-                </div>
-                <p className="muted">
-                  For the operator window. The output and stage display always show the slides as
-                  they are.
-                </p>
-              </section>
-            )}
-            {section === "bible" && (
-              <section className="settings-section" aria-label="Bible">
-                <h3>
-                  Bible <span className="scope">Every computer on the account</span>
-                </h3>
-                {bibles.length ? (
-                  <label className="field">
-                    <span>Default Bible</span>
-                    <select
-                      aria-label="Default Bible"
-                      value={defaultBible ?? ""}
-                      onChange={(e) => onDefaultBible(e.target.value)}
-                    >
-                      {[...bibles]
-                        .sort((a, b) => a.id.localeCompare(b.id))
-                        .map((b) => (
-                          <option key={b.id} value={b.id}>
-                            {b.name}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                ) : (
-                  <p className="muted">No Bibles yet: import one in the Scripture tab.</p>
-                )}
-                <p className="muted">
-                  The Scripture tab opens on it, verses found in a document are put in it, and
-                  listening suggests verses in it unless a computer chose another (Listening).
-                  Another Bible can still be picked for any passage.
-                </p>
-              </section>
-            )}
-            {section === "listening" && (
-              <ListeningSettings
-                d={d}
-                change={change}
-                listening={listening}
-                bibles={bibles}
-                defaultBible={defaultBible}
+    <Dialog
+      backdrop={{ onMouseDown: (e) => e.target === e.currentTarget && onClose() }}
+      className="w-[min(720px,94vw)] h-[min(560px,92vh)]"
+      aria-label="Settings"
+    >
+      <DialogHeader>
+        <DialogTitle>Settings</DialogTitle>
+        <Spacer />
+        <IconButton icon={X} label="Close" autoFocus onClick={onClose} />
+      </DialogHeader>
+      <div className="flex-1 min-h-0 flex">
+        <nav
+          className="flex-none w-42 p-2 flex flex-col gap-0.5 border-r border-r-line"
+          aria-label="Settings sections"
+        >
+          {sections.map(({ id, label, icon: Icon }) => (
+            <Button
+              key={id}
+              type="button"
+              variant="ghost"
+              className={NAV_ITEM}
+              aria-current={section === id || undefined}
+              onClick={() => show(id)}
+            >
+              <Icon {...ICON} aria-hidden /> {label}
+            </Button>
+          ))}
+        </nav>
+        <div className="flex-1 min-w-0 overflow-auto p-4 flex flex-col gap-4">
+          {section === "account" && <AccountSettings />}
+          {section === "logo" && (
+            <section data-slot="settings-section" className={SECTION} aria-label="Logo">
+              <h3 className={H3}>
+                Logo <span className={SCOPE}>Every computer on the account</span>
+              </h3>
+              <p className={TEXT.muted}>
+                What the Logo button (L) shows on the output in place of the slides: your church's
+                logo, or a welcome picture.
+              </p>
+              <MediaPicker
+                kind="image"
+                value={logo ?? ""}
+                media={media}
+                label="a logo"
+                onUpload={onUpload}
+                onChange={onLogo}
+                extra={
+                  logo && (
+                    <Button type="button" onClick={() => onLogo(undefined)}>
+                      Remove
+                    </Button>
+                  )
+                }
               />
-            )}
-            {section === "screens" && <ScreenSettings d={d} change={change} />}
-            {section === "companion" && <CompanionSettings />}
-            {section === "updates" && <UpdatesSettings live={live} />}
-          </div>
+            </section>
+          )}
+          {section === "live" && (
+            <section data-slot="settings-section" className={SECTION} aria-label="Live's tabs">
+              <h3 className={H3}>
+                Live&apos;s tabs <span className={SCOPE}>Every computer on the account</span>
+              </h3>
+              <p className={TEXT.muted}>
+                Each kind of thing that goes live has a tab in Live, which keeps what it showed last
+                and where: a verse shown in the middle of the sermon leaves the sermon&apos;s slides
+                where they were. Back (Backspace) returns to the tab on the output before; 1, 2, 3
+                pick a tab.
+              </p>
+              <div className={SEGMENTED} role="radiogroup" aria-label="Songs and verses">
+                {(
+                  [
+                    ["words", "Songs and verses together (Words)"],
+                    ["apart", "Songs and verses apart (Songs, Bible)"],
+                  ] as const
+                ).map(([g, label]) => (
+                  <Button
+                    key={g}
+                    type="button"
+                    role="radio"
+                    className={SEGMENT}
+                    aria-checked={liveTabs === g}
+                    onClick={() => onLiveTabs(g)}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
+              <p className={TEXT.muted}>
+                Presentations (PowerPoint, PDFs and documents) and Media (pictures and videos) each
+                have their own tab.
+              </p>
+            </section>
+          )}
+          {section === "appearance" && (
+            <section data-slot="settings-section" className={SECTION} aria-label="Appearance">
+              <h3 className={H3}>
+                Appearance <span className={SCOPE}>This computer</span>
+              </h3>
+              <div className={SEGMENTED} role="radiogroup" aria-label="Appearance">
+                {(["dark", "light", "system"] as const).map((a) => (
+                  <Button
+                    key={a}
+                    type="button"
+                    role="radio"
+                    className={SEGMENT}
+                    aria-checked={(d.appearance ?? "dark") === a}
+                    onClick={() => {
+                      change({ ...d, appearance: a });
+                      applyAppearance(a);
+                    }}
+                  >
+                    {a === "system" ? "Match the computer" : a[0]!.toUpperCase() + a.slice(1)}
+                  </Button>
+                ))}
+              </div>
+              <p className={TEXT.muted}>
+                For the operator window. The output and stage display always show the slides as they
+                are.
+              </p>
+            </section>
+          )}
+          {section === "bible" && (
+            <section data-slot="settings-section" className={SECTION} aria-label="Bible">
+              <h3 className={H3}>
+                Bible <span className={SCOPE}>Every computer on the account</span>
+              </h3>
+              {bibles.length ? (
+                <label className={FIELD_LABEL}>
+                  <span>Default Bible</span>
+                  <Select
+                    aria-label="Default Bible"
+                    value={defaultBible ?? ""}
+                    onChange={(e) => onDefaultBible(e.target.value)}
+                  >
+                    {[...bibles]
+                      .sort((a, b) => a.id.localeCompare(b.id))
+                      .map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
+                  </Select>
+                </label>
+              ) : (
+                <p className={TEXT.muted}>No Bibles yet: import one in the Scripture tab.</p>
+              )}
+              <p className={TEXT.muted}>
+                The Scripture tab opens on it, verses found in a document are put in it, and
+                listening suggests verses in it unless a computer chose another (Listening). Another
+                Bible can still be picked for any passage.
+              </p>
+            </section>
+          )}
+          {section === "listening" && (
+            <ListeningSettings
+              d={d}
+              change={change}
+              listening={listening}
+              bibles={bibles}
+              defaultBible={defaultBible}
+            />
+          )}
+          {section === "screens" && <ScreenSettings d={d} change={change} />}
+          {section === "companion" && <CompanionSettings />}
+          {section === "updates" && <UpdatesSettings live={live} />}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -331,6 +365,42 @@ const whenTested = (t: number) => {
       ? "yesterday"
       : `on ${new Date(t).toLocaleDateString([], { month: "short", day: "numeric" })}`;
 };
+/** The model chosen, its state and its one next step (`.model-current`); green once ready. */
+const MODEL_CURRENT = cn(
+  "flex items-center gap-4 py-3 px-3.5 mt-1.5 mb-2.5 border border-line rounded-md bg-surface-2",
+  "data-[state=ready]:border-[color:color-mix(in_srgb,var(--ok)_55%,var(--border))]",
+);
+/** The chosen model's state, in a small box (`.model-chip`): green when ready, accent getting ready. */
+const MODEL_CHIP = cn(
+  "flex-none font-semibold rounded-sm py-px px-1.5 border border-line text-fg-muted",
+  "data-[state=ready]:text-ok data-[state=ready]:border-[color:color-mix(in_srgb,var(--ok)_50%,transparent)]",
+  "data-[state=getting]:text-accent",
+  "data-[state=getting]:border-[color:color-mix(in_srgb,var(--accent)_50%,transparent)]",
+);
+/** A model to choose (`.model-row`): its name and verdict, its languages on a line below. */
+const MODEL_ROW =
+  "grid grid-cols-[1fr_auto] gap-[2px_8px] text-left h-auto py-2 px-2.5 aria-checked:border-accent";
+/** Downloaded, or loaded (MODEL_LOADED), beside a model's name (`.model-downloaded`). */
+const MODEL_TAG =
+  "ml-2 text-xs font-medium text-fg-muted border border-line rounded-sm py-0 px-[5px]";
+const MODEL_LOADED = "text-ok border-[color:color-mix(in_srgb,var(--ok)_50%,transparent)]";
+/** What the system check said of a model (`.model-status`), coloured by `data-status`. */
+const MODEL_STATUS = cn(
+  "text-xs text-fg-muted self-center",
+  "data-[status=recommended]:text-accent data-[status=recommended]:font-semibold",
+  "data-[status=slow]:text-warn data-[status=memory]:text-warn",
+  "data-[status=unavailable]:text-fg-subtle",
+);
+/**
+ * A section in Settings' list (`.settings-nav button`): clear until pointed at, the one shown
+ * accent-soft. Pointed at, it shows the pointer's colour, even shown and pressed (that rule
+ * outranked the others); the one shown keeps its colour pressed by the keyboard.
+ */
+const NAV_ITEM = cn(
+  "justify-start enabled:hover:bg-surface-2 enabled:hover:active:bg-surface-2",
+  "aria-[current]:bg-accent-soft aria-[current]:bg-position-[initial] aria-[current]:text-fg",
+  "[&[aria-current]:enabled:active:not(:hover)]:bg-accent-soft",
+);
 const megabytes = (bytes: number) =>
   bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`;
 
@@ -429,24 +499,24 @@ function ListeningSettings({
   } as const;
 
   return (
-    <section className="settings-section" aria-label="Listening">
-      <h3>
-        Listening for verses <span className="scope">This computer</span>
+    <section data-slot="settings-section" className={SECTION} aria-label="Listening">
+      <h3 className={H3}>
+        Listening for verses <span className={SCOPE}>This computer</span>
       </h3>
-      <p className="muted">
+      <p className={TEXT.muted}>
         Listen (in the top bar) hears the preacher and suggests the verses said (&ldquo;John three
         sixteen&rdquo;, &ldquo;Juan tres disisais&rdquo;) or quoted, above Preview. A click previews
         one; nothing goes live by itself unless autopilot (below) is on. The sound never leaves this
         computer: Presenter Companion hears it, running the speech model natively.
       </p>
       {listening.unavailable && (
-        <p className="warn-text" data-testid="listen-unavailable">
+        <p className={WARN} data-testid="listen-unavailable">
           {listening.unavailable}
         </p>
       )}
-      <label className="field">
+      <label className={FIELD_LABEL}>
         <span>Microphone</span>
-        <select
+        <Select
           aria-label="Microphone"
           value={d.listenDevice ?? ""}
           onChange={(e) => change({ ...d, listenDevice: e.target.value || undefined })}
@@ -457,14 +527,14 @@ function ListeningSettings({
               {m.name}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
-      <p className="muted">
+      <p className={TEXT.muted}>
         The sound board&apos;s feed (a line in or USB interface) hears the preacher best.
       </p>
-      <label className="field">
+      <label className={FIELD_LABEL}>
         <span>Verses from</span>
-        <select
+        <Select
           aria-label="Bible for suggestions"
           value={d.listenBible ?? ""}
           onChange={(e) => change({ ...d, listenBible: e.target.value || undefined })}
@@ -479,18 +549,20 @@ function ListeningSettings({
               {b.name}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
 
-      <h4 className="eyebrow">Speech model</h4>
-      <div className="model-current" data-state={state} data-testid="model-current">
-        <div className="model-current-text">
-          <div className="model-current-name">
-            {chosen.name} <span className="muted">{megabytes(modelBytes(chosen))}</span>
+      <Eyebrow as="h4">Speech model</Eyebrow>
+      <div className={MODEL_CURRENT} data-state={state} data-testid="model-current">
+        <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+          <div className="font-semibold">
+            {chosen.name} <span className={TEXT.muted}>{megabytes(modelBytes(chosen))}</span>
           </div>
-          <div className="model-current-state" data-testid="model-state">
-            <span className={`model-chip ${state}`}>{STATE[state]}</span>
-            <span className="muted" data-testid="model-kept">
+          <div className="flex items-baseline gap-2 flex-wrap text-xs" data-testid="model-state">
+            <span className={MODEL_CHIP} data-state={state}>
+              {STATE[state]}
+            </span>
+            <span className={TEXT.muted} data-testid="model-kept">
               {state === "getting"
                 ? share !== undefined && share < 100
                   ? `Downloading, ${share}% of ${megabytes(modelBytes(chosen))}`
@@ -504,21 +576,25 @@ function ListeningSettings({
           </div>
           {state === "getting" && share !== undefined && share < 100 && (
             <div
-              className="model-progress"
+              className="h-1 rounded-[2px] bg-line overflow-hidden"
               role="progressbar"
               aria-label="Downloading the speech model"
               aria-valuenow={share}
               aria-valuemin={0}
               aria-valuemax={100}
             >
-              <span style={{ width: `${share}%` }} />
+              <span
+                className="block h-full bg-accent [transition:width_0.3s]"
+                style={{ width: `${share}%` }}
+              />
             </div>
           )}
-          {!getting && listening.message && <p className="warn-text">{listening.message}</p>}
+          {!getting && listening.message && <p className={WARN}>{listening.message}</p>}
         </div>
-        <button
+        <Button
           type="button"
-          className={state === "ready" ? "" : "primary"}
+          variant={state === "ready" ? undefined : "primary"}
+          className="flex-none"
           disabled={getting || Boolean(listening.unavailable)}
           onClick={getReady}
         >
@@ -529,14 +605,14 @@ function ListeningSettings({
               : state === "downloaded"
                 ? "Load and test"
                 : "Download and test"}
-        </button>
+        </Button>
       </div>
       {verdict && verdict.status !== "recommended" && verdict.status !== "works" && (
-        <p className="warn-text">{verdict.why}</p>
+        <p className={WARN}>{verdict.why}</p>
       )}
 
-      <div className="model-machine">
-        <span className="muted" data-testid="machine">
+      <div className="flex items-center justify-between gap-3 text-xs">
+        <span className={TEXT.muted} data-testid="machine">
           {machine
             ? `This computer: ${[
                 machine.memoryGB ? `${Math.round(machine.memoryGB)} GB memory` : "",
@@ -547,7 +623,7 @@ function ListeningSettings({
                 .join(" · ")}`
             : "Check this computer to see which models keep up here. Presenter Companion downloads the smallest one (330 MB) to time it."}
         </span>
-        <button
+        <Button
           type="button"
           disabled={checking || Boolean(listening.unavailable)}
           onClick={runCheck}
@@ -557,45 +633,47 @@ function ListeningSettings({
             : machine
               ? "Check again"
               : "Check this computer"}
-        </button>
+        </Button>
       </div>
-      {checkError && <p className="warn-text">{checkError}</p>}
-      <div className="model-list" role="radiogroup" aria-label="Speech model">
+      {checkError && <p className={WARN}>{checkError}</p>}
+      <div className="flex flex-col gap-3 mt-2 mb-3" role="radiogroup" aria-label="Speech model">
         {MODEL_GROUPS.map((g) => (
-          <div key={g.group} className="model-group" role="group" aria-label={g.label}>
-            <div className="model-group-head">
-              <span className="eyebrow">{g.label}</span> <span className="muted">{g.about}</span>
+          <div key={g.group} className="flex flex-col gap-1" role="group" aria-label={g.label}>
+            <div className="text-xs pt-0 px-0.5 pb-0.5">
+              <Eyebrow>{g.label}</Eyebrow> <span className={TEXT.muted}>{g.about}</span>
             </div>
             {CHOICES.filter((m) => (m.group ?? m.family) === g.group).map((m) => {
               const v = verdictOf(m.id);
               const on = chosen.id === m.id;
               const off = v && (v.status === "unavailable" || v.status === "memory");
               return (
-                <button
+                <Button
                   key={m.id}
                   type="button"
                   role="radio"
                   aria-checked={on}
-                  className="model-row"
+                  className={MODEL_ROW}
                   disabled={Boolean(off) && !on}
                   onClick={() => choose(m.id)}
                 >
-                  <span className="model-name">
-                    {m.name} <span className="muted">{megabytes(modelBytes(m))}</span>
+                  <span data-slot="model-name" className="font-semibold">
+                    {m.name} <span className={TEXT.muted}>{megabytes(modelBytes(m))}</span>
                     {isLoaded(m) ? (
-                      <span className="model-downloaded loaded">Loaded</span>
+                      <span className={cn(MODEL_TAG, MODEL_LOADED)}>Loaded</span>
                     ) : (
-                      isDownloaded(m) && <span className="model-downloaded">Downloaded</span>
+                      isDownloaded(m) && <span className={MODEL_TAG}>Downloaded</span>
                     )}
                   </span>
                   {v && (
-                    <span className={`model-status ${v.status}`}>{STATUS_LABEL[v.status]}</span>
+                    <span className={MODEL_STATUS} data-status={v.status}>
+                      {STATUS_LABEL[v.status]}
+                    </span>
                   )}
-                  <span className="model-about muted">
+                  <span className={cn(TEXT.muted, "col-span-full text-xs whitespace-normal")}>
                     {m.languages}
                     {v ? `. ${v.why}` : ""}
                   </span>
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -614,19 +692,18 @@ function AutopilotSettings({ d, change }: { d: DeviceSettings; change(d: DeviceS
     Math.max(0, Math.min(max, Math.round((Number(n) || 0) * 2) / 2));
   return (
     <>
-      <h4 className="eyebrow">Autopilot</h4>
-      <label className="check">
-        <input
-          type="checkbox"
+      <Eyebrow as="h4">Autopilot</Eyebrow>
+      <label data-slot="check" className={CHECK}>
+        <Checkbox
           aria-label="Autopilot"
           checked={o.on}
           onChange={(e) => set({ on: e.target.checked })}
         />{" "}
         Show the verses heard without a click
       </label>
-      <label className="field">
+      <label className={FIELD_LABEL}>
         <span>Verses heard go to</span>
-        <select
+        <Select
           aria-label="Autopilot shows verses in"
           disabled={!o.on}
           value={o.to}
@@ -634,30 +711,28 @@ function AutopilotSettings({ d, change }: { d: DeviceSettings; change(d: DeviceS
         >
           <option value="live">The output</option>
           <option value="preview">Preview</option>
-        </select>
+        </Select>
       </label>
-      <label className="check">
-        <input
-          type="checkbox"
+      <label data-slot="check" className={CHECK}>
+        <Checkbox
           disabled={!o.on}
           checked={o.quotes}
           onChange={(e) => set({ quotes: e.target.checked })}
         />{" "}
         Verses quoted too, not only references said
       </label>
-      <label className="check">
-        <input
-          type="checkbox"
+      <label data-slot="check" className={CHECK}>
+        <Checkbox
           disabled={!o.on}
           checked={o.ahead}
           onChange={(e) => set({ ahead: e.target.checked })}
         />{" "}
         In a passage being read, the next verse as one ends
       </label>
-      <label className="field">
+      <label className={FIELD_LABEL}>
         <span>Wait before showing one</span>
-        <span className="row">
-          <input
+        <span className={ROW}>
+          <Input
             aria-label="Seconds to wait"
             type="number"
             min={0}
@@ -670,10 +745,10 @@ function AutopilotSettings({ d, change }: { d: DeviceSettings; change(d: DeviceS
           seconds
         </span>
       </label>
-      <label className="field">
+      <label className={FIELD_LABEL}>
         <span>Keep each verse up at least</span>
-        <span className="row">
-          <input
+        <span className={ROW}>
+          <Input
             aria-label="Seconds to keep a verse up"
             type="number"
             min={0}
@@ -686,16 +761,15 @@ function AutopilotSettings({ d, change }: { d: DeviceSettings; change(d: DeviceS
           seconds
         </span>
       </label>
-      <label className="check">
-        <input
-          type="checkbox"
+      <label data-slot="check" className={CHECK}>
+        <Checkbox
           disabled={!o.on || o.to !== "live"}
           checked={o.interrupt}
           onChange={(e) => set({ interrupt: e.target.checked })}
         />{" "}
         It may replace a song or presentation on the output
       </label>
-      <p className="muted">
+      <p className={TEXT.muted}>
         A verse said in full (&ldquo;John three sixteen&rdquo;), or a verse of the passage being
         read (&ldquo;verse seventeen&rdquo;), is shown after the wait; one said in the meantime
         takes its place, and one said within a few seconds after replaces it at once, so a reference
@@ -724,30 +798,30 @@ function ScreenSettings({ d, change }: { d: DeviceSettings; change(d: DeviceSett
     s ? screenName(s, all.indexOf(s)) : "a window on this screen";
 
   return (
-    <section className="settings-section" aria-label="Screens">
-      <h3>
-        Screens <span className="scope">This computer</span>
+    <section data-slot="settings-section" className={SECTION} aria-label="Screens">
+      <h3 className={H3}>
+        Screens <span className={SCOPE}>This computer</span>
       </h3>
       {found === undefined ? null : !found ? (
         canPlace() ? (
-          <div className="settings-note">
-            <p className="muted">
+          <div className="flex flex-col items-start gap-2">
+            <p className={TEXT.muted}>
               To open the output and stage display on your other screens, the browser needs your
               permission to see them.
             </p>
-            <button type="button" onClick={() => void getScreens(true).then(setFound)}>
+            <Button type="button" onClick={() => void getScreens(true).then(setFound)}>
               Find my screens
-            </button>
+            </Button>
           </div>
         ) : (
-          <p className="muted">
+          <p className={TEXT.muted}>
             This browser can't put windows on other screens; Chrome and Edge can. The output opens
             in a window: drag it to the projector and click it to fill the screen.
           </p>
         )
       ) : (
         <>
-          <p className="muted">
+          <p className={TEXT.muted}>
             {found.screens.length === 1
               ? "One screen found. "
               : `${found.screens.length} screens found. `}
@@ -760,9 +834,10 @@ function ScreenSettings({ d, change }: { d: DeviceSettings; change(d: DeviceSett
               output: kind === "stage" ? d.outputScreen : undefined,
             });
             return (
-              <label key={kind} className="field settings-field">
+              <label key={kind} className={FIELD_LABEL}>
                 <span>{label}</span>
-                <select
+                <Select
+                  className="w-full"
                   value={d[key] ?? ""}
                   onChange={(e) => change({ ...d, [key]: e.target.value || undefined })}
                 >
@@ -776,51 +851,47 @@ function ScreenSettings({ d, change }: { d: DeviceSettings; change(d: DeviceSett
                     </option>
                   ))}
                   <option value="window">A window on this screen</option>
-                </select>
+                </Select>
               </label>
             );
           })}
-          <p className="muted">
+          <p className={TEXT.muted}>
             {desktop
               ? "Changes apply the next time the window opens."
               : "Changes apply the next time the window opens. The browser may ask for a click to fill the screen."}
           </p>
         </>
       )}
-      <label className="check">
-        <input
-          type="checkbox"
+      <label data-slot="check" className={CHECK}>
+        <Checkbox
           checked={d.outputOnLive !== false}
           onChange={(e) => change({ ...d, outputOnLive: e.target.checked })}
         />{" "}
         Open the output when something goes live
       </label>
-      <label className="check">
-        <input
-          type="checkbox"
+      <label data-slot="check" className={CHECK}>
+        <Checkbox
           checked={Boolean(d.stageOnLive)}
           onChange={(e) => change({ ...d, stageOnLive: e.target.checked })}
         />{" "}
         Open the stage display when something goes live
       </label>
-      <label className="check">
-        <input
-          type="checkbox"
+      <label data-slot="check" className={CHECK}>
+        <Checkbox
           checked={d.liveSlideshows !== false}
           onChange={(e) => change({ ...d, liveSlideshows: e.target.checked })}
         />{" "}
         Play PowerPoint animations on the output
       </label>
-      <label className="check">
-        <input
-          type="checkbox"
+      <label data-slot="check" className={CHECK}>
+        <Checkbox
           disabled={d.liveSlideshows === false}
           checked={Boolean(d.libreOfficeSlideshows)}
           onChange={(e) => change({ ...d, libreOfficeSlideshows: e.target.checked })}
         />{" "}
         Play them in LibreOffice where PowerPoint can't
       </label>
-      <p className="muted">
+      <p className={TEXT.muted}>
         PowerPoint plays the presentation itself, through the companion app. LibreOffice, in Chrome
         and Edge, plays most of it. Otherwise, and while one opens, the output shows its slides as
         pictures.

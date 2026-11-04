@@ -117,8 +117,8 @@ export const scenarios = [
       if (process.env.E2E_URL) {
         // the site's: the companion's and the desktop app's, one for each system, and each there to download
         for (const [which, what] of [
-          [".companion-downloads", "the companion"],
-          [".desktop-downloads", "the desktop app"],
+          ["[data-slot=companion-downloads]", "the companion"],
+          ["[data-slot=desktop-downloads]", "the desktop app"],
         ]) {
           const links = dialog.locator(`${which} a`);
           await links.first().waitFor();
@@ -131,7 +131,8 @@ export const scenarios = [
             expectEqual((await fetch(href, { method: "HEAD" })).status, 200, `${href} is there`);
           expect(
             (await links.evaluateAll((as) => as.map((a) => a.href))).every(
-              (h) => (which === ".companion-downloads") === /PresenterCompanion-/.test(h),
+              (h) =>
+                (which === "[data-slot=companion-downloads]") === /PresenterCompanion-/.test(h),
             ),
             `${what}'s own files`,
           );

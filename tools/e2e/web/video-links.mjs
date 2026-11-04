@@ -68,7 +68,7 @@ export const scenarios = [
       await dialog.waitFor({ state: "detached" });
       await page.getByRole("radio", { name: "Links" }).click();
       expectEqual(
-        await page.getByTestId("link-item").locator(".card-title").allInnerTexts(),
+        await page.getByTestId("link-item").locator("[data-slot=card-title]").allInnerTexts(),
         ["Welcome Video"],
         "the link in the library",
       );

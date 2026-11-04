@@ -10,7 +10,24 @@ import {
   type Theme,
 } from "@ewport/core";
 import { SlideView } from "../../shared/slides/SlideView.tsx";
-import { ICON, IconButton, Kbd, MOD } from "../../shared/ui/index.ts";
+import {
+  Button,
+  cn,
+  Eyebrow,
+  ICON,
+  IconButton,
+  Input,
+  Kbd,
+  MOD,
+  Panel,
+  PanelHead,
+  PanelTitle,
+  Spacer,
+  TEXT,
+  Textarea,
+} from "../../shared/ui/index.ts";
+import { FIELD_LABEL, FORM_ERROR } from "../documents/classes.ts";
+import { EDITOR, EDITOR_BODY, EDITOR_FOOT } from "./editor.ts";
 
 export function newSong(): Song {
   return {
@@ -41,6 +58,15 @@ const FIELDS = [
   ["administrator", "Administrator"],
   ["tags", "Tags"],
 ] as const;
+
+/** A slide's picture (the old `.thumb-frame`), its ring lighter under the pointer. */
+const THUMB_FRAME = cn(
+  "rounded-[3px] overflow-hidden [box-shadow:0_0_0_1px_var(--border-strong)]",
+  "[transition:box-shadow_var(--ease)] group-hover/thumb:[box-shadow:0_0_0_1px_var(--hover-ring)]",
+);
+
+/** A field's note after its name (the old `.field em`). */
+const NOTE = "not-italic font-normal text-fg-subtle";
 
 /**
  * Edits a song's details and lyrics; the slides it will make are previewed as
@@ -83,8 +109,9 @@ export function SongEditor({ song, isNew, theme, onSave, onDelete, onClose }: Pr
   const close = () => (!dirty || confirm("Discard the changes to this song?")) && onClose();
 
   return (
-    <form
-      className="panel editor song-editor"
+    <Panel
+      as="form"
+      className={EDITOR}
       aria-label="Song editor"
       onSubmit={(e) => {
         e.preventDefault();
@@ -98,114 +125,135 @@ export function SongEditor({ song, isNew, theme, onSave, onDelete, onClose }: Pr
         }
       }}
     >
-      <header className="panel-head">
-        <span className="eyebrow">{isNew ? "New song" : "Edit song"}</span>
-        <span className="panel-title">{fields.title || "Untitled"}</span>
+      <PanelHead className="gap-2.5">
+        <Eyebrow>{isNew ? "New song" : "Edit song"}</Eyebrow>
+        <PanelTitle>{fields.title || "Untitled"}</PanelTitle>
         <IconButton icon={X} label="Close the editor" onClick={close} />
-      </header>
-      <div className="editor-body song-editor-body">
-        <div className="song-fields">
+      </PanelHead>
+      <div className={cn(EDITOR_BODY, "grid-cols-[minmax(240px,320px)_minmax(0,1fr)_200px]")}>
+        <div className="grid grid-cols-[1fr_1fr] gap-2.5 content-start overflow-auto">
           {FIELDS.map(([key, label]) => (
-            <label key={key} className={`field ${key === "title" ? "full" : ""}`}>
+            // biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput)
+            <label
+              key={key}
+              className={cn(FIELD_LABEL, "min-w-0", key === "title" && "col-span-full")}
+            >
               <span>
                 {label}
-                {key === "tags" && <em> · separated by commas</em>}
+                {key === "tags" && <em className={NOTE}> · separated by commas</em>}
               </span>
-              <input
+              <Input
+                className="w-full min-w-0"
                 value={fields[key]}
                 autoFocus={key === "title" && isNew}
                 onChange={(e) => setFields({ ...fields, [key]: e.target.value })}
               />
             </label>
           ))}
-          <div className="field full links-field" role="group" aria-label="Links">
+          {/* a field's gap (4px): the old .links-field's (6px) lost to .field, which came later */}
+          <div className={cn(FIELD_LABEL, "min-w-0 col-span-full")} role="group" aria-label="Links">
             <span>
-              Links <em>· recordings, rehearsal tracks, chord charts</em>
+              Links <em className={NOTE}>· recordings, rehearsal tracks, chord charts</em>
             </span>
             {links.map((l, i) => (
-              <div key={i} className="link-row">
-                <input
+              <div
+                key={i}
+                className="grid grid-cols-[96px_minmax(0,1fr)_24px] gap-1.5 items-center"
+              >
+                <Input
+                  className="w-full min-w-0"
                   aria-label={`Link ${i + 1} label`}
                   placeholder="Label"
                   value={l.label}
                   onChange={(e) => setLink(i, { label: e.target.value })}
                 />
-                <input
+                <Input
+                  className="w-full min-w-0"
                   aria-label={`Link ${i + 1} address`}
                   placeholder="youtube.com/…"
                   value={l.url}
                   onChange={(e) => setLink(i, { url: e.target.value })}
                 />
                 <IconButton
+                  className="w-6 h-6"
                   icon={X}
                   label={`Remove link ${i + 1}`}
                   onClick={() => setLinks(links.filter((_, j) => j !== i))}
                 />
               </div>
             ))}
-            <button
+            <Button
               type="button"
-              className="link-add"
+              className="self-start h-[26px]"
               onClick={() => setLinks([...links, { label: "", url: "" }])}
             >
               <Plus {...ICON} aria-hidden /> Add link
-            </button>
+            </Button>
           </div>
         </div>
-        <label className="field lyrics">
+        {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput) */}
+        <label className={cn(FIELD_LABEL, "min-h-0")}>
           <span>
             Lyrics{" "}
-            <em>
+            <em className={NOTE}>
               · a label line (Verse 1, Chorus…), then its lines; a blank line starts the next slide
             </em>
           </span>
-          <textarea
+          <Textarea
+            className="flex-1 min-h-[120px] resize-none [font:14px/1.5_ui-monospace,Menlo,monospace]"
             value={lyrics}
             onChange={(e) => setLyrics(e.target.value)}
             spellCheck
             placeholder={"Verse 1\nFirst line\nSecond line\n\nChorus\n…"}
           />
         </label>
-        <div className="editor-slides">
-          <span className="eyebrow">
+        <div className="min-h-0 flex flex-col gap-1.5">
+          <Eyebrow>
             {slides.length} {slides.length === 1 ? "slide" : "slides"}
-          </span>
-          <ol className="thumbs editor-thumbs">
+          </Eyebrow>
+          <ol className="list-none m-0 flex-1 min-h-0 flex flex-col flex-nowrap gap-2 p-0.5 overflow-auto">
             {slides.map((s, i) => (
-              <li key={i} className="thumb">
-                <div className="thumb-frame">
+              <li key={i} className="group/thumb flex-none w-[176px] cursor-pointer select-none">
+                <div className={THUMB_FRAME}>
                   <SlideView slide={s} theme={theme} width={176} still />
                 </div>
-                <div className="thumb-meta">
-                  <span className="thumb-label" data-testid="slide-label">
+                <div className="flex justify-between gap-1.5 h-[22px] items-center py-0 px-0.5 text-xs">
+                  <span
+                    className="text-fg-muted overflow-hidden text-ellipsis whitespace-nowrap"
+                    data-testid="slide-label"
+                  >
                     {s.label || i + 1}
                   </span>
-                  {s.label && <span className="thumb-num">{i + 1}</span>}
+                  {s.label && (
+                    <span className="text-fg-subtle [font-variant-numeric:tabular-nums]">
+                      {i + 1}
+                    </span>
+                  )}
                 </div>
               </li>
             ))}
           </ol>
         </div>
       </div>
-      <footer className="editor-foot">
+      <footer data-slot="editor-foot" className={EDITOR_FOOT}>
         {!isNew && (
-          <button type="button" className="danger" onClick={() => onDelete(song)}>
+          <Button type="button" variant="danger" onClick={() => onDelete(song)}>
             Delete song
-          </button>
+          </Button>
         )}
-        <span className="spacer" />
+        <Spacer />
         {!valid && (
-          <span className={linkCheck.problem ? "form-error" : "muted"}>
+          <span className={linkCheck.problem ? FORM_ERROR : TEXT.muted}>
             {linkCheck.problem ? `${linkCheck.problem}.` : "A song needs a title and some lyrics."}
           </span>
         )}
-        <button type="button" onClick={close}>
+        <Button type="button" onClick={close}>
           Cancel
-        </button>
-        <button type="submit" className="primary" disabled={!valid}>
+        </Button>
+        <Button type="submit" variant="primary" disabled={!valid}>
           Save <Kbd>{MOD}S</Kbd>
-        </button>
+        </Button>
       </footer>
-    </form>
+    </Panel>
   );
 }

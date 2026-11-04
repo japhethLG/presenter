@@ -15,7 +15,29 @@ import {
 } from "@ewport/core";
 import { SlideView } from "../../shared/slides/SlideView.tsx";
 import { templateByAi } from "../../shared/data/sync.ts";
-import { ICON, IconButton } from "../../shared/ui/index.ts";
+import {
+  Button,
+  Dialog,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  ICON,
+  IconButton,
+  Input,
+  Spacer,
+  TEXT,
+  Textarea,
+} from "../../shared/ui/index.ts";
+import {
+  CARD_SLIDE,
+  DOCUMENT_SLIDE,
+  DOCUMENT_SLIDES,
+  FIELD_LABEL,
+  FORM_ERROR,
+  PLAN_BODY,
+  PLAN_DIALOG,
+  PLAN_TEXT_SHORT,
+} from "../documents/classes.ts";
 import { useOperatorContext } from "../state/OperatorContext.tsx";
 
 /** A slide template on every kind of slide, with a sermon's words (Decision-Making's). */
@@ -50,87 +72,83 @@ export function TemplateAiDialog({ onClose }: { onClose(): void }) {
   }
 
   return (
-    <div
-      className="modal-backdrop"
-      onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}
+    <Dialog
+      backdrop={{ onMouseDown: (e) => e.target === e.currentTarget && !busy && onClose() }}
+      className={PLAN_DIALOG}
+      aria-label="A slide template by AI"
+      onKeyDown={(e) => e.key === "Escape" && !busy && onClose()}
     >
-      <div
-        className="modal sermon-plan template-ai"
-        role="dialog"
-        aria-label="A slide template by AI"
-        onKeyDown={(e) => e.key === "Escape" && !busy && onClose()}
-      >
-        <header>
-          <h2>A slide template by AI</h2>
-          <span className="spacer" />
-          <IconButton icon={X} label="Close" onClick={onClose} disabled={busy} />
-        </header>
-        <div className="plan-body">
-          <p className="muted">
-            Describe the look: colours, a mood, a season, or your logo's colours. Claude (Anthropic)
-            chooses one of the app's designs, its colours and fonts; you see it on every kind of
-            slide before it is kept.
+      <DialogHeader>
+        <DialogTitle>A slide template by AI</DialogTitle>
+        <Spacer />
+        <IconButton icon={X} label="Close" onClick={onClose} disabled={busy} />
+      </DialogHeader>
+      <div className={PLAN_BODY}>
+        <p className={TEXT.muted}>
+          Describe the look: colours, a mood, a season, or your logo's colours. Claude (Anthropic)
+          chooses one of the app's designs, its colours and fonts; you see it on every kind of slide
+          before it is kept.
+        </p>
+        <Textarea
+          aria-label="Describe the look"
+          className={PLAN_TEXT_SHORT}
+          placeholder="Dark blue and gold, calm, for Advent"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+        />
+        {error && (
+          <p className={FORM_ERROR} role="alert">
+            {error}
           </p>
-          <textarea
-            aria-label="Describe the look"
-            className="plan-text short"
-            placeholder="Dark blue and gold, calm, for Advent"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-          />
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
-          {template && (
-            <section aria-label="The look">
-              <label className="field">
-                <span>Name</span>
-                <input
-                  aria-label="Template name"
-                  value={template.title}
-                  onChange={(e) => setStyle({ ...style!, title: e.target.value })}
-                />
-              </label>
-              <ol className="document-slides">
-                {samples.map((s, i) => (
-                  <li key={i}>
-                    <div className="card-slide">
-                      <SlideView slide={s} theme={null} width={172} still />
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
-        </div>
-        <footer>
-          {busy && <span className="muted">Designing…</span>}
-          <span className="spacer" />
-          <button type="button" onClick={onClose} disabled={busy}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className={template ? undefined : "primary"}
-            disabled={busy || !description.trim()}
-            onClick={() => void make()}
-          >
-            <Sparkles {...ICON} aria-hidden /> {template ? "Try again" : "Make it"}
-          </button>
-          {template && (
-            <button
-              type="button"
-              className="primary"
-              disabled={busy || !template.title.trim()}
-              onClick={() => void op.saveTheme(template).then(onClose)}
-            >
-              Keep the template
-            </button>
-          )}
-        </footer>
+        )}
+        {template && (
+          <section aria-label="The look">
+            {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput) */}
+            <label className={FIELD_LABEL}>
+              <span>Name</span>
+              <Input
+                aria-label="Template name"
+                value={template.title}
+                onChange={(e) => setStyle({ ...style!, title: e.target.value })}
+              />
+            </label>
+            <ol data-slot="document-slides" className={DOCUMENT_SLIDES}>
+              {samples.map((s, i) => (
+                <li key={i} className={DOCUMENT_SLIDE}>
+                  <div data-slot="card-slide" className={CARD_SLIDE}>
+                    <SlideView slide={s} theme={null} width={172} still />
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
       </div>
-    </div>
+      <DialogFooter>
+        {busy && <span className={TEXT.muted}>Designing…</span>}
+        <Spacer />
+        <Button type="button" onClick={onClose} disabled={busy}>
+          Cancel
+        </Button>
+        <Button
+          type="button"
+          variant={template ? undefined : "primary"}
+          disabled={busy || !description.trim()}
+          onClick={() => void make()}
+        >
+          <Sparkles {...ICON} aria-hidden /> {template ? "Try again" : "Make it"}
+        </Button>
+        {template && (
+          <Button
+            type="button"
+            variant="primary"
+            disabled={busy || !template.title.trim()}
+            onClick={() => void op.saveTheme(template).then(onClose)}
+          >
+            Keep the template
+          </Button>
+        )}
+      </DialogFooter>
+    </Dialog>
   );
 }

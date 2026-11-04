@@ -6,7 +6,19 @@ import { X } from "lucide-react";
 import { cleanUrl, embedOf, embedSlide, isMediaFileLink } from "@ewport/core";
 import { SlideView } from "../../shared/slides/SlideView.tsx";
 import { linkInfo } from "../../shared/data/sync.ts";
-import { IconButton } from "../../shared/ui/index.ts";
+import {
+  Button,
+  cn,
+  Dialog,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  IconButton,
+  Input,
+  Spacer,
+  TEXT,
+} from "../../shared/ui/index.ts";
+import { FIELD_LABEL, FORM_ERROR } from "./classes.ts";
 
 export function LinkDialog({
   onDownload,
@@ -52,121 +64,120 @@ export function LinkDialog({
   };
 
   return (
-    <div
-      className="modal-backdrop"
-      onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}
+    <Dialog
+      backdrop={{ onMouseDown: (e) => e.target === e.currentTarget && !busy && onClose() }}
+      className="w-[min(680px,94vw)]"
+      aria-label="Add a link"
+      onKeyDown={(e) => e.key === "Escape" && !busy && onClose()}
     >
-      <div
-        className="modal link-dialog"
-        role="dialog"
-        aria-label="Add a link"
-        onKeyDown={(e) => e.key === "Escape" && !busy && onClose()}
-      >
-        <header>
-          <h2>Add a link</h2>
-          <span className="spacer" />
-          <IconButton icon={X} label="Close" onClick={onClose} disabled={busy} />
-        </header>
-        <div className="link-body">
-          <label className="field">
-            <span>Link</span>
-            <input
-              autoFocus
-              value={typed}
-              placeholder="A YouTube, Facebook or Vimeo video, or a picture's or video's address"
-              onChange={(e) => setTyped(e.target.value)}
+      <DialogHeader>
+        <DialogTitle>Add a link</DialogTitle>
+        <Spacer />
+        <IconButton icon={X} label="Close" onClick={onClose} disabled={busy} />
+      </DialogHeader>
+      <div className="py-3.5 px-4 flex flex-col gap-2.5">
+        {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput) */}
+        <label className={FIELD_LABEL}>
+          <span>Link</span>
+          <Input
+            className="w-full"
+            autoFocus
+            value={typed}
+            placeholder="A YouTube, Facebook or Vimeo video, or a picture's or video's address"
+            onChange={(e) => setTyped(e.target.value)}
+          />
+        </label>
+        {typed.trim() && !url && (
+          <p className={FORM_ERROR} role="alert">
+            That isn't a web address (http or https).
+          </p>
+        )}
+        {file && (
+          <p className={TEXT.muted}>
+            A picture or video file: it is downloaded into the library, so it plays without the
+            internet.
+          </p>
+        )}
+        {embed && (
+          <div className="grid grid-cols-[300px_minmax(0,1fr)] gap-3.5 items-start">
+            <SlideView
+              slide={embedSlide(url!, title || embed.site)}
+              theme={null}
+              width={300}
+              still
             />
-          </label>
-          {typed.trim() && !url && (
-            <p className="form-error" role="alert">
-              That isn't a web address (http or https).
-            </p>
-          )}
-          {file && (
-            <p className="muted">
-              A picture or video file: it is downloaded into the library, so it plays without the
-              internet.
-            </p>
-          )}
-          {embed && (
-            <div className="link-preview">
-              <SlideView
-                slide={embedSlide(url!, title || embed.site)}
-                theme={null}
-                width={300}
-                still
-              />
-              <div className="link-facts">
-                <label className="field">
-                  <span>Title</span>
-                  <input
-                    value={title}
-                    placeholder={embed.site}
-                    onChange={(e) => {
-                      setTitle(e.target.value);
-                      setNamed(true);
-                    }}
-                  />
-                </label>
-                <ul className="muted">
-                  <li>
-                    {embed.page ? "A page" : `A ${embed.site} video`}, played on the output by{" "}
-                    {embed.page ? "the site" : `${embed.site}'s player`}. It needs the internet at
-                    church.
+            <div className="flex flex-col gap-2 min-w-0">
+              {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput) */}
+              <label className={FIELD_LABEL}>
+                <span>Title</span>
+                <Input
+                  className="w-full"
+                  value={title}
+                  placeholder={embed.site}
+                  onChange={(e) => {
+                    setTitle(e.target.value);
+                    setNamed(true);
+                  }}
+                />
+              </label>
+              <ul className={cn(TEXT.muted, "m-0 pl-4 flex flex-col gap-1")}>
+                <li>
+                  {embed.page ? "A page" : `A ${embed.site} video`}, played on the output by{" "}
+                  {embed.page ? "the site" : `${embed.site}'s player`}. It needs the internet at
+                  church.
+                </li>
+                <li>
+                  {embed.control
+                    ? "The controls over Live play, pause, seek and mute it."
+                    : "Its player can't be paused from here: take it off the output instead."}
+                </li>
+                {embed.page && (
+                  <li className="text-warn">
+                    Many sites don't allow being shown inside another page. If it stays blank, open
+                    it in a browser instead.
                   </li>
-                  <li>
-                    {embed.control
-                      ? "The controls over Live play, pause, seek and mute it."
-                      : "Its player can't be paused from here: take it off the output instead."}
-                  </li>
-                  {embed.page && (
-                    <li className="warn-text">
-                      Many sites don't allow being shown inside another page. If it stays blank,
-                      open it in a browser instead.
-                    </li>
-                  )}
-                </ul>
-              </div>
+                )}
+              </ul>
             </div>
-          )}
-        </div>
-        <footer>
-          {busy && <span className="muted">Working…</span>}
-          <span className="spacer" />
-          <button type="button" onClick={onClose} disabled={busy}>
-            Cancel
-          </button>
-          {file && (
-            <button
-              type="button"
-              className="primary"
-              disabled={busy}
-              onClick={() => void run(() => onDownload(url!))}
-            >
-              Download into the library
-            </button>
-          )}
-          {embed && (
-            <>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void run(() => onAdd(url!, title, false))}
-              >
-                Add to the library
-              </button>
-              <button
-                type="button"
-                className="primary"
-                disabled={busy}
-                onClick={() => void run(() => onAdd(url!, title, true))}
-              >
-                Add to the schedule
-              </button>
-            </>
-          )}
-        </footer>
+          </div>
+        )}
       </div>
-    </div>
+      <DialogFooter>
+        {busy && <span className={TEXT.muted}>Working…</span>}
+        <Spacer />
+        <Button type="button" onClick={onClose} disabled={busy}>
+          Cancel
+        </Button>
+        {file && (
+          <Button
+            type="button"
+            variant="primary"
+            disabled={busy}
+            onClick={() => void run(() => onDownload(url!))}
+          >
+            Download into the library
+          </Button>
+        )}
+        {embed && (
+          <>
+            <Button
+              type="button"
+              disabled={busy}
+              onClick={() => void run(() => onAdd(url!, title, false))}
+            >
+              Add to the library
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              disabled={busy}
+              onClick={() => void run(() => onAdd(url!, title, true))}
+            >
+              Add to the schedule
+            </Button>
+          </>
+        )}
+      </DialogFooter>
+    </Dialog>
   );
 }

@@ -13,9 +13,19 @@ import {
 import { presentationSlides, type Presentation } from "@ewport/core";
 import { SlideView } from "../../shared/slides/SlideView.tsx";
 import { startDrag } from "../state/drag.ts";
-import { Empty, ICON, IconButton } from "../../shared/ui/index.ts";
+import {
+  Button,
+  cn,
+  Empty,
+  EmptyActions,
+  ICON,
+  IconButton,
+  Spacer,
+  TEXT,
+} from "../../shared/ui/index.ts";
 import type { NewItem, LibraryProps } from "./types.ts";
-import { Card, CARD_W, CardMenu } from "./Card.tsx";
+import { Card, CARD_ACTION, CARD_W, CardMenu } from "./Card.tsx";
+import { BODY, CARD_GRID, COUNT, TOOLBAR } from "./classes.ts";
 
 const presentationItem = (p: Presentation): NewItem => ({
   type: "presentation",
@@ -42,28 +52,28 @@ export function Presentations({
     return (
       <Empty icon={PresentationIcon} title="No presentations yet">
         Import PowerPoint, Word or PDF files, or an EasyWorship package or profile, or make one.
-        <span className="empty-actions">
-          <button type="button" className="primary" onClick={onImport}>
+        <EmptyActions>
+          <Button type="button" variant="primary" onClick={onImport}>
             <Download {...ICON} aria-hidden /> Import files…
-          </button>
-          <button type="button" onClick={onNewPresentation}>
+          </Button>
+          <Button type="button" onClick={onNewPresentation}>
             <Plus {...ICON} aria-hidden /> New presentation
-          </button>
-        </span>
+          </Button>
+        </EmptyActions>
       </Empty>
     );
   return (
-    <div className="library-body">
-      <div className="library-toolbar">
-        <span className="muted count">
+    <div className={BODY}>
+      <div data-slot="library-toolbar" className={TOOLBAR}>
+        <span className={cn(TEXT.muted, COUNT)}>
           {presentations.length} {presentations.length === 1 ? "presentation" : "presentations"}
         </span>
-        <span className="spacer" />
-        <button type="button" onClick={onNewPresentation}>
+        <Spacer />
+        <Button type="button" onClick={onNewPresentation}>
           <Plus {...ICON} aria-hidden /> New presentation
-        </button>
+        </Button>
       </div>
-      <ul className="card-grid">
+      <ul className={CARD_GRID}>
         {presentations.map((p) => (
           <Card
             key={p.id}
@@ -87,6 +97,7 @@ export function Presentations({
                 <IconButton
                   icon={Plus}
                   label="Add to schedule"
+                  className={CARD_ACTION}
                   onClick={(e) => {
                     e.stopPropagation();
                     onAdd(presentationItem(p));

@@ -19,7 +19,17 @@ import {
 import { isKnownItem, type ScheduleItem } from "@ewport/core";
 import { HistorySection } from "../history/History.tsx";
 import { accepts, startDrag } from "../state/drag.ts";
-import { Empty, IconButton, Popover } from "../../shared/ui/index.ts";
+import {
+  BG_CLEAR,
+  cn,
+  Empty,
+  IconButton,
+  Input,
+  Panel,
+  PanelFoot,
+  PanelHead,
+  Popover,
+} from "../../shared/ui/index.ts";
 import { useOperatorContext } from "../state/OperatorContext.tsx";
 import type { Layout } from "../layout/panelSizes.ts";
 import { SchedulePicker } from "./SchedulePicker.tsx";
@@ -29,8 +39,8 @@ import { Splitter } from "../layout/Splitter.tsx";
 function NoteInput({ initial, onDone }: { initial: string; onDone(note: string | null): void }) {
   const [value, setValue] = useState(initial);
   return (
-    <input
-      className="item-note-input"
+    <Input
+      className="h-5.5 mt-0.5 mx-0 mb-1 text-sm px-1.5 min-w-0"
       aria-label="Note"
       placeholder="A note for whoever runs the service"
       autoFocus
@@ -54,6 +64,33 @@ const TYPE_ICON = {
   presentation: Presentation,
   embed: MonitorPlay,
 } as const;
+/**
+ * A row's actions (the note, move and remove buttons): on the row's right end, over its text, shown
+ * under the pointer or with focus in the row; they take no room otherwise.
+ */
+const ACTIONS = cn(
+  "absolute right-1 top-1 flex pl-3 opacity-0 pointer-events-none [transition:opacity_var(--ease)]",
+  "bg-[linear-gradient(to_right,transparent,var(--surface-2)_12px)]",
+  "group-aria-selected/item:bg-[linear-gradient(to_right,transparent,var(--selected-fade)_12px)]",
+  "group-hover/item:opacity-100 group-hover/item:pointer-events-auto",
+  "group-focus-within/item:opacity-100 group-focus-within/item:pointer-events-auto",
+);
+/** An item: the live one marked on its left edge, a drop line on its top while one is dragged over it. */
+const ITEM = cn(
+  "group/item relative flex items-center gap-2.5 h-8 py-0 pr-1.5 pl-3 cursor-default select-none",
+  "[&[draggable]]:cursor-grab hover:bg-surface-2 aria-selected:bg-accent-soft",
+  // with a note (or its field) it grows to fit
+  "has-[[data-testid=item-note],input]:h-auto has-[[data-testid=item-note],input]:min-h-8",
+  "has-[[data-testid=item-note],input]:py-1",
+  "data-live:before:content-[''] data-live:before:absolute data-live:before:left-0",
+  "data-live:before:top-1 data-live:before:bottom-1 data-live:before:w-0.75",
+  "data-live:before:rounded-r-[2px] data-live:before:bg-live",
+  "data-drop:after:content-[''] data-drop:after:absolute data-drop:after:left-2",
+  "data-drop:after:right-2 data-drop:after:-top-px data-drop:after:h-0.5",
+  "data-drop:after:bg-accent data-drop:after:rounded-[1px]",
+);
+const ELLIPSIS = "min-w-0 overflow-hidden text-ellipsis whitespace-nowrap";
+
 const typeIcon = (item: ScheduleItem) =>
   item.type === "media"
     ? /\.(mp4|mov|webm|m4v)$/i.test(item.path)
@@ -85,10 +122,15 @@ export function SchedulePanel({
     op.dropOnSchedule(e, beforeId);
   };
   return (
-    <section className="panel schedule" ref={panel}>
-      <header className="panel-head">
-        <input
-          className="schedule-title"
+    <Panel ref={panel}>
+      <PanelHead>
+        <Input
+          className={cn(
+            "flex-1 min-w-0 h-6.5 -ml-1.5 px-1.5 border-transparent font-semibold",
+            BG_CLEAR,
+            // its hover rule outranked the focus one
+            "hover:border-line-strong hover:focus:border-line-strong",
+          )}
           aria-label="Schedule title"
           value={schedule.title}
           onChange={(e) => op.saveSchedule({ ...schedule, title: e.target.value })}
@@ -101,10 +143,10 @@ export function SchedulePanel({
           aria-expanded={pickerOpen}
           onClick={() => setPickerOpen(!pickerOpen)}
         />
-      </header>
+      </PanelHead>
       <Popover
         label="Saved schedules"
-        className="schedule-picker"
+        className="w-85"
         align="start"
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
@@ -119,8 +161,14 @@ export function SchedulePanel({
         />
       </Popover>
       <ol
-        className={`schedule-list ${dropTarget === "end" ? "drop-end" : ""}`}
+        className={cn(
+          "list-none m-0 py-1 px-0 overflow-auto min-h-10 flex-1",
+          // as high as its items when the empty state follows it
+          "has-[+[data-slot=empty-state]]:flex-none",
+          "data-drop:[box-shadow:inset_0_-2px_0_var(--accent)]",
+        )}
         data-testid="schedule-list"
+        data-drop={dropTarget === "end" || undefined}
         aria-label="Schedule"
         onDragOver={(e) => {
           if (accepts(e)) {
@@ -146,7 +194,7 @@ export function SchedulePanel({
               data-newer={newer || undefined}
               data-drop={dropTarget === item.id || undefined}
               aria-selected={preview?.item.id === item.id}
-              className="schedule-item"
+              className={ITEM}
               title={
                 newer
                   ? "Made with a newer version of Presenter: update this one to show it."
@@ -167,9 +215,20 @@ export function SchedulePanel({
                 op.planner ? op.setPreview({ item, index: 0 }) : op.goLive(item, 0)
               }
             >
-              <Icon className="item-icon" size={15} strokeWidth={1.75} aria-hidden />
-              <span className="item-text">
-                <span className="item-title" data-testid="item-title">
+              <Icon
+                className={cn(
+                  "flex-none text-fg-subtle group-aria-selected/item:text-accent",
+                  "group-data-missing/item:text-warn",
+                )}
+                size={15}
+                strokeWidth={1.75}
+                aria-hidden
+              />
+              <span className="flex-1 min-w-0 flex flex-col">
+                <span
+                  className={cn(ELLIPSIS, "group-data-missing/item:text-fg-subtle")}
+                  data-testid="item-title"
+                >
                   {item.title}
                 </span>
                 {noting === item.id ? (
@@ -182,17 +241,25 @@ export function SchedulePanel({
                   />
                 ) : (
                   item.note && (
-                    <span className="item-note" data-testid="item-note">
+                    <span
+                      className={cn(ELLIPSIS, "text-xs text-fg-subtle -mt-px")}
+                      data-testid="item-note"
+                    >
                       {item.note}
                     </span>
                   )
                 )}
               </span>
-              {isLive && <span className="live-tag">Live</span>}
-              <span className="item-actions">
+              {isLive && (
+                <span className="text-[10px] font-bold tracking-[0.06em] uppercase text-live">
+                  Live
+                </span>
+              )}
+              <span className={ACTIONS} data-slot="item-actions">
                 <IconButton
                   icon={StickyNote}
                   label={item.note ? "Edit the note" : "Add a note"}
+                  className="w-6 h-6"
                   onClick={(e) => {
                     e.stopPropagation();
                     setNoting(item.id);
@@ -201,6 +268,7 @@ export function SchedulePanel({
                 <IconButton
                   icon={ArrowUp}
                   label="Move up"
+                  className="w-6 h-6"
                   onClick={(e) => {
                     e.stopPropagation();
                     op.moveItem(item.id, -1);
@@ -209,6 +277,7 @@ export function SchedulePanel({
                 <IconButton
                   icon={ArrowDown}
                   label="Move down"
+                  className="w-6 h-6"
                   onClick={(e) => {
                     e.stopPropagation();
                     op.moveItem(item.id, 1);
@@ -217,6 +286,7 @@ export function SchedulePanel({
                 <IconButton
                   icon={X}
                   label="Remove"
+                  className="w-6 h-6"
                   onClick={(e) => {
                     e.stopPropagation();
                     op.removeItem(item.id);
@@ -233,9 +303,9 @@ export function SchedulePanel({
         </Empty>
       )}
       {schedule.items.length > 0 && (
-        <footer className="panel-foot">
+        <PanelFoot>
           {schedule.items.length} {schedule.items.length === 1 ? "item" : "items"}
-        </footer>
+        </PanelFoot>
       )}
       {layout.history && !op.planner && (
         <Splitter
@@ -252,7 +322,7 @@ export function SchedulePanel({
       {/* what went live: the operator's, and the planner has no Live */}
       {!op.planner && (
         <div
-          className="history-holder"
+          className="flex-none min-h-0 mt-auto flex flex-col"
           style={layout.history ? { height: `${layout.historyShare * 100}%` } : undefined}
         >
           <HistorySection
@@ -261,6 +331,6 @@ export function SchedulePanel({
           />
         </div>
       )}
-    </section>
+    </Panel>
   );
 }

@@ -17,12 +17,40 @@ import {
 import type { Song } from "@ewport/core";
 import type { Collection } from "../../shared/data/store.ts";
 import { startDrag } from "../state/drag.ts";
-import { Empty, ICON, IconButton, Menu, type MenuEntry } from "../../shared/ui/index.ts";
+import {
+  Button,
+  cn,
+  Empty,
+  EmptyActions,
+  ICON,
+  IconButton,
+  Input,
+  Menu,
+  type MenuEntry,
+  Spacer,
+  TEXT,
+} from "../../shared/ui/index.ts";
 import type { NewItem, LibraryProps } from "./types.ts";
 import { plain, tagsOf } from "./text.ts";
 import { type Filter, SongFilters } from "./SongFilters.tsx";
+import { BODY, COUNT, HINT, SEARCH, TOOLBAR } from "./classes.ts";
 
 const songItem = (s: Song): NewItem => ({ type: "song", songId: s.id, title: s.title });
+
+/** A cell: one line, ended in "…"; the first column in the body colour. */
+const TD = "h-7.5 py-0 px-3 whitespace-nowrap overflow-hidden text-ellipsis text-fg-muted";
+/** A column's heading, staying at the top as the rows scroll. */
+const TH = cn(
+  "sticky top-0 z-1 h-7 py-0 px-3 text-left text-xs font-semibold tracking-[0.04em] uppercase",
+  "text-fg-subtle bg-surface-1 [box-shadow:inset_0_-1px_0_var(--surface-0)]",
+);
+/** The last column, of the row's buttons. */
+const ACTIONS = "w-28 text-right pr-1.5";
+/** A row's buttons, all the same size. */
+const ROW_BUTTON = "w-6.5 h-6.5";
+/** A menu's button with words, not just an icon. */
+const LABELLED_TRIGGER =
+  "w-auto px-2.5 gap-1.5 bg-surface-2 bg-position-[initial] border-line-strong text-fg";
 
 /** The lyric line that matched a search, for showing beside the title. */
 function matchingLine(song: Song, q: string) {
@@ -110,20 +138,20 @@ export function Songs(props: LibraryProps) {
       <Empty icon={Music} title="No songs yet">
         Bring in your EasyWorship songs, themes and media (a package or a whole profile folder), or
         write one.
-        <span className="empty-actions">
-          <button type="button" className="primary" onClick={onImport}>
+        <EmptyActions>
+          <Button type="button" variant="primary" onClick={onImport}>
             <Download {...ICON} aria-hidden /> Import files…
-          </button>
-          <button type="button" onClick={onImportFolder}>
+          </Button>
+          <Button type="button" onClick={onImportFolder}>
             <FolderInput {...ICON} aria-hidden /> Import profile folder…
-          </button>
-          <button type="button" onClick={onImportLyrics}>
+          </Button>
+          <Button type="button" onClick={onImportLyrics}>
             <FileText {...ICON} aria-hidden /> From a lyric sheet…
-          </button>
-          <button type="button" onClick={() => onEditSong(null)}>
+          </Button>
+          <Button type="button" onClick={() => onEditSong(null)}>
             <Plus {...ICON} aria-hidden /> New song
-          </button>
-        </span>
+          </Button>
+        </EmptyActions>
       </Empty>
     );
   const where =
@@ -133,42 +161,48 @@ export function Songs(props: LibraryProps) {
         ? ` tagged ${filter.tag}`
         : "";
   return (
-    <div className="songs-split">
+    <div className="flex-1 min-h-0 flex">
       <SongFilters
         {...props}
         filter={collection || filter.kind !== "collection" ? filter : { kind: "all" }}
         setFilter={setFilter}
       />
-      <div className="songs-main">
-        <div className="library-toolbar">
-          <input
-            className="search"
+      <div className="flex-1 min-w-0 flex flex-col">
+        <div data-slot="library-toolbar" className={TOOLBAR}>
+          <Input
+            className={SEARCH}
             type="search"
             aria-label="Search songs"
             placeholder="Search titles and lyrics"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <span className="muted count">
+          <span className={cn(TEXT.muted, COUNT)}>
             {q || pool !== songs ? `${shown.length} of ${songs.length}` : `${songs.length} songs`}
           </span>
-          <button type="button" title="Songs from a Word file of lyrics" onClick={onImportLyrics}>
+          <Button type="button" title="Songs from a Word file of lyrics" onClick={onImportLyrics}>
             <FileText {...ICON} aria-hidden /> From a lyric sheet…
-          </button>
-          <button type="button" onClick={() => onEditSong(null)}>
+          </Button>
+          <Button type="button" onClick={() => onEditSong(null)}>
             <Plus {...ICON} aria-hidden /> New song
-          </button>
+          </Button>
         </div>
         {chosen.length > 1 && (
-          <div className="selection-bar" role="toolbar" aria-label="Selected songs">
+          <div
+            data-slot="selection-bar"
+            className="flex-none flex items-center gap-2 py-1.5 px-3 bg-accent-soft border-b border-b-surface-0"
+            role="toolbar"
+            aria-label="Selected songs"
+          >
             <span data-testid="selected-count">{chosen.length} selected</span>
-            <span className="spacer" />
-            <button type="button" onClick={() => onAddAll(chosen.map(songItem))}>
+            <Spacer />
+            <Button type="button" onClick={() => onAddAll(chosen.map(songItem))}>
               <Plus {...ICON} aria-hidden /> Add to schedule
-            </button>
+            </Button>
             <Menu
               label="Add the selected songs to a collection"
               align="end"
+              triggerClassName={LABELLED_TRIGGER}
               trigger={
                 <>
                   <FolderPlus {...ICON} aria-hidden /> Add to collection
@@ -194,9 +228,9 @@ export function Songs(props: LibraryProps) {
                     ]
               }
             />
-            <button type="button" className="danger" onClick={() => onDeleteSongs(chosen)}>
+            <Button type="button" variant="danger" onClick={() => onDeleteSongs(chosen)}>
               <Trash2 {...ICON} aria-hidden /> Delete
-            </button>
+            </Button>
             <IconButton
               icon={X}
               label="Clear the selection"
@@ -204,20 +238,20 @@ export function Songs(props: LibraryProps) {
             />
           </div>
         )}
-        <div className="library-body">
-          <table className="list">
+        <div className={BODY}>
+          <table className="border-collapse w-full table-fixed">
             <colgroup>
-              <col className="wide" />
+              <col className="w-[40%]" />
               <col />
               <col />
-              <col className="row-actions" />
+              <col className={ACTIONS} />
             </colgroup>
             <thead>
               <tr>
-                <th>Title</th>
-                <th>Author</th>
-                <th>Copyright</th>
-                <th />
+                <th className={TH}>Title</th>
+                <th className={TH}>Author</th>
+                <th className={TH}>Copyright</th>
+                <th className={TH} />
               </tr>
             </thead>
             <tbody>
@@ -225,6 +259,11 @@ export function Songs(props: LibraryProps) {
                 <tr
                   key={s.id}
                   data-testid="song-row"
+                  className={cn(
+                    "group/song cursor-grab hover:bg-surface-2",
+                    // selected wins over the pointer (its rule came later)
+                    "aria-selected:bg-accent-soft aria-selected:hover:bg-accent-soft",
+                  )}
                   aria-selected={selected.has(s.id)}
                   draggable
                   onDragStart={(e) => startDrag(e, { kind: "new", item: songItem(s) })}
@@ -233,25 +272,33 @@ export function Songs(props: LibraryProps) {
                   onClick={(e) => pick(e, s)}
                   onDoubleClick={() => onAdd(songItem(s))}
                 >
-                  <td>
+                  <td className={cn(TD, "text-fg")}>
                     <span data-testid="song-title">{s.title}</span>
                     {s.links?.length ? (
                       <Link2
                         size={12}
                         strokeWidth={1.75}
-                        className="row-mark"
+                        className="ml-1.5 align-[-1px] text-fg-subtle"
                         aria-label="Has links"
                       />
                     ) : null}
-                    {line && <span className="match"> · {line}</span>}
+                    {line && <span className="text-fg-subtle"> · {line}</span>}
                   </td>
-                  <td>{s.author}</td>
-                  <td>{s.copyright}</td>
-                  <td className="row-actions">
-                    <div className="row-buttons">
+                  <td className={TD}>{s.author}</td>
+                  <td className={TD}>{s.copyright}</td>
+                  <td className={cn(TD, ACTIONS)}>
+                    <div
+                      data-slot="row-buttons"
+                      className={cn(
+                        "flex items-center justify-end gap-0.5 opacity-0",
+                        "group-hover/song:opacity-100 group-focus-within/song:opacity-100",
+                        "has-[[aria-expanded=true]]:opacity-100",
+                      )}
+                    >
                       <IconButton
                         icon={Plus}
                         label="Add to schedule"
+                        className={ROW_BUTTON}
                         onClick={(e) => {
                           e.stopPropagation();
                           onAdd(songItem(s));
@@ -260,18 +307,21 @@ export function Songs(props: LibraryProps) {
                       <IconButton
                         icon={Pencil}
                         label="Edit song"
+                        className={ROW_BUTTON}
                         onClick={(e) => {
                           e.stopPropagation();
                           onEditSong(s);
                         }}
                       />
                       <span
+                        className="flex"
                         onClick={(e) => e.stopPropagation()}
                         onDoubleClick={(e) => e.stopPropagation()}
                       >
                         <Menu
                           label={`Actions for ${s.title}`}
                           align="end"
+                          triggerClassName={ROW_BUTTON}
                           trigger={<Ellipsis {...ICON} aria-hidden />}
                           entries={[
                             ...(sorted.length
@@ -307,7 +357,7 @@ export function Songs(props: LibraryProps) {
             </tbody>
           </table>
           {shown.length === 0 && (
-            <p className="empty">
+            <p className={HINT}>
               {q
                 ? `No song${where} has “${query.trim()}” in its title or words.`
                 : filter.kind === "collection"

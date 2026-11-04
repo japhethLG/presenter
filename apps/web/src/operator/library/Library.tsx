@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button, Panel, PanelHead } from "../../shared/ui/index.ts";
 import type { LibraryProps } from "./types.ts";
 import { Songs } from "./Songs.tsx";
 import { Scripture } from "./Scripture.tsx";
@@ -7,6 +8,18 @@ import { Media } from "./Media.tsx";
 import { Themes } from "./Themes.tsx";
 
 type Tab = "songs" | "scripture" | "presentations" | "media" | "themes";
+
+/**
+ * A tab: the header's height, no border, an accent line under the one shown. Its pointer rule
+ * outranked `button:hover` and `button:active`, so it stays clear under the pointer, pressed too.
+ */
+const TAB = [
+  "h-full rounded-none border-0 border-none border-current",
+  "[box-shadow:inset_0_-2px_0_transparent]",
+  "enabled:hover:bg-transparent enabled:hover:bg-position-[0_0]",
+  "enabled:hover:active:bg-transparent enabled:hover:active:bg-position-[0_0]",
+  "aria-selected:text-fg aria-selected:[box-shadow:inset_0_-2px_0_var(--accent)]",
+].join(" ");
 
 export function Library(props: LibraryProps) {
   const [tab, setTab] = useState<Tab>("songs");
@@ -18,35 +31,36 @@ export function Library(props: LibraryProps) {
     themes: props.themes.length + 2,
   };
   return (
-    <section className="panel library" hidden={props.hidden}>
-      <header className="panel-head library-head">
-        <nav className="tabs" role="tablist" aria-label="Library">
+    <Panel hidden={props.hidden}>
+      <PanelHead className="pl-1">
+        <nav className="flex h-full" role="tablist" aria-label="Library">
           {(["songs", "scripture", "presentations", "media", "themes"] as const).map((t) => (
-            <button
+            <Button
               key={t}
               type="button"
               role="tab"
+              variant="ghost"
               aria-selected={tab === t}
-              className="tab"
+              className={TAB}
               onClick={() => setTab(t)}
             >
               {t[0]!.toUpperCase() + t.slice(1)}
               {count[t] > 0 && (
-                <span className="tab-count" aria-hidden>
+                <span className="ml-0.5 text-xs text-fg-subtle tabular-nums" aria-hidden>
                   {count[t]}
                 </span>
               )}
-            </button>
+            </Button>
           ))}
         </nav>
-      </header>
-      <div className="library-content" role="tabpanel">
+      </PanelHead>
+      <div className="flex-1 min-h-0 flex flex-col" role="tabpanel">
         {tab === "songs" && <Songs {...props} />}
         {tab === "scripture" && <Scripture {...props} />}
         {tab === "presentations" && <Presentations {...props} />}
         {tab === "media" && <Media {...props} />}
         {tab === "themes" && <Themes {...props} />}
       </div>
-    </section>
+    </Panel>
   );
 }

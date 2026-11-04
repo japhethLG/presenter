@@ -9,9 +9,27 @@ import {
   Trash2,
 } from "lucide-react";
 import { accepts, dragged } from "../state/drag.ts";
-import { ICON, IconButton, Menu } from "../../shared/ui/index.ts";
+import { Button, cn, ICON, IconButton, Input, Menu } from "../../shared/ui/index.ts";
 import type { LibraryProps } from "./types.ts";
 import { tagsOf } from "./text.ts";
+
+/**
+ * A filter: a quiet row, accent-soft while chosen. `button:hover` outranked its clear background, so
+ * under the pointer it is surface-3, chosen or not.
+ */
+const FILTER_BUTTON = cn(
+  "w-full px-2 justify-start gap-2",
+  "aria-pressed:bg-accent-soft aria-pressed:bg-position-[initial] aria-pressed:text-fg",
+  "[&_svg]:text-fg-subtle aria-pressed:[&_svg]:text-accent",
+);
+const FILTER_NAME = "flex-1 min-w-0 overflow-hidden text-ellipsis text-left";
+const FILTER_COUNT = "text-fg-subtle text-xs tabular-nums";
+const FILTER_HEAD = cn(
+  "flex items-center justify-between h-7 mt-2 py-0 pr-0.5 pl-2",
+  "text-xs font-semibold tracking-[0.04em] uppercase text-fg-subtle",
+);
+const FILTER_LIST = "m-0 p-0 list-none flex flex-col gap-0.5";
+const FILTER_ITEM = "group/filter relative flex items-center rounded-sm";
 
 export type Filter =
   | { kind: "all" }
@@ -31,8 +49,8 @@ function NameInput({
   const [value, setValue] = useState(initial);
   const finish = () => onDone(value.trim() || null);
   return (
-    <input
-      className="name-input"
+    <Input
+      className="w-full h-7"
       aria-label={label}
       autoFocus
       value={value}
@@ -84,21 +102,35 @@ export function SongFilters({
     setFilter({ kind: "collection", id: c.id });
   };
   return (
-    <nav className="song-filters" aria-label="Song filters">
-      <button
+    <nav
+      className="flex-none w-47 overflow-auto py-2 px-1.5 flex flex-col gap-0.5 border-r border-r-surface-0"
+      aria-label="Song filters"
+    >
+      <Button
         type="button"
-        className="filter-button"
+        variant="ghost"
+        className={FILTER_BUTTON}
         aria-pressed={isOn({ kind: "all" })}
         onClick={() => setFilter({ kind: "all" })}
       >
-        <LibraryIcon {...ICON} aria-hidden /> <span className="filter-name">All songs</span>{" "}
-        <span className="filter-count">{songs.length}</span>
-      </button>
-      <div className="filter-head">
+        <LibraryIcon {...ICON} aria-hidden />{" "}
+        <span data-slot="filter-name" className={FILTER_NAME}>
+          All songs
+        </span>{" "}
+        <span data-slot="filter-count" className={FILTER_COUNT}>
+          {songs.length}
+        </span>
+      </Button>
+      <div className={FILTER_HEAD}>
         <span>Collections</span>
-        <IconButton icon={Plus} label="New collection" onClick={() => setEditing("new")} />
+        <IconButton
+          icon={Plus}
+          label="New collection"
+          className="w-6 h-6"
+          onClick={() => setEditing("new")}
+        />
       </div>
-      <ul className="filter-list">
+      <ul className={FILTER_LIST}>
         {sorted.map((c) =>
           editing === c.id ? (
             <li key={c.id}>
@@ -114,7 +146,7 @@ export function SongFilters({
           ) : (
             <li
               key={c.id}
-              className="filter-item"
+              className={cn(FILTER_ITEM, "data-drop:[box-shadow:inset_0_0_0_2px_var(--accent)]")}
               data-testid="collection"
               data-drop={dropOn === c.id || undefined}
               onDragOver={(e) => {
@@ -133,20 +165,37 @@ export function SongFilters({
                   onSaveCollection({ ...c, songIds: [...c.songIds, id] });
               }}
             >
-              <button
+              <Button
                 type="button"
-                className="filter-button"
+                variant="ghost"
+                className={FILTER_BUTTON}
                 aria-pressed={isOn({ kind: "collection", id: c.id })}
                 onClick={() => setFilter({ kind: "collection", id: c.id })}
               >
-                <ListMusic {...ICON} aria-hidden /> <span className="filter-name">{c.title}</span>
-                <span className="filter-count">
+                <ListMusic {...ICON} aria-hidden />{" "}
+                <span data-slot="filter-name" className={FILTER_NAME}>
+                  {c.title}
+                </span>
+                {/* the menu's button takes its place under the pointer or with focus */}
+                <span
+                  data-slot="filter-count"
+                  className={cn(
+                    FILTER_COUNT,
+                    "group-hover/filter:invisible group-focus-within/filter:invisible",
+                  )}
+                >
                   {c.songIds.filter((id) => known.has(id)).length}
                 </span>
-              </button>
+              </Button>
               <Menu
                 label={`Actions for ${c.title}`}
                 align="end"
+                className="absolute right-0.5"
+                triggerClassName={cn(
+                  "w-6 h-6 opacity-0 bg-surface-2 bg-position-[initial]",
+                  "group-hover/filter:opacity-100 group-focus-within/filter:opacity-100",
+                  "aria-expanded:opacity-100",
+                )}
                 trigger={<Ellipsis {...ICON} aria-hidden />}
                 entries={[
                   { label: "Rename", icon: Pencil, onSelect: () => setEditing(c.id) },
@@ -177,28 +226,34 @@ export function SongFilters({
           </li>
         )}
         {sorted.length === 0 && editing !== "new" && (
-          <li className="filter-hint">
+          <li className="py-1 px-2 text-fg-subtle text-xs leading-[1.4]">
             Group songs for a season or a team: Christmas, Youth, Communion.
           </li>
         )}
       </ul>
       {tags.length > 0 && (
         <>
-          <div className="filter-head">
+          <div className={FILTER_HEAD}>
             <span>Tags</span>
           </div>
-          <ul className="filter-list">
+          <ul className={FILTER_LIST}>
             {tags.map(({ tag, n }) => (
-              <li key={tag} className="filter-item">
-                <button
+              <li key={tag} className={FILTER_ITEM}>
+                <Button
                   type="button"
-                  className="filter-button"
+                  variant="ghost"
+                  className={FILTER_BUTTON}
                   aria-pressed={isOn({ kind: "tag", tag })}
                   onClick={() => setFilter({ kind: "tag", tag })}
                 >
-                  <Tag {...ICON} aria-hidden /> <span className="filter-name">{tag}</span>{" "}
-                  <span className="filter-count">{n}</span>
-                </button>
+                  <Tag {...ICON} aria-hidden />{" "}
+                  <span data-slot="filter-name" className={FILTER_NAME}>
+                    {tag}
+                  </span>{" "}
+                  <span data-slot="filter-count" className={FILTER_COUNT}>
+                    {n}
+                  </span>
+                </Button>
               </li>
             ))}
           </ul>

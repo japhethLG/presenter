@@ -32,12 +32,18 @@ export const scenarios = [
         .getByText("The document's own outline")
         .waitFor({ timeout: 30_000 });
       expectEqual(
-        await dialog.getByTestId("outline-item").locator(".outline-kind").allInnerTexts(),
+        await dialog
+          .getByTestId("outline-item")
+          .locator("[data-slot=outline-kind]")
+          .allInnerTexts(),
         ["TITLE", "POINT", "POINT"],
         "a title, then a slide for each heading",
       );
       expectEqual(
-        await dialog.getByTestId("outline-item").locator(".outline-heading").allInnerTexts(),
+        await dialog
+          .getByTestId("outline-item")
+          .locator("[data-slot=outline-heading]")
+          .allInnerTexts(),
         ["Saved by Grace", "Saved by Grace", "Good"],
         "its headings",
       );
@@ -76,7 +82,7 @@ export const scenarios = [
         "how each came up",
       );
       expect(
-        await dialog.locator(".passage-check").nth(3).getByRole("checkbox").isDisabled(),
+        await dialog.locator("[data-slot=passage-check]").nth(3).getByRole("checkbox").isDisabled(),
         "one no Bible has can't be chosen",
       );
       const song = await dialog.getByTestId("plan-song").innerText();
@@ -123,7 +129,7 @@ export const scenarios = [
       await long.getByRole("button", { name: "Make the slides" }).click();
       await long.getByText("Slides · 25").waitFor({ timeout: 30_000 });
       const shapes = await long
-        .locator(".document-slides .card-slide")
+        .locator("[data-slot=document-slides] [data-slot=card-slide]")
         .evaluateAll((cards) =>
           cards.map((c) => c.getBoundingClientRect().height / c.getBoundingClientRect().width),
         );

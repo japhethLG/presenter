@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { Pause, RotateCcw, Volume2, VolumeX, Play } from "lucide-react";
 import { embedOf } from "@ewport/core";
 import { clock, followedAt } from "../../shared/slides/MediaPlayback.ts";
-import { IconButton } from "../../shared/ui/index.ts";
+import { cn, IconButton, Input } from "../../shared/ui/index.ts";
+import { MONITOR_SEP, MONITOR_TOOL, MONITOR_TOOLBAR } from "./PageControls.tsx";
+
+const TIME = "flex-none min-w-[38px] text-center text-xs tabular-nums text-[#e8e9ec]";
 import { useOperatorContext } from "../state/OperatorContext.tsx";
 
 /**
@@ -40,14 +43,22 @@ export function MediaControls({ media }: { media: { key: string; kind: "video" |
     ? "This site's player can't be told what to do from here: take it off the output instead"
     : undefined;
   return (
-    <div className="page-controls media-controls" role="toolbar" aria-label="Video" title={why}>
+    <div
+      data-slot="media-controls"
+      className={cn(MONITOR_TOOLBAR, "gap-1 pr-1.5")}
+      role="toolbar"
+      aria-label="Video"
+      title={why}
+    >
       <IconButton
+        className={MONITOR_TOOL}
         icon={op.mediaPlaying ? Pause : Play}
         label={op.mediaPlaying ? "Pause" : "Play"}
         disabled={!controllable}
         onClick={() => op.setMediaPlaying(!op.mediaPlaying)}
       />
       <IconButton
+        className={MONITOR_TOOL}
         icon={RotateCcw}
         label="Back to the start"
         disabled={!controllable}
@@ -56,12 +67,12 @@ export function MediaControls({ media }: { media: { key: string; kind: "video" |
           op.setMediaPlaying(true);
         }}
       />
-      <span className="media-time" data-testid="media-at">
+      <span className={TIME} data-testid="media-at">
         {known ? clock(at) : "–:––"}
       </span>
-      <input
+      <Input
         type="range"
-        className="media-seek"
+        className="flex-1 min-w-15 h-1 accent-accent cursor-pointer disabled:cursor-default disabled:opacity-50"
         aria-label="Where the video is"
         min={0}
         max={known ? duration : 1}
@@ -77,11 +88,12 @@ export function MediaControls({ media }: { media: { key: string; kind: "video" |
         }
         onChange={(e) => seek(Number(e.target.value))}
       />
-      <span className="media-time" data-testid="media-duration">
+      <span className={TIME} data-testid="media-duration">
         {known ? clock(duration) : "–:––"}
       </span>
-      <span className="sep" />
+      <span className={MONITOR_SEP} />
       <IconButton
+        className={MONITOR_TOOL}
         icon={muted ? VolumeX : Volume2}
         label={muted ? "Turn the sound on" : "Mute"}
         aria-pressed={muted}

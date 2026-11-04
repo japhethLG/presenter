@@ -2,8 +2,23 @@
 import { ChevronLeft, ChevronRight, Undo2, X } from "lucide-react";
 import { TRANSITIONS, type TransitionKind } from "@ewport/core";
 import type { OutputMode } from "../../shared/platform/platform.ts";
-import { IconButton, Kbd } from "../../shared/ui/index.ts";
+import { Button, IconButton, Input, Kbd, Select, Spacer } from "../../shared/ui/index.ts";
 import { useOperatorContext } from "../state/OperatorContext.tsx";
+
+/**
+ * Black, Clear and Logo: on, the live red (lighter under the pointer, also pressed; pressed without
+ * the pointer, the button's pressed grey, as the old rules had it), its key in white.
+ */
+const MODE = [
+  "gap-2 pr-2 pl-2.5",
+  "aria-pressed:bg-live-fill aria-pressed:border-live-fill aria-pressed:text-white",
+  "aria-pressed:enabled:hover:bg-live-hover aria-pressed:enabled:active:bg-surface-4",
+  "aria-pressed:enabled:hover:active:bg-live-hover",
+].join(" ");
+const MODE_KEY = [
+  "group-aria-pressed/button:bg-transparent group-aria-pressed/button:bg-position-[0_0]",
+  "group-aria-pressed/button:border-[rgb(255_255_255/0.4)] group-aria-pressed/button:text-white",
+].join(" ");
 
 const MODES: { mode: Exclude<OutputMode, "normal">; label: string; key: string }[] = [
   { mode: "black", label: "Black", key: "B" },
@@ -11,12 +26,16 @@ const MODES: { mode: Exclude<OutputMode, "normal">; label: string; key: string }
   { mode: "logo", label: "Logo", key: "L" },
 ];
 
+/** The unit at a number field's end, over the field (its padding leaves room). */
+export const SUFFIX =
+  "absolute right-2 top-[50%] [transform:translateY(-50%)] text-fg-subtle text-sm pointer-events-none";
+
 export function LiveControls() {
   const op = useOperatorContext();
   const t = op.liveState.transition;
   return (
     <>
-      <div className="button-group">
+      <div className="flex gap-0.5">
         <IconButton
           icon={ChevronLeft}
           label="Previous slide"
@@ -30,12 +49,12 @@ export function LiveControls() {
           onClick={() => op.step(1)}
         />
       </div>
-      <div className="button-group modes">
+      <div className="flex gap-0.5">
         {MODES.map(({ mode, label, key }) => (
-          <button
+          <Button
             key={mode}
             type="button"
-            className="mode-btn"
+            className={MODE}
             disabled={!op.presenting}
             aria-label={label}
             aria-pressed={op.mode === mode}
@@ -52,8 +71,8 @@ export function LiveControls() {
                 : op.toggle(mode)
             }
           >
-            {label} <Kbd>{key}</Kbd>
-          </button>
+            {label} <Kbd className={MODE_KEY}>{key}</Kbd>
+          </Button>
         ))}
       </div>
       {/* Live empty: the output shows nothing, without having to show something else first */}
@@ -74,9 +93,10 @@ export function LiveControls() {
         disabled={!op.backTo}
         onClick={op.back}
       />
-      <span className="spacer" />
-      <div className="transition-picker">
-        <select
+      <Spacer />
+      <div className="flex gap-1 min-w-0">
+        <Select
+          className="min-w-0 max-w-[150px]"
           aria-label="Transition"
           title="Transition"
           value={`${t.kind}:${t.direction}`}
@@ -93,9 +113,11 @@ export function LiveControls() {
               </option>
             ));
           })}
-        </select>
-        <label className="suffix-input" title="Transition duration">
-          <input
+        </Select>
+        {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is Input, an <input> inside the label */}
+        <label className="relative flex" title="Transition duration">
+          <Input
+            className="w-[76px] pr-[26px]"
             aria-label="Transition duration (ms)"
             type="number"
             min={0}
@@ -108,7 +130,7 @@ export function LiveControls() {
               })
             }
           />
-          <span>ms</span>
+          <span className={SUFFIX}>ms</span>
         </label>
       </div>
     </>

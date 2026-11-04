@@ -1,5 +1,14 @@
 import { X } from "lucide-react";
-import { IconButton, Kbd } from "../../shared/ui/index.ts";
+import {
+  Dialog,
+  DialogHeader,
+  DialogTitle,
+  IconButton,
+  Kbd,
+  Spacer,
+  TEXT,
+  cn,
+} from "../../shared/ui/index.ts";
 
 const SHORTCUTS: [string, string[]][] = [
   ["Next slide", ["→", "↓", "Space", "Page Down"]],
@@ -15,32 +24,35 @@ const SHORTCUTS: [string, string[]][] = [
 
 export function Shortcuts({ onClose }: { onClose(): void }) {
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div
-        className="modal shortcuts"
-        role="dialog"
-        aria-label="Keyboard shortcuts"
-        onKeyDown={(e) => e.key === "Escape" && onClose()}
-      >
-        <header>
-          <h2>Keyboard shortcuts</h2>
-          <span className="spacer" />
-          <IconButton icon={X} label="Close" autoFocus onClick={onClose} />
-        </header>
-        <dl>
-          {SHORTCUTS.map(([what, keys]) => (
-            <div key={what}>
-              <dt>{what}</dt>
-              <dd>
-                {keys.map((k) => (
-                  <Kbd key={k}>{k}</Kbd>
-                ))}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <p className="muted">The shortcuts work anywhere except while typing in a text field.</p>
-      </div>
-    </div>
+    <Dialog
+      backdrop={{ onMouseDown: (e) => e.target === e.currentTarget && onClose() }}
+      className="w-[420px]"
+      aria-label="Keyboard shortcuts"
+      onKeyDown={(e) => e.key === "Escape" && onClose()}
+    >
+      <DialogHeader>
+        <DialogTitle>Keyboard shortcuts</DialogTitle>
+        <Spacer />
+        <IconButton icon={X} label="Close" autoFocus onClick={onClose} />
+      </DialogHeader>
+      <dl className="m-0 py-2 px-4">
+        {SHORTCUTS.map(([what, keys]) => (
+          <div
+            key={what}
+            className="flex items-center justify-between h-[34px] border-b border-b-line last:[border-bottom:0]"
+          >
+            <dt>{what}</dt>
+            <dd className="m-0 flex gap-1">
+              {keys.map((k) => (
+                <Kbd key={k}>{k}</Kbd>
+              ))}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className={cn(TEXT.muted, "px-4 pb-4")}>
+        The shortcuts work anywhere except while typing in a text field.
+      </p>
+    </Dialog>
   );
 }

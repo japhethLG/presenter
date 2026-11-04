@@ -10,6 +10,25 @@ import {
   type Downloads,
 } from "../../shared/platform/companion.ts";
 import { desktop } from "../../shared/platform/platform.ts";
+import { Button, cn, TEXT } from "../../shared/ui/index.ts";
+import { H3, ROW, SECTION } from "./classes.ts";
+
+/**
+ * A download (`.button-like` in `.companion-downloads`): a link that looks like a button, its
+ * system over which computers it is for.
+ */
+const DOWNLOAD = cn(
+  "inline-flex flex-col items-start gap-0.5 h-auto py-2 px-3 rounded-sm",
+  "bg-surface-2 border border-line-strong text-md text-fg no-underline cursor-pointer whitespace-nowrap",
+  "hover:bg-surface-3",
+);
+
+/** Asking for screen recording (`.companion-screen`): a note in the warning colour. */
+const SCREEN_NOTE = cn(
+  "flex flex-col gap-2 py-2.5 px-3 rounded-md",
+  "border border-[color:color-mix(in_srgb,var(--warn)_40%,var(--border))]",
+  "bg-[color:color-mix(in_srgb,var(--warn)_8%,transparent)]",
+);
 
 /**
  * Settings, Companion app: whether Presenter Companion runs on this computer
@@ -41,7 +60,7 @@ export function CompanionSettings() {
     ].join(", ");
   const system = thisSystem();
   /** An app's downloads, a button each, this computer's system first. */
-  const buttons = (files: Downloads | undefined, className: string) => {
+  const buttons = (files: Downloads | undefined, slot: string) => {
     const list = [
       { system: "mac", label: "Mac with Apple chip", note: "M1 and later", file: files?.mac },
       { system: "mac", label: "Mac with Intel chip", note: "earlier Macs", file: files?.macIntel },
@@ -49,11 +68,11 @@ export function CompanionSettings() {
     ].filter((d) => d.file);
     list.sort((a, b) => Number(b.system === system) - Number(a.system === system));
     return (
-      <div className={className}>
+      <div data-slot={slot} className="flex flex-wrap gap-2">
         {list.map((d) => (
-          <a key={d.label} className="button-like" href={`download/${d.file}`} download>
+          <a key={d.label} className={DOWNLOAD} href={`download/${d.file}`} download>
             {d.label}
-            <span className="muted">{d.note}</span>
+            <span className={TEXT.muted}>{d.note}</span>
           </a>
         ))}
       </div>
@@ -62,14 +81,14 @@ export function CompanionSettings() {
   const ready = downloads && downloads !== "checking" ? downloads : null;
 
   return (
-    <section className="settings-section" aria-label="Companion app">
-      <p className="muted">
+    <section data-slot="settings-section" className={SECTION} aria-label="Companion app">
+      <p className={TEXT.muted}>
         Presenter Companion is a small app that runs in the background on this computer, for this
         website and the desktop app: it plays PowerPoint presentations in PowerPoint itself, with
         everything they do, and edits PowerPoint and Word files in their own apps.
       </p>
-      <h3>On this computer</h3>
-      <p className="companion-status" data-testid="companion-status">
+      <h3 className={H3}>On this computer</h3>
+      <p className="text-md" data-testid="companion-status">
         {status === "checking"
           ? "Checking…"
           : status
@@ -81,54 +100,55 @@ export function CompanionSettings() {
                 : "Not running on this computer, or this browser hasn't been allowed to reach it."}
       </p>
       {status && status !== "checking" && status.pictures && status.screenRecording === false && (
-        <div className="companion-screen" data-testid="companion-screen">
-          <p>
+        <div className={SCREEN_NOTE} data-testid="companion-screen">
+          <p className="m-0">
             To play PowerPoint&rsquo;s slideshows on the output, Presenter Companion has to be
             allowed to record the screen: in System Settings, Privacy &amp; Security, Screen &amp;
             System Audio Recording. macOS then asks to quit and reopen it. Till then, the output
             shows the slides as pictures.
           </p>
-          <div className="row">
-            <button type="button" onClick={() => void askScreenRecording().then(check, check)}>
+          <div className={ROW}>
+            <Button type="button" onClick={() => void askScreenRecording().then(check, check)}>
               Allow screen recording…
-            </button>
-            <button type="button" onClick={check}>
+            </Button>
+            <Button type="button" onClick={check}>
               Check again
-            </button>
+            </Button>
           </div>
         </div>
       )}
       {status !== "checking" && !status && (
-        <div className="row">
-          <button type="button" onClick={() => void start()} disabled={starting}>
+        <div className={ROW}>
+          <Button type="button" onClick={() => void start()} disabled={starting}>
             Start the companion
-          </button>
-          <button type="button" onClick={check} disabled={starting}>
+          </Button>
+          <Button type="button" onClick={check} disabled={starting}>
             Check again
-          </button>
+          </Button>
         </div>
       )}
       {desktop ? (
-        <p className="muted">
+        <p className={TEXT.muted}>
           This app carries the companion: it installs it, or a newer one over an older one, and
           starts it.
         </p>
       ) : (
         <>
-          <p className="muted">
+          <p className={TEXT.muted}>
             Chrome asks once to let this site reach apps on this computer: allow it, or the
             companion can't be reached.
           </p>
-          <h3>
-            Download the companion{ready && <span className="muted">version {ready.version}</span>}
+          <h3 className={H3}>
+            Download the companion
+            {ready && <span className={TEXT.muted}>version {ready.version}</span>}
           </h3>
           {downloads === "checking" ? null : ready &&
             (ready.mac || ready.macIntel || ready.windows) ? (
             buttons(ready, "companion-downloads")
           ) : (
-            <p className="muted">The downloads aren't on this server.</p>
+            <p className={TEXT.muted}>The downloads aren't on this server.</p>
           )}
-          <ul className="muted companion-steps">
+          <ul className={cn(TEXT.muted, "flex flex-col gap-1.5 pl-4.5")}>
             <li>
               <strong>Mac:</strong> open the disk image and drag Presenter Companion to
               Applications, then open it. The first time, macOS says it can't check the app: in
@@ -143,8 +163,8 @@ export function CompanionSettings() {
           </ul>
           {ready?.desktop && (
             <>
-              <h3>The desktop app</h3>
-              <p className="muted">
+              <h3 className={H3}>The desktop app</h3>
+              <p className={TEXT.muted}>
                 Presenter as an app of its own, with the companion in it: it installs the companion,
                 or a newer one over an older one.
               </p>

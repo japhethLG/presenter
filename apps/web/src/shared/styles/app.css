@@ -5,11 +5,10 @@
  * Layers, lowest first:
  *   theme      the tokens (tokens.css) as Tailwind theme variables
  *   base       element defaults: the page, focus rings, scrollbars, fonts
- *   legacy     the hand-written stylesheets still being moved to utilities (removed when empty)
  *   components the few styles no utility expresses (third-party DOM, keyframes in use)
  *   utilities  Tailwind's utilities: what components are written in
  */
-@layer theme, base, legacy, components, utilities;
+@layer theme, base, components, utilities;
 
 @import "tailwindcss/utilities.css" layer(utilities);
 @import "./tokens.css" layer(theme);

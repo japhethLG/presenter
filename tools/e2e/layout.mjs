@@ -80,12 +80,16 @@ const chromeProblems = (page) =>
       return s.visibility !== "hidden" && s.display !== "none" && r.width > 0 && r.height > 0;
     };
     for (const bar of document.querySelectorAll(
-      ".topbar, .panel-head, .slide-bar, .library-toolbar, .editor-foot, .selection-bar, .settings-actions, .bg-file-current, .pe-toolbar, .pe-slides-bar",
+      "[data-testid=topbar], [data-slot=panel-head], [data-slot=slide-bar], [data-slot=library-toolbar], [data-slot=editor-foot], [data-slot=selection-bar], [data-slot=settings-actions], [data-slot=bg-file-current]",
     )) {
       const b = bar.getBoundingClientRect();
-      const controls = [...bar.querySelectorAll("button, input, select, .wordmark, .eyebrow")]
+      const controls = [
+        ...bar.querySelectorAll("button, input, select, [data-slot=wordmark], [data-slot=eyebrow]"),
+      ]
         .filter(visible)
-        .filter((el) => !el.closest(".item-actions, [data-slot=popover], [data-slot=menu]"));
+        .filter(
+          (el) => !el.closest("[data-slot=item-actions], [data-slot=popover], [data-slot=menu]"),
+        );
       for (const el of controls) {
         const r = el.getBoundingClientRect();
         if (
@@ -111,7 +115,7 @@ const chromeProblems = (page) =>
             problems.push(`${name(controls[i])} overlaps ${name(controls[j])}`);
         }
     }
-    const bar = document.querySelector(".topbar").getBoundingClientRect();
+    const bar = document.querySelector("[data-testid=topbar]").getBoundingClientRect();
     if (bar.height > 44.5) problems.push(`top bar wrapped (${bar.height}px tall)`);
     return problems;
   });
@@ -119,7 +123,7 @@ const chromeProblems = (page) =>
 /** For Preview and Live: is the selected slide's thumbnail wholly inside its list? */
 const thumbVisible = (page, panel) =>
   page.evaluate((name) => {
-    const list = document.querySelector(`[aria-label="${name}"] .thumbs`);
+    const list = document.querySelector(`[aria-label="${name}"] [data-slot=thumbs]`);
     const thumb = list?.querySelector("[aria-current=true]");
     if (!thumb) return "no thumbnails";
     const l = list.getBoundingClientRect(),
@@ -230,8 +234,8 @@ const ok = await run("layout", [
       expectEqual(await thumbVisible(page, "Live"), true, "Live's selected slide");
       // Preview and Live fill the space above the library (not listening: no Heard strip above them)
       const { stack, monitors } = await page.evaluate(() => ({
-        stack: document.querySelector(".monitor-stack").getBoundingClientRect().height,
-        monitors: document.querySelector(".monitors").getBoundingClientRect().height,
+        stack: document.querySelector("[data-slot=monitor-stack]").getBoundingClientRect().height,
+        monitors: document.querySelector("[data-slot=monitors]").getBoundingClientRect().height,
       }));
       expect(monitors >= stack - 1, `the monitors fill their space: ${monitors} of ${stack} px`);
       for (const tab of ["Songs", "Scripture", "Presentations", "Media", "Themes"]) {
@@ -365,8 +369,11 @@ const ok = await run("layout", [
       const themeEditor = page.getByRole("form", { name: "Theme editor" });
       expectEqual(await chromeProblems(page), [], "chrome problems with the theme editor open");
       expect(
-        (await themeEditor.locator(".theme-preview [data-slot=stage-frame]").boundingBox()).width >=
-          240,
+        (
+          await themeEditor
+            .locator("[data-slot=theme-preview] [data-slot=stage-frame]")
+            .boundingBox()
+        ).width >= 240,
         "the theme preview is a usable size",
       );
       await page.screenshot({ path: `${out}/layout-theme-editor.png` });
@@ -433,13 +440,15 @@ const ok = await run("layout", [
       await page.screenshot({ path: `${out}/layout-settings-account.png` });
       // the Screens section's checkboxes: a box beside its words, not stretched across the dialog
       await dialog.getByRole("button", { name: "Screens", exact: true }).click();
-      const checks = await dialog.locator(".settings-section .check").evaluateAll((labels) =>
-        labels.map((l) => {
-          const box = l.querySelector("input").getBoundingClientRect();
-          const label = l.getBoundingClientRect();
-          return { box: Math.round(box.width), gap: Math.round(label.width - box.width) };
-        }),
-      );
+      const checks = await dialog
+        .locator("[data-slot=settings-section] [data-slot=check]")
+        .evaluateAll((labels) =>
+          labels.map((l) => {
+            const box = l.querySelector("input").getBoundingClientRect();
+            const label = l.getBoundingClientRect();
+            return { box: Math.round(box.width), gap: Math.round(label.width - box.width) };
+          }),
+        );
       expect(
         checks.length === 4 && checks.every((c) => c.box <= 20 && c.gap < 400),
         `checkboxes beside their words: ${JSON.stringify(checks)}`,
@@ -452,7 +461,7 @@ const ok = await run("layout", [
       const buttons = await page
         .getByTestId("song-row")
         .first()
-        .locator(".row-buttons button")
+        .locator("[data-slot=row-buttons] button")
         .evaluateAll((els) =>
           els.map((el) => {
             const r = el.getBoundingClientRect();
@@ -487,7 +496,9 @@ const ok = await run("layout", [
       await history.getByTestId("history-entry").first().waitFor();
       const list = await page.getByTestId("schedule-list").boundingBox();
       const box = await history.boundingBox();
-      const panel = await page.locator(".panel.schedule").boundingBox();
+      const panel = await page
+        .locator("[data-slot=panel]:has(> [data-testid=schedule-list])")
+        .boundingBox();
       expect(
         list && box && list.height >= 120 && box.y + box.height <= 720,
         `the schedule and History both in view: ${JSON.stringify({ list, box })}`,

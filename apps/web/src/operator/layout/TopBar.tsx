@@ -25,11 +25,21 @@ import type { RemoteHost } from "../remote/useRemoteHost.ts";
 import { openLink } from "../../shared/platform/platform.ts";
 import { SyncButton } from "../settings/Account.tsx";
 import { account, isDesktop, plannerUrl, songsPageUrl } from "../../shared/data/sync.ts";
-import { ICON, IconButton, Menu, Popover, type MenuEntry } from "../../shared/ui/index.ts";
+import {
+  Button,
+  cn,
+  ICON,
+  IconButton,
+  Menu,
+  Popover,
+  Spacer,
+  type MenuEntry,
+} from "../../shared/ui/index.ts";
 import { useOperatorContext } from "../state/OperatorContext.tsx";
 import type { Listening } from "../listening/useListening.ts";
 import { UpdateButton } from "./UpdateButton.tsx";
 import { AlertsForm } from "../alerts/AlertsForm.tsx";
+import { BAR_BUTTON } from "./barButton.ts";
 
 export function TopBar({
   listening,
@@ -53,7 +63,10 @@ export function TopBar({
     op.alerts.message || op.alerts.nursery || op.stageMessage || op.timerEndsAt,
   );
   return (
-    <header className="topbar" data-testid="topbar">
+    <header
+      className="h-11 flex-none flex items-center gap-1 px-2 bg-surface-1 border-b border-b-surface-0"
+      data-testid="topbar"
+    >
       <Menu
         label="Main menu"
         trigger={<MenuIcon {...ICON} aria-hidden />}
@@ -137,14 +150,21 @@ export function TopBar({
               ] satisfies MenuEntry[])),
         ]}
       />
-      <span className="wordmark">Presenter</span>
-      {op.planner && <span className="mode-label">Planner</span>}
-      <span className="spacer" />
+      <span data-slot="wordmark" className="font-semibold text-md tracking-[-0.005em] ml-1">
+        Presenter
+      </span>
+      {op.planner && (
+        <span className="text-xs font-semibold tracking-[0.06em] uppercase text-accent py-0.5 px-1.5 rounded-[3px] bg-accent-soft">
+          Planner
+        </span>
+      )}
+      <Spacer />
       {!op.planner && (
         <>
-          <button
+          <Button
             type="button"
-            className="bar-btn"
+            variant="ghost"
+            className={BAR_BUTTON}
             aria-label={op.openWindows.output ? "Close output" : "Open output"}
             data-open={op.openWindows.output || undefined}
             title={
@@ -156,10 +176,11 @@ export function TopBar({
             onClick={() => op.toggleWindow("output")}
           >
             <Monitor {...ICON} aria-hidden /> Output <StatusDot on={op.openWindows.output} />
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="bar-btn"
+            variant="ghost"
+            className={BAR_BUTTON}
             aria-label={op.openWindows.stage ? "Close stage display" : "Open stage display"}
             data-open={op.openWindows.stage || undefined}
             title={
@@ -171,10 +192,11 @@ export function TopBar({
             onClick={() => op.toggleWindow("stage")}
           >
             <MonitorUp {...ICON} aria-hidden /> Stage <StatusDot on={op.openWindows.stage} />
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="bar-btn"
+            variant="ghost"
+            className={BAR_BUTTON}
             aria-label={listening.state === "off" ? "Listen for verses" : "Stop listening"}
             aria-pressed={listening.state !== "off"}
             data-open={listening.state === "listening" || undefined}
@@ -188,34 +210,40 @@ export function TopBar({
             onClick={() => (listening.state === "off" ? listening.start() : listening.stop())}
           >
             <Mic {...ICON} aria-hidden /> Listen <StatusDot on={listening.state === "listening"} />
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             ref={remoteButton}
-            className="bar-btn"
+            variant="ghost"
+            className={BAR_BUTTON}
             aria-label="Remote"
             aria-expanded={op.remoteOpen}
             onClick={() => op.setRemoteOpen((o) => !o)}
           >
             <Smartphone {...ICON} aria-hidden /> Remote{" "}
             <StatusDot on={remoteHost.status.phase === "ready"} />
-          </button>
+          </Button>
         </>
       )}
       <UpdateButton live={Boolean(op.live)} />
-      <span className="topbar-sep" />
+      <span className="w-px h-5 bg-line-strong mx-1.5" />
       <SyncButton onAccountSettings={() => op.setSettingsOpen("account")} />
       {!op.planner && (
-        <button
+        <Button
           type="button"
           ref={alertsButton}
-          className={`bar-btn ${alertsOn ? "attention" : ""}`}
+          variant="ghost"
+          // something shown: in the warning colour, open or not (lighter under the pointer)
+          className={cn(
+            BAR_BUTTON,
+            alertsOn && "text-warn aria-expanded:text-warn aria-expanded:enabled:hover:text-fg",
+          )}
           aria-label="Alerts"
           aria-expanded={op.alertsOpen}
           onClick={() => op.setAlertsOpen((o) => !o)}
         >
-          <Megaphone {...ICON} aria-hidden /> Alerts {alertsOn && <span className="badge">On</span>}
-        </button>
+          <Megaphone {...ICON} aria-hidden /> Alerts {alertsOn && <span className={BADGE}>On</span>}
+        </Button>
       )}
       {!op.planner && (
         <IconButton
@@ -240,6 +268,8 @@ export function TopBar({
           open={op.remoteOpen}
           onClose={() => op.setRemoteOpen(false)}
           anchor={remoteButton}
+          // wider than the other popovers, for the pairing code and the phones
+          className="w-[min(440px,calc(100vw_-_32px))]"
         >
           <RemotePanel host={remoteHost} presenting={op.presenting} />
         </Popover>
@@ -248,4 +278,18 @@ export function TopBar({
   );
 }
 
-const StatusDot = ({ on }: { on: boolean }) => <span className={`status-dot ${on ? "on" : ""}`} />;
+/** "On", by Alerts while something is shown. */
+const BADGE =
+  "text-xs font-semibold py-px px-1.5 rounded-[10px] bg-[color-mix(in_srgb,var(--warn)_16%,transparent)] text-warn";
+
+/** A window open, listening, the remote ready: green, with a soft ring. */
+const StatusDot = ({ on }: { on: boolean }) => (
+  <span
+    className={cn(
+      "w-1.5 h-1.5 rounded-[50%]",
+      on
+        ? "bg-ok [box-shadow:0_0_0_2px_rgb(52_195_122/0.18)]"
+        : "bg-surface-4 [box-shadow:inset_0_0_0_1px_var(--dot-ring)]",
+    )}
+  />
+);

@@ -50,7 +50,12 @@
         "noNoninteractiveElementToInteractiveRole": "off",
         "noInteractiveElementToNoninteractiveRole": "off",
         "useMediaCaption": "off",
-        "noSvgWithoutTitle": "off"
+        "noSvgWithoutTitle": "off",
+        // shared/ui's fields are the inputs inside a label
+        "noLabelWithoutControl": {
+          "level": "error",
+          "options": { "inputComponents": ["Input", "Select", "Textarea", "Checkbox", "ColorInput"] }
+        }
       }
     }
   },

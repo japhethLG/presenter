@@ -26,7 +26,17 @@ import { MEDIA_ACCEPT } from "./library/Media.tsx";
 import { SongEditor } from "./editors/SongEditor.tsx";
 import { ThemeEditor } from "./editors/ThemeEditor.tsx";
 import { SlidePanel } from "./live/SlidePanel.tsx";
-import { ICON, Kbd, Menu, Toast, type MenuEntry } from "../shared/ui/index.ts";
+import {
+  Button,
+  cn,
+  ICON,
+  Input,
+  Kbd,
+  Menu,
+  Spacer,
+  Toast,
+  type MenuEntry,
+} from "../shared/ui/index.ts";
 import { useOperator } from "./state/useOperator.ts";
 import { OperatorProvider } from "./state/OperatorContext.tsx";
 import { useListening } from "./listening/useListening.ts";
@@ -40,6 +50,21 @@ import { LiveTabStrip, SlideshowMark } from "./live/LiveTabStrip.tsx";
 import { PageControls } from "./live/PageControls.tsx";
 import { MediaControls } from "./live/MediaControls.tsx";
 import { Shortcuts } from "./layout/Shortcuts.tsx";
+
+/** Another operator window presents (usePresenting.ts PRESENTING): this one mirrors it. */
+const PRESENTING_NOTE = cn(
+  "[grid-row:1] flex items-center gap-3 py-1.5 pr-2 pl-3 border-b border-b-line",
+  "bg-[color-mix(in_srgb,var(--warn)_12%,var(--surface-1))] text-sm text-fg-muted",
+);
+
+const STRONG = "text-fg font-semibold";
+
+/**
+ * The Links menu's button has words, not just an icon: a plain button's look (its own background,
+ * so the position goes back to the initial one the old `background:` gave).
+ */
+const LABELLED_TRIGGER =
+  "w-auto px-2.5 gap-1.5 bg-surface-2 bg-position-[initial] border-line-strong text-fg";
 
 /** The operator window, or with `planner` the planner page: the schedule, the library and Preview, with no Live. */
 export function App({ planner = false }: { planner?: boolean }) {
@@ -80,7 +105,7 @@ export function App({ planner = false }: { planner?: boolean }) {
   return (
     // the components under it read `op` from the context (useOperatorContext)
     <OperatorProvider value={op}>
-      <div className="app">
+      <div className="h-screen flex flex-col">
         <TopBar
           listening={listening}
           remoteHost={remoteHost}
@@ -89,7 +114,7 @@ export function App({ planner = false }: { planner?: boolean }) {
           onOpenSchedule={() => scheduleInput.current?.click()}
           onSchedules={() => setPickerOpen(true)}
         />
-        <input
+        <Input
           ref={fileInput}
           aria-label="Import files"
           type="file"
@@ -102,7 +127,7 @@ export function App({ planner = false }: { planner?: boolean }) {
             if (files?.length) void op.importFiles(files).finally(() => (e.target.value = ""));
           }}
         />
-        <input
+        <Input
           ref={lyricsInput}
           aria-label="Import lyric sheets"
           type="file"
@@ -115,7 +140,7 @@ export function App({ planner = false }: { planner?: boolean }) {
               void op.importLyricSheets(files).finally(() => (e.target.value = ""));
           }}
         />
-        <input
+        <Input
           ref={folderInput}
           aria-label="Import profile folder"
           type="file"
@@ -126,7 +151,7 @@ export function App({ planner = false }: { planner?: boolean }) {
             if (files?.length) void op.importProfile(files).finally(() => (e.target.value = ""));
           }}
         />
-        <input
+        <Input
           ref={scheduleInput}
           aria-label="Open schedule file"
           type="file"
@@ -140,7 +165,7 @@ export function App({ planner = false }: { planner?: boolean }) {
         />
 
         <main
-          className="workspace"
+          className="flex-1 min-h-0 grid"
           style={{ gridTemplateColumns: `${layout.schedule}px 1px minmax(0, 1fr)` }}
         >
           <SchedulePanel
@@ -161,27 +186,37 @@ export function App({ planner = false }: { planner?: boolean }) {
             }
           />
           <div
-            className="stage-area"
+            className="grid min-w-0 min-h-0"
             ref={stageArea}
             style={{ gridTemplateRows: `minmax(0, ${top}fr) 1px minmax(0, ${1 - top}fr)` }}
           >
-            <div className="monitor-stack">
+            {/* each in its own row, there or not: alone, an auto row would hold the monitors at their least */}
+            <div
+              data-slot="monitor-stack"
+              className="grid grid-rows-[auto_auto_minmax(0,1fr)] min-h-0"
+            >
               {!planner && !op.presenting && (
                 // another operator window in this browser drives the output: this one shows what it shows
-                <div className="presenting-note" role="status" data-testid="presenting-note">
-                  <span>
-                    <strong>Another window is presenting.</strong> This one shows what it shows;
-                    Live, the output and the shortcuts are that one&apos;s.
+                <div className={PRESENTING_NOTE} role="status" data-testid="presenting-note">
+                  <span className="flex-1 min-w-0">
+                    <strong className={STRONG}>Another window is presenting.</strong> This one shows
+                    what it shows; Live, the output and the shortcuts are that one&apos;s.
                   </span>
-                  <button type="button" className="primary" onClick={op.takeOver}>
+                  <Button type="button" variant="primary" onClick={op.takeOver}>
                     Take over
-                  </button>
+                  </Button>
                 </div>
               )}
               {!planner && listening.state !== "off" && (
                 <HeardStrip listening={listening} autopilot={autopilot} />
               )}
-              <div className={`monitors ${planner ? "single" : ""}`}>
+              <div
+                data-slot="monitors"
+                className={cn(
+                  "[grid-row:3] grid gap-px bg-surface-0 min-h-0",
+                  planner ? "grid-cols-[minmax(0,1fr)]" : "grid-cols-[minmax(0,1fr)_minmax(0,1fr)]",
+                )}
+              >
                 <SlidePanel
                   kind="preview"
                   title={preview?.item.title}
@@ -194,25 +229,25 @@ export function App({ planner = false }: { planner?: boolean }) {
                   bar={
                     <>
                       {op.previewSong && (
-                        <button
+                        <Button
                           type="button"
                           onClick={() => op.setEditing({ song: op.previewSong!, isNew: false })}
                         >
                           <Pencil {...ICON} aria-hidden /> Edit song
-                        </button>
+                        </Button>
                       )}
                       {op.previewPresentation && (
-                        <button
+                        <Button
                           type="button"
                           onClick={() => void op.editPresentation(op.previewPresentation!)}
                         >
                           <Pencil {...ICON} aria-hidden /> Edit presentation
-                        </button>
+                        </Button>
                       )}
                       {op.previewSong?.links?.length ? (
                         <Menu
                           label="Links"
-                          className="labelled-menu"
+                          triggerClassName={LABELLED_TRIGGER}
                           trigger={
                             <>
                               <Link2 {...ICON} aria-hidden /> Links
@@ -251,18 +286,18 @@ export function App({ planner = false }: { planner?: boolean }) {
                       {(preview?.item.id === "library" ||
                         (preview?.item.id.startsWith("history:") &&
                           op.currentSlides(preview.item).length > 0)) && (
-                        <button
+                        <Button
                           type="button"
                           onClick={() => op.addToSchedule(stripId(preview.item))}
                         >
                           <Plus {...ICON} aria-hidden /> Add to schedule
-                        </button>
+                        </Button>
                       )}
-                      <span className="spacer" />
+                      <Spacer />
                       {!planner && (
-                        <button
+                        <Button
                           type="button"
-                          className="primary"
+                          variant="primary"
                           disabled={!preview || !op.presenting}
                           title={
                             op.presenting
@@ -274,7 +309,7 @@ export function App({ planner = false }: { planner?: boolean }) {
                           onClick={() => preview && op.goLive(preview.item, preview.index)}
                         >
                           Go live <Kbd>⏎</Kbd>
-                        </button>
+                        </Button>
                       )}
                     </>
                   }

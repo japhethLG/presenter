@@ -2,7 +2,11 @@ import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
 import { desktop, openLink, type DesktopUpdate } from "../../shared/platform/platform.ts";
 import { applyUpdate, useUpdateReady } from "../../shared/platform/offline.ts";
-import { ICON } from "../../shared/ui/index.ts";
+import { Button, cn, ICON } from "../../shared/ui/index.ts";
+import { BAR_BUTTON } from "./barButton.ts";
+
+/** In the accent colour, as news (lighter under the pointer, as any bar button). */
+const UPDATE = cn(BAR_BUTTON, "text-accent");
 
 /** A newer version of the desktop app (updates.js), as it says: staged, or to download by hand. */
 function useDesktopUpdate(): DesktopUpdate | null {
@@ -24,22 +28,24 @@ export function UpdateButton({ live }: { live: boolean }) {
   const app = useDesktopUpdate();
   if (app?.manual)
     return (
-      <button
+      <Button
         type="button"
-        className="bar-btn update-btn"
+        variant="ghost"
+        className={UPDATE}
         title={`Presenter ${app.version} is out. This copy can't update itself (it runs from its disk image, or can't be written to): download it from the website.`}
         onClick={() =>
           openLink(new URL("/presenter/", "https://bigclawdprojects.crabdance.com").href)
         }
       >
         <Download {...ICON} aria-hidden /> {app.version} is out
-      </button>
+      </Button>
     );
   if (app)
     return (
-      <button
+      <Button
         type="button"
-        className="bar-btn update-btn"
+        variant="ghost"
+        className={UPDATE}
         title={`Presenter ${app.version} is ready. Restart to use it; quitting puts it in too.`}
         onClick={() =>
           (!live ||
@@ -48,13 +54,14 @@ export function UpdateButton({ live }: { live: boolean }) {
         }
       >
         <Download {...ICON} aria-hidden /> Restart to update
-      </button>
+      </Button>
     );
   if (!web) return null;
   return (
-    <button
+    <Button
       type="button"
-      className="bar-btn update-btn"
+      variant="ghost"
+      className={UPDATE}
       title="A new version of Presenter is ready. Reload to use it."
       onClick={() =>
         (!live ||
@@ -63,6 +70,6 @@ export function UpdateButton({ live }: { live: boolean }) {
       }
     >
       <Download {...ICON} aria-hidden /> Update ready
-    </button>
+    </Button>
   );
 }

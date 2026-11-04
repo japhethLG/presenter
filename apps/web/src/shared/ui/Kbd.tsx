@@ -13,12 +13,6 @@ const ON_PRIMARY = [
   "group-data-[variant=primary]/button:bg-position-[0_0]",
   "group-data-[variant=primary]/button:border-[rgb(255_255_255/0.35)]",
   "group-data-[variant=primary]/button:text-[rgb(255_255_255/0.85)]",
-  // transitional: the raw `<button className="primary">`s not yet moved to Button (Go live, the
-  // editors' Save); removed when they are
-  "[button.primary_&]:bg-transparent",
-  "[button.primary_&]:bg-position-[0_0]",
-  "[button.primary_&]:border-[rgb(255_255_255/0.35)]",
-  "[button.primary_&]:text-[rgb(255_255_255/0.85)]",
 ].join(" ");
 
 /** A keyboard key, as shown next to an action (the old `.kbd`). */

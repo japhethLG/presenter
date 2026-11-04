@@ -8,7 +8,17 @@ import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { CompanionConnection, companionStatus } from "../../shared/platform/companion.ts";
 import { OfficeEditor } from "./OfficeEditor.tsx";
-import { IconButton } from "../../shared/ui/index.ts";
+import {
+  Button,
+  Dialog,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  IconButton,
+  Spacer,
+  TEXT,
+} from "../../shared/ui/index.ts";
+import { FORM_ERROR } from "../documents/classes.ts";
 import type { EditingFile } from "../state/useOperator.ts";
 
 type Props = EditingFile & { onClose(): void };
@@ -84,48 +94,46 @@ function OfficeAppEditor({ title, name, bytes, isNew, pdf = false, save: keep, o
   };
 
   return (
-    <div className="modal-backdrop">
-      <div className="modal office-app-editor" role="dialog" aria-label={`Edit ${name}`}>
-        <header>
-          <h2>{title}</h2>
-          <span className="spacer" />
-          <IconButton icon={X} label="Close" onClick={finish} disabled={state === "closing"} />
-        </header>
-        <div className="office-app-body">
-          <p>
-            <strong>{name}</strong> is open in {app}. Save it there (
-            {navigator.platform.toLowerCase().includes("mac") ? "⌘S" : "Ctrl+S"}) and the changes
-            come here
-            {isNew ? `: it is added to the library when first saved` : ""}.
+    <Dialog className="w-[min(520px,calc(100vw_-_32px))]" aria-label={`Edit ${name}`}>
+      <DialogHeader>
+        <DialogTitle>{title}</DialogTitle>
+        <Spacer />
+        <IconButton icon={X} label="Close" onClick={finish} disabled={state === "closing"} />
+      </DialogHeader>
+      <div className="py-3.5 px-4 flex flex-col gap-2">
+        <p>
+          <strong>{name}</strong> is open in {app}. Save it there (
+          {navigator.platform.toLowerCase().includes("mac") ? "⌘S" : "Ctrl+S"}) and the changes come
+          here
+          {isNew ? `: it is added to the library when first saved` : ""}.
+        </p>
+        <p className={TEXT.muted} role="status" data-testid="office-app-state">
+          {state === "opening" && `Opening it in ${app}…`}
+          {state === "open" &&
+            (saved
+              ? `Saved at ${saved.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}.`
+              : `Not saved yet.`)}
+          {state === "saving" &&
+            (pdf ? "Saved there: keeping it, and drawing it again…" : "Saved there: keeping it…")}
+          {state === "closing" && `Closing it in ${app}…`}
+        </p>
+        {typeof state === "object" && (
+          <p className={FORM_ERROR} role="alert">
+            {state.error}
           </p>
-          <p className="muted" role="status" data-testid="office-app-state">
-            {state === "opening" && `Opening it in ${app}…`}
-            {state === "open" &&
-              (saved
-                ? `Saved at ${saved.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}.`
-                : `Not saved yet.`)}
-            {state === "saving" &&
-              (pdf ? "Saved there: keeping it, and drawing it again…" : "Saved there: keeping it…")}
-            {state === "closing" && `Closing it in ${app}…`}
-          </p>
-          {typeof state === "object" && (
-            <p className="form-error" role="alert">
-              {state.error}
-            </p>
-          )}
-        </div>
-        <footer>
-          <span className="spacer" />
-          <button
-            type="button"
-            className="primary"
-            onClick={finish}
-            disabled={state === "closing" || state === "saving"}
-          >
-            Done
-          </button>
-        </footer>
+        )}
       </div>
-    </div>
+      <DialogFooter>
+        <Spacer />
+        <Button
+          type="button"
+          variant="primary"
+          onClick={finish}
+          disabled={state === "closing" || state === "saving"}
+        >
+          Done
+        </Button>
+      </DialogFooter>
+    </Dialog>
   );
 }

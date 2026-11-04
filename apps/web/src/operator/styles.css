@@ -1,33 +1,13 @@
-/* The operator window (and the planner): the app's stylesheet, then this page's hand-written styles, which are being moved to
-   utilities (docs/styling.md) and sit below them meanwhile. */
+/* The operator window (and the planner): the app's stylesheet, then this page's own base styles,
+   variants and keyframes (docs/styling.md). */
 @import "../shared/styles/app.css";
 @import "../shared/slides/base.css" layer(base);
 @import "./base.css" layer(base);
-@import "./legacy/01-controls.css" layer(legacy);
-@import "./legacy/02a-window.css" layer(legacy);
-@import "./legacy/02b-settings-listening.css" layer(legacy);
-@import "./legacy/03-panels.css" layer(legacy);
-@import "./legacy/04-schedule.css" layer(legacy);
-@import "./legacy/05-live.css" layer(legacy);
-@import "./legacy/06a-library.css" layer(legacy);
-@import "./legacy/06b-song-editor-links.css" layer(legacy);
-@import "./legacy/06c-library.css" layer(legacy);
-@import "./legacy/07-popovers.css" layer(legacy);
-@import "./legacy/08-remote-panel.css" layer(legacy);
-@import "./legacy/09-dialogs.css" layer(legacy);
-@import "./legacy/10-history.css" layer(legacy);
-@import "./legacy/11-editors.css" layer(legacy);
-@import "./legacy/12-library-tabs.css" layer(legacy);
-@import "./legacy/13-accounts.css" layer(legacy);
-@import "./legacy/14-saved-schedules.css" layer(legacy);
-@import "./legacy/15-settings.css" layer(legacy);
-@import "./legacy/16-office-and-deletes.css" layer(legacy);
 
 /*
- * `hover:` without Tailwind's `@media (hover: hover)` guard, on this page: its hand-written CSS used
- * a plain `:hover`, and the move keeps every computed style as it was (the remote's CSS guarded some
- * of its hovers, so this isn't app-wide). The variant keeps its place in Tailwind's order, before
- * focus and active.
+ * `hover:` without Tailwind's `@media (hover: hover)` guard, on this page: the operator window is a
+ * desktop tool, and its hover states show under any pointer, as they always have (the phone remote
+ * keeps Tailwind's guard). The variant keeps its place in Tailwind's order, before focus and active.
  */
 @custom-variant hover (&:hover);
 
@@ -37,6 +17,12 @@
     from {
       opacity: 0;
       transform: translate(-50%, 6px);
+    }
+  }
+  /* the sync button's icon while syncing (settings/Account.tsx) */
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
     }
   }
 }

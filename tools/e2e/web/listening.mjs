@@ -125,7 +125,9 @@ export const scenarios = [
             .getByRole("group", { name: "Light" })
             .getByRole("radio")
             .evaluateAll((rs) =>
-              rs.map((r) => r.querySelector(".model-name")?.firstChild?.textContent?.trim()),
+              rs.map((r) =>
+                r.querySelector("[data-slot=model-name]")?.firstChild?.textContent?.trim(),
+              ),
             ),
           ["FastConformer 114M, 480 ms", "Parakeet Realtime 120M"],
           "the light ones",
@@ -150,12 +152,16 @@ export const scenarios = [
           // what it did hear, to tell a deaf model from a wrong suggestion
           throw new Failure(
             `no John 3:16 in a minute; the strip: ${await strip.innerText()}; heard: ${await strip
-              .locator(".heard-words")
+              .locator("[data-slot=heard-words]")
               .getAttribute("title")
               .catch(() => "")} (${e.message.split("\n")[0]})`,
           );
         });
-        expectEqual(await chip.locator(".heard-kind").innerText(), "said", "a reference said");
+        expectEqual(
+          await chip.locator("[data-slot=heard-kind]").innerText(),
+          "said",
+          "a reference said",
+        );
         await page.screenshot({ path: `${out}/listening.png` });
         // said again and again (the stand-in loops): one suggestion, not one each time
         await page.waitForTimeout(8_000);

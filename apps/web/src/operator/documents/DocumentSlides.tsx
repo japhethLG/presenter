@@ -24,7 +24,42 @@ import {
 } from "@ewport/core";
 import { SlideView } from "../../shared/slides/SlideView.tsx";
 import { slidesByAi } from "../../shared/data/sync.ts";
-import { ICON, IconButton } from "../../shared/ui/index.ts";
+import {
+  Button,
+  Checkbox,
+  cn,
+  Dialog,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Eyebrow,
+  ICON,
+  IconButton,
+  Input,
+  Select,
+  Spacer,
+  TEXT,
+  Textarea,
+} from "../../shared/ui/index.ts";
+import {
+  CARD_SLIDE,
+  CHECK,
+  DOCUMENT_CHECK,
+  DOCUMENT_ITEM_MORE,
+  DOCUMENT_ITEM_TITLE,
+  DOCUMENT_LIST,
+  DOCUMENT_SLIDE,
+  DOCUMENT_SLIDES,
+  FIELD_LABEL,
+  FORM_ERROR,
+  PLAN_BODY,
+  PLAN_DIALOG,
+  PLAN_ROW,
+  PLAN_SECTION,
+  PLAN_TEXT,
+  PLAN_TEXT_SHORT,
+} from "./classes.ts";
+
 import { useOperatorContext } from "../state/OperatorContext.tsx";
 
 const WHEN = ["opening", "before the sermon", "response", "closing"];
@@ -58,6 +93,13 @@ async function read(name: string, bytes: ArrayBuffer): Promise<DocParagraph[]> {
     .split(/\r?\n/)
     .map((text) => ({ text, kind: "text" as const }));
 }
+
+/** A file input's label that looks like a button (the old `.button-like`). */
+const BUTTON_LIKE = cn(
+  "inline-flex items-center gap-1.5 h-control py-0 px-2.5 rounded-sm",
+  "bg-surface-2 border border-line-strong text-md cursor-pointer whitespace-nowrap",
+  "hover:bg-surface-3",
+);
 
 export function DocumentSlidesDialog({
   doc,
@@ -224,287 +266,322 @@ export function DocumentSlidesDialog({
   }
 
   return (
-    <div
-      className="modal-backdrop"
-      onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}
+    <Dialog
+      backdrop={{ onMouseDown: (e) => e.target === e.currentTarget && !busy && onClose() }}
+      className={PLAN_DIALOG}
+      aria-label="Slides and verses from a document"
+      onKeyDown={(e) => e.key === "Escape" && !busy && onClose()}
     >
-      <div
-        className="modal sermon-plan"
-        role="dialog"
-        aria-label="Slides and verses from a document"
-        onKeyDown={(e) => e.key === "Escape" && !busy && onClose()}
-      >
-        <header>
-          <h2>Slides and verses from a document</h2>
-          <span className="spacer" />
-          <IconButton icon={X} label="Close" onClick={onClose} disabled={busy} />
-        </header>
-        {step === "document" || !plan ? (
-          <div className="plan-body">
-            <p className="muted">
-              The document is sent to Claude (Anthropic), which chooses which of its sentences go on
-              each slide, finds the Bible passages it uses, and, for a sermon, suggests songs from
-              the library. The slides keep the document's own words: Claude picks sentences, it
-              doesn't write them.
-            </p>
-            <div className="plan-row">
-              <label className="button-like">
-                <Upload {...ICON} aria-hidden /> Choose a file…
-                <input
-                  type="file"
-                  hidden
-                  aria-label="Document file"
-                  accept=".docx,.pdf,.txt"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = "";
-                    if (f) void f.arrayBuffer().then((b) => choose(f.name, b));
-                  }}
-                />
-              </label>
-              <span className="muted" data-testid="document-source">
-                {source
-                  ? `${source.name} · ${blocks.length} sentences and headings`
-                  : "Word, PDF or text, or paste it below"}
-              </span>
-              {source && (
-                <button type="button" onClick={() => setSource(null)}>
-                  Paste text instead
-                </button>
-              )}
-            </div>
-            {!source && (
-              <textarea
-                aria-label="Document text"
-                className="plan-text"
-                placeholder="The sermon's notes or manuscript, or any other document"
-                value={text}
-                onChange={(e) => setText(e.target.value)}
+      <DialogHeader>
+        <DialogTitle>Slides and verses from a document</DialogTitle>
+        <Spacer />
+        <IconButton icon={X} label="Close" onClick={onClose} disabled={busy} />
+      </DialogHeader>
+      {step === "document" || !plan ? (
+        <div className={PLAN_BODY}>
+          <p className={TEXT.muted}>
+            The document is sent to Claude (Anthropic), which chooses which of its sentences go on
+            each slide, finds the Bible passages it uses, and, for a sermon, suggests songs from the
+            library. The slides keep the document's own words: Claude picks sentences, it doesn't
+            write them.
+          </p>
+          <div className={PLAN_ROW}>
+            {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput) */}
+            <label className={BUTTON_LIKE}>
+              <Upload {...ICON} aria-hidden /> Choose a file…
+              <Input
+                type="file"
+                hidden
+                aria-label="Document file"
+                accept=".docx,.pdf,.txt"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) void f.arrayBuffer().then((b) => choose(f.name, b));
+                }}
               />
-            )}
-            {error && (
-              <p className="form-error" role="alert">
-                {error}
-              </p>
+            </label>
+            <span className={TEXT.muted} data-testid="document-source">
+              {source
+                ? `${source.name} · ${blocks.length} sentences and headings`
+                : "Word, PDF or text, or paste it below"}
+            </span>
+            {source && (
+              <Button type="button" onClick={() => setSource(null)}>
+                Paste text instead
+              </Button>
             )}
           </div>
-        ) : step === "outline" ? (
-          <Outline
-            plan={plan}
-            blocks={blocks}
-            rounds={rounds}
-            feedback={feedback}
-            onFeedback={setFeedback}
-            error={error}
-          />
-        ) : (
-          <div className="plan-body plan-result">
-            <label className="field">
-              <span>Title</span>
-              <input value={title} onChange={(e) => setTitle(e.target.value)} />
-            </label>
-            {deck && (
-              <section aria-label="Slides">
-                <div className="plan-row">
-                  <label className="check eyebrow-check">
-                    <input
-                      type="checkbox"
-                      checked={withSlides}
-                      onChange={(e) => setWithSlides(e.target.checked)}
-                    />{" "}
-                    <span className="eyebrow">Slides · {deck.slides.length}</span>
-                  </label>
-                  <span className="spacer" />
-                  <select
-                    aria-label="Template"
-                    title="The slides' look"
-                    value={template.id}
-                    onChange={(e) => setTemplateId(e.target.value)}
-                  >
-                    {op.templates.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <ol className="document-slides">
-                  {presentationSlides(deck).map((s, i) => (
-                    <li key={i}>
-                      <div className="card-slide">
-                        <SlideView slide={s} theme={null} width={172} still />
-                      </div>
-                      <span className="card-n">{i + 1}</span>
-                    </li>
+          {!source && (
+            <Textarea
+              aria-label="Document text"
+              className={PLAN_TEXT}
+              placeholder="The sermon's notes or manuscript, or any other document"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+          )}
+          {error && (
+            <p className={FORM_ERROR} role="alert">
+              {error}
+            </p>
+          )}
+        </div>
+      ) : step === "outline" ? (
+        <Outline
+          plan={plan}
+          blocks={blocks}
+          rounds={rounds}
+          feedback={feedback}
+          onFeedback={setFeedback}
+          error={error}
+        />
+      ) : (
+        <div className={PLAN_BODY}>
+          {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput) */}
+          <label className={FIELD_LABEL}>
+            <span>Title</span>
+            <Input className="w-full" value={title} onChange={(e) => setTitle(e.target.value)} />
+          </label>
+          {deck && (
+            <section className={PLAN_SECTION} aria-label="Slides">
+              <div className={PLAN_ROW}>
+                {/* the old .eyebrow-check (inline-flex) lost to .check (flex), which came later */}
+                {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput) */}
+                <label className={CHECK}>
+                  <Checkbox
+                    checked={withSlides}
+                    onChange={(e) => setWithSlides(e.target.checked)}
+                  />{" "}
+                  <Eyebrow>Slides · {deck.slides.length}</Eyebrow>
+                </label>
+                <Spacer />
+                <Select
+                  aria-label="Template"
+                  title="The slides' look"
+                  value={template.id}
+                  onChange={(e) => setTemplateId(e.target.value)}
+                >
+                  {op.templates.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.title}
+                    </option>
                   ))}
-                </ol>
-                {source && withSlides && (
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={keep}
-                      onChange={(e) => setKeep(e.target.checked)}
-                    />{" "}
-                    Keep {source.name} too, as its pages
-                  </label>
-                )}
-              </section>
-            )}
-            <section aria-label="Passages">
-              <div className="plan-row">
-                <h3 className="eyebrow">Passages</h3>
-                <span className="spacer" />
-                {bible && (
-                  <select
-                    aria-label="Bible"
-                    value={bible.abbrev}
-                    onChange={(e) => setBibleId(e.target.value)}
-                  >
-                    {bibleIds.map((id) => (
-                      <option key={id} value={id}>
-                        {op.bibles.get(id)!.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
+                </Select>
               </div>
-              {!bible ? (
-                <p className="muted">
-                  There are no Bibles in the library yet: import one to add passages.
-                </p>
-              ) : passages.length ? (
-                <ul className="document-list">
-                  {passages.map((p) => (
-                    <li key={p.ref}>
-                      <label className="check passage-check">
-                        <input
-                          type="checkbox"
-                          disabled={!p.ok}
-                          checked={p.ok && !left.has(`ref:${p.ref}`)}
-                          onChange={() => toggle(`ref:${p.ref}`)}
+              <ol data-slot="document-slides" className={DOCUMENT_SLIDES}>
+                {presentationSlides(deck).map((s, i) => (
+                  <li key={i} className={DOCUMENT_SLIDE}>
+                    <div data-slot="card-slide" className={CARD_SLIDE}>
+                      <SlideView slide={s} theme={null} width={172} still />
+                    </div>
+                    <span className="text-xs text-fg-subtle [font-variant-numeric:tabular-nums]">
+                      {i + 1}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+              {source && withSlides && (
+                // biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput)
+                <label className={CHECK}>
+                  <Checkbox checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Keep{" "}
+                  {source.name} too, as its pages
+                </label>
+              )}
+            </section>
+          )}
+          <section className={PLAN_SECTION} aria-label="Passages">
+            <div className={PLAN_ROW}>
+              <Eyebrow as="h3">Passages</Eyebrow>
+              <Spacer />
+              {bible && (
+                <Select
+                  aria-label="Bible"
+                  value={bible.abbrev}
+                  onChange={(e) => setBibleId(e.target.value)}
+                >
+                  {bibleIds.map((id) => (
+                    <option key={id} value={id}>
+                      {op.bibles.get(id)!.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </div>
+            {!bible ? (
+              <p className={TEXT.muted}>
+                There are no Bibles in the library yet: import one to add passages.
+              </p>
+            ) : passages.length ? (
+              <ul className={DOCUMENT_LIST}>
+                {passages.map((p) => (
+                  <li key={p.ref}>
+                    {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput) */}
+                    <label data-slot="passage-check" className={cn(CHECK, DOCUMENT_CHECK)}>
+                      <Checkbox
+                        disabled={!p.ok}
+                        checked={p.ok && !left.has(`ref:${p.ref}`)}
+                        onChange={() => toggle(`ref:${p.ref}`)}
+                      />
+                      <span
+                        data-slot="document-item-title"
+                        className={DOCUMENT_ITEM_TITLE}
+                        data-testid="plan-passage"
+                      >
+                        {p.ref}
+                      </span>
+                      <span className={PASSAGE_HOW} data-how={p.how} data-testid="plan-passage-how">
+                        {p.ok ? HOW[p.how] : "not in this Bible"}
+                      </span>
+                      <span
+                        data-slot="passage-sentence"
+                        className={cn(DOCUMENT_ITEM_MORE, "flex-1")}
+                        title={p.sentence}
+                      >
+                        “{p.sentence}”
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className={TEXT.muted}>None found.</p>
+            )}
+          </section>
+          {plan.kind === "sermon" && (
+            <section className={PLAN_SECTION} aria-label="Songs">
+              <Eyebrow as="h3">Songs from the library</Eyebrow>
+              {plan.songs.length ? (
+                <ul className={DOCUMENT_LIST}>
+                  {plan.songs.map((s) => (
+                    <li key={s.id}>
+                      {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput) */}
+                      <label className={cn(CHECK, DOCUMENT_CHECK)}>
+                        <Checkbox
+                          checked={!left.has(`song:${s.id}`)}
+                          onChange={() => toggle(`song:${s.id}`)}
                         />
-                        <span className="document-item-title" data-testid="plan-passage">
-                          {p.ref}
+                        <span
+                          data-slot="document-item-title"
+                          className={DOCUMENT_ITEM_TITLE}
+                          data-testid="plan-song"
+                        >
+                          {songOf(s.id)?.title ?? s.id}
                         </span>
-                        <span className={`passage-how ${p.how}`} data-testid="plan-passage-how">
-                          {p.ok ? HOW[p.how] : "not in this Bible"}
-                        </span>
-                        <span className="muted passage-sentence" title={p.sentence}>
-                          “{p.sentence}”
+                        <span className={DOCUMENT_ITEM_MORE}>
+                          {s.when} · {s.reason}
                         </span>
                       </label>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="muted">None found.</p>
+                <p className={TEXT.muted}>No song in the library fits it.</p>
               )}
             </section>
-            {plan.kind === "sermon" && (
-              <section aria-label="Songs">
-                <h3 className="eyebrow">Songs from the library</h3>
-                {plan.songs.length ? (
-                  <ul className="document-list">
-                    {plan.songs.map((s) => (
-                      <li key={s.id}>
-                        <label className="check">
-                          <input
-                            type="checkbox"
-                            checked={!left.has(`song:${s.id}`)}
-                            onChange={() => toggle(`song:${s.id}`)}
-                          />
-                          <span className="document-item-title" data-testid="plan-song">
-                            {songOf(s.id)?.title ?? s.id}
-                          </span>
-                          <span className="muted">
-                            {s.when} · {s.reason}
-                          </span>
-                        </label>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="muted">No song in the library fits it.</p>
-                )}
-              </section>
-            )}
-            {error && (
-              <p className="form-error" role="alert">
-                {error}
-              </p>
-            )}
-          </div>
+          )}
+          {error && (
+            <p className={FORM_ERROR} role="alert">
+              {error}
+            </p>
+          )}
+        </div>
+      )}
+      <DialogFooter>
+        {busy && (
+          <span className={TEXT.muted}>
+            {step === "slides" ? "Adding…" : "Claude is reading it… this takes up to a minute."}
+          </span>
         )}
-        <footer>
-          {busy && (
-            <span className="muted">
-              {step === "slides" ? "Adding…" : "Claude is reading it… this takes up to a minute."}
-            </span>
-          )}
-          <span className="spacer" />
-          {step === "document" || !plan ? (
-            <>
-              <button type="button" onClick={onClose} disabled={busy}>
-                Cancel
-              </button>
-              {plan && (
-                <button type="button" disabled={busy} onClick={() => setStep("outline")}>
-                  Back to the outline
-                </button>
-              )}
-              <button
-                type="button"
-                className="primary"
-                disabled={busy || !blocks.length}
-                onClick={() => void ask()}
-              >
-                <Sparkles {...ICON} aria-hidden /> Propose an outline
-              </button>
-            </>
-          ) : step === "outline" ? (
-            <>
-              <button type="button" onClick={() => setStep("document")} disabled={busy}>
-                Back
-              </button>
-              <button
-                type="button"
-                disabled={busy || !feedback.trim()}
-                onClick={() => void ask(feedback.trim())}
-              >
-                <Sparkles {...ICON} aria-hidden /> Revise the outline
-              </button>
-              <button
-                type="button"
-                className="primary"
-                disabled={busy || !plan.slides.length}
-                onClick={() => setStep("slides")}
-              >
-                Make the slides
-              </button>
-            </>
-          ) : (
-            <>
-              <button type="button" onClick={() => setStep("outline")} disabled={busy}>
+        <Spacer />
+        {step === "document" || !plan ? (
+          <>
+            <Button type="button" onClick={onClose} disabled={busy}>
+              Cancel
+            </Button>
+            {plan && (
+              <Button type="button" disabled={busy} onClick={() => setStep("outline")}>
                 Back to the outline
-              </button>
-              <button type="button" onClick={() => void add(false)} disabled={busy}>
-                Add to this schedule
-              </button>
-              <button
-                type="button"
-                className="primary"
-                onClick={() => void add(true)}
-                disabled={busy}
-              >
-                Make a new schedule
-              </button>
-            </>
-          )}
-        </footer>
-      </div>
-    </div>
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="primary"
+              disabled={busy || !blocks.length}
+              onClick={() => void ask()}
+            >
+              <Sparkles {...ICON} aria-hidden /> Propose an outline
+            </Button>
+          </>
+        ) : step === "outline" ? (
+          <>
+            <Button type="button" onClick={() => setStep("document")} disabled={busy}>
+              Back
+            </Button>
+            <Button
+              type="button"
+              disabled={busy || !feedback.trim()}
+              onClick={() => void ask(feedback.trim())}
+            >
+              <Sparkles {...ICON} aria-hidden /> Revise the outline
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              disabled={busy || !plan.slides.length}
+              onClick={() => setStep("slides")}
+            >
+              Make the slides
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button type="button" onClick={() => setStep("outline")} disabled={busy}>
+              Back to the outline
+            </Button>
+            <Button type="button" onClick={() => void add(false)} disabled={busy}>
+              Add to this schedule
+            </Button>
+            <Button type="button" variant="primary" onClick={() => void add(true)} disabled={busy}>
+              Make a new schedule
+            </Button>
+          </>
+        )}
+      </DialogFooter>
+    </Dialog>
   );
 }
+
+/** A sentence's passage: how the document gave it (a reference, its name in words, a quotation). */
+const PASSAGE_HOW = cn(
+  "flex-none text-xs py-px px-1.5 rounded-sm bg-surface-3 text-fg-muted",
+  "data-[how=named]:bg-accent-soft data-[how=named]:text-fg",
+  "data-[how=quoted]:bg-accent-soft data-[how=quoted]:text-fg",
+);
+
+/** Whose outline it is: the document's own, or one Claude proposes (an accent edge). */
+const OUTLINE_SOURCE = cn(
+  "m-0 py-2 px-2.5 rounded-md bg-surface-2 text-md",
+  "data-[structure=proposed]:[box-shadow:inset_2px_0_0_var(--accent)]",
+);
+const OUTLINE_LIST =
+  "list-none m-0 p-0 border border-line rounded-md [&>li+li]:border-t [&>li+li]:border-t-line";
+/** A slide of the outline: its kind, then its words; a point, text or quotation set in. */
+const OUTLINE_ITEM = cn(
+  "group/outline grid grid-cols-[74px_minmax(0,1fr)] gap-2.5 py-1.5 px-2.5 items-baseline",
+  "data-[kind=point]:pl-[26px] data-[kind=text]:pl-[26px] data-[kind=quote]:pl-[26px]",
+);
+const OUTLINE_KIND = cn(
+  "text-xs text-fg-subtle uppercase tracking-[0.04em]",
+  "group-data-[kind=title]/outline:text-fg-muted group-data-[kind=section]/outline:text-fg-muted",
+  "group-data-[kind=closing]/outline:text-fg-muted",
+);
+const OUTLINE_HEADING = cn(
+  "font-semibold text-md",
+  "group-data-[kind=title]/outline:text-lg group-data-[kind=section]/outline:text-lg",
+);
+/** What is on no slide, a line each. */
+const LEFT_ITEM = "py-1.5 px-2.5 text-sm";
 
 /** Blocks' words, from one number to another, for a line of the outline; without `skip` (a heading, what is left out). */
 const words = (
@@ -541,8 +618,8 @@ function Outline({
   const text = (id: number | null) => (id === null ? "" : (blocks[id - 1]?.text ?? ""));
   const left = (id: number) => plan.left.some((l) => id >= l.from && id <= l.to);
   return (
-    <div className="plan-body plan-result outline">
-      <p className={`outline-source ${plan.structure}`} data-testid="outline-source">
+    <div className={PLAN_BODY}>
+      <p className={OUTLINE_SOURCE} data-structure={plan.structure} data-testid="outline-source">
         <strong>
           {plan.structure === "document"
             ? "The document's own outline"
@@ -552,24 +629,32 @@ function Outline({
         {plan.note && <>. {plan.note}</>}
       </p>
       {rounds.length > 1 && (
-        <ol className="outline-rounds" aria-label="Rounds">
+        <ol className="m-0 pl-[18px] text-sm text-fg-muted" aria-label="Rounds">
           {rounds.map((r, i) => (
             <li key={i}>{i === 0 ? "First outline" : <>You asked: “{r.feedback}”</>}</li>
           ))}
         </ol>
       )}
-      <section aria-label="Outline">
-        <h3 className="eyebrow">Slides · {plan.slides.length}</h3>
-        <ol className="outline-list">
+      <section className={PLAN_SECTION} aria-label="Outline">
+        <Eyebrow as="h3">Slides · {plan.slides.length}</Eyebrow>
+        <ol className={OUTLINE_LIST}>
           {plan.slides.map((s, i) => (
-            <li key={i} className={`outline-item ${s.kind}`} data-testid="outline-item">
-              <span className="outline-kind">{KIND[s.kind]}</span>
-              <span className="outline-words">
+            <li key={i} className={OUTLINE_ITEM} data-kind={s.kind} data-testid="outline-item">
+              <span data-slot="outline-kind" className={OUTLINE_KIND}>
+                {KIND[s.kind]}
+              </span>
+              <span className="flex flex-col gap-px min-w-0">
                 {s.section !== null && s.section !== s.heading && (
-                  <span className="outline-section">{text(s.section)}</span>
+                  <span className="text-xs text-fg-subtle whitespace-nowrap overflow-hidden text-ellipsis">
+                    {text(s.section)}
+                  </span>
                 )}
-                {s.heading !== null && <span className="outline-heading">{text(s.heading)}</span>}
-                <span className="outline-body muted">
+                {s.heading !== null && (
+                  <span data-slot="outline-heading" className={OUTLINE_HEADING}>
+                    {text(s.heading)}
+                  </span>
+                )}
+                <span className={cn(TEXT.muted, "line-clamp-2")}>
                   {words(blocks, s.from, s.to, (id) => id === s.heading || left(id))}
                 </span>
               </span>
@@ -578,38 +663,39 @@ function Outline({
         </ol>
       </section>
       {(plan.left.length > 0 || plan.unplaced.length > 0) && (
-        <section aria-label="Not on the slides">
-          <h3 className="eyebrow">Not on the slides</h3>
-          <ul className="document-list outline-left">
+        <section className={PLAN_SECTION} aria-label="Not on the slides">
+          <Eyebrow as="h3">Not on the slides</Eyebrow>
+          <ul className={DOCUMENT_LIST}>
             {plan.left.map((l, i) => (
-              <li key={i} data-testid="outline-left">
-                <span className="outline-why">{WHY[l.why]}</span>{" "}
-                <span className="muted">“{words(blocks, l.from, l.to)}”</span>
+              <li key={i} className={LEFT_ITEM} data-testid="outline-left">
+                <span className="text-fg-muted">{WHY[l.why]}</span>{" "}
+                <span className={TEXT.muted}>“{words(blocks, l.from, l.to)}”</span>
               </li>
             ))}
             {plan.unplaced.map((n) => (
-              <li key={`u${n}`} className="unplaced" data-testid="outline-unplaced">
-                <span className="outline-why">missing: on no slide</span>{" "}
-                <span className="muted">“{text(n)}”</span>
+              <li key={`u${n}`} className={LEFT_ITEM} data-testid="outline-unplaced">
+                <span className="text-danger font-semibold">missing: on no slide</span>{" "}
+                <span className={TEXT.muted}>“{text(n)}”</span>
               </li>
             ))}
           </ul>
         </section>
       )}
-      <label className="field">
+      {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput) */}
+      <label className={FIELD_LABEL}>
         <span>
           What should change? Claude revises the outline, still only with the document's own words.
         </span>
-        <textarea
+        <Textarea
           aria-label="Feedback"
-          className="plan-text short"
+          className={PLAN_TEXT_SHORT}
           placeholder="e.g. “Put the paratrooper story on a slide of its own”, “Make each guideline one slide”, “Leave out the definition”"
           value={feedback}
           onChange={(e) => onFeedback(e.target.value)}
         />
       </label>
       {error && (
-        <p className="form-error" role="alert">
+        <p className={FORM_ERROR} role="alert">
           {error}
         </p>
       )}

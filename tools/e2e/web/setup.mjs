@@ -333,7 +333,10 @@ export const openSaved = async (page, title) => {
 };
 export const savedTitles = async (page) => {
   await showSaved(page);
-  const titles = await page.getByTestId("saved-schedule").locator(".saved-title").allInnerTexts();
+  const titles = await page
+    .getByTestId("saved-schedule")
+    .locator("[data-slot=saved-title]")
+    .allInnerTexts();
   await page.keyboard.press("Escape");
   return titles;
 };

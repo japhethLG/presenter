@@ -5,7 +5,29 @@
 import { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { songsFromDocument, type DocParagraph } from "@ewport/core";
-import { IconButton } from "../../shared/ui/index.ts";
+import {
+  Button,
+  Checkbox,
+  cn,
+  Dialog,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  IconButton,
+  Spacer,
+  TEXT,
+} from "../../shared/ui/index.ts";
+import {
+  CHECK,
+  DOCUMENT_BODY,
+  DOCUMENT_CHECK,
+  DOCUMENT_DIALOG,
+  DOCUMENT_ITEM_MORE,
+  DOCUMENT_ITEM_TITLE,
+  DOCUMENT_LIST,
+  DOCUMENT_NOTE,
+  FORM_ERROR,
+} from "./classes.ts";
 import { useOperatorContext } from "../state/OperatorContext.tsx";
 
 export function LyricSheetImport({
@@ -55,78 +77,69 @@ export function LyricSheetImport({
   }
 
   return (
-    <div
-      className="modal-backdrop"
-      onMouseDown={(e) => e.target === e.currentTarget && !busy && onDone()}
+    <Dialog
+      backdrop={{ onMouseDown: (e) => e.target === e.currentTarget && !busy && onDone() }}
+      className={DOCUMENT_DIALOG}
+      aria-label={`Songs from ${doc.name}`}
+      onKeyDown={(e) => e.key === "Escape" && !busy && onDone()}
     >
-      <div
-        className="modal document-import"
-        role="dialog"
-        aria-label={`Songs from ${doc.name}`}
-        onKeyDown={(e) => e.key === "Escape" && !busy && onDone()}
-      >
-        <header>
-          <h2>Songs from {doc.name}</h2>
-          <span className="spacer" />
-          <IconButton icon={X} label="Close" autoFocus onClick={onDone} disabled={busy} />
-        </header>
-        {!read ? (
-          <p className="document-note muted">Reading the lyric sheet…</p>
-        ) : "error" in read ? (
-          <p className="document-note form-error" role="alert">
-            This file can't be read: {read.error}
+      <DialogHeader>
+        <DialogTitle>Songs from {doc.name}</DialogTitle>
+        <Spacer />
+        <IconButton icon={X} label="Close" autoFocus onClick={onDone} disabled={busy} />
+      </DialogHeader>
+      {!read ? (
+        <p className={cn(TEXT.muted, DOCUMENT_NOTE)}>Reading the lyric sheet…</p>
+      ) : "error" in read ? (
+        <p className={cn(FORM_ERROR, DOCUMENT_NOTE)} role="alert">
+          This file can't be read: {read.error}
+        </p>
+      ) : (
+        <div className={DOCUMENT_BODY}>
+          <p className={TEXT.muted}>
+            A bold line or a heading starts a song and is its title. Lines like "Verse 1" or
+            "Chorus" start a part; a blank line starts the next slide.
           </p>
-        ) : (
-          <div className="document-body">
-            <p className="muted">
-              A bold line or a heading starts a song and is its title. Lines like "Verse 1" or
-              "Chorus" start a part; a blank line starts the next slide.
-            </p>
-            <ul className="document-list">
-              {songs.map((s) => (
-                <li key={s.title}>
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={!left.has(s.title)}
-                      onChange={() => toggle(s.title)}
-                    />
-                    <span className="document-item-title">{s.title}</span>
-                    <span className="muted">
-                      {s.sections.length} {s.sections.length === 1 ? "slide" : "slides"} ·{" "}
-                      {s.sections[0]?.lines[0]}
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-            {!songs.length && <p className="muted">No songs found in it.</p>}
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={collection}
-                onChange={(e) => setCollection(e.target.checked)}
-              />{" "}
-              Put them in a new collection, "{title}"
-            </label>
-          </div>
-        )}
-        <footer>
-          {busy && <span className="muted">Adding…</span>}
-          <span className="spacer" />
-          <button type="button" onClick={onDone} disabled={busy}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="primary"
-            disabled={busy || !kept.length}
-            onClick={() => void add()}
-          >
-            Add {kept.length} {kept.length === 1 ? "song" : "songs"}
-          </button>
-        </footer>
-      </div>
-    </div>
+          <ul className={DOCUMENT_LIST}>
+            {songs.map((s) => (
+              <li key={s.title}>
+                {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput) */}
+                <label className={cn(CHECK, DOCUMENT_CHECK)}>
+                  <Checkbox checked={!left.has(s.title)} onChange={() => toggle(s.title)} />
+                  <span data-slot="document-item-title" className={DOCUMENT_ITEM_TITLE}>
+                    {s.title}
+                  </span>
+                  <span className={DOCUMENT_ITEM_MORE}>
+                    {s.sections.length} {s.sections.length === 1 ? "slide" : "slides"} ·{" "}
+                    {s.sections[0]?.lines[0]}
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          {!songs.length && <p className={TEXT.muted}>No songs found in it.</p>}
+          {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput) */}
+          <label className={CHECK}>
+            <Checkbox checked={collection} onChange={(e) => setCollection(e.target.checked)} /> Put
+            them in a new collection, "{title}"
+          </label>
+        </div>
+      )}
+      <DialogFooter>
+        {busy && <span className={TEXT.muted}>Adding…</span>}
+        <Spacer />
+        <Button type="button" onClick={onDone} disabled={busy}>
+          Cancel
+        </Button>
+        <Button
+          type="button"
+          variant="primary"
+          disabled={busy || !kept.length}
+          onClick={() => void add()}
+        >
+          Add {kept.length} {kept.length === 1 ? "song" : "songs"}
+        </Button>
+      </DialogFooter>
+    </Dialog>
   );
 }

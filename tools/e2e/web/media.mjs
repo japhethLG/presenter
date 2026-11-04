@@ -96,7 +96,7 @@ export const scenarios = [
         .getByTestId("theme-card")
         .and(page.locator("[data-default]"))
         .first()
-        .locator(".card-title")
+        .locator("[data-slot=card-title]")
         .innerText();
       await page.getByRole("button", { name: "New song theme" }).click();
       const editor = page.getByRole("form", { name: "Theme editor" });

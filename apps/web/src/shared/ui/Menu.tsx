@@ -32,6 +32,8 @@ export type MenuEntry =
 const TRIGGER = cn(
   buttonVariants({ variant: "ghost", size: "icon" }),
   "aria-expanded:text-fg aria-expanded:bg-surface-3 aria-expanded:bg-position-[initial]",
+  // pressed while open: `button:active` beat the open rule, unless the pointer is on it (hover won)
+  "aria-expanded:enabled:active:not-hover:bg-surface-4",
   "enabled:hover:active:bg-surface-3",
 );
 

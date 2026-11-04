@@ -412,7 +412,11 @@ export const scenarios = [
           "edit Drawn.pptx with its PDF",
           "opened there, with its PDF asked for",
         );
-        expectEqual(await page.locator(".office-editor").count(), 0, "not LibreOffice's editor");
+        expectEqual(
+          await page.locator("[data-slot=office-editor]").count(),
+          0,
+          "not LibreOffice's editor",
+        );
         await page.screenshot({ path: `${out}/edit-in-powerpoint.png` });
         // saved there as two slides
         edited.onSaved(
@@ -515,7 +519,7 @@ export const scenarios = [
           await live.getByRole("button", { name: "Take off" }).click();
         while (await live.getByRole("tab").count()) {
           // (a tab's × shows on the one on the output, and on one pointed at)
-          await live.locator(".live-tab").first().hover();
+          await live.locator("[data-slot=live-tab]").first().hover();
           await live
             .getByRole("button", { name: /^Close the .* tab$/ })
             .first()
@@ -624,8 +628,8 @@ export const scenarios = [
         // a strip of slides wider than its panel scrolls sideways with a mouse's wheel (0.22)
         // (its slides, few here, made to overflow it: the strip narrowed)
         const strip = page
-          .locator(".thumbs.strip")
-          .filter({ has: page.locator(".thumb:nth-child(2)") })
+          .locator("[data-slot=thumbs][data-layout=strip]")
+          .filter({ has: page.locator("[data-testid=slide-thumb]:nth-child(2)") })
           .first();
         await strip.evaluate((el) => {
           el.style.maxWidth = "120px";
@@ -654,7 +658,7 @@ export const scenarios = [
           await history.getByRole("button", { name: /^History/ }).click();
         await history.getByRole("radio", { name: "By tab" }).click();
         const groups = await history
-          .locator(".history-tab > span:not(.filter-count)")
+          .locator("[data-slot=history-tab] > span:not([data-slot=filter-count])")
           .allInnerTexts();
         expectEqual(
           groups.map((g) => g.toLowerCase()),
@@ -703,7 +707,7 @@ export const scenarios = [
         );
         await presentations.click();
         await history.getByRole("radio", { name: "One list" }).click();
-        expectEqual(await history.locator(".history-tab").count(), 0, "one list again");
+        expectEqual(await history.locator("[data-slot=history-tab]").count(), 0, "one list again");
         await history.getByRole("button", { name: /^History/ }).click();
       } finally {
         await page.evaluate(
@@ -718,7 +722,7 @@ export const scenarios = [
           await panel(page, "Live").getByRole("button", { name: "Take off" }).click();
         while (await panel(page, "Live").getByRole("tab").count()) {
           // (a tab's × shows on the one on the output, and on one pointed at)
-          await panel(page, "Live").locator(".live-tab").first().hover();
+          await panel(page, "Live").locator("[data-slot=live-tab]").first().hover();
           await panel(page, "Live")
             .getByRole("button", { name: /^Close the .* tab$/ })
             .first()
@@ -735,7 +739,7 @@ export const scenarios = [
       await tab(page, "Themes");
       const section = page.getByRole("region", { name: "Slide templates" });
       const titles = () =>
-        section.getByTestId("template-card").locator(".card-title").allInnerTexts();
+        section.getByTestId("template-card").locator("[data-slot=card-title]").allInnerTexts();
       expectEqual(
         (await titles()).slice(0, 4),
         ["Charcoal", "Paper", "Midnight", "Ember"],
@@ -819,7 +823,7 @@ export const scenarios = [
           "named",
         );
         expectEqual(
-          await dialog.locator(".document-slides li").count(),
+          await dialog.locator("[data-slot=document-slides] li").count(),
           6,
           "shown on every kind of slide",
         );

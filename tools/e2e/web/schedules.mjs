@@ -193,7 +193,11 @@ export const scenarios = [
         ["A Mighty Fortress (edited)", "Amazing Grace"],
         "the collection's songs (the first was renamed by an earlier scenario)",
       );
-      expectEqual(await christmas.locator(".filter-count").textContent(), "2", "its count");
+      expectEqual(
+        await christmas.locator("[data-slot=filter-count]").textContent(),
+        "2",
+        "its count",
+      );
       // renamed from its menu
       await christmas.hover();
       await christmas.getByRole("button", { name: "Actions for Christmas" }).click();
@@ -261,7 +265,7 @@ export const scenarios = [
       expectEqual(await scheduleTitles(p), await scheduleTitles(page), "the schedule");
       await p.getByTestId("collection").filter({ hasText: "Advent" }).waitFor({ timeout: 15_000 });
       expectEqual(
-        await p.getByTestId("collection").locator(".filter-name").allInnerTexts(),
+        await p.getByTestId("collection").locator("[data-slot=filter-name]").allInnerTexts(),
         ["Advent"],
         "the collections",
       );

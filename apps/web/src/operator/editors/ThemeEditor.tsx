@@ -13,7 +13,25 @@ import {
 } from "@ewport/core";
 import { SlideView } from "../../shared/slides/SlideView.tsx";
 import { MediaPicker } from "../documents/MediaPicker.tsx";
-import { IconButton, Kbd, MOD } from "../../shared/ui/index.ts";
+import {
+  Button,
+  Checkbox,
+  cn,
+  ColorInput,
+  Eyebrow,
+  IconButton,
+  Input,
+  Kbd,
+  MOD,
+  Panel,
+  PanelHead,
+  PanelTitle,
+  Select,
+  Spacer,
+  TEXT,
+} from "../../shared/ui/index.ts";
+import { CHECK, FIELD_LABEL, SMALL_INPUT } from "../documents/classes.ts";
+import { EDITOR, EDITOR_BODY, EDITOR_FOOT } from "./editor.ts";
 
 interface Props {
   theme: Theme;
@@ -61,6 +79,12 @@ const SAMPLES: Record<string, SlideContent> = {
 
 type BackgroundKind = "none" | Fill["kind"];
 
+/** Controls side by side (the old `.row`), wrapping in the editor's narrow column. */
+const ROW = "flex gap-2 items-center flex-wrap";
+/** A group of controls under its name. */
+const FIELDSET = "border border-line rounded-md pt-2 px-3 pb-3 m-0 flex flex-col gap-2.5";
+const LEGEND = "text-fg-muted text-sm font-semibold py-0 px-1";
+
 /** Hex colour for <input type=color> from any CSS colour we store. */
 const hex = (c: string | undefined, fallback: string) =>
   c && /^#[0-9a-f]{6}$/i.test(c) ? c : fallback;
@@ -76,9 +100,11 @@ function Percent({
   onChange(v: number): void;
 }) {
   return (
-    <label className="field small">
+    // biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput)
+    <label className={FIELD_LABEL}>
       <span>{label}</span>
-      <input
+      <Input
+        className={SMALL_INPUT}
         type="number"
         min={0}
         max={100}
@@ -109,9 +135,10 @@ function TextControls({
     <>
       {withPosition && (
         <>
-          <label className="field">
+          {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput) */}
+          <label className={FIELD_LABEL}>
             <span>Position</span>
-            <select
+            <Select
               aria-label={`${name} position`}
               value={preset}
               onChange={(e) =>
@@ -125,9 +152,9 @@ function TextControls({
                 </option>
               ))}
               <option value="custom">Custom</option>
-            </select>
+            </Select>
           </label>
-          <div className="row">
+          <div className={ROW}>
             <Percent label="Left %" value={box.rect.x} onChange={(x) => setRect({ x })} />
             <Percent label="Top %" value={box.rect.y} onChange={(y) => setRect({ y })} />
             <Percent
@@ -143,10 +170,11 @@ function TextControls({
           </div>
         </>
       )}
-      <div className="row">
-        <label className="field">
+      <div className={ROW}>
+        {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput) */}
+        <label className={FIELD_LABEL}>
           <span>Align</span>
-          <select
+          <Select
             aria-label={`${name} align`}
             value={box.align}
             onChange={(e) => set({ align: e.target.value as TextBox["align"] })}
@@ -154,11 +182,12 @@ function TextControls({
             <option value="left">Left</option>
             <option value="center">Centre</option>
             <option value="right">Right</option>
-          </select>
+          </Select>
         </label>
-        <label className="field">
+        {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput) */}
+        <label className={FIELD_LABEL}>
           <span>Font</span>
-          <select
+          <Select
             aria-label={`${name} font`}
             value={box.font ?? ""}
             onChange={(e) => set({ font: e.target.value || undefined })}
@@ -168,22 +197,26 @@ function TextControls({
                 {f || "Default (Tahoma)"}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
-        <label className="field small">
+        {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput) */}
+        <label className={FIELD_LABEL}>
           <span>Colour</span>
-          <input
+          {/* a short field's width (76px) won over a colour well's (40px) */}
+          <ColorInput
+            className={SMALL_INPUT}
             aria-label={`${name} colour`}
-            type="color"
             value={hex(box.color, "#ffffff")}
             onChange={(e) => set({ color: e.target.value })}
           />
         </label>
       </div>
-      <div className="row">
-        <label className="field small">
+      <div className={ROW}>
+        {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput) */}
+        <label className={FIELD_LABEL}>
           <span>Size</span>
-          <input
+          <Input
+            className={SMALL_INPUT}
             aria-label={`${name} size`}
             type="number"
             min={8}
@@ -193,28 +226,19 @@ function TextControls({
             onChange={(e) => set({ fontSize: e.target.value ? Number(e.target.value) : null })}
           />
         </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={box.autoFit}
-            onChange={(e) => set({ autoFit: e.target.checked })}
-          />{" "}
+        {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput) */}
+        <label className={CHECK}>
+          <Checkbox checked={box.autoFit} onChange={(e) => set({ autoFit: e.target.checked })} />{" "}
           Shrink to fit
         </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={box.outline}
-            onChange={(e) => set({ outline: e.target.checked })}
-          />{" "}
+        {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput) */}
+        <label className={CHECK}>
+          <Checkbox checked={box.outline} onChange={(e) => set({ outline: e.target.checked })} />{" "}
           Outline
         </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={box.shadow}
-            onChange={(e) => set({ shadow: e.target.checked })}
-          />{" "}
+        {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput) */}
+        <label className={CHECK}>
+          <Checkbox checked={box.shadow} onChange={(e) => set({ shadow: e.target.checked })} />{" "}
           Shadow
         </label>
       </div>
@@ -247,9 +271,9 @@ function BackgroundFile({
         onChange={(file) => onChange({ ...fill, file })}
       />
       {fill.kind === "video" && (
-        <label className="check">
-          <input
-            type="checkbox"
+        // biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput)
+        <label className={CHECK}>
+          <Checkbox
             checked={fill.loop}
             onChange={(e) => onChange({ ...fill, loop: e.target.checked })}
           />{" "}
@@ -316,8 +340,9 @@ export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, o
 
   const fallback = defaultTheme(draft.kind);
   return (
-    <form
-      className="panel editor theme-editor"
+    <Panel
+      as="form"
+      className={EDITOR}
       aria-label="Theme editor"
       // its fields are checked here, not by the browser: an imported box at 6.9% must not block Save
       noValidate
@@ -334,15 +359,17 @@ export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, o
         }
       }}
     >
-      <header className="panel-head">
-        <span className="eyebrow">
-          {isNew ? `New ${draft.kind} theme` : `Edit ${draft.kind} theme`}
-        </span>
-        <span className="panel-title">{draft.title || "Untitled"}</span>
+      <PanelHead className="gap-2.5">
+        <Eyebrow>{isNew ? `New ${draft.kind} theme` : `Edit ${draft.kind} theme`}</Eyebrow>
+        <PanelTitle>{draft.title || "Untitled"}</PanelTitle>
         <IconButton icon={X} label="Close the editor" onClick={close} />
-      </header>
-      <div className="editor-body theme-editor-body">
-        <div className="theme-preview" ref={previewRef}>
+      </PanelHead>
+      <div className={cn(EDITOR_BODY, "grid-cols-[minmax(0,1.4fr)_minmax(300px,1fr)]")}>
+        <div
+          data-slot="theme-preview"
+          className="min-w-0 min-h-0 flex items-start justify-center [&_[data-slot=stage-frame]]:[box-shadow:0_0_0_1px_var(--border-strong)]"
+          ref={previewRef}
+        >
           {previewWidth > 0 && (
             <SlideView
               slide={SAMPLES[draft.kind] ?? SAMPLES.song!}
@@ -351,10 +378,11 @@ export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, o
             />
           )}
         </div>
-        <div className="theme-controls">
-          <label className="field">
+        <div className="flex flex-col gap-3 min-w-0 min-h-0 overflow-auto pr-1">
+          {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput) */}
+          <label className={FIELD_LABEL}>
             <span>Name</span>
-            <input
+            <Input
               aria-label="Theme name"
               value={draft.title}
               autoFocus={isNew}
@@ -362,10 +390,10 @@ export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, o
             />
           </label>
 
-          <fieldset>
-            <legend>Background</legend>
-            <div className="row">
-              <select
+          <fieldset className={FIELDSET}>
+            <legend className={LEGEND}>Background</legend>
+            <div className={ROW}>
+              <Select
                 aria-label="Background"
                 value={bgKind}
                 onChange={(e) => setBackgroundKind(e.target.value as BackgroundKind)}
@@ -375,20 +403,18 @@ export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, o
                 <option value="gradient">Gradient</option>
                 <option value="image">Picture</option>
                 <option value="video">Video</option>
-              </select>
+              </Select>
               {bg?.kind === "color" && (
-                <input
+                <ColorInput
                   aria-label="Background colour"
-                  type="color"
                   value={hex(bg.color, "#000000")}
                   onChange={(e) => update({ background: { kind: "color", color: e.target.value } })}
                 />
               )}
               {bg?.kind === "gradient" && (
                 <>
-                  <input
+                  <ColorInput
                     aria-label="Gradient from"
-                    type="color"
                     value={hex(bg.stops[0]?.color, "#000000")}
                     onChange={(e) =>
                       update({
@@ -402,9 +428,8 @@ export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, o
                       })
                     }
                   />
-                  <input
+                  <ColorInput
                     aria-label="Gradient to"
-                    type="color"
                     value={hex(bg.stops.at(-1)?.color, "#000000")}
                     onChange={(e) =>
                       update({
@@ -418,9 +443,11 @@ export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, o
                       })
                     }
                   />
-                  <label className="field small">
+                  {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput) */}
+                  <label className={FIELD_LABEL}>
                     <span>Angle</span>
-                    <input
+                    <Input
+                      className={SMALL_INPUT}
                       aria-label="Gradient angle"
                       type="number"
                       step={15}
@@ -444,8 +471,10 @@ export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, o
             )}
           </fieldset>
 
-          <fieldset>
-            <legend>{draft.kind === "scripture" ? "Verse text" : "Lyrics"}</legend>
+          <fieldset className={FIELDSET}>
+            <legend className={LEGEND}>
+              {draft.kind === "scripture" ? "Verse text" : "Lyrics"}
+            </legend>
             <TextControls
               box={draft.text ?? fallback.text!}
               withPosition
@@ -454,11 +483,11 @@ export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, o
           </fieldset>
 
           {draft.kind === "song" && (
-            <fieldset>
-              <legend>
-                <label className="check">
-                  <input
-                    type="checkbox"
+            <fieldset className={FIELDSET}>
+              <legend className={LEGEND}>
+                {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput) */}
+                <label className={CHECK}>
+                  <Checkbox
                     aria-label="Show credit"
                     checked={Boolean(draft.caption)}
                     onChange={(e) =>
@@ -479,29 +508,29 @@ export function ThemeEditor({ theme, isNew, media, onUpload, onSave, onDelete, o
           )}
         </div>
       </div>
-      <footer className="editor-foot">
+      <footer data-slot="editor-foot" className={EDITOR_FOOT}>
         {!isNew && !isBuiltIn(theme) && (
-          <button
+          <Button
             type="button"
-            className="danger"
+            variant="danger"
             onClick={() => confirm(`Delete the theme "${theme.title}"?`) && onDelete(theme)}
           >
             Delete theme
-          </button>
+          </Button>
         )}
-        <span className="spacer" />
-        <button type="button" onClick={close}>
+        <Spacer />
+        <Button type="button" onClick={close}>
           Cancel
-        </button>
+        </Button>
         {unchosen && (
-          <span className="muted">
+          <span className={TEXT.muted}>
             Choose the background {bg?.kind === "video" ? "video" : "picture"} first.
           </span>
         )}
-        <button type="submit" className="primary" disabled={!draft.title.trim() || unchosen}>
+        <Button type="submit" variant="primary" disabled={!draft.title.trim() || unchosen}>
           Save <Kbd>{MOD}S</Kbd>
-        </button>
+        </Button>
       </footer>
-    </form>
+    </Panel>
   );
 }

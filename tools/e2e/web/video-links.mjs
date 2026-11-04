@@ -163,12 +163,12 @@ export const scenarios = [
         await dialog.getByRole("button", { name: "Download into the library" }).click();
         // the outcome, not the progress ("Downloading…", "Adding…") before it
         await page
-          .locator(".toast")
+          .locator("[data-slot=toast]")
           .filter({ hasText: /^(Added|Couldn't|.*: not a)/ })
           .first()
           .waitFor({ timeout: 30_000 });
         expectEqual(
-          await page.locator(".toast span").first().innerText(),
+          await page.locator("[data-slot=toast] span").first().innerText(),
           "Added 1 picture",
           "the picture downloaded",
         );

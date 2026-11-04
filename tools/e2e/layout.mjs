@@ -85,7 +85,7 @@ const chromeProblems = (page) =>
       const b = bar.getBoundingClientRect();
       const controls = [...bar.querySelectorAll("button, input, select, .wordmark, .eyebrow")]
         .filter(visible)
-        .filter((el) => !el.closest(".item-actions, .popover, .menu"));
+        .filter((el) => !el.closest(".item-actions, [data-slot=popover], [data-slot=menu]"));
       for (const el of controls) {
         const r = el.getBoundingClientRect();
         if (

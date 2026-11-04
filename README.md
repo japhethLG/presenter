@@ -12,6 +12,10 @@ EasyWorship's own data.
   formats, with how each fact was established.
 
 - [docs/architecture.md](docs/architecture.md): how the code is laid out.
+- [docs/styling.md](docs/styling.md): Tailwind, the design tokens and the
+  component library, and how to check that a change leaves the UI as it was.
+- [docs/refactor-plan.md](docs/refactor-plan.md): the November 2026
+  restructuring (TypeScript everywhere, shared packages, Tailwind).
 - [docs/ui-plan.md](docs/ui-plan.md): the planned revamp of the operator
   window.
 - [docs/signing.md](docs/signing.md): the certificate the Mac apps are signed
@@ -46,6 +50,24 @@ so do the output and stage windows.
 The desktop app keeps its library to itself. **Sync** in its top bar signs it
 in to an account on a server, to share the library with the web version and
 other computers.
+
+The repository is npm workspaces (docs/architecture.md):
+
+```
+apps/web         the operator console, output, stage display, phone remote, songs page (React, Vite, Tailwind)
+apps/desktop     the Electron app
+apps/companion   Presenter Companion, the background app for PowerPoint, Word, listening and the LAN remote
+apps/server      the sync server (Node, node:sqlite)
+packages/core    the data model and EasyWorship importers
+packages/protocol  what the apps say to each other (store names, the remote's messages)
+packages/listen  speech decoding and the models' catalogue, shared by the web app and the companion
+packages/electron-common  the Electron apps' housekeeping and updates
+tools/e2e        end-to-end tests; tools/release builds, signs and deploys; tools/dev fetches test files
+```
+
+Everything is TypeScript; Node and Electron run it as it is in development,
+and the release bundles it. All the packages share one version:
+`npm run set-version -- <version>` sets it.
 
 To build the installable Mac apps, run `npm run release`. It writes
 Presenter Companion (`release/PresenterCompanion-<version>-arm64.dmg`), the
@@ -477,12 +499,15 @@ PRESENTER_PASSWORD=… node tools/library/add-to-account.mjs https://bigclawdpro
 
 ## Checks
 
-Run `npm run check` before every commit. It runs the typecheck, the unit
-tests, and the end-to-end tests of the real built app.
+Run `npm run check` before every commit. It runs the typecheck, the linter
+and the format check, the unit tests, and the end-to-end tests of the real
+built app.
 
 ```bash
 npm run check        # all of the below
-npm run typecheck
+npm run typecheck    # every package and app (tsconfig.base.json: strict)
+npm run lint         # Biome's linter (biome.jsonc explains each exception)
+npm run format:check # Biome's formatter, 100 columns (npm run format writes it)
 npm test             # unit tests, plus tests on EasyWorship's own files if reference/extract exists
 npm run e2e          # build, then the browser and desktop end-to-end tests
 E2E_DEV=1 node tools/e2e/web.mjs   # the browser tests against the dev server instead

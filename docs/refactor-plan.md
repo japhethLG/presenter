@@ -1,11 +1,37 @@
 # Refactor plan: project structure
 
-Status: in progress (started 2026-11-04). You chose:
-- all six phases;
-- a **full Tailwind migration with a component library**, with the UI looking exactly as it does today;
-- conventional developer formatting throughout.
+Status: done (2026-11-04 to 05), on the branches `refactor/foundations` and
+`refactor/web`. You chose all six phases, plus a full Tailwind migration with
+a component library, conventional formatting, and the UI looking exactly as
+before.
 
-The Tailwind section below records the decision.
+## What was done
+
+| Phase | Result |
+|---|---|
+| 1. Checks | The whole repo is formatted at 100 columns, in one commit listed in `.git-blame-ignore-revs`. Biome's linter is on, with each exception explained in `biome.jsonc`. Every package is strict TypeScript, checked by `npm run typecheck`. All packages share one version, set with `npm run set-version`. |
+| 2. Shared packages | `@ewport/protocol` holds the store names and the remote's messages. `@ewport/listen` holds speech decoding and the model catalogue. `@ewport/electron-common` holds housekeeping and updates. The companion no longer reaches into `apps/web`, and the desktop app no longer symlinks files. The Electron apps are bundled when packaged, and the server is bundled for deploy, so there are no hand-kept file lists. |
+| 3. Server | Modules under `apps/server/src`, with a route table, typed queries and typed tests. |
+| 4. Web app | `shared/` (data, platform, slides, ui, styles) and feature folders under `operator/`. `useOperator` (2,400 lines) is now 21 hooks behind `useOperatorContext()`. |
+| 5. Styles | Tailwind 4, on the design system's own tokens, with a component library in `shared/ui` (docs/styling.md). No hand-written component CSS is left. |
+| 6. Tests and tools | The web e2e is split into 24 files by area (`--to`, `--only`, `E2E_LIST`). `tools/release/` and `tools/dev/` replace the loose scripts. Temporary files are cleaned up after every run and deploy. |
+
+How "looks exactly as before" was checked:
+- `tools/e2e/look.mjs` recorded every element's computed style through the
+  web and layout e2e: about 1,000 snapshots, each as it is, with every element
+  hovered, and with every element focused.
+- The recording was made twice on 0.26.5 (before) and once after, and the
+  three were compared with `tools/e2e/look-compare.mjs`.
+- The forced hover and focus passes show no differences.
+- What remains in the normal pass is timing, where the baseline caught a
+  moment of a change: a transition or animation midway, a ResizeObserver not
+  yet run, a list still loading. Each kind was traced to its cause.
+
+Found and fixed along the way:
+- **Listening:** stopping, then "Load and test" or "Check this computer"
+  within 5 s, lost the connection to the companion ("the companion went
+  away").
+- **Deploys:** each one left about 5 GB in `$TMPDIR`.
 
 ## The short version
 

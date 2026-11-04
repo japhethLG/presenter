@@ -265,6 +265,12 @@ Alerts and the stage display:
   screen's state. In the
   desktop app it goes to a third display when there is one.
 
+One window presents: of the operator windows open in one browser, one drives
+the output (and opens it, writes the History, runs the remote). Another one
+opened says **Another window is presenting**, shows what that one shows, and
+has **Take over**, which carries on from what is live; closing the presenting
+window hands over to the next by itself.
+
 Phone remote (desktop app):
 
 - **Remote** turns on a small server on the local network and shows a 4-digit

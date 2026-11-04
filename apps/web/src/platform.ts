@@ -71,7 +71,14 @@ export type BusMessage =
   /** The output: where the live video is (`key`: its file, or its address). */
   | ({ type: "media"; key: string } & import("./MediaPlayback.ts").MediaReport)
   /** The operator: the live video to these seconds. */
-  | { type: "media-seek"; key: string; to: number };
+  | { type: "media-seek"; key: string; to: number }
+  /**
+   * The presenting operator window (one per browser: useOperator's lock), to the others: what's live, so they
+   * show it and can take over where it is, with the History entries still open.
+   */
+  | { type: "operator"; tabs: unknown; mode: OutputMode; showings: unknown }
+  /** Another operator window opened: the presenting one says what's live. */
+  | { type: "operator-hello" };
 
 export const outputBus = () => new BroadcastChannel("presenter-output");
 

@@ -124,6 +124,8 @@ const mimeOf = (path: string) => MIME[path.split(".").pop()!.toLowerCase()] ?? "
 export const MEDIA_FILES = /\.(jpe?g|png|gif|bmp|svg|webp|avif|mp4|m4v|mov|webm)$/i;
 /** A file is read whole to be stored; past this, a browser tab may run out of memory. */
 const MAX_MEDIA = 1024 ** 3;
+/** The Web Lock the presenting operator window holds (one per browser). */
+const PRESENTING = "presenter-presenting";
 
 /** The schedule this device has open: the last one it had, else the latest, else a new one. */
 function currentSchedule(): SavedSchedule {
@@ -185,6 +187,12 @@ export interface Shown {
  * stage window opens, and nothing is written to the History), it never speaks
  * on the output channel (the operator's output may be open in this browser),
  * and the keyboard shortcuts are off.
+ *
+ * Of the operator windows open in one browser, one presents (a Web Lock,
+ * PRESENTING): it alone drives the output, opens its windows, writes the
+ * History and runs the remote. The others show what it shows, as Live is
+ * mirrored to them, and are as the planner until one takes over (`takeOver`),
+ * where it is; the presenting one closed, the next takes over by itself.
  */
 export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   const [songs, setSongs] = useState<Song[]>([]);
@@ -223,6 +231,42 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   // songs and verses put together or apart in Settings: the tabs as that has them
   useEffect(() => setTabs((t) => regroupLive(t, grouping)), [grouping]);
   const [mode, setMode] = useState<OutputMode>("normal");
+
+  // ---- one presenting window per browser (docs/remote.md, phase 1)
+  const [presenting, setPresenting] = useState(!planner && typeof navigator.locks === "undefined");
+  /** Not driving the output: the planner, or an operator window while another presents. */
+  const passive = planner || !presenting;
+  const lock = useRef<{ waiting?: AbortController; release?: () => void; gone?: boolean }>({});
+  const acquire = useCallback((steal = false) => {
+    if (typeof navigator.locks === "undefined") return;
+    // a wait in the queue gives way to taking it now
+    lock.current.waiting?.abort();
+    const waiting = new AbortController();
+    if (!steal) lock.current.waiting = waiting;
+    const held = () => {
+      lock.current.waiting = undefined;
+      setPresenting(true);
+      return new Promise<void>((release) => (lock.current.release = release));
+    };
+    void (steal ? navigator.locks.request(PRESENTING, { steal: true }, held) : navigator.locks.request(PRESENTING, { signal: waiting.signal }, held)).catch(() => {
+      // given up for a take-over of this window's own: nothing; taken over by another: waits its turn again
+      if (waiting.signal.aborted || lock.current.gone) return;
+      setPresenting(false);
+      acquire();
+    });
+  }, []);
+  useEffect(() => {
+    if (planner) return;
+    lock.current.gone = false;
+    acquire();
+    return () => {
+      lock.current.gone = true;
+      lock.current.waiting?.abort();
+      lock.current.release?.();
+    };
+  }, [acquire, planner]);
+  /** This window presents from now on, where the one presenting was. */
+  const takeOver = () => acquire(true);
   const [editing, setEditing] = useState<{ song: Song; isNew: boolean } | null>(null);
   const [editingTheme, setEditingTheme] = useState<{ theme: Theme; isNew: boolean } | null>(null);
   // a file open in LibreOffice (OfficeEditor.tsx): a deck's PowerPoint file, the document a presentation's pages show, a slide template's file
@@ -1309,7 +1353,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
    * the click or key still counts, as pop-ups need one.
    */
   const goLive = (item: ScheduleItem, index: number) => {
-    if (planner) return;
+    if (passive) return;
     setLive({ item, index });
     if (!desktop && !navigator.userActivation?.isActive) return;
     const d = device();
@@ -1319,11 +1363,12 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   /** What Back goes to: the tab on the output before, with what it shows. */
   const backTo = previousLive(tabs) ? tabs.shown[previousLive(tabs)!] : undefined;
   /** Back to the tab on the output before (Backspace, the phone remote's Back), as it was left. */
-  const back = () => (setResumed(true), setTabs(backLive));
+  // (none of Live's own controls in a window another presents for: what it shows is that one's)
+  const back = () => passive || (setResumed(true), setTabs(backLive));
   /** A tab with something in it on the output, as it was left. */
-  const switchTab = (tab: LiveTab) => (setResumed(true), setTabs((t) => switchLive(t, tab)));
+  const switchTab = (tab: LiveTab) => passive || (setResumed(true), setTabs((t) => switchLive(t, tab)));
   /** A tab emptied (its × in Live): the one before it goes on the output if it was there. */
-  const closeTab = (tab: LiveTab) => (setResumed(true), setTabs((t) => closeLive(t, tab)));
+  const closeTab = (tab: LiveTab) => passive || (setResumed(true), setTabs((t) => closeLive(t, tab)));
 
   /** Through the live item's slides, and past its end or start into the next or previous item. */
   const move = useCallback(
@@ -1368,6 +1413,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
    * slide.
    */
   const step = (by: number) => {
+    if (passive) return;
     if (!liveShow || playing !== liveShow.file) return move(by);
     if (asked.current) return;
     bus.postMessage({ type: "show-step", file: liveShow.file, action: by > 0 ? "next" : "prev" } satisfies BusMessage);
@@ -1403,7 +1449,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     if (live && liveShow?.file === m.file && m.index! >= 0 && m.index! < liveSlides.length) setLive({ ...live, index: m.index! });
   };
 
-  const toggle = (m: OutputMode) => setMode((current) => (current === m ? "normal" : m));
+  const toggle = (m: OutputMode) => passive || setMode((current) => (current === m ? "normal" : m));
 
   /** What the next press of → would show: for the stage display. */
   function nextSlide(): SlideContent | null {
@@ -1419,13 +1465,14 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   const liveIndex = Math.min(live?.index ?? -1, liveSlides.length - 1);
   const advanceMs = liveSlides[liveIndex]?.advanceMs;
   useEffect(() => {
-    if (!live || !advanceMs || mode !== "normal") return;
+    // (the presenting window's to do: the others are shown it)
+    if (passive || !live || !advanceMs || mode !== "normal") return;
     const loops = live.item.type === "presentation" && presentations.find((p) => live.item.type === "presentation" && p.id === live.item.presentationId)?.looping;
     const next = liveIndex + 1 < liveSlides.length ? liveIndex + 1 : loops ? 0 : -1;
     if (next < 0) return;
     const timer = setTimeout(() => setLive({ ...live, index: next }), advanceMs);
     return () => clearTimeout(timer);
-  }, [live, liveIndex, advanceMs, mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [live, liveIndex, advanceMs, mode, passive]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- history: what went live, with what it showed then (core/history.ts)
 
@@ -1439,6 +1486,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   type Showing = { key: string; entry: HistoryEntry; written: Promise<void>; deleted?: boolean };
   const showings = useRef<Partial<Record<LiveTab, Showing>>>({});
   useEffect(() => {
+    // only the presenting window writes it: the others are shown what it shows
+    if (passive) return;
     // the entry as it is when the write runs (after the writes before it), with `patch`
     const write = (s: Showing, patch: Partial<HistoryEntry> = {}) =>
       (s.written = s.written.then(async () => {
@@ -1515,7 +1564,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   mediaKeyRef.current = liveMedia?.key;
   /** The live video to these seconds. */
   const seekMedia = (to: number) => {
-    if (planner || !liveMedia) return;
+    if (passive || !liveMedia) return;
     bus.postMessage({ type: "media-seek", key: liveMedia.key, to } satisfies BusMessage);
     setMediaReport((r) => r && { ...r, at: to, when: Date.now() });
   };
@@ -1562,13 +1611,46 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   const bus = useMemo(outputBus, []);
 
   useEffect(() => {
-    if (planner) return;
+    if (passive) return;
     bus.postMessage({ type: "live", state: liveState } satisfies BusMessage);
-  }, [bus, JSON.stringify(liveState)]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [bus, passive, JSON.stringify(liveState)]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the presenting window tells the others what's live (and the History entries it has open), as it changes
+  // (each History entry open, without its write on its way: a promise doesn't cross windows)
+  const operatorNote = () =>
+    ({
+      type: "operator",
+      tabs,
+      mode,
+      showings: Object.fromEntries(Object.entries(showings.current).map(([tab, s]) => [tab, { key: s!.key, entry: s!.entry }])),
+    }) satisfies BusMessage;
+  const operatorNoteRef = useRef(operatorNote);
+  operatorNoteRef.current = operatorNote;
+  useEffect(() => {
+    if (passive) return;
+    bus.postMessage(operatorNote());
+  }, [bus, passive, tabs, mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  // one opened (or not presenting) asks
+  useEffect(() => {
+    if (!planner && !presenting) bus.postMessage({ type: "operator-hello" } satisfies BusMessage);
+  }, [bus, planner, presenting]);
+  const passiveRef = useRef(passive);
+  passiveRef.current = passive;
 
   useEffect(() => {
     bus.onmessage = (e: MessageEvent<BusMessage>) => {
       if (planner) return;
+      // another window presents: show what it shows, to take over from there
+      if (e.data.type === "operator") {
+        if (!passiveRef.current) return;
+        setTabs(e.data.tabs as LiveTabsState<Shown>);
+        setMode(e.data.mode);
+        const open = e.data.showings as Record<string, { key: string; entry: HistoryEntry }>;
+        showings.current = Object.fromEntries(Object.entries(open).map(([tab, s]) => [tab, { ...s, written: Promise.resolve() }]));
+        return;
+      }
+      if (passiveRef.current) return;
+      if (e.data.type === "operator-hello") return void bus.postMessage(operatorNoteRef.current());
       if (e.data.type === "hello") {
         // an output (re)opened: it plays no slideshow yet
         setPlaying(null);
@@ -1584,7 +1666,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   // ---- the phone remote: publish what is live, carry out its commands
 
   useEffect(() => {
-    if (!remote.on || !desktop || planner) return;
+    if (!remote.on || !desktop || passive) return;
     desktop.remote.publish({
       itemTitle: live?.item.title,
       liveItem: live?.item.id,
@@ -1639,8 +1721,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
       // a menu's own keys (it handles them first), and Enter or Space on a button
       // reached with the keyboard (not one just clicked: clicking focuses it too)
       if (e.defaultPrevented || (t instanceof Element && t.closest('[role="menu"]'))) return;
-      // the planner has no Live, and so no shortcuts
-      if (planner) return;
+      // the planner has no Live, and so no shortcuts; nor a window another presents for
+      if (passive) return;
       if ((key === "enter" || key === " ") && t instanceof HTMLButtonElement && t !== clicked.current) return;
       if (["arrowright", "arrowdown", "pagedown", " "].includes(key)) step(1);
       else if (["arrowleft", "arrowup", "pageup"].includes(key)) step(-1);
@@ -1669,7 +1751,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
   const popups = useRef<Partial<Record<"output" | "stage", Window | null>>>({});
   const [openWindows, setOpenWindows] = useState({ output: false, stage: false });
   async function openWindow(kind: "output" | "stage") {
-    if (planner) return;
+    if (passive) return;
     // one already open is brought forward, not reloaded (that would restart its video)
     const current = popups.current[kind];
     if (current && !current.closed) return current.focus();
@@ -1739,7 +1821,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     preview,
     setPreview,
     live,
-    setLive,
+    /** A slide of what's live picked (Live's thumbnails); nothing in a window another presents for. */
+    setLive: (x: Shown | null) => passive || setLive(x),
     tabs,
     grouping,
     back,
@@ -1845,6 +1928,9 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     liveSlides,
     liveState,
     planner,
+    /** This window drives the output (one per browser); else another does, and this one shows what it shows. */
+    presenting: !passive,
+    takeOver,
     setNote,
     aiDocument,
     setAiDocument,

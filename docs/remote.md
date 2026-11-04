@@ -184,7 +184,10 @@ carries a protocol version; a mismatch says to reload.
 
 1. **One presenting window**: a browser lock, and the companion's choice
    between a browser tab and the desktop app. This fixes two windows fighting
-   over the output.
+   over the output. *The browser lock is done (0.25): useOperator.ts
+   PRESENTING, a Web Lock; the others mirror Live from the presenting one's
+   `operator` messages on the output channel, open History entries and all,
+   and take over from there. The companion's choice comes with phase 2.*
 2. **The local remote**: the companion's local-network listener, relaying to
    the operator page; pairing by QR code; the remote page, on phones and wide
    screens; Live, Preview, the schedule, the library, and the controls. It

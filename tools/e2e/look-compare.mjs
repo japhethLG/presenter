@@ -65,13 +65,24 @@ const KEY = Symbol("key");
 const shape = (path) => path.replace(/\[[^\]]*\]/g, "");
 
 /** Whether a property's value can't be seen: the colour of a border, outline or rule not drawn. */
+/** The physical side a logical border property draws (horizontal, left-to-right text). */
+const SIDES = {
+  "block-start": "top",
+  "block-end": "bottom",
+  "inline-start": "left",
+  "inline-end": "right",
+};
 function unseen(style, prop) {
-  const side = /^border-(top|right|bottom|left)-color$/.exec(prop)?.[1];
+  const logical = /^border-(block-start|block-end|inline-start|inline-end)-color$/.exec(prop)?.[1];
+  const side = logical ? SIDES[logical] : /^border-(top|right|bottom|left)-color$/.exec(prop)?.[1];
   if (side)
     return style[`border-${side}-style`] === "none" || style[`border-${side}-width`] === "0px";
   if (prop === "outline-color")
     return style["outline-style"] === "none" || style["outline-width"] === "0px";
   if (prop === "column-rule-color") return style["column-rule-style"] === "none";
+  // where a background has no image, its position, size and repeat draw nothing
+  if (/^background-(position|position-x|position-y|size|repeat|attachment|origin)$/.test(prop))
+    return style["background-image"] === "none";
   if (prop === "text-decoration-color") return style["text-decoration-line"] === "none";
   return false;
 }

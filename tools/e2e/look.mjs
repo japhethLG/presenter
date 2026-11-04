@@ -126,6 +126,18 @@ async function snapshot(page, label, full) {
   taken.set(key, n);
   if (n > 1) key += `-${n}`;
   try {
+    // transitions under way (a click's hover, a panel opening) run to their end first: what is
+    // compared is how things look, not a moment of their change (endless animations excepted)
+    await page
+      .waitForFunction(
+        () =>
+          !document
+            .getAnimations()
+            .some((a) => a instanceof CSSTransition && a.playState === "running"),
+        null,
+        { timeout: 600, polling: 50 },
+      )
+      .catch(() => {});
     const passes = [`"normal":${await page.evaluate(readStyles, [...SKIP])}`];
     if (full) {
       passes.push(`"hover":${await forced(page, ["hover"])}`);

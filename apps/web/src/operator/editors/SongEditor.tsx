@@ -131,7 +131,7 @@ export function SongEditor({ song, isNew, theme, onSave, onDelete, onClose }: Pr
         <IconButton icon={X} label="Close the editor" onClick={close} />
       </PanelHead>
       <div className={cn(EDITOR_BODY, "grid-cols-[minmax(240px,320px)_minmax(0,1fr)_200px]")}>
-        <div className="grid grid-cols-[1fr_1fr] gap-2.5 content-start overflow-auto">
+        <div className="grid grid-cols-[1fr_1fr] gap-2.5 [align-content:start] overflow-auto">
           {FIELDS.map(([key, label]) => (
             // biome-ignore lint/a11y/noLabelWithoutControl: the control is inside the label (Input, Select, Textarea, Checkbox or ColorInput)
             <label

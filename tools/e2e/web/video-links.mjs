@@ -78,7 +78,9 @@ export const scenarios = [
       // live: the output plays it, Live shows a still
       await scheduleItem(page, "Welcome Video").dblclick();
       await output.waitForFunction(() =>
-        document.querySelector("iframe[data-kind=embed-frame]")?.src.includes("youtube.com/embed/AbCdEfGhIjK"),
+        document
+          .querySelector("iframe[data-kind=embed-frame]")
+          ?.src.includes("youtube.com/embed/AbCdEfGhIjK"),
       );
       await output.waitForFunction(() => window.told.includes("playVideo"), null, {
         timeout: 10_000,
@@ -111,7 +113,11 @@ export const scenarios = [
       // Clear keeps a video, like a picture; Black takes it off
       await press(page, "c");
       await output.waitForTimeout(400);
-      expectEqual(await output.locator("iframe[data-kind=embed-frame]").count(), 1, "still there in Clear");
+      expectEqual(
+        await output.locator("iframe[data-kind=embed-frame]").count(),
+        1,
+        "still there in Clear",
+      );
       await press(page, "c");
       await press(page, "b");
       await output.waitForFunction(() => !document.querySelector("iframe[data-kind=embed-frame]"));

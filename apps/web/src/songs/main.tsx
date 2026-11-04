@@ -15,8 +15,16 @@ import {
   type SongLink,
   type SongSection,
 } from "@ewport/core";
-import { startOffline } from "../offline.ts";
-import { account, accountInfo, getRecord, ownServer, sendSong, signIn, signOut } from "../sync.ts";
+import { startOffline } from "../shared/platform/offline.ts";
+import {
+  account,
+  accountInfo,
+  getRecord,
+  ownServer,
+  sendSong,
+  signIn,
+  signOut,
+} from "../shared/data/sync.ts";
 import "./songs.css";
 
 interface PageSong {

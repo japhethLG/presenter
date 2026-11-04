@@ -17,7 +17,7 @@ import type { Duplex } from "node:stream";
 import type { createListening } from "./listen.ts";
 import type { createRemoteRelay } from "./remote.ts";
 
-/** Where the web version looks for it (apps/web/src/companion.ts). */
+/** Where the web version looks for it (apps/web/src/shared/platform/companion.ts). */
 export const COMPANION_PORT = 47320;
 const SITE = "https://bigclawdprojects.crabdance.com";
 

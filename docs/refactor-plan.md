@@ -113,12 +113,12 @@ apps/
         platform/    platform.ts, companion.ts, screens.ts, offline.ts
         slides/      SlideView, TransitionStage, FillScreen, Embed, Alerts, MediaPlayback, slides.css
         ui/          IconButton, Menu, Popover, Toast, Empty (from operator/ui.tsx)
-        styles/      tokens.css, base.css, fonts.css
+        styles/      the global stylesheet: Tailwind theme, base styles (Phase 5)
       operator/
         main.tsx, App.tsx          (layout only)
         state/       OperatorProvider + one hook per domain
-        library/  schedule/  live/  editors/  documents/
-        listening/  remote-host/  account/  settings/  history/
+        layout/  library/  schedule/  live/  editors/  documents/
+        listening/  remote/  settings/  history/  alerts/
       remote/  output/  stage/  songs/  planner/  render/
       office/  listen/             (the hidden frames)
   server/

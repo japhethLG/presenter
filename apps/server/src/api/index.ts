@@ -1,5 +1,5 @@
 // The HTTP API: accounts, each with its own library, and the files the libraries use. Browsers
-// and the desktop app keep a copy of everything and sync with it (apps/web/src/sync.ts); the live
+// and the desktop app keep a copy of everything and sync with it (apps/web/src/shared/data/sync.ts); the live
 // output never waits on it.
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";

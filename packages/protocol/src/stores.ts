@@ -1,4 +1,4 @@
-// The stores an account's library is kept in: synced by the web app (apps/web/src/sync.ts) and
+// The stores an account's library is kept in: synced by the web app (apps/web/src/shared/data/sync.ts) and
 // accepted by the server (apps/server). Their names are stored data: never rename one.
 
 /** Stores kept in IndexedDB: many records, some large. */

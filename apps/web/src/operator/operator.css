@@ -305,7 +305,7 @@ button.primary .kbd {
 .monitors.single {
   grid-template-columns: minmax(0, 1fr);
 }
-/* the monitors, with what listening heard above them (App.tsx HeardStrip) */
+/* the monitors, with what listening heard above them (listening/HeardStrip.tsx) */
 .monitor-stack {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);

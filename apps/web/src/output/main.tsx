@@ -1,14 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { outputBus, type BusMessage, type LiveState } from "../platform.ts";
-import { PageViewContext, ResumeVideoContext, STAGE_H, STAGE_W } from "../SlideView.tsx";
-import { TransitionStage } from "../TransitionStage.tsx";
-import { AlertsOverlay } from "../Alerts.tsx";
-import { MediaPlaybackContext, type MediaReport } from "../MediaPlayback.ts";
-import { useFillScreen } from "../FillScreen.tsx";
+import { outputBus, type BusMessage, type LiveState } from "../shared/platform/platform.ts";
+import {
+  PageViewContext,
+  ResumeVideoContext,
+  STAGE_H,
+  STAGE_W,
+} from "../shared/slides/SlideView.tsx";
+import { TransitionStage } from "../shared/slides/TransitionStage.tsx";
+import { AlertsOverlay } from "../shared/slides/Alerts.tsx";
+import { MediaPlaybackContext, type MediaReport } from "../shared/slides/MediaPlayback.ts";
+import { useFillScreen } from "../shared/slides/FillScreen.tsx";
 import { useSlideshow } from "./Slideshow.tsx";
 import { DEFAULT_TRANSITION, PAGE_VIEW } from "@ewport/core";
-import "../slides.css";
+import "../shared/slides/slides.css";
 
 // The audience screen: shows whatever the operator window broadcasts.
 function Output() {

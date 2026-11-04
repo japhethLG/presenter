@@ -1,6 +1,6 @@
 import { slideshowSteps, type SlideSteps } from "@ewport/core";
-import { CompanionConnection, type CompanionResult } from "../companion.ts";
-import { get, localFile } from "../store.ts";
+import { CompanionConnection, type CompanionResult } from "../shared/platform/companion.ts";
+import { get, localFile } from "../shared/data/store.ts";
 
 // A PowerPoint presentation played by PowerPoint itself, through the companion
 // (Presenter Companion on this computer, apps/companion/companion.js): it opens the

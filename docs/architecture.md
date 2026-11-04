@@ -69,28 +69,64 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - `render.html` is used only by the render check.
 
   How the addresses reach the pages is under "Pages and their addresses".
+- **Shared code** (`src/shared/`), used by more than one page:
+  - `data/`: `store.ts` is this device's copy of the library, `sync.ts`
+    keeps it in step with the server, and `documents.ts` reads Word and PDF
+    files;
+  - `platform/`: `platform.ts` (the desktop app or the browser, and the bus
+    to the output windows), `companion.ts`, `screens.ts` and `offline.ts`;
+  - `slides/`: drawing slides, for every page that shows them:
+    `SlideView.tsx`, `TransitionStage.tsx`, `FillScreen.tsx`, `Embed.tsx`,
+    `Alerts.tsx`, `MediaPlayback.ts`, `slides.css` and `fonts.css`;
+  - `ui/`: the small shared parts (icon button, menu, popover, toast, empty
+    state, keyboard key), a file each, imported from `ui/index.ts`.
 - **The operator console** (`src/operator/`):
-  - `useOperator.ts` holds all its state and logic;
-  - `App.tsx` lays it out;
-  - `ui.tsx` has the small shared parts (menu, popover, toast, icon button);
-  - `Library.tsx` is the library's tabs; `SongEditor.tsx`,
-    `ThemeEditor.tsx` are the editors, `OfficeEditor.tsx` is LibreOffice's, and
-    `SlidePanel.tsx` is Preview and Live;
-  - `History.tsx` is the History section under the schedule;
-    `DocumentImport.tsx`, `LyricSheetImport.tsx`, `LinkDialog.tsx` and
-    `DocumentSlides.tsx` are the dialogs for importing a document, songs from
-    a lyric sheet, adding a link, and slides and verses from a document by AI;
-  - `mount.tsx` starts the operator window or the planner;
-  - `MediaPicker.tsx` picks a picture or video from the library or adds one
-    from the computer, for a theme's background and for the logo;
-  - `Settings.tsx` is the Settings dialog, with `Account.tsx` for signing
-    in, the sync button and the account page;
+  - `main.tsx` and `mount.tsx` start the operator window or the planner;
+    `App.tsx` lays it out;
+  - `state/`: `useOperator.ts` holds all its state and logic, with
+    `appearance.ts`, `drag.ts` and `shownVerse.ts`;
+  - `layout/`: the window's frame: `TopBar.tsx` (with `UpdateButton.tsx`),
+    `Splitter.tsx`, `panelSizes.ts` (the panel sizes, remembered) and
+    `Shortcuts.tsx`;
+  - `library/`: `Library.tsx` is the library's tabs, a file each
+    (`Songs.tsx` with `SongFilters.tsx`, `Scripture.tsx`,
+    `Presentations.tsx`, `Media.tsx`, `Themes.tsx`), with `Card.tsx`,
+    `text.ts` and `types.ts` shared between them;
+  - `schedule/`: `SchedulePanel.tsx` and `SchedulePicker.tsx`;
+  - `live/`: `SlidePanel.tsx` is Preview and Live; `LiveControls.tsx`,
+    `LiveTabStrip.tsx`, `MediaControls.tsx` and `PageControls.tsx` are Live's
+    controls;
+  - `editors/`: `SongEditor.tsx` and `ThemeEditor.tsx`, `OfficeEditor.tsx`
+    (LibreOffice's), `OfficeAppEditor.tsx` (PowerPoint or Word through the
+    companion) and `TemplateAi.tsx`;
+  - `documents/`: `DocumentImport.tsx`, `LyricSheetImport.tsx`,
+    `LinkDialog.tsx` and `DocumentSlides.tsx` are the dialogs for importing a
+    document, songs from a lyric sheet, adding a link, and slides and verses
+    from a document by AI; `DeletePresentation.tsx` asks before a
+    presentation goes; `MediaPicker.tsx` picks a picture or video from the
+    library or adds one from the computer, for a theme's background and for
+    the logo;
+  - `settings/`: `Settings.tsx` is the Settings dialog, with `Account.tsx`
+    for signing in, the sync button and the account page, `Companion.tsx`
+    and `Updates.tsx`;
+  - `listening/`: listening for verses (`useListening.ts`, `HeardStrip.tsx`)
+    and autopilot (`autopilot.ts`, `useAutopilot.ts`);
+  - `remote/`: the phone remote's side here (`useRemoteHost.ts`,
+    `RemotePanel.tsx`);
+  - `alerts/AlertsForm.tsx`, and `history/History.tsx`, the History section
+    under the schedule;
   - `operator.css` starts with the design tokens (colours, sizes, radii) that
     everything else uses.
 
-  The slides' own styles are in `slides.css`, which the output, stage
-  display and render-check pages load without the operator's styles. Icons
-  are Lucide (ISC licence), bundled.
+  The slides' own styles are in `shared/slides/slides.css`, which the output,
+  stage display and render-check pages load without the operator's styles.
+  Icons are Lucide (ISC licence), bundled.
+- **The phone remote** (`src/remote/`): `Remote.tsx` lays the page out, with
+  a file per panel (`LivePanel.tsx`, `PreviewPanel.tsx`, `SchedulePanel.tsx`,
+  `LibraryPanel.tsx`, `SpeakerView.tsx`, `AlertsSheet.tsx`, `PairScreen.tsx`,
+  `TopBar.tsx`) and the parts they share (`Monitor.tsx`, `SlideGrid.tsx`,
+  `ItemRow.tsx`, `MediaControls.tsx`, `slides.ts`, `parts.ts`); `client.ts`
+  is its connection (docs/remote.md).
 - **Storage** (`store.ts`): each device keeps its own copy of the library,
   and everything works from that copy, so the live output never waits on the
   network.
@@ -624,7 +660,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     change doesn't open it.
 - **Listening for verses** (docs/roadmap.md, 9; its logic drawn in docs/listener.md): Listen in the top bar hears
   the preacher and suggests the verses said or quoted, in a strip above
-  Preview and Live (`HeardStrip` in `App.tsx`, `operator/useListening.ts`); a
+  Preview and Live (`operator/listening/HeardStrip.tsx`, `useListening.ts`); a
   click previews one, a double-click puts it live.
   - The speech models run natively in Presenter Companion (below), never in
     the page (0.16; from 0.10 to 0.15 they ran in the page with ONNX
@@ -741,10 +777,11 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - Settings, Listening (this computer): the microphone, the Bible
     suggestions are in, the model (`listenDevice`, `listenBible`,
     `listenModel`), and the check's findings (`listenCheck`).
-  - Autopilot (`operator/autopilot.ts` decides, `useAutopilot.ts` runs it in
-    the operator window; `listenAutopilot`): each new suggestion of a verse
-    said (or quoted, when asked; never a chapter) waits `wait` seconds,
-    replaced by any newer one meanwhile, then goes to Preview or the output.
+  - Autopilot (`operator/listening/autopilot.ts` decides, `useAutopilot.ts`
+    runs it in the operator window; `listenAutopilot`): each new suggestion of
+    a verse said (or quoted, when asked; never a chapter) waits `wait`
+    seconds, replaced by any newer one meanwhile, then goes to Preview or the
+    output.
     To the output, it waits until the verse there has been up `hold`
     seconds, and is dropped when a song, presentation or anything else is on
     the output unless `interrupt`, or when that verse is already there. The
@@ -814,7 +851,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   tab opens on it (until another is picked there), the document dialog
   (`DocumentSlides.tsx`) starts on it, and listening suggests in it unless
   the computer chose its own (`listenBible`). Deleting it clears the setting.
-- **Live's tabs** (`core/liveTabs.ts`, `LiveTabStrip` in `App.tsx`): each
+- **Live's tabs** (`core/liveTabs.ts`, `operator/live/LiveTabStrip.tsx`): each
   kind of thing that goes live has a tab, Words (songs and verses; apart as
   Songs and Bible in Settings, `liveTabs`, synced), Presentations and Media,
   which keeps its last item and slide. Going live puts the item in its tab and
@@ -946,8 +983,8 @@ The remote is Presenter Companion's (since 0.26; docs/remote.md):
 - `apps/server/remote-relay.js` does the same online, by each presenting
   computer's session id, and says whether a remote is signed in to the same
   account.
-- The operator page (`operator/useRemoteHost.ts`) holds both, decides who's
-  in (pairing codes in the QR code, device tokens kept as hashes in the
+- The operator page (`operator/remote/useRemoteHost.ts`) holds both, decides
+  who's in (pairing codes in the QR code, device tokens kept as hashes in the
   account's settings, a sign-in to the same account), tells each remote the
   state (the panels' slides only when they change), answers what it asks (the
   library, a search, a file), and carries out commands, refusing one based on

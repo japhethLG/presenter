@@ -6,7 +6,7 @@ import { textToSections } from "./songText.ts";
 // Word and PDF documents: songs from a lyric sheet, read here because a
 // lyric sheet is laid out on purpose; and slides made by AI, which chooses
 // the document's own sentences by number (documentBlocks, slidesFromPlan).
-// The browser reads the file (apps/web/src/documents.ts) into paragraphs.
+// The browser reads the file (apps/web/src/shared/data/documents.ts) into paragraphs.
 
 /**
  * A paragraph of a document: a heading, a line all in bold (how lyric sheets

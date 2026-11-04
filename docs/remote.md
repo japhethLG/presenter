@@ -213,8 +213,8 @@ carries a protocol version; a mismatch says to reload.
    the operator page; pairing by QR code; the remote page, on phones and wide
    screens; Live, Preview, the schedule, the library, and the controls. It
    replaces `apps/desktop/remote.js`. *Done (0.26): apps/companion/remote.ts,
-   operator/useRemoteHost.ts, src/remote/. The companion relays to the page
-   with its output open, else the last to claim it.*
+   operator/remote/useRemoteHost.ts, src/remote/. The companion relays to the
+   page with its output open, else the last to claim it.*
 3. **The online fallback**: the server relay, the switch both ways, the
    online way in, media from the server. *Done (0.26):
    apps/server/src/remote-relay.ts; the local page falls back online after two

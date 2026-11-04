@@ -27,7 +27,7 @@
 //   --save <file.jsonl>: what the model heard, each reading as it came, for
 //   --events <file.jsonl>: heard again without the model, with this tree's
 //   rules (Hearing, Following, autopilot), timings as they were.
-//   --autopilot: what autopilot puts on the screen (apps/web/src/operator/
+//   --autopilot: what autopilot puts on the screen (apps/web/src/operator/listening/
 //   autopilot.ts, useAutopilot.ts), and when, from its suggestions and
 //   following the passage it shows; --quotes: verses quoted shown too.
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
@@ -44,7 +44,12 @@ import {
   passageVerses,
   versesAfter,
 } from "../packages/core/src/scripture.ts";
-import { AUTOPILOT, decide, inPassage, worthShowing } from "../apps/web/src/operator/autopilot.ts";
+import {
+  AUTOPILOT,
+  decide,
+  inPassage,
+  worthShowing,
+} from "../apps/web/src/operator/listening/autopilot.ts";
 import { KJV_VERSES } from "../packages/core/test/fixtures/kjvVerses.ts";
 import {
   decodeWords,

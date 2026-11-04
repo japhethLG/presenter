@@ -2,12 +2,12 @@
 // the same window, the planner without Live.
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { account, isDesktop, onStatus } from "../sync.ts";
-import { SignInPage } from "./Account.tsx";
+import { account, isDesktop, onStatus } from "../shared/data/sync.ts";
+import { SignInPage } from "./settings/Account.tsx";
 import { App } from "./App.tsx";
-import { followAppearance } from "./appearance.ts";
-import { startOffline } from "../offline.ts";
-import "../slides.css";
+import { followAppearance } from "./state/appearance.ts";
+import { startOffline } from "../shared/platform/offline.ts";
+import "../shared/slides/slides.css";
 import "./operator.css";
 
 /** The web version needs an account (its library is on the server); the desktop app works without one. */

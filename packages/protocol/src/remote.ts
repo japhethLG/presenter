@@ -1,5 +1,5 @@
 // What a remote (apps/web/src/remote/) and the operator page presenting
-// (apps/web/src/operator/useRemoteHost.ts) say to each other, relayed by Presenter
+// (apps/web/src/operator/remote/useRemoteHost.ts) say to each other, relayed by Presenter
 // Companion on the local network (apps/companion/remote.ts) without its
 // reading them (docs/remote.md). The operator page is the source of truth: it
 // tells each remote what's on Live and Preview and in the schedule, answers

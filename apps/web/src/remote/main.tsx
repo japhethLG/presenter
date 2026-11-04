@@ -1,11 +1,11 @@
 // The remote (docs/remote.md), as Presenter Companion serves it on the local
 // network: pictures and videos come from the operator page, not a library here.
 import { createRoot } from "react-dom/client";
-import { setMediaSource } from "../platform.ts";
+import { setMediaSource } from "../shared/platform/platform.ts";
 import { RemoteClient } from "./client.ts";
 import { ChooseComputer, found, listComputers, pick, signInToken } from "./Computers.tsx";
 import { Remote } from "./Remote.tsx";
-import "../slides.css";
+import "../shared/slides/slides.css";
 import "./remote.css";
 
 const root = createRoot(document.getElementById("root")!);

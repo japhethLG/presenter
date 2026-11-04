@@ -43,8 +43,8 @@ mkdir -p "$STAGE/site/listen"
 # one folder a line (the project's path has a space)
 while IFS= read -r dir; do cp -Rp "$dir" "$STAGE/site/listen/"; done <<< "$LISTEN"
 # Presenter Companion and the desktop app, as npm run release:all built them for this version: under download/,
-# named in download/latest.json (apps/web/src/companion.ts: the companion's at its top, the desktop app's under
-# "desktop"). Not built: the server's downloads stay as they are.
+# named in download/latest.json (apps/web/src/shared/platform/companion.ts: the companion's at its top, the
+# desktop app's under "desktop"). Not built: the server's downloads stay as they are.
 VERSION="$(node -p "require('$ROOT/apps/desktop/package.json').version")"
 C_MAC="PresenterCompanion-$VERSION-arm64.dmg"; C_INTEL="PresenterCompanion-$VERSION-x64.dmg"; C_WIN="PresenterCompanion-$VERSION-win32-x64.zip"
 D_MAC="Presenter-$VERSION-arm64.dmg"; D_INTEL="Presenter-$VERSION-x64.dmg"; D_WIN="Presenter-$VERSION-win32-x64.zip"

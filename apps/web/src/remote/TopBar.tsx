@@ -1,7 +1,8 @@
-import { Globe, type LucideIcon, Megaphone, Presentation, Wifi, WifiOff } from "lucide-react";
-import type { Connection, RemoteClient } from "./client.ts";
-import { found } from "./Computers.tsx";
 import type { RemoteState } from "@ewport/protocol";
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import { Globe, type LucideIcon, Megaphone, Presentation, Wifi, WifiOff } from "lucide-react";
+import { found } from "./Computers.tsx";
+import type { Connection, RemoteClient } from "./client.ts";
 import { ICON } from "./parts.ts";
 import { Button } from "./ui/Button.tsx";
 import { cn } from "./ui/cn.ts";
@@ -37,7 +38,8 @@ export function TopBar({
   setSpeaker(on: boolean): void;
   onAlerts(): void;
 }) {
-  const device = new URLSearchParams(location.hash.slice(1)).get("device");
+  const navigate = useNavigate();
+  const device = new URLSearchParams(useLocation({ select: (l) => l.hash })).get("device");
   const [tone, Icon, label]: [string, LucideIcon, string] =
     conn.phase === "in"
       ? conn.via === "online"
@@ -75,10 +77,14 @@ export function TopBar({
           variant="bare"
           type="button"
           className={cn(LINK, "min-h-0 p-0")}
-          onClick={() => {
-            location.hash = "choose";
-            location.reload();
-          }}
+          // a new page: this one's connection ends with it
+          onClick={() =>
+            void navigate({
+              to: "/remote/computers",
+              search: { choose: true },
+              reloadDocument: true,
+            })
+          }
         >
           Switch computer
         </Button>

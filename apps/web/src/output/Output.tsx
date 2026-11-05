@@ -1,6 +1,10 @@
+import { DEFAULT_TRANSITION, PAGE_VIEW } from "@ewport/core";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createRoot } from "react-dom/client";
-import { outputBus, type BusMessage, type LiveState } from "../shared/platform/platform.ts";
+import { type BusMessage, type LiveState, outputBus } from "../shared/platform/platform.ts";
+import { usePage } from "../shared/routing/page.ts";
+import { AlertsOverlay } from "../shared/slides/Alerts.tsx";
+import { useFillScreen } from "../shared/slides/FillScreen.tsx";
+import { MediaPlaybackContext, type MediaReport } from "../shared/slides/MediaPlayback.ts";
 import {
   PageViewContext,
   ResumeVideoContext,
@@ -8,15 +12,13 @@ import {
   STAGE_W,
 } from "../shared/slides/SlideView.tsx";
 import { TransitionStage } from "../shared/slides/TransitionStage.tsx";
-import { AlertsOverlay } from "../shared/slides/Alerts.tsx";
-import { MediaPlaybackContext, type MediaReport } from "../shared/slides/MediaPlayback.ts";
-import { useFillScreen } from "../shared/slides/FillScreen.tsx";
 import { useSlideshow } from "./Slideshow.tsx";
-import { DEFAULT_TRANSITION, PAGE_VIEW } from "@ewport/core";
 import "./styles.css";
 
 // The audience screen: shows whatever the operator window broadcasts.
-function Output() {
+export function Output() {
+  // black, nothing scrolls
+  usePage("output", "overflow-hidden bg-[#000]");
   const [state, setState] = useState<LiveState>({
     slide: null,
     theme: null,
@@ -103,5 +105,3 @@ function Output() {
     </div>
   );
 }
-
-createRoot(document.getElementById("root")!).render(<Output />);

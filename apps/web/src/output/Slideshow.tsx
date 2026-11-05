@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { forSlideshow, slideshowSteps, type SlideSteps } from "@ewport/core";
+import { forSlideshow, type SlideSteps, slideshowSteps } from "@ewport/core";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { OfficeReply, OfficeRequest, ShowState } from "../office/main.ts";
-import type { BusMessage, LiveState } from "../shared/platform/platform.ts";
-import { companionStatus } from "../shared/platform/companion.ts";
 import { device, get, localFile } from "../shared/data/store.ts";
+import { companionStatus } from "../shared/platform/companion.ts";
+import type { BusMessage, LiveState } from "../shared/platform/platform.ts";
 import { PowerPointShow } from "./PowerPointShow.ts";
 
 // A PowerPoint presentation played on the output as a slideshow: by

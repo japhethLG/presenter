@@ -63,9 +63,9 @@ self.addEventListener("fetch", (e) => {
     );
     return;
   }
-  // a page (the folder means index.html; /plan and /songs/… are pages too) or a file of this build:
-  // from the copy, so they always match. By address alone: module scripts ask with an Origin header
-  // the stored copy may vary on.
+  // a page (every address is index.html, the router's: src/router.tsx; the hidden frames are
+  // office.html and listen.html) or a file of this build: from the copy, so they always match. By
+  // address alone: module scripts ask with an Origin header the stored copy may vary on.
   const key = e.request.mode === "navigate" ? pageOf(url) : fileOf(url);
   e.respondWith(
     caches.open(CACHE).then(
@@ -78,20 +78,20 @@ self.addEventListener("fetch", (e) => {
   );
 });
 
-/** The page a navigation shows: /plan, /songs and /songs/<song> are pages of their own (deploy/Caddyfile). */
+/** The page a navigation shows: index.html for any address without a file's extension (deploy/Caddyfile). */
 function pageOf(url) {
-  const scope = new URL(self.registration.scope);
-  const path = url.pathname.slice(scope.pathname.length);
-  if (/^plan\/?$/.test(path)) return new URL("plan.html", scope).href;
-  if (/^songs(\/.*)?$/.test(path)) return new URL("songs.html", scope).href;
-  return url.pathname.endsWith("/") ? new URL("index.html", url).href : url.href;
+  return /\.\w+$/.test(url.pathname)
+    ? url.href
+    : new URL("index.html", self.registration.scope).href;
 }
 
-/** A file of this build, also when asked for one folder down from a routed page (/songs/assets/… is /assets/…). */
+/** A file of this build, also when asked for at a route's folder (/songs/assets/… is /assets/…; vite.config.ts routePage). */
 function fileOf(url) {
   const scope = new URL(self.registration.scope);
-  const nested = /^(?:songs|plan)\/((?:assets\/|icon|manifest\.webmanifest).*)$/.exec(
-    url.pathname.slice(scope.pathname.length),
-  );
-  return nested ? new URL(nested[1], scope).href : url.href;
+  const path = url.pathname.slice(scope.pathname.length);
+  const file =
+    /^(?:plan|sign-in|songs|remote|output|stage)\/(?:.*\/)?((?:assets\/|icon|manifest\.webmanifest)[^/]*)$/.exec(
+      path,
+    );
+  return file ? new URL(file[1], scope).href : url.href;
 }

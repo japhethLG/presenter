@@ -15,19 +15,15 @@
 	}
 	handle {
 		root * /srv
-		# the pages people open by address: /plan, /songs and /songs/<song>
-		# (apps/web/vite.config.ts does the same for the dev and test servers).
-		# Their files, asked for one folder down (a browser's preload scanner reads
+		# every address is the site's one page, index.html (its router takes it from there:
+		# apps/web/src/router.tsx); anything with a file's extension is a file.
+		# (apps/web/vite.config.ts does the same for the dev and test servers.)
+		# Its files, asked for at a route's folder (a browser's preload scanner reads
 		# ./assets/… before the page has set its base), are the root's.
-		@nested path_regexp nested ^/(?:songs|plan|remote)/((?:assets/|icon|manifest\.webmanifest).*)$
+		@nested path_regexp nested ^/(?:plan|sign-in|songs|remote|output|stage)/(?:.*/)?((?:assets/|icon|manifest\.webmanifest)[^/]*)$
 		rewrite @nested /{re.nested.1}
-		@plan path /plan /plan/
-		rewrite @plan /plan.html
-		# the remote, online (docs/remote.md)
-		@remote path /remote /remote/
-		rewrite @remote /remote.html
-		@songs path /songs /songs/*
-		rewrite @songs /songs.html
+		@page not path_regexp \.\w+$
+		rewrite @page /index.html
 		encode zstd gzip
 		# file names under assets/ carry a content hash: keep them; check the pages each time
 		@hashed path /assets/*

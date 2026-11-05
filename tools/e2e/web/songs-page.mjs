@@ -119,13 +119,26 @@ export const scenarios = [
 
       // signed in with the church's account, a song added from the phone reaches the operator
       if (!live) {
+        // signing in has its own address, and goes back to the list (0.28)
         await p.getByRole("button", { name: "Sign in to add songs" }).click();
         const signIn = p.getByRole("form", { name: "Sign in" });
+        await signIn.waitFor();
+        expect(p.url().endsWith("/songs/sign-in"), `signing in: ${p.url()}`);
+        await p.getByRole("button", { name: "‹ Songs" }).click();
+        await p.getByTestId("choir-song").first().waitFor();
+        // adding a song, signed out: its address asks to sign in first, then comes back to it
+        await p.goto(`${url}/new`);
+        await signIn.waitFor();
+        expect(
+          p.url().endsWith("/songs/sign-in?redirect=%2Fsongs%2Fnew"),
+          `signing in first: ${p.url()}`,
+        );
         await signIn.getByLabel("User name").fill(accounts.get(context));
         await signIn.getByLabel("Password").fill(TEST_PASSWORD);
         await signIn.getByRole("button", { name: "Sign in" }).click();
-        await p.getByRole("button", { name: "+ Add a song" }).click();
         const form = p.getByRole("form", { name: "Add a song" });
+        await form.waitFor();
+        expect(p.url().endsWith("/songs/new"), `back to adding: ${p.url()}`);
         await form.getByLabel("Title").fill("Phone Song");
         await form
           .getByLabel(/^Lyrics/)
@@ -152,9 +165,12 @@ export const scenarios = [
 
         // edited from the phone: what the page doesn't show (the tags) is kept
         await p.getByRole("button", { name: "‹ Songs" }).click();
+        await p.getByRole("button", { name: "+ Add a song" }).waitFor();
         await p.getByTestId("choir-song").filter({ hasText: "Amazing Grace" }).first().click();
         await p.getByRole("button", { name: "Edit" }).click();
         const editForm = p.getByRole("form", { name: "Edit the song" });
+        await editForm.waitFor();
+        expect(/\/songs\/[^/]+\/edit$/.test(p.url()), `editing has its own address: ${p.url()}`);
         await editForm.getByLabel("Copyright").fill("Public Domain (1779)");
         await editForm.getByRole("button", { name: "+ Add a link" }).click();
         await editForm.getByLabel("Link 3 label").fill("Choir part");

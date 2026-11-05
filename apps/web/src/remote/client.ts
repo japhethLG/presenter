@@ -11,13 +11,14 @@
 // a sign-in to the account on this browser too), keeps the token it's given,
 // and connects again whenever the connection drops.
 import {
-  PROTOCOL,
   type FromRemote,
+  PROTOCOL,
   type RemoteAsk,
   type RemoteCommand,
   type RemoteState,
   type ToRemote,
 } from "@ewport/protocol";
+import { account } from "../shared/data/account.ts";
 
 const TOKEN = "presenter.remoteDevice";
 /** The online way to the computer presenting, as the local page was last told it. */
@@ -33,14 +34,6 @@ const write = (key: string, value: string) => {
   try {
     localStorage.setItem(key, value);
   } catch {}
-};
-/** This browser's sign-in to the account, if the website signed in here (online only: the same site). */
-const signIn = () => {
-  try {
-    return (JSON.parse(read("presenter.account") ?? "null") as { token?: string } | null)?.token;
-  } catch {
-    return undefined;
-  }
 };
 
 /** "iPhone", "Android tablet", "Mac": what a device is called until renamed. */
@@ -89,6 +82,8 @@ export class RemoteClient {
   private probe?: ReturnType<typeof setInterval>;
   onState: (s: RemoteState) => void = () => {};
   onConnection: (c: Connection) => void = () => {};
+  /** The address's part after # now: who this device is, to bookmark (the page's router writes it). */
+  onAddress: (hash: string) => void = () => {};
 
   start() {
     this.stopped = false;
@@ -99,14 +94,14 @@ export class RemoteClient {
   private onlineUrl(): string | undefined {
     const f = fragment();
     const known = this.onlinePage
-      ? { server: new URL("./", location.href).href, session: f.get("session")! }
+      ? { server: new URL("./", document.baseURI).href, session: f.get("session")! }
       : (JSON.parse(read(ONLINE) ?? "null") as { server: string; session: string } | null);
     if (!known) return undefined;
     const url = new URL("api/remote/ws", known.server);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
     const params = new URLSearchParams({ session: known.session });
     // signed in to the account on this browser (the website's own page): let in without pairing
-    const token = this.onlinePage ? signIn() : undefined;
+    const token = this.onlinePage ? account()?.token : undefined;
     if (token) params.set("token", token);
     url.search = params.toString();
     return url.href;
@@ -156,7 +151,7 @@ export class RemoteClient {
           ...(session ? { session } : {}),
           ...(token && m.device.id !== "account" ? { device: token } : {}),
         }).toString();
-        history.replaceState(null, "", keep ? `#${keep}` : location.pathname);
+        this.onAddress(keep);
         return this.onConnection({
           phase: "in",
           device: { id: m.device.id, name: m.device.name },
@@ -207,7 +202,7 @@ export class RemoteClient {
   private watchLan() {
     if (this.onlinePage || this.probe) return;
     this.probe = setInterval(async () => {
-      const back = await fetch("/remote.html", { cache: "no-store" }).then(
+      const back = await fetch("/", { cache: "no-store" }).then(
         (r) => r.ok,
         () => false,
       );

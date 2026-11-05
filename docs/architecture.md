@@ -57,22 +57,30 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
 ## web
 
 - **Its pages.**
-  - `index.html` is the operator console, and `plan.html` the planner (the
-    same window without Live, at `/plan`).
-  - `output.html` is the audience screen, and `stage.html` the stage display;
-    the operator opens both.
-  - `songs.html` is the public songs page, at `/songs` and `/songs/<song>`.
+  - `index.html` is every page people or windows open, by address, in one
+    router (`src/router.tsx`): the operator console at `/`, the planner (the
+    same window without Live) at `/plan`, signing in at `/sign-in`, the
+    public songs page at `/songs/…`, the phone remote at `/remote/…` (and at
+    `/` on Presenter Companion), and the output and stage windows the
+    operator opens, at `/output` and `/stage`.
   - `office.html` is LibreOffice, in a hidden frame of the operator window
     (see "LibreOffice in the browser").
   - `listen.html` is listening for verses, in another hidden frame (see
     "Listening for verses").
   - `render.html` is used only by the render check.
 
-  How the addresses reach the pages is under "Pages and their addresses".
+  The hidden frames are documents of their own: no React, no routes, and
+  LibreOffice's frame needs a header for the whole document. How the
+  addresses reach the page is under "Pages and their addresses".
 - **Shared code** (`src/shared/`), used by more than one page:
   - `data/`: `store.ts` is this device's copy of the library, `sync.ts`
-    keeps it in step with the server, and `documents.ts` reads Word and PDF
-    files;
+    keeps it in step with the server, `account.ts` is who is signed in here
+    (on its own, for the pages without the library), and `documents.ts`
+    reads Word and PDF files;
+  - `routing/`: what the routes share: `paths.ts` (where the site is, for
+    the basepath, and the companion's remote), `auth.ts` (the sign-in guard,
+    and the check on where to go after signing in) and `page.ts` (one page
+    per document);
   - `platform/`: `platform.ts` (the desktop app or the browser, and the bus
     to the output windows), `companion.ts`, `screens.ts` and `offline.ts`;
   - `slides/`: drawing slides, for every page that shows them:
@@ -84,8 +92,9 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - `styles/`: the design tokens (`tokens.css`) and the Tailwind theme built
     on them (`app.css`).
 - **The operator console** (`src/operator/`):
-  - `main.tsx` and `mount.tsx` start the operator window or the planner;
-    `App.tsx` lays it out;
+  - `pages.tsx` is its routes' components: the operator, the planner and
+    sign-in, and their layout, which starts the window (its stylesheet, its
+    appearance, the offline copy); `App.tsx` lays it out;
   - `state/`: its state and logic, a hook per domain, which `useOperator.ts`
     calls in order and returns as one object (`Operator`). `App.tsx` calls it
     and hands the result down through `OperatorContext.tsx`
@@ -387,24 +396,76 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - The desktop app's output may autoplay with sound, and its requests to
     YouTube carry a `Referer` (YouTube's error 153 refuses players without
     one).
-- **Pages and their addresses.** Each window is its own page (`index.html`,
-  `plan.html`, `songs.html`, `output.html`, `stage.html`, and LibreOffice's
-  hidden frame, `office.html`). The pages people
-  open by address have routes: `/plan`, `/songs` and `/songs/<song>`. These
-  are rewritten to their page by the site's Caddy (`deploy/Caddyfile`), by
-  the dev and test servers (`pageRoutes` in `vite.config.ts`), and by the
-  offline copy (`pageOf` in `sw.js`). A routed page sets its `<base>` to the
-  site's root first thing, so its files load from any depth. A browser's
-  preload scanner may still ask for them one folder down
-  (`/songs/assets/…`), before that script has run, so those addresses serve
-  the root's files too (the same three places, `fileOf` in `sw.js`). The output and
-  stage windows are opened by the app, and keep their file names.
-- **The planner** (`plan.html`, `src/planner/`): the operator window
+- **Pages and their addresses.** Every page people or windows open is one
+  page, `index.html`, and one router (TanStack Router, routes in code:
+  `src/router.tsx`), under the site's root as its basepath (`/presenter/` on
+  the site). Only the hidden frames (`office.html`, `listen.html`) and the
+  render check (`render.html`) are documents of their own.
+
+  | Page            | Components           | Addresses                                                                         |
+  | --------------- | -------------------- | --------------------------------------------------------------------------------- |
+  | The operator    | `operator/pages.tsx` | `/` the operator, `/plan` the planner (signed in), `/sign-in?redirect=…`          |
+  | The songs page  | `songs/pages.tsx`    | `/songs`, `/songs/<song>`; signed in: `/songs/new`, `/songs/<song>/edit`; `/songs/sign-in` |
+  | The remote      | `remote/pages.tsx`   | `/remote` (told its computer after `#`), `/remote/computers` (signed in)          |
+  | Output, stage   | `output/Output.tsx`, `stage/Stage.tsx` | `/output`, `/stage`: opened by the operator              |
+
+  ```mermaid
+  flowchart LR
+    S["index.html: the shell (router.tsx)"] -->|"/, /plan, /sign-in"| O["operator/pages.tsx + its styles"]
+    S -->|"/songs/…"| G["songs/pages.tsx + its styles"]
+    S -->|"/remote/…"| R["remote/pages.tsx + its styles"]
+    S -->|"/output, /stage"| W["Output.tsx, Stage.tsx + their styles"]
+    A["/plan, signed out"] -->|guard: beforeLoad| B["/sign-in?redirect=/plan"]
+    B -->|signed in| C["/plan"]
+  ```
+
+  - **Each page's code and styles load with its route**
+    (`lazyRouteComponent`): the shell is the router and the routes' guards,
+    nothing more. Each page has its own stylesheet (`styles.css`: its theme,
+    its palette) and sets its body's classes (`usePage`), and a route's
+    `head` sets the title, the theme colour and the operator's manifest.
+  - **A document shows one page** (`shared/routing/page.ts`): going from one
+    to another (the remote to `/sign-in`, sign-in to `/remote/computers`)
+    loads afresh, so no page's styles stay on another. The operator and the
+    planner are separate page loads too, never a route change: what the
+    operator starts (its output windows, the frames, the remote, the
+    presenting lock) is the operator's alone.
+  - **Typed links.** The router is registered (`Register`), so every `to`,
+    route id (`getRouteApi`), parameter and search is checked by TypeScript.
+  - **Signed-in routes.** A route that needs the account has a guard
+    (`requireAccount` in `shared/routing/auth.ts`, its `beforeLoad`): signed
+    out, it goes to a sign-in route with the address to come back to as
+    `redirect`. It looks only at this device's sign-in (`account.ts`), never
+    the server, so the pages open offline. The desktop app always passes: it
+    works without an account. Signed out while open (`onSignedOut` in
+    `sync.ts`: here, by another device, or the password changed), the router
+    checks its guards again (`router.invalidate()`). The remote signs in on
+    the operator's `/sign-in`.
+  - **Where to go after signing in** is only ever an address on this site
+    (`safeRedirect`): another site's address, `//host` or a full URL goes to
+    the site's start instead.
+  - **On Presenter Companion** the remote is at `/`, alone. The operator page
+    gives the companion `index.html` marked `data-page="remote"`
+    (`uploadFiles` in `useRemoteHost.ts`), under the name `/remote.html`,
+    which installed companions serve at `/`. Marked, the router maps `/` to
+    `/remote` (`companionRewrite` in `paths.ts`). The companion gets the shell
+    and the remote's chunks only (`remoteFiles` in `vite.config.ts`).
+  - **A reload at any address** reaches `index.html` in four places: the
+    site's Caddy (`deploy/Caddyfile`), the dev and test servers (Vite's own
+    fallback), the offline copy (`pageOf` in `sw.js`) and the desktop app
+    (its `app://` handler). Anything with a file's extension is a file. The
+    page sets its `<base>` to the site's root first thing (the script in
+    `index.html`, which names the routes' first folders), so its files load
+    from any depth. A browser's preload scanner may still ask for them at the
+    address's folder (`/songs/assets/…`), before that script has run, so
+    those addresses serve the root's files too (`routePage` in
+    `vite.config.ts`, the Caddyfile, `fileOf` in `sw.js`).
+- **The planner** (`/plan`): the operator window
   (`App.tsx`, `useOperator.ts`) with `planner` set. It has no Live panel,
   output, alerts or remote. It never posts on the output channel, because an
   operator's output may be open in the same browser, and its live keys are
-  off. `mount.tsx` starts either page.
-- **The songs page** (`songs.html`, `src/songs/`): the only page with no
+  off.
+- **The songs page** (`/songs`, `src/songs/`): the only page with no
   sign-in.
   - It reads `GET /api/public/songs`: every song of the church's account,
     with only their words, credits and links, and its collections for the
@@ -412,8 +473,12 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     (`songs-account`), else the only account.
   - It keeps the last answer in localStorage, and the offline copy, so it
     opens without internet.
-  - It routes in the page: `/songs` is the list and `/songs/<song>` a song,
-    with the history API.
+  - Its routes (`songs/pages.tsx`): `/songs` is the list and
+    `/songs/<song>` a song; `SongsLayout.tsx` fetches the songs once for all
+    of them and keeps the search and collection while a song is open.
+    Adding (`/songs/new`) and editing (`/songs/<song>/edit`) need the
+    account, and an account that lets the page add songs (else back to the
+    list); signed out, they go to `/songs/sign-in` and come back.
   - Signed in as that account (`/api/me` says `songsPage`), it adds and edits
     songs straight on the server (`sendSong`). It keeps no library of its own.
     An edit first reads the whole record (`GET /api/docs/songs/<id>`), so
@@ -683,7 +748,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     screen's position with `#fill`. The window then asks for full screen, and
     shows "Click to fill this screen" when the browser wants a click first.
   - The desktop app gets them from Electron's `screen` module. The operator
-    window passes the choice in the address (`output.html?screen=…`), and
+    window passes the choice in the address (`output?screen=…`), and
     `main.ts` places the window full screen.
   - A screen is saved by its name and position, since ids change between
     sessions; a saved screen that is gone falls back to automatic.
@@ -999,7 +1064,7 @@ What it keeps and how:
 - It serves `apps/web/dist` from `app://presenter/`, so both windows share one
   origin. Under `file://` they would not reliably share IndexedDB and
   BroadcastChannel.
-- It catches the operator's `window.open("output.html")` and places that
+- It catches the operator's `window.open("output")` (`/output`) and places that
   window by `screens.ts` (imported as TypeScript: Electron's Node strips the
   types; `packages/core/src/screens.ts` links to the file in core, and the
   packaged app gets a copy): full screen on its display, or a 960×540 window

@@ -1,4 +1,5 @@
-/* The render check page (tools/e2e/render.mjs): the app's stylesheet, the slides' element defaults, then this page's own. */
+/* The render check page (tools/e2e/render.mjs): the app's stylesheet and the slides' element
+   defaults. The page itself (transparent, nothing but the stage, whose own background is off:
+   Stage's `transparent`) is classes on render.html's body. */
 @import "../shared/styles/app.css";
 @import "../shared/slides/base.css" layer(base);
-@import "./base.css" layer(base);

@@ -3,8 +3,8 @@
 // sees (with a note when that is Black, Clear or Logo), the next slide, a
 // clock, and messages sent to the stage only.
 import { useEffect, useState } from "react";
-import { createRoot } from "react-dom/client";
-import { outputBus, type BusMessage, type LiveState } from "../shared/platform/platform.ts";
+import { type BusMessage, type LiveState, outputBus } from "../shared/platform/platform.ts";
+import { usePage } from "../shared/routing/page.ts";
 import { useFillScreen } from "../shared/slides/FillScreen.tsx";
 import "./styles.css";
 
@@ -35,7 +35,9 @@ function Countdown({ endsAt }: { endsAt: number }) {
   );
 }
 
-function Stage() {
+export function Stage() {
+  // black, nothing scrolls (white text)
+  usePage("stage", "m-0 overflow-hidden bg-[#000] text-[#fff]");
   const [state, setState] = useState<LiveState | null>(null);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -107,5 +109,3 @@ function Stage() {
     </div>
   );
 }
-
-createRoot(document.getElementById("root")!).render(<Stage />);

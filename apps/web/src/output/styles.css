@@ -1,7 +1,7 @@
-/* The output window: the app's stylesheet, the slides' element defaults, then this page's own. */
+/* The output window: the app's stylesheet and the slides' element defaults. The page itself (black,
+   nothing scrolls) is classes on its body, set by Output.tsx (usePage). */
 @import "../shared/styles/app.css";
 @import "../shared/slides/base.css" layer(base);
-@import "./base.css" layer(base);
 
 /* an alert fades in (shared/slides/Alerts.tsx) */
 @keyframes alert-in {

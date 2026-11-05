@@ -1,5 +1,5 @@
 // Web e2e scenarios: the planner, and one presenting window per browser.
-import { expect, expectEqual, out, outputState, watchErrors } from "../lib.mjs";
+import { expect, expectEqual, out, outputState, signInIfAsked, watchErrors } from "../lib.mjs";
 import {
   accounts,
   browser,
@@ -20,7 +20,39 @@ import {
   URL,
 } from "./setup.mjs";
 
+/** Where a page is, from the site's root: "plan", "sign-in?redirect=…". */
+const at = (page) => {
+  const u = new globalThis.URL(page.url());
+  return u.pathname.slice(new globalThis.URL(URL).pathname.length) + u.search;
+};
+
 export const scenarios = [
+  [
+    "sign-in first (0.28): the planner's address, signed out, asks to sign in and comes back to it; signed in, sign-in goes on; another site's address isn't followed",
+    async () => {
+      const c = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      const p = await c.newPage();
+      watchErrors(p, errors);
+      await p.goto(`${URL}plan`);
+      await p.getByRole("form", { name: "Sign in" }).waitFor();
+      expectEqual(at(p), "sign-in?redirect=%2Fplan", "the sign-in page's address");
+      await p.getByRole("heading", { name: "Presenter · Planner" }).waitFor();
+      await signInIfAsked(p, accounts.get(context));
+      await p.getByText("Planner", { exact: true }).waitFor();
+      expectEqual(at(p), "plan", "back at the planner, signed in");
+      // signed in already, sign-in's address goes where it was going
+      await p.goto(`${URL}sign-in?redirect=%2Fplan`);
+      await p.getByText("Planner", { exact: true }).waitFor();
+      expectEqual(at(p), "plan", "sign-in, signed in: on to the planner");
+      // never to another site, whatever the address says
+      for (const elsewhere of ["//example.com/plan", "https://example.com/"]) {
+        await p.goto(`${URL}sign-in?redirect=${encodeURIComponent(elsewhere)}`);
+        await p.getByTestId("topbar").waitFor();
+        expectEqual(at(p), "", `${elsewhere}: the operator instead`);
+      }
+      await c.close();
+    },
+  ],
   [
     "the planner: the schedule and library without Live; its song and note reach the operator; it leaves the output alone",
     async () => {

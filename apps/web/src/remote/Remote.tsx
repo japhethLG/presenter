@@ -63,17 +63,23 @@ const SIDE_PANEL = "tall:flex-1 tall:overflow-y-auto";
 /** A phone's schedule and library: the screen's height, less its bars. */
 const PHONE_LIST_PANEL = "min-h-[calc(100dvh-var(--top)-var(--tabbar)-120px)]";
 
-export function Remote({ client }: { client: RemoteClient }) {
+/** `speaker`: the speaker view (for the stage), as the address has it (src/router.tsx); `setSpeaker` changes it. */
+export function Remote({
+  client,
+  speaker,
+  setSpeaker,
+}: {
+  client: RemoteClient;
+  speaker: boolean;
+  setSpeaker(on: boolean): void;
+}) {
   const [state, setState] = useState<RemoteState>();
   const [conn, setConn] = useState<Connection>({ phase: "connecting" });
   const [note, setNote] = useState<string>();
   const [view, setView] = useState<PhoneView>("live");
   const [side, setSide] = useState<SideView>("preview");
   const [sidebar, setSidebar] = useState<"schedule" | "library">("schedule");
-  // the speaker view (for the stage), and the alerts sheet
-  const [speaker, setSpeaker] = useState(
-    () => new URLSearchParams(location.hash.slice(1)).get("view") === "speaker",
-  );
+  // the alerts sheet
   const [alerts, setAlerts] = useState(false);
   const layout = useLayout();
   /** Asked for a code last: the pairing screen stays while one is tried. */

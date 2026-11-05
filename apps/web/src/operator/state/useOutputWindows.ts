@@ -1,7 +1,7 @@
 // The output and stage display windows (popups; Electron places them on their screens).
 import { useEffect, useRef, useState } from "react";
-import { desktop } from "../../shared/platform/platform.ts";
 import { device } from "../../shared/data/store.ts";
+import { desktop } from "../../shared/platform/platform.ts";
 import {
   canPlace,
   getScreens,
@@ -28,24 +28,24 @@ export function useOutputWindows({
     if (desktop) {
       // the desktop app places it (apps/desktop/main.js), told the choice in the address
       w = open(
-        `${kind}.html${choice ? `?screen=${encodeURIComponent(choice)}` : ""}`,
+        `${kind}${choice ? `?screen=${encodeURIComponent(choice)}` : ""}`,
         `presenter-${kind}`,
         "popup,width=960,height=540",
       );
     } else if (!canPlace() || (!severalScreens() && !choice)) {
       // nowhere else to put it, and no screen chosen: opened at once, while the click still
       // counts (Safari and Firefox block a pop-up opened after an await)
-      w = open(`${kind}.html`, `presenter-${kind}`, "popup,width=960,height=540");
+      w = open(kind, `presenter-${kind}`, "popup,width=960,height=540");
     } else {
       // the browser asks the operator once, and only when there is another screen to use
       const target = placementOf(kind, await getScreens(true));
       w = target
         ? open(
-            `${kind}.html#fill`,
+            `${kind}#fill`,
             `presenter-${kind}`,
             `popup,fullscreen,left=${target.left},top=${target.top},width=${target.width},height=${target.height}`,
           )
-        : open(`${kind}.html`, `presenter-${kind}`, "popup,width=960,height=540");
+        : open(kind, `presenter-${kind}`, "popup,width=960,height=540");
     }
     if (!w)
       return setStatus(

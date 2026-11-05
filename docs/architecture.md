@@ -48,7 +48,20 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   of the songs and themes its items use; when it is opened, the library's
   own copies take precedence.
 - `scripture.ts` parses references such as "Jn 3:16-18", "1 Cor 13" and
-  "Jude 3".
+  "Jude 3". Since 0.29 any mark but a dash separates a chapter from its
+  verse: "genesis 1 1", "gen 1.1", "ps 23 v 4", "rom 8 28 to 30", and three
+  numbers in a row are a chapter and a range ("jn 3 16 18"). A book's name a
+  letter or two wrong ("genisis", "mathew") is read as the one book it's
+  nearest to, but only with a chapter after it, so words of a verse are never
+  taken for a book. When a few letters fit several books ("jo", "jn"), the
+  one most often read wins (`bookRank`).
+- `complete.ts` is the search boxes' inline completion: the rest of a book's
+  name (`completeBook`) or a song's title (`completeTitle`), shown greyed
+  after what is typed by `shared/ui/useInlineCompletion.tsx`; Tab or →
+  takes it, a deletion or Escape puts it away. The operator's song and
+  scripture boxes have it, and so do the remote's, which get each Bible's
+  book names with the library. A passage added from the scripture box keeps
+  its proper form ("genisis 1 1" is added as Genesis 1:1).
 - `slides.ts` turns an item into slides:
   - songs: one slide per section, with the credit on the first;
   - scripture: one slide per verse, with the reference as the caption;

@@ -1,9 +1,11 @@
+import { type BibleBook, completeBook, completeTitle } from "@ewport/core";
+import type { RemoteItem, RemoteLibrary } from "@ewport/protocol";
 import { BookOpen, Music, Presentation } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useInlineCompletion } from "../shared/ui/useInlineCompletion.tsx";
 import type { RemoteClient } from "./client.ts";
-import type { RemoteItem, RemoteLibrary } from "@ewport/protocol";
-import type { Run } from "./parts.ts";
 import { ItemRow, typeIcon } from "./ItemRow.tsx";
+import type { Run } from "./parts.ts";
 import { Button } from "./ui/Button.tsx";
 import { Select } from "./ui/Field.tsx";
 import { List, Panel } from "./ui/Panel.tsx";
@@ -62,6 +64,33 @@ export function LibraryPanel({
     );
     return () => clearTimeout(t);
   }, [q, client]);
+  // a song's title or a book's name begun: the rest of it, greyed, for Tab or → (as the operator's)
+  const titles = useInlineCompletion({
+    value: q,
+    complete: (v) =>
+      tab === "songs" && lib
+        ? completeTitle(
+            v,
+            lib.songs.map((s) => s.title),
+          )
+        : undefined,
+    onAccept: setQ,
+  });
+  const books = useMemo<BibleBook[]>(
+    () =>
+      (lib?.bibles.find((b) => b.id === bible)?.books ?? []).map((name, i) => ({
+        number: i + 1,
+        name,
+        abbrev: "",
+        chapters: [],
+      })),
+    [lib, bible],
+  );
+  const reference = useInlineCompletion({
+    value: ref,
+    complete: (v) => completeBook(v, books),
+    onAccept: (name) => setRef(`${name} `),
+  });
   const needle = q.trim().toLowerCase();
   const songs = useMemo(() => {
     if (!lib) return [];
@@ -123,6 +152,8 @@ export function LibraryPanel({
           aria-label={tab === "songs" ? "Search songs" : `Search ${tab}`}
           value={q}
           onChange={(e) => setQ(e.target.value)}
+          {...titles.inputProps}
+          after={titles.ghost}
         />
       )}
       {lib && tab === "songs" && (
@@ -170,9 +201,11 @@ export function LibraryPanel({
             </Select>
             <SearchField
               aria-label="Reference"
-              placeholder="Jn 3:16, or words of a verse"
+              placeholder="Jn 3:16, gen 1 1, or words of a verse"
               value={ref}
               onChange={(e) => setRef(e.target.value)}
+              {...reference.inputProps}
+              after={reference.ghost}
             />
             <Button type="submit" variant="primary">
               Find

@@ -270,7 +270,7 @@ export const scenarios = [
         "the collections",
       );
       // and the files: a Bible, and a picture
-      await scheduleItem(p, "Jn 3:16-18").click();
+      await scheduleItem(p, "John 3:16-18").click();
       await thumbs(p, "Preview").first().waitFor({ timeout: 30_000 });
       expectEqual(
         await thumbLabels(p, "Preview"),

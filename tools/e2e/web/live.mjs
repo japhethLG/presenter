@@ -469,7 +469,7 @@ export const scenarios = [
   [
     "shows scripture with its reference, and media full screen",
     async () => {
-      await scheduleItem(page, "Jn 3:16-18").dblclick();
+      await scheduleItem(page, "John 3:16-18").dblclick();
       await output.getByText("16 For God so loved the world").waitFor();
       expectEqual((await outputState(output)).caption, "John 3:16 (KJV)", "scripture caption");
       await output.screenshot({ path: `${out}/output-scripture.png` });

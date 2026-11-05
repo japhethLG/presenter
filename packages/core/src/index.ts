@@ -1,6 +1,7 @@
 export * from "./model.ts";
 export * from "./scheduleFile.ts";
 export * from "./scripture.ts";
+export * from "./complete.ts";
 export * from "./slides.ts";
 export * from "./songText.ts";
 export * from "./themeEdit.ts";

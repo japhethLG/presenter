@@ -218,7 +218,8 @@ export const scenarios = [
         await v.goto(`${URL}remote`);
         const signIn = v.getByRole("form", { name: "Sign in" });
         await signIn.waitFor({ timeout: 15_000 });
-        expect(v.url().endsWith("/sign-in?redirect=%2Fremote"), `signing in first: ${v.url()}`);
+        const back = encodeURIComponent(`${new globalThis.URL(URL).pathname}remote`);
+        expect(v.url().endsWith(`/sign-in?redirect=${back}`), `signing in first: ${v.url()}`);
         await signIn.getByLabel("User name").fill(accounts.get(context));
         await signIn.getByLabel("Password").fill(TEST_PASSWORD);
         await signIn.getByRole("button", { name: "Sign in" }).click();

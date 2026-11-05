@@ -33,15 +33,17 @@ export const scenarios = [
       const c = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       const p = await c.newPage();
       watchErrors(p, errors);
+      // where to come back to: the address as the browser has it (/presenter/plan on the site)
+      const plan = encodeURIComponent(`${new globalThis.URL(URL).pathname}plan`);
       await p.goto(`${URL}plan`);
       await p.getByRole("form", { name: "Sign in" }).waitFor();
-      expectEqual(at(p), "sign-in?redirect=%2Fplan", "the sign-in page's address");
+      expectEqual(at(p), `sign-in?redirect=${plan}`, "the sign-in page's address");
       await p.getByRole("heading", { name: "Presenter · Planner" }).waitFor();
       await signInIfAsked(p, accounts.get(context));
       await p.getByText("Planner", { exact: true }).waitFor();
       expectEqual(at(p), "plan", "back at the planner, signed in");
       // signed in already, sign-in's address goes where it was going
-      await p.goto(`${URL}sign-in?redirect=%2Fplan`);
+      await p.goto(`${URL}sign-in?redirect=${plan}`);
       await p.getByText("Planner", { exact: true }).waitFor();
       expectEqual(at(p), "plan", "sign-in, signed in: on to the planner");
       // never to another site, whatever the address says

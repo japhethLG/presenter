@@ -76,7 +76,7 @@ export function LivePanel({
         <Button
           type="button"
           className={STEP}
-          disabled={!s.live}
+          disabled={!s.live || s.live.canPrev === false}
           aria-label="Previous slide"
           onClick={() => run({ cmd: "prev", at })}
         >
@@ -86,7 +86,7 @@ export function LivePanel({
         <Button
           type="button"
           className={cn(STEP, "bg-surface-3")}
-          disabled={!s.live}
+          disabled={!s.live || s.live.canNext === false}
           aria-label="Next slide"
           onClick={() => run({ cmd: "next", at })}
         >
@@ -160,7 +160,7 @@ export function LiveBar({ s, run, onOpen }: { s: RemoteState; run: Run; onOpen()
         size="icon"
         type="button"
         className="w-tap min-h-tap"
-        disabled={!s.live}
+        disabled={!s.live || s.live.canPrev === false}
         aria-label="Previous slide"
         onClick={() => run({ cmd: "prev", at })}
       >
@@ -171,7 +171,7 @@ export function LiveBar({ s, run, onOpen }: { s: RemoteState; run: Run; onOpen()
         size="icon"
         type="button"
         className="w-tap min-h-tap bg-surface-3 hover:not-disabled:bg-surface-3 active:not-disabled:bg-surface-3"
-        disabled={!s.live}
+        disabled={!s.live || s.live.canNext === false}
         aria-label="Next slide"
         onClick={() => run({ cmd: "next", at })}
       >

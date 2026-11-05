@@ -331,6 +331,20 @@ export function useLive({
     setStatus,
   });
 
+  /**
+   * Whether Next (1) or Previous (-1) would do anything (move, above): another slide of the live
+   * item, or the next or previous schedule item. A presentation the output's slideshow plays may
+   * have clicks left on any slide: both do something then.
+   */
+  const canStep = (by: 1 | -1) => {
+    if (!live) return false;
+    if (liveShow && playing === liveShow.file) return true;
+    const index = live.index + by;
+    if (index >= 0 && index < liveSlides.length) return true;
+    const at = schedule.items.findIndex((x) => x.id === live.item.id);
+    return at >= 0 && Boolean(schedule.items[at + by]);
+  };
+
   return {
     goLive,
     backTo,
@@ -338,6 +352,7 @@ export function useLive({
     switchTab,
     closeTab,
     step,
+    canStep,
     showAt,
     slideshowOf,
     liveShow,

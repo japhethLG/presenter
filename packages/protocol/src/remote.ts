@@ -30,6 +30,9 @@ export interface RemoteState {
     index: number;
     tab?: LiveTab;
     slides: RemoteSlides;
+    /** Whether Previous and Next would do anything: false on the first slide of the schedule's first item, the last of its last (since 0.29; left out by an older operator page: both do). */
+    canPrev?: boolean;
+    canNext?: boolean;
   };
   /** Live's tabs (Words, Presentations, Media), in order: what each shows, and which is on the output. */
   tabs: { tab: LiveTab; title: string; item?: string; active: boolean }[];

@@ -296,6 +296,8 @@ export function useRemoteHost(op: Operator) {
               index: live.index,
               tab: op.tabs.active ?? undefined,
               slides: liveSlides,
+              canPrev: op.canStep(-1),
+              canNext: op.canStep(1),
             }
           : null,
       tabs: liveTabs(op.grouping).map((tab) => ({

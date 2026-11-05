@@ -1,4 +1,4 @@
-// The app's two fonts (fonts.css: Inter, Source Serif 4), for LibreOffice too.
+// The app's two fonts (styles/fonts.css: Inter, Source Serif 4), for LibreOffice too.
 // Its WebAssembly build carries only its own (Liberation, Carlito, DejaVu…),
 // so a template's slides came out in look-alikes. These are the same files
 // the app shows, as fontsource ships them (WOFF), made TrueType again

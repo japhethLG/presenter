@@ -5,7 +5,8 @@ components are in `apps/web/src/shared/ui/`.
 
 ```mermaid
 flowchart LR
-  tokens[shared/styles/tokens.css<br/>colours, sizes, type] --> theme[shared/styles/app.css<br/>@theme: Tailwind's theme]
+  tokens[styles/tokens.css<br/>colours, sizes, type] --> theme[styles/app.css<br/>@theme: Tailwind's theme]
+  theme --> pages[styles/operator.css, songs.css,<br/>remote.css, screens.css<br/>a page's palette and defaults]
   theme --> utilities[utilities in components<br/>bg-surface-1, h-control, text-sm]
   utilities --> ui[shared/ui/<br/>Button, Field, Dialog, Menu…]
   ui --> features[operator/, remote/, songs/…]
@@ -16,20 +17,27 @@ flowchart LR
 
 | What | Where |
 |---|---|
-| Tokens: every colour, radius, size and type size, dark and light | `shared/styles/tokens.css` |
-| Tailwind's theme, built on the tokens, and the cascade layers | `shared/styles/app.css` |
-| A page's element defaults: the type, the page, focus rings, scrollbars | the page's `base.css` (`operator/`, `remote/`, `songs/`, `shared/slides/`…), in the base layer |
+Every stylesheet is in `apps/web/src/styles/`. Components have none: they are
+utilities.
+
+| What | Where |
+|---|---|
+| Tokens: every colour, radius, size and type size, dark and light | `styles/tokens.css` |
+| Tailwind's theme, built on the tokens, and the cascade layers | `styles/app.css` |
+| A page's stylesheet: its own palette or sizes, its element defaults (the type, the page, focus rings, scrollbars), its theme keys, variants and keyframes | `styles/operator.css`, `songs.css`, `remote.css`, `screens.css` (the output, the stage display, the render check) |
+| The element defaults of the pages that show slides | `styles/slides.css` (into the base layer of the pages' stylesheets) |
+| The slides' fonts | `styles/fonts.css` (imported by `SlideView.tsx`) |
 | What a component looks like | utilities in its `className`, in the component |
 | A look used in several places (a button, a field, a dialog) | a component in `shared/ui/` |
-| A page's own palette or sizes (the songs page, the remote) | the page's `tokens.css`, and theme keys in its `styles.css` |
-| Keyframes | the page's `styles.css`, in the components layer |
 
-Each page's routes import its `styles.css`, which imports `app.css` first:
-`operator/pages.tsx`, `remote/pages.tsx`, `songs/SongsLayout.tsx`,
-`output/Output.tsx`, `stage/Stage.tsx` (and the render check's
-`render/main.tsx`). They load with the page's route (`src/router.tsx`), so a
-document has one page's styles; a page's body classes (the output's black)
-are set by its layout (`usePage`).
+A page's stylesheet is its own Tailwind entry: it imports `app.css` first,
+then puts its palette in the theme layer and its element defaults in the base
+layer. Its routes import it (`operator/pages.tsx`, `remote/pages.tsx`,
+`songs/SongsLayout.tsx`, `output/Output.tsx`, `stage/Stage.tsx`, and the
+render check's `render/main.tsx`), so it loads with the page's route
+(`src/router.tsx`): a document has one page's styles, and no page's palette
+reaches another. A page's body classes (the output's black) are set by its
+layout (`usePage`).
 
 ## The theme
 
@@ -118,7 +126,7 @@ The move kept every computed style as the hand-written CSS had it. These are
 the places where Tailwind's obvious utility computes something else:
 
 - **Hover** in the operator window is a plain `:hover` (`@custom-variant
-  hover (&:hover)` in `operator/styles.css`), without Tailwind's
+  hover (&:hover)` in `styles/operator.css`), without Tailwind's
   `@media (hover: hover)`. The remote keeps Tailwind's.
 - **Order, not specificity.** Tailwind orders variants itself (`hover`, then
   `focus`, then `active`; `aria-*` and `data-*` after those). Where a state
@@ -152,12 +160,12 @@ the places where Tailwind's obvious utility computes something else:
   the `<body>`: set by the page's layout (`usePage("output", "…")`), and in
   `render.html` for the render check. The text outline and drop shadow
   are the variables `--outline` and `--drop` behind one `text-shadow`.
-- **The songs page** has its own palette, `songs/tokens.css` (dark, and light
+- **The songs page** has its own palette, in `styles/songs.css` (dark, and light
   under `prefers-color-scheme: light`), which replaces the app's colours on
-  that page, and theme keys of its own in `songs/styles.css` (`text-meta`,
+  that page, and theme keys of its own there (`text-meta`,
   `text-body`, `font-title`, `rounded-lg`…).
-- **The phone remote** has its sizes in `remote/tokens.css` (`--tap` 44px,
-  `--gutter`, the safe-area edges), theme keys in `remote/styles.css`
+- **The phone remote** has its sizes in `styles/remote.css` (`--tap` 44px,
+  `--gutter`, the safe-area edges), and theme keys there
   (`min-h-tap`, `p-gutter`…), and the variants `narrow:`, `narrower:`,
   `narrowest:` and `tall:`. Its layout (phone, tablet, desktop) is
   `data-layout` on the page's root, read with `in-data-[layout=phone]:`.

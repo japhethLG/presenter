@@ -1,0 +1,95 @@
+/* The choir's songs page, loaded with its routes (songs/SongsLayout.tsx): the app's stylesheet, then
+   the page's palette over the app's tokens (the operator's colours, light or dark as the phone is:
+   bg-surface-2, border-line, text-fg… are this page's; --bg and --surface its own), its element
+   defaults (phones first, its type, the focus ring) and its theme keys. */
+@import "./app.css";
+
+@layer theme {
+  :root {
+    --bg: #111214;
+    --surface: #1a1b1f;
+    --surface-2: #24262b;
+    --border: #2a2c32;
+    --text-1: #ebecee;
+    --text-2: #a2a5ac;
+    --text-3: #8e9299;
+    --accent: #3d8bfd;
+    --accent-soft: rgb(61 139 253 / 0.16);
+    --warn: #e8a33d;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f5f6f8;
+      --surface: #ffffff;
+      --surface-2: #eaecf0;
+      --border: #dfe2e7;
+      --text-1: #1a1c20;
+      --text-2: #4a4f58;
+      --text-3: #5f646e;
+      --accent: #1d6ae0;
+      --accent-soft: rgb(29 106 224 / 0.12);
+      --warn: #9a5a00;
+    }
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      color-scheme: light;
+    }
+  }
+  * {
+    box-sizing: border-box;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text-1);
+    font:
+      16px / 1.45 system-ui,
+      -apple-system,
+      "Segoe UI",
+      sans-serif;
+  }
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+  button,
+  input {
+    font: inherit;
+    color: inherit;
+  }
+  button {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* The page's own theme keys, on top of the app's: its palette (tokens.css), and the phone sizes it
+   uses more than once. */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+
+  --text-meta: 14px; /* secondary text: counts, credits, chips, labels, notes */
+  --text-body: 16px; /* the page's body, fields and buttons */
+
+  --font-weight-title: 650;
+  --tracking-tight: -0.01em;
+
+  --radius-lg: 8px; /* buttons, notes */
+  --radius-xl: 10px; /* fields, the main button */
+  --radius-2xl: 12px; /* the list */
+}

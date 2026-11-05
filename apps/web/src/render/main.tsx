@@ -1,11 +1,12 @@
 // Test-only page for tools/e2e/render.mjs: draws a slide's text (no
 // background) on a transparent page, at a given stage size and font, so it
 // can be compared with EasyWorship's own text renders. Not linked from the app.
+
+import type { SlideContent, Theme } from "@ewport/core";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import type { SlideContent, Theme } from "@ewport/core";
 import { SlideText, Stage, type StageSize } from "../shared/slides/SlideView.tsx";
-import "./styles.css";
+import "../styles/screens.css";
 
 interface RenderRequest {
   slide: SlideContent;

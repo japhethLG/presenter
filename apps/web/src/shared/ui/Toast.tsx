@@ -32,7 +32,7 @@ const CLOSE = cn(
 
 /**
  * One message at a time, at the bottom of the window; it goes after a few seconds (the old
- * `.toast`; its keyframes, `toast-in`, are in operator/styles.css). Tests find it by `data-slot="toast"`.
+ * `.toast`; its keyframes, `toast-in`, are in styles/operator.css). Tests find it by `data-slot="toast"`.
  */
 export function Toast({
   text,

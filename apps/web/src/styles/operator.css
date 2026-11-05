@@ -1,0 +1,90 @@
+/* The operator window (and the planner), loaded with its routes (operator/pages.tsx): the app's
+   stylesheet, the window's element defaults (the type, the page, headings, focus and scrollbars),
+   variants and keyframes (docs/styling.md). */
+@import "./app.css";
+@import "./slides.css" layer(base);
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    font:
+      var(--fs-md) / 1.4 system-ui,
+      -apple-system,
+      "Segoe UI",
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    background: var(--surface-0);
+    color: var(--text-1);
+    overflow: hidden;
+  }
+  h1,
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
+  :focus {
+    outline: none;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--surface-4);
+    border: 2px solid var(--surface-1);
+    border-radius: 6px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--scroll-hover);
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  /* hidden means hidden, whatever display a component's utilities give it (the Library, while an
+   editor has its place) */
+  [hidden] {
+    /* biome-ignore lint/complexity/noImportantStyles: hidden must win over any display a component sets */
+    display: none !important;
+  }
+}
+
+/*
+ * `hover:` without Tailwind's `@media (hover: hover)` guard, on this page: the operator window is a
+ * desktop tool, and its hover states show under any pointer, as they always have (the phone remote
+ * keeps Tailwind's guard). The variant keeps its place in Tailwind's order, before focus and active.
+ */
+@custom-variant hover (&:hover);
+
+@layer components {
+  /* the toast coming in (shared/ui/Toast.tsx) */
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translate(-50%, 6px);
+    }
+  }
+  /* the sync button's icon while syncing (settings/Account.tsx) */
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}

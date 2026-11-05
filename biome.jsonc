@@ -5,7 +5,7 @@
     "includes": ["**", "!**/*.md", "!packages/core/test/fixtures", "!tools/e2e/fixtures"]
   },
   "css": {
-    // Tailwind's @theme, @utility and @variant (apps/web/src/shared/styles/app.css)
+    // Tailwind's @theme, @utility and @variant (apps/web/src/styles/app.css)
     "parser": { "tailwindDirectives": true }
   },
   "formatter": {

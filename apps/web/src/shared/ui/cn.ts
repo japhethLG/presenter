@@ -1,7 +1,7 @@
 import { type ClassValue, clsx } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
 
-/** The theme's own scales (app.css), and a page's additions to them (its styles.css). */
+/** The theme's own scales (app.css), and a page's additions to them (styles/<page>.css). */
 export interface ThemeKeys {
   text?: string[];
   spacing?: string[];

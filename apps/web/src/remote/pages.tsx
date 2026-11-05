@@ -10,7 +10,7 @@ import { ChooseComputer } from "./Computers.tsx";
 import { RemoteClient } from "./client.ts";
 import { Remote } from "./Remote.tsx";
 import { Banner } from "./ui/Banner.tsx";
-import "./styles.css";
+import "../styles/remote.css";
 
 export function RemoteLayout() {
   usePage("remote", "remote-page");

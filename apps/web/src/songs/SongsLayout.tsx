@@ -9,7 +9,7 @@ import { startOffline } from "../shared/platform/offline.ts";
 import { usePage } from "../shared/routing/page.ts";
 import { fetchSongs, type Kept, loadKept, type SongsPage } from "./data.ts";
 import { Empty, Note, Page } from "./ui/Page.tsx";
-import "./styles.css";
+import "../styles/songs.css";
 
 interface SongsContext {
   page: SongsPage;

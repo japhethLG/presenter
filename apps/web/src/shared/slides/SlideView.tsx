@@ -1,27 +1,27 @@
 import {
+  DEFAULT_FONT_SIZE,
+  type Fill,
+  PAGE_VIEW,
+  type PageView,
+  pageRect,
+  type SlideContent,
+  type TextBox,
+  type Theme,
+} from "@ewport/core";
+import {
   createContext,
+  type ReactNode,
   useContext,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
-  type ReactNode,
 } from "react";
-import {
-  DEFAULT_FONT_SIZE,
-  PAGE_VIEW,
-  pageRect,
-  type Fill,
-  type PageView,
-  type SlideContent,
-  type TextBox,
-  type Theme,
-} from "@ewport/core";
-import { knownMediaUrl, mediaUrl, type OutputMode } from "../platform/platform.ts";
 import { onMediaChange } from "../data/store.ts";
+import { knownMediaUrl, mediaUrl, type OutputMode } from "../platform/platform.ts";
 import { EmbedLayer } from "./Embed.tsx";
 import { followedAt, MediaPlaybackContext } from "./MediaPlayback.ts";
-import "./fonts.css";
+import "../../styles/fonts.css";
 
 // Every view renders the same stage, 1920×1080 by default, and scales it, so
 // text is fitted once at stage size and wraps identically in thumbnails,

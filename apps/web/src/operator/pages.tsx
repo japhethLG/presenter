@@ -12,7 +12,7 @@ import { usePage } from "../shared/routing/page.ts";
 import { App } from "./App.tsx";
 import { SignInPage } from "./settings/Account.tsx";
 import { followAppearance } from "./state/appearance.ts";
-import "./styles.css";
+import "../styles/operator.css";
 
 export function OperatorLayout() {
   usePage("operator");

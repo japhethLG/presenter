@@ -1,5 +1,12 @@
 import { createHash } from "node:crypto";
-import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  createReadStream,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import listen from "@ewport/listen/models.json" with { type: "json" };
@@ -233,9 +240,10 @@ function offlineCopy(): Plugin {
   return {
     name: "offline-copy",
     apply: "build",
-    generateBundle(_, bundle) {
+    // once the build is written: the files as they are (a chunk of styles alone, say, has no
+    // script by then, and a file listed but missing stops the offline copy from installing)
+    writeBundle(options, bundle) {
       const publicDir = resolve(import.meta.dirname, "public");
-      // the pages are added to the bundle after this runs; their scripts and styles are in it already
       const files = [
         ...PAGES.map((p) => `${p}.html`),
         "remote-files.json",
@@ -243,6 +251,9 @@ function offlineCopy(): Plugin {
         ...Object.keys(bundle).filter((f) => f.startsWith("assets/") || f.startsWith("office/")),
         ...readdirSync(publicDir),
       ].sort();
+      const dir = options.dir ?? resolve(import.meta.dirname, "dist");
+      const missing = files.filter((f) => !existsSync(resolve(dir, f)));
+      if (missing.length) throw new Error(`offline-copy: not in the build: ${missing.join(", ")}`);
       const hash = createHash("sha256");
       for (const f of Object.keys(bundle).sort()) {
         const out = bundle[f]!;
@@ -251,11 +262,10 @@ function offlineCopy(): Plugin {
       for (const f of readdirSync(publicDir).sort())
         hash.update(f).update(readFileSync(resolve(publicDir, f)));
       const source = readFileSync(resolve(import.meta.dirname, "sw.js"), "utf8");
-      this.emitFile({
-        type: "asset",
-        fileName: "sw.js",
-        source: `const VERSION = ${JSON.stringify(hash.digest("hex").slice(0, 12))};\nconst FILES = ${JSON.stringify(files)};\nconst OFFICE = ${JSON.stringify(office.version)};\n${source}`,
-      });
+      writeFileSync(
+        resolve(dir, "sw.js"),
+        `const VERSION = ${JSON.stringify(hash.digest("hex").slice(0, 12))};\nconst FILES = ${JSON.stringify(files)};\nconst OFFICE = ${JSON.stringify(office.version)};\n${source}`,
+      );
     },
   };
 }

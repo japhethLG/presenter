@@ -148,6 +148,20 @@ export const scenarios = [
           .getByRole("button", { name: "Go live" })
           .click();
         await panel(page, "Live").getByText("A Heart Like Thine").first().waitFor();
+        // Previous and Next where they'd do nothing (0.29): the song came from the library, not
+        // the schedule, so its first and last slides are the ends
+        await phone.getByRole("tab", { name: "Live", exact: true }).click();
+        const step = (name, disabled) =>
+          phoneLive.getByRole("button", { name, disabled }).first().waitFor({ timeout: 5_000 });
+        await step("Previous slide", true);
+        await step("Next slide", false);
+        await phoneLive.getByRole("button", { name: /, 2 of 5$/ }).click();
+        await step("Previous slide", false);
+        await phoneLive.getByRole("button", { name: /, 5 of 5$/ }).click();
+        await step("Next slide", true);
+        await phone.screenshot({ path: `${out}/remote-last-slide.png` });
+        await phoneLive.getByRole("button", { name: /, 2 of 5$/ }).click();
+        await step("Next slide", false);
         // a reference typed on the phone: a book's name completed, then read with spaces (0.29)
         await phone.getByRole("tab", { name: "Library" }).click();
         await phone.getByRole("tab", { name: "Scripture" }).click();

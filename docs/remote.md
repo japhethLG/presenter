@@ -196,7 +196,12 @@ sequenceDiagram
 ## What it can do
 
 The operator's controls, without the editing:
-- previous and next, Black, Clear, Logo, and Back;
+- previous and next, Black, Clear, Logo, and Back. Previous and Next are
+  disabled where they'd do nothing (0.29): the first slide of the schedule's
+  first item, the last of its last, or the ends of an item that isn't in the
+  schedule. The operator page works it out (`canStep` in `useLive.ts`) and
+  sends it with Live; while the output's slideshow plays a presentation,
+  both stay on, since a slide may have clicks left;
 - Live's tabs;
 - Preview anything, from the schedule or the library, and Go live;
 - a live video's controls;

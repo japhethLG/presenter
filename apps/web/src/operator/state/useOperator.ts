@@ -212,6 +212,7 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     switchTab,
     closeTab,
     step,
+    canStep,
     showAt,
     slideshowOf,
     liveShow,
@@ -400,6 +401,8 @@ export function useOperator({ planner = false }: { planner?: boolean } = {}) {
     deleteSchedule,
     goLive,
     step,
+    /** Whether Next (1) or Previous (-1) would do anything (the remote's buttons). */
+    canStep,
     setStatus,
     newSong,
     /** The output plays the live presentation in LibreOffice (output/Slideshow.tsx). */

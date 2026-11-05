@@ -15,3 +15,4 @@ export { Popover, PopoverBody } from "./Popover.tsx";
 export { Toast, type Tone } from "./Toast.tsx";
 export { Dialog, DialogHeader, DialogFooter, DialogTitle } from "./Dialog.tsx";
 export { Spacer, Eyebrow } from "./Text.tsx";
+export { useInlineCompletion } from "./useInlineCompletion.tsx";

@@ -128,7 +128,15 @@ export const scenarios = [
         await popover.screenshot({ path: `${out}/remote-panel-devices.png` });
         // from the library: previewed on the operator's Preview, then taken live from the phone
         await phone.getByRole("tab", { name: "Library" }).click();
-        await phone.getByLabel("Search songs").fill("A Heart Like");
+        // a title completed inline (0.29): → takes it
+        await phone.getByLabel("Search songs").pressSequentially("a heart l");
+        await phone.locator("[data-slot=completion]").waitFor();
+        await phone.keyboard.press("ArrowRight");
+        expectEqual(
+          await phone.getByLabel("Search songs").inputValue(),
+          "A Heart Like Thine",
+          "the remote completes a song's title",
+        );
         await phone
           .getByRole("button", { name: /^A Heart Like Thine/ })
           .first()
@@ -140,6 +148,19 @@ export const scenarios = [
           .getByRole("button", { name: "Go live" })
           .click();
         await panel(page, "Live").getByText("A Heart Like Thine").first().waitFor();
+        // a reference typed on the phone: a book's name completed, then read with spaces (0.29)
+        await phone.getByRole("tab", { name: "Library" }).click();
+        await phone.getByRole("tab", { name: "Scripture" }).click();
+        const reference = phone.getByLabel("Reference");
+        await reference.pressSequentially("gen");
+        await phone.locator("[data-slot=completion]").waitFor();
+        await phone.screenshot({ path: `${out}/remote-completion.png` });
+        await phone.keyboard.press("Tab");
+        await reference.pressSequentially("1 1");
+        expectEqual(await reference.inputValue(), "Genesis 1 1", "the book's name taken");
+        await phone.getByRole("button", { name: "Find" }).click();
+        await phone.getByText("Genesis 1:1: in Preview.").waitFor();
+        await panel(page, "Preview").getByText("Genesis 1:1").first().waitFor();
         // kept paired: reloaded, it's let in by its own token
         await phone.reload();
         await phoneLive.getByText("A Heart Like Thine").first().waitFor({ timeout: 20_000 });

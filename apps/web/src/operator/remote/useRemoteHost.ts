@@ -566,7 +566,11 @@ export function useRemoteHost(op: Operator) {
         songs: [...op.songs]
           .sort((a, b) => a.title.localeCompare(b.title))
           .map((s) => ({ id: s.id, title: s.title, author: s.author || undefined })),
-        bibles: [...op.bibles.values()].map((b) => ({ id: b.abbrev, name: b.name })),
+        bibles: [...op.bibles.values()].map((b) => ({
+          id: b.abbrev,
+          name: b.name,
+          books: b.books.map((x) => x.name),
+        })),
         defaultBible: op.defaultBible,
         presentations: op.presentations.map((p) => ({ id: p.id, title: p.title })),
         media: op.media,

@@ -2,8 +2,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { BookOpen, Download, Ellipsis, Plus, Trash2, CornerDownRight } from "lucide-react";
 import {
+  completeBook,
   findBook,
   formatRef,
+  passageRef,
   searchText,
   VerseSearch,
   parsePassage,
@@ -24,6 +26,7 @@ import {
   Menu,
   Select,
   TEXT,
+  useInlineCompletion,
 } from "../../shared/ui/index.ts";
 import type { LibraryProps, NewItem } from "./types.ts";
 import { HINT, HINT_WARN, SEARCH, TOOLBAR } from "./classes.ts";
@@ -110,6 +113,13 @@ export function Scripture({
   );
   const bible =
     (bibleId && bibles.get(bibleId)) || bibles.get(defaultBible ?? "") || bibles.get(ids[0] ?? "");
+  // a book's name begun: the rest of it, greyed, for Tab or → ("gen" → "Genesis ")
+  const completion = useInlineCompletion({
+    value: ref,
+    complete: (v) => (bible ? completeBook(v, bible.books) : undefined),
+    onAccept: (name) => choose(`${name} `),
+    onKeyDown: (e) => e.key === "Enter" && add(),
+  });
   if (!bible)
     return (
       <Empty icon={BookOpen} title="No Bibles yet">
@@ -122,21 +132,28 @@ export function Scripture({
       </Empty>
     );
   const passage = parsePassage(ref, bible.books);
-  const item = (text = ref): NewItem | undefined =>
-    parsePassage(text, bible.books)
-      ? {
-          type: "scripture",
-          bibleId: bible.abbrev,
-          passage: text.trim(),
-          title: `${text.trim()} (${bible.abbrev})`,
-        }
-      : undefined;
+  /** A passage typed or picked, as an item: in its proper form ("genisis 1 1" is Genesis 1:1). */
+  const item = (text = ref): Extract<NewItem, { type: "scripture" }> | undefined => {
+    const p = parsePassage(text, bible.books);
+    if (!p) return undefined;
+    const at = passageRef(p, bible.books);
+    return {
+      type: "scripture",
+      bibleId: bible.abbrev,
+      passage: at,
+      title: `${at} (${bible.abbrev})`,
+    };
+  };
+  const add = () => {
+    const it = item();
+    if (it) onAdd(it);
+  };
   /** Sets the reference, and previews it when it is a passage. */
   const choose = (text: string) => {
     setRef(text);
     typedVerse({ bibleId: bible.abbrev, passage: text });
     const it = item(text);
-    if (it) onPreview({ ...it, title: text.trim() } as NewItem);
+    if (it) onPreview({ ...it, title: it.passage });
   };
   // the book being picked: the passage's, or one typed without a chapter yet
   const book = passage
@@ -197,20 +214,18 @@ export function Scripture({
             },
           ]}
         />
-        <Input
-          className={SEARCH}
-          aria-label="Reference"
-          placeholder="Reference (Jn 3:16-18) or words of a verse"
-          value={ref}
-          onChange={(e) => choose(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && item() && onAdd(item()!)}
-        />
-        <Button
-          type="button"
-          variant="primary"
-          disabled={!passage}
-          onClick={() => item() && onAdd(item()!)}
-        >
+        <div className={cn(SEARCH, "relative")}>
+          <Input
+            className="w-full"
+            aria-label="Reference"
+            placeholder="Reference (Jn 3:16-18) or words of a verse"
+            value={ref}
+            onChange={(e) => choose(e.target.value)}
+            {...completion.inputProps}
+          />
+          {completion.ghost}
+        </div>
+        <Button type="button" variant="primary" disabled={!passage} onClick={add}>
           <Plus {...ICON} aria-hidden /> Add to schedule
         </Button>
       </div>
@@ -223,11 +238,13 @@ export function Scripture({
               : `${results.total === 1 ? "1 verse has" : `${results.total} verses have`} these words. Click to preview, double-click to add to the schedule.`
           : passage
             ? "Enter adds it to the schedule. Shift-click a verse to pick a range."
-            : notFound
-              ? "Not a passage in this Bible."
-              : ref.trim()
-                ? "Pick a chapter."
-                : "Type a reference, or pick a book, chapter and verses."}
+            : completion.completion
+              ? `Tab takes ${completion.completion}.`
+              : notFound
+                ? "Not a passage in this Bible."
+                : ref.trim()
+                  ? "Pick a chapter."
+                  : "Type a reference, or pick a book, chapter and verses."}
       </p>
       {results ? (
         <ul

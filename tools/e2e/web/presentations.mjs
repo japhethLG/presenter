@@ -540,14 +540,14 @@ export const scenarios = [
         const before = opened();
 
         // the preacher asks for a verse: it goes live in Words; the sermon waits in Presentations, its show unseen as it was
-        await scheduleItem(page, "Jn 3:16-18").dblclick();
+        await scheduleItem(page, "John 3:16-18").dblclick();
         await output.getByText("For God so loved the world", { exact: false }).first().waitFor();
         await output.waitForFunction(
           () => !document.querySelector("[data-slot=slideshow][data-state=covering]"),
         );
         expectEqual(
           await liveTabs(),
-          ["*Words tab: Jn 3:16-18 (KJV), 1/3", "Presentations tab: Animated, 1/3 · click 2"],
+          ["*Words tab: John 3:16-18 (KJV), 1/3", "Presentations tab: Animated, 1/3 · click 2"],
           "two tabs: the verse on the output, the sermon where it was left",
         );
         expectEqual(
@@ -576,7 +576,7 @@ export const scenarios = [
         );
         expectEqual(
           await liveTabs(),
-          ["Words tab: Jn 3:16-18 (KJV), 1/3", "*Presentations tab: Animated, 1/3 · click 2"],
+          ["Words tab: John 3:16-18 (KJV), 1/3", "*Presentations tab: Animated, 1/3 · click 2"],
           "the sermon's tab on the output",
         );
         await press(
@@ -604,7 +604,7 @@ export const scenarios = [
         expectEqual(
           await liveTabs(),
           [
-            "Words tab: Jn 3:16-18 (KJV), 1/3",
+            "Words tab: John 3:16-18 (KJV), 1/3",
             "Presentations tab: Animated, 2/3",
             "*Media tab: Vivid Gradient Still.jpg",
           ],
@@ -615,13 +615,13 @@ export const scenarios = [
         await output.locator("canvas[data-slot=slideshow][data-state=covering]").waitFor();
         expectEqual(
           await liveTabs(),
-          ["Words tab: Jn 3:16-18 (KJV), 1/3", "*Presentations tab: Animated, 2/3"],
+          ["Words tab: John 3:16-18 (KJV), 1/3", "*Presentations tab: Animated, 2/3"],
           "Media closed",
         );
         // the Back button says where it goes
         expectEqual(
           await live.getByRole("button", { name: /^Back/ }).getAttribute("aria-label"),
-          "Back to Jn 3:16-18 (KJV), as it was left (Backspace)",
+          "Back to John 3:16-18 (KJV), as it was left (Backspace)",
           "Back names the verse",
         );
 

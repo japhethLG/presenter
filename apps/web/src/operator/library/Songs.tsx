@@ -14,7 +14,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import type { Song } from "@ewport/core";
+import { completeTitle, type Song } from "@ewport/core";
 import type { Collection } from "../../shared/data/store.ts";
 import { startDrag } from "../state/drag.ts";
 import {
@@ -29,6 +29,7 @@ import {
   type MenuEntry,
   Spacer,
   TEXT,
+  useInlineCompletion,
 } from "../../shared/ui/index.ts";
 import type { NewItem, LibraryProps } from "./types.ts";
 import { plain, tagsOf } from "./text.ts";
@@ -92,6 +93,16 @@ export function Songs(props: LibraryProps) {
       );
     return songs;
   }, [songs, filter, collection]);
+  // a title begun: the rest of it, greyed, for Tab or → (among the songs the filter shows)
+  const completion = useInlineCompletion({
+    value: query,
+    complete: (v) =>
+      completeTitle(
+        v,
+        pool.map((s) => s.title),
+      ),
+    onAccept: setQuery,
+  });
   const q = plain(query);
   const shown = useMemo(() => {
     if (!q) return pool.map((song) => ({ song, line: undefined }));
@@ -169,14 +180,18 @@ export function Songs(props: LibraryProps) {
       />
       <div className="flex-1 min-w-0 flex flex-col">
         <div data-slot="library-toolbar" className={TOOLBAR}>
-          <Input
-            className={SEARCH}
-            type="search"
-            aria-label="Search songs"
-            placeholder="Search titles and lyrics"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+          <div className={cn(SEARCH, "relative")}>
+            <Input
+              className="w-full"
+              type="search"
+              aria-label="Search songs"
+              placeholder="Search titles and lyrics"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              {...completion.inputProps}
+            />
+            {completion.ghost}
+          </div>
           <span className={cn(TEXT.muted, COUNT)}>
             {q || pool !== songs ? `${shown.length} of ${songs.length}` : `${songs.length} songs`}
           </span>

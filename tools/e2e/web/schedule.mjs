@@ -37,7 +37,7 @@ export const scenarios = [
           "Amazing Grace",
           "A Mighty Fortress Is Our God",
           "A Heart Like Thine",
-          "Jn 3:16-18 (KJV)",
+          "John 3:16-18 (KJV)",
           "Vivid Gradient Still.jpg",
         ],
         "schedule",
@@ -50,7 +50,7 @@ export const scenarios = [
       await item("A Mighty Fortress").getByTitle("Remove").click();
       expectEqual(
         await scheduleTitles(page),
-        ["Amazing Grace", "A Heart Like Thine", "Jn 3:16-18 (KJV)", "Vivid Gradient Still.jpg"],
+        ["Amazing Grace", "A Heart Like Thine", "John 3:16-18 (KJV)", "Vivid Gradient Still.jpg"],
         "after move and remove",
       );
 
@@ -58,7 +58,7 @@ export const scenarios = [
       await scheduleItems(page).first().waitFor();
       expectEqual(
         await scheduleTitles(page),
-        ["Amazing Grace", "A Heart Like Thine", "Jn 3:16-18 (KJV)", "Vivid Gradient Still.jpg"],
+        ["Amazing Grace", "A Heart Like Thine", "John 3:16-18 (KJV)", "Vivid Gradient Still.jpg"],
         "after reload",
       );
     },
@@ -73,7 +73,7 @@ export const scenarios = [
         ["Chorus 1", "Verse 1", "Verse 2", "Verse 3", "Verse 4"],
         "slide labels",
       );
-      await scheduleItem(page, "Jn 3:16-18").click();
+      await scheduleItem(page, "John 3:16-18").click();
       expectEqual(
         await thumbLabels(page, "Preview"),
         ["John 3:16", "John 3:17", "John 3:18"],

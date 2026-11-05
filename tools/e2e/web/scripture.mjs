@@ -9,6 +9,7 @@ import {
   panel,
   scheduleItem,
   songRows,
+  songTitles,
   tab,
   thumbLabels,
   thumbs,
@@ -119,6 +120,72 @@ export const scenarios = [
         ["2", "3", "4"],
         "the range is marked",
       );
+    },
+  ],
+
+  [
+    "typing a reference (0.29): a space or another mark between chapter and verse, a book's name a letter wrong; a book's name and a song's title completed inline, Tab takes it, a deletion puts it away",
+    async () => {
+      await tab(page, "Scripture");
+      await bibleSelect(page).selectOption({ label: "King James Version" });
+      const input = page.getByLabel("Reference", { exact: true });
+      for (const [typed, label] of [
+        ["genesis 1 1", "Genesis 1:1"],
+        ["genisis 1.2", "Genesis 1:2"],
+        ["jn 3 16", "John 3:16"],
+        ["rom 8 28 to 29", "Romans 8:28"],
+      ]) {
+        await input.fill(typed);
+        expectEqual((await thumbLabels(page, "Preview"))[0], label, `${typed}, previewed`);
+      }
+      await page.keyboard.press("Enter");
+      await scheduleItem(page, "Romans 8:28-29 (KJV)").waitFor();
+
+      // the rest of a book's name, greyed after what is typed; Tab takes it and stays in the box
+      const rest = page.locator("[data-slot=completion]");
+      await input.fill("");
+      await input.pressSequentially("rev");
+      expectEqual(await rest.innerText(), "elation", "the rest of the book's name");
+      await page
+        .locator("[data-slot=library-toolbar]")
+        .first()
+        .screenshot({ path: `${out}/completion-reference.png` });
+      await page.keyboard.press("Tab");
+      expectEqual(await input.inputValue(), "Revelation ", "Tab takes it");
+      expect(
+        await input.evaluate((el) => el === document.activeElement),
+        "the box keeps the focus",
+      );
+      await input.pressSequentially("21 4");
+      expectEqual(
+        await thumbLabels(page, "Preview"),
+        ["Revelation 21:4"],
+        "then the chapter and verse",
+      );
+      // a few letters several books begin with: the one most often read
+      await input.fill("");
+      await input.pressSequentially("jo");
+      expectEqual(await rest.innerText(), "hn", "jo: John");
+      await page.keyboard.press("Backspace");
+      expectEqual(await rest.count(), 0, "a deletion puts it away");
+      await input.fill("");
+
+      // a song's title
+      await tab(page, "Songs");
+      const search = page.getByLabel("Search songs");
+      await search.pressSequentially("a heart");
+      await rest.waitFor();
+      await page
+        .locator("[data-slot=library-toolbar]")
+        .first()
+        .screenshot({ path: `${out}/completion-song.png` });
+      await page.keyboard.press("ArrowRight");
+      const title = await search.inputValue();
+      expect(
+        title.startsWith("A Heart ") && (await songTitles(page)).includes(title),
+        `→ takes a song's title: ${title}`,
+      );
+      await search.fill("");
     },
   ],
 

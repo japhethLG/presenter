@@ -96,7 +96,8 @@ export type RemoteAsk =
 
 export interface RemoteLibrary {
   songs: { id: string; title: string; author?: string }[];
-  bibles: { id: string; name: string }[];
+  /** `books`: their names, in order, for completing a reference typed on the remote (since 0.29). */
+  bibles: { id: string; name: string; books?: string[] }[];
   defaultBible?: string;
   presentations: { id: string; title: string }[];
   media: string[];

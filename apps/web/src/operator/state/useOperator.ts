@@ -27,7 +27,7 @@ export type { EditingFile } from "./useDialogs.ts";
 export type { Shown } from "./useLiveTabs.ts";
 
 /**
- * `planner`: the planner page (plan.html) prepares schedules with the same
+ * `planner`: the planner page (/plan) prepares schedules with the same
  * library and schedule, but has no Live: nothing goes live (so no output or
  * stage window opens, and nothing is written to the History), it never speaks
  * on the output channel (the operator's output may be open in this browser),

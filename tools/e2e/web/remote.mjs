@@ -1,6 +1,7 @@
 // Web e2e scenarios: the remote on the local network.
-import { expect, expectEqual, Failure, out, watchErrors } from "../lib.mjs";
+import { expect, expectEqual, Failure, out, TEST_PASSWORD, watchErrors } from "../lib.mjs";
 import {
+  accounts,
   browser,
   context,
   errors,
@@ -209,6 +210,24 @@ export const scenarios = [
         });
         await farPage.screenshot({ path: `${out}/remote-online.png` });
         await far.close();
+        // the website's remote, signed out and not told which computer: signing in first, on the
+        // operator's page, then back to it, at this computer, the account's only one on (0.28)
+        const visitor = await browser.newContext({ viewport: { width: 390, height: 844 } });
+        const v = await visitor.newPage();
+        watchErrors(v, errors);
+        await v.goto(`${URL}remote`);
+        const signIn = v.getByRole("form", { name: "Sign in" });
+        await signIn.waitFor({ timeout: 15_000 });
+        expect(v.url().endsWith("/sign-in?redirect=%2Fremote"), `signing in first: ${v.url()}`);
+        await signIn.getByLabel("User name").fill(accounts.get(context));
+        await signIn.getByLabel("Password").fill(TEST_PASSWORD);
+        await signIn.getByRole("button", { name: "Sign in" }).click();
+        await v
+          .getByTestId("remote-route")
+          .getByText(/^Online · /)
+          .waitFor({ timeout: 20_000 });
+        expect(/\/remote#session=[\w-]+$/.test(v.url()), `back at the remote: ${v.url()}`);
+        await visitor.close();
         // signed in to the account on this browser: the website's remote page lets it in without pairing
         // (the pill names the computer it controls; its own name, "(signed in)", is in its title)
         await panelOpen();
@@ -341,7 +360,14 @@ export const scenarios = [
           .getByText(/^[45]:\d\d$/)
           .waitFor({ timeout: 10_000 });
         await phone.screenshot({ path: `${out}/remote-speaker.png` });
+        // in its address (0.28): a stage's tablet opens it there
+        const search = () => new globalThis.URL(phone.url()).search;
+        expectEqual(search(), "?view=speaker", "the speaker view's address");
+        await phone.reload();
+        await phone.getByTestId("speaker-clock").waitFor({ timeout: 20_000 });
         await phone.getByRole("button", { name: "Speaker" }).click();
+        await phone.getByTestId("speaker-clock").waitFor({ state: "detached" });
+        expectEqual(search(), "", "the speaker view off, out of the address");
 
         // removed on the operator: the phone is shut out at once
         await panelOpen();

@@ -19,25 +19,21 @@
 // device that can't reach this computer, or loses it. This page holds both
 // whenever it can, so a remote that falls back online finds it there.
 import {
-  embedOf,
   type EwBible,
+  embedOf,
   formatRef,
   LIVE_TAB_TITLES,
   liveTabs,
   parsePassage,
   passageRef,
   type ScheduleItem,
-  searchText,
   type Song,
+  searchText,
   VerseSearch,
 } from "@ewport/core";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { companionBase, companionStatus } from "../../shared/platform/companion.ts";
-import { mediaUrl } from "../../shared/platform/platform.ts";
-import { account, isDesktop, onRemoteChange } from "../../shared/data/sync.ts";
 import {
-  PROTOCOL,
   type FromRemote,
+  PROTOCOL,
   type RemoteCommand,
   type RemoteItem,
   type RemoteLibrary,
@@ -45,6 +41,7 @@ import {
   type RemoteState,
   type ToRemote,
 } from "@ewport/protocol";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   device,
   doc,
@@ -53,6 +50,9 @@ import {
   type RemoteDevice,
   saveDevice,
 } from "../../shared/data/store.ts";
+import { account, isDesktop, onRemoteChange } from "../../shared/data/sync.ts";
+import { companionBase, companionStatus } from "../../shared/platform/companion.ts";
+import { mediaUrl } from "../../shared/platform/platform.ts";
 import type { Operator } from "../state/useOperator.ts";
 
 /** How long a pairing code (in the QR code, or typed) lets a device in. */
@@ -651,14 +651,23 @@ export function useRemoteHost(op: Operator) {
 
   // ---- the companion
 
-  /** The remote page's files, for the companion to serve: this build's (remote-files.json), fetched from where this page came from. */
+  /**
+   * The remote page's files, for the companion to serve: this build's (remote-files.json), fetched
+   * from where this page came from. The page is the site's one page, index.html (`from`), marked
+   * as the companion's, so it is the remote at "/" (shared/routing/paths.ts onCompanion).
+   */
   async function uploadFiles(socket: WebSocket) {
     const list = (await (await fetch("./remote-files.json")).json()) as {
       version: string;
-      files: { path: string; type: string }[];
+      files: { path: string; from?: string; type: string }[];
     };
     const bodies = await Promise.all(
-      list.files.map(async (f) => (await fetch(`.${f.path}`)).arrayBuffer()),
+      list.files.map(async (f) => {
+        const res = await fetch(`.${f.from ?? f.path}`);
+        if (!f.from) return res.arrayBuffer();
+        const page = (await res.text()).replace("<html", '<html data-page="remote"');
+        return new TextEncoder().encode(page).buffer;
+      }),
     );
     if (socket.readyState !== WebSocket.OPEN) return;
     socket.send(JSON.stringify({ t: "files", version: list.version, files: list.files }));

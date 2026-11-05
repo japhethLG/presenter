@@ -156,9 +156,20 @@ sequenceDiagram
   shows the computer it controls.
 - **The website's remote, signed in, not told which computer** (no QR code):
   one computer with the remote on, it goes there; more than one, it asks
-  ("Choose a computer") and remembers the choice; it goes straight back to it
-  while that one is on. **Switch computer**, in its top bar, asks again. None
-  on: it says so, and goes to one as soon as it's turned on.
+  ("Choose a computer", at `/remote/computers`) and remembers the choice; it
+  goes straight back to it while that one is on. **Switch computer**, in its
+  top bar, asks again (`/remote/computers?choose=true`). None on: it says so,
+  and goes to one as soon as it's turned on. Signed out (0.28), it goes to the
+  operator page's sign-in first (`/sign-in?redirect=/remote`), which comes
+  back here after.
+- **Its addresses** (0.28, routes of the site's one router, `src/router.tsx`;
+  components in `src/remote/pages.tsx`): on the website, `/remote` (the
+  remote, told its computer after `#`) and `/remote/computers`. On the local
+  network the companion serves the page at `/` alone: the operator page gives
+  it `index.html` marked as the companion's, and the router takes `/` there
+  as `/remote`. What lets a device in stays after `#` (`#session=`,
+  `#device=`, `#pair=`), which a browser never sends to a server. The speaker
+  view is `?view=speaker`.
 
 ## What the remote shows, and how
 
@@ -224,7 +235,7 @@ carries a protocol version; a mismatch says to reload.
 4. **The rest**: alerts, the speaker view, `presenter.local`, and maybe local
    HTTPS. *Done (0.26), but local HTTPS: alerts and the stage display's
    message and countdown from the remote, the speaker view (Speaker, or
-   `#view=speaker` in its address), presenter.local (apps/companion/mdns.ts,
+   `?view=speaker` in its address since 0.28), presenter.local (apps/companion/mdns.ts,
    answering only for that name). Local HTTPS needs a domain whose DNS a
    service of ours answers, and certificates for it: not built.*
 

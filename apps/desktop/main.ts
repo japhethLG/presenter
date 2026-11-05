@@ -3,19 +3,6 @@
 // and Word are Presenter Companion's (apps/companion), as for the website: this
 // app carries a copy, installs it, and starts it (companion-install.ts).
 import { execFileSync } from "node:child_process";
-import type { Display, MediaAccessPermissionRequest } from "electron";
-import {
-  app,
-  BrowserWindow,
-  dialog,
-  ipcMain,
-  net,
-  protocol,
-  screen,
-  session,
-  shell,
-  systemPreferences,
-} from "electron";
 import {
   createWriteStream,
   existsSync,
@@ -29,20 +16,33 @@ import { join, normalize } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { ensureCompanion, startCompanion } from "./companion-install.ts";
+// shared with the web version; in the packaged app it sits next to this file
+import type { ScreenInfo, WindowKind } from "@ewport/core/screens";
+import { placeWindow, realScreens } from "@ewport/core/screens";
+import type { ReadyUpdate } from "@ewport/electron-common";
 import {
   COMPANION_ID,
   COMPANION_NAME,
+  createUpdater,
   forgetStaleCopies,
   oldCompanion,
   passing,
   stopProcess,
 } from "@ewport/electron-common";
-import type { ReadyUpdate } from "@ewport/electron-common";
-import { createUpdater } from "@ewport/electron-common";
-// shared with the web version; in the packaged app it sits next to this file
-import type { ScreenInfo, WindowKind } from "@ewport/core/screens";
-import { placeWindow, realScreens } from "@ewport/core/screens";
+import type { Display, MediaAccessPermissionRequest } from "electron";
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  net,
+  protocol,
+  screen,
+  session,
+  shell,
+  systemPreferences,
+} from "electron";
+import { ensureCompanion, startCompanion } from "./companion-install.ts";
 
 // The web build: next to this file in the packaged app (tools/release/package-desktop.mjs),
 // in apps/web/dist when run from the repository.
@@ -303,7 +303,9 @@ app.whenReady().then(() => {
     if (path.startsWith("..")) return new Response("not found", { status: 404 });
     const office = /^office[/\\]([\w.-]+)[/\\](soffice\.[\w.]+)$/.exec(path);
     if (office) return officeFile(office[1]!, office[2]!);
-    const res = await net.fetch(pathToFileURL(join(web, path || "index.html")).toString());
+    // every address is the one page, index.html (apps/web/src/router.tsx); a file has an extension
+    const file = /\.\w+$/.test(path) ? path : "index.html";
+    const res = await net.fetch(pathToFileURL(join(web, file)).toString());
     if (path !== "office.html") return res;
     // LibreOffice's frame, isolated alone (apps/web/src/office/main.ts)
     const headers = new Headers(res.headers);
@@ -368,9 +370,9 @@ function createMainWindow(): BrowserWindow {
     webPreferences: { preload: PRELOAD },
   });
   main.webContents.setWindowOpenHandler(({ url }) => {
-    // the app's own windows only: a link that merely names output.html is a web page
+    // the app's own windows only: a link that merely names /output is a web page
     const page = url.startsWith("app://presenter/") ? new URL(url).pathname : "";
-    const which = page === "/output.html" ? "output" : page === "/stage.html" ? "stage" : null;
+    const which = page === "/output" ? "output" : page === "/stage" ? "stage" : null;
     if (!which) {
       // a song's link: in the system's browser, never in the app
       if (/^https?:\/\//.test(url)) void shell.openExternal(url);
@@ -407,7 +409,7 @@ function createMainWindow(): BrowserWindow {
       }) === 0;
     if (leave) e.preventDefault();
   });
-  void main.loadURL("app://presenter/index.html");
+  void main.loadURL("app://presenter/");
   return main;
 }
 

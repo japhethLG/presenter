@@ -3,7 +3,7 @@ import type { LiveState } from "../platform/platform.ts";
 /** An alert, faded in (@keyframes alert-in, in output/styles.css). */
 const ALERT = "absolute [animation:alert-in_0.4s_ease-out]";
 
-/** The alerts over the output: a message band along the bottom, a nursery number in the corner; scaled with the output's height (cqh, of output/main.tsx's frame). */
+/** The alerts over the output: a message band along the bottom, a nursery number in the corner; scaled with the output's height (cqh, of output/Output.tsx's frame). */
 export function AlertsOverlay({ alerts }: { alerts: LiveState["alerts"] }) {
   return (
     <div

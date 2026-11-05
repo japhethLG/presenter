@@ -28,20 +28,9 @@ const remember = (session: string) => {
   } catch {}
 };
 
-/** This browser's sign-in to the account, if any. */
-export function signInToken(): string | undefined {
-  try {
-    return (
-      JSON.parse(localStorage.getItem("presenter.account") ?? "null") as { token?: string } | null
-    )?.token;
-  } catch {
-    return undefined;
-  }
-}
-
 /** The account's computers with the remote on, newest first; null when it couldn't ask. */
 export async function listComputers(token: string): Promise<Computer[] | null> {
-  const r = await fetch(new URL("api/remote/sessions", location.href), {
+  const r = await fetch(new URL("api/remote/sessions", document.baseURI), {
     headers: { Authorization: `Bearer ${token}` },
   }).catch(() => null);
   return r?.ok ? ((await r.json()) as { sessions: Computer[] }).sessions : null;

@@ -1,5 +1,0 @@
-/* The output window's page (in the base layer): black, and nothing scrolls. The class is in output.html. */
-body.output {
-  background: #000;
-  overflow: hidden;
-}

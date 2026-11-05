@@ -1,11 +1,11 @@
-import tailwindcss from "@tailwindcss/vite";
-import react from "@vitejs/plugin-react";
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
-import { defineConfig, type Plugin } from "vite";
 import listen from "@ewport/listen/models.json" with { type: "json" };
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig, type Plugin } from "vite";
 import office from "./office.json" with { type: "json" };
 
 // The sync server (apps/server) runs beside the dev and preview servers.
@@ -18,20 +18,21 @@ const api = {
  * Writes sw.js, the offline copy (sw.js beside this file), with the list of
  * this build's files and a version that changes whenever any of them does.
  */
-const PAGES = ["index", "plan", "output", "stage", "songs", "office", "listen", "remote"];
+const PAGES = ["index", "office", "listen"];
 
-/** The pages people open by address: /plan, /songs, /songs/<song> (deploy/Caddyfile does the same on the site). */
+/** The router's addresses one folder down or more (src/router.tsx): /songs/<song>, /remote/computers, … */
+const ROUTED = /^\/(?:plan|sign-in|songs|remote|output|stage)\//;
+
+/**
+ * Every address is the one page, index.html (Vite's own fallback serves it, as deploy/Caddyfile
+ * and sw.js do on the site); its files, though, are asked for at the address's folder too (a
+ * browser's preload scanner reads ./assets/… before the page has set its base): /songs/assets/…
+ * is /assets/….
+ */
 export function routePage(path: string): string | null {
-  // the pages' files asked for one folder down (a preload scanner reads ./assets/… before the page sets its base)
-  const nested = /^\/(?:songs|plan|remote)\/((?:assets\/|icon|manifest\.webmanifest).*)$/.exec(
-    path,
-  );
-  if (nested) return `/${nested[1]}`;
-  if (/^\/plan\/?$/.test(path)) return "/plan.html";
-  // the remote, online (docs/remote.md)
-  if (/^\/remote\/?$/.test(path)) return "/remote.html";
-  if (/^\/songs(\/.*)?$/.test(path)) return "/songs.html";
-  return null;
+  if (!ROUTED.test(path)) return null;
+  const file = /\/((?:assets\/|icon|manifest\.webmanifest)[^/]*)$/.exec(path);
+  return file ? `/${file[1]}` : null;
 }
 
 function pageRoutes(): Plugin {
@@ -156,9 +157,13 @@ function listenFiles(): Plugin {
 }
 
 /**
- * The remote's files (remote.html and what it loads), as remote-files.json:
- * the operator page gives them to Presenter Companion, which serves the remote
- * on the local network (apps/companion/remote.js), always this build's.
+ * The remote's files, as remote-files.json: the operator page gives them to
+ * Presenter Companion, which serves the remote on the local network
+ * (apps/companion/remote.ts), always this build's. They are the page
+ * (index.html, marked as the companion's: shared/routing/paths.ts onCompanion),
+ * the shell it loads, and the remote's routes' code (src/remote/pages.tsx and
+ * what it loads); none of the other pages' routes. The page is named
+ * /remote.html: what Presenter Companion serves at "/", since 0.26.
  */
 function remoteFiles(): Plugin {
   const types: Record<string, string> = {
@@ -175,22 +180,25 @@ function remoteFiles(): Plugin {
     name: "remote-files",
     apply: "build",
     generateBundle(_, bundle) {
-      const entry = Object.values(bundle).find(
-        (o) => o.type === "chunk" && o.isEntry && o.name === "remote",
-      );
-      if (entry?.type !== "chunk") return;
-      // the entry and all it loads: chunks, their styles and their assets (fonts)
+      const chunks = Object.values(bundle).filter((o) => o.type === "chunk");
+      const entry = chunks.find((o) => o.isEntry && o.name === "main");
+      const pages = chunks.find((o) => o.facadeModuleId?.endsWith("/src/remote/pages.tsx"));
+      if (!entry || !pages)
+        throw new Error("remote-files: the shell or the remote's routes not found");
+      // what a chunk loads: other chunks (`lazy`: the ones it loads later too), styles, assets (fonts)
       const seen = new Set<string>();
-      const walk = (name: string) => {
+      const walk = (name: string, lazy: boolean) => {
         if (seen.has(name)) return;
         seen.add(name);
         const o = bundle[name];
         if (o?.type !== "chunk") return;
-        for (const i of [...o.imports, ...o.dynamicImports]) walk(i);
-        for (const c of o.viteMetadata?.importedCss ?? []) walk(c);
-        for (const a of o.viteMetadata?.importedAssets ?? []) walk(a);
+        for (const i of [...o.imports, ...(lazy ? o.dynamicImports : [])]) walk(i, lazy);
+        for (const c of o.viteMetadata?.importedCss ?? []) walk(c, lazy);
+        for (const a of o.viteMetadata?.importedAssets ?? []) walk(a, lazy);
       };
-      walk(entry.fileName);
+      // the shell, without the other pages it could load; the remote's routes, with all they do
+      walk(entry.fileName, false);
+      walk(pages.fileName, true);
       // what its styles refer to (fonts): every asset a style of it names
       for (const name of [...seen]) {
         const o = bundle[name];
@@ -198,10 +206,15 @@ function remoteFiles(): Plugin {
           for (const a of Object.keys(bundle))
             if (String(o.source).includes(a.split("/").pop()!)) seen.add(a);
       }
-      const files = ["remote.html", ...[...seen].sort()].map((path) => ({
-        path: `/${path}`,
-        type: types[path.split(".").pop()!] ?? "application/octet-stream",
-      }));
+      const files = [
+        { path: "/remote.html", from: "/index.html", type: types.html },
+        // the page's icon (index.html links it)
+        { path: "/icon.svg", type: types.svg },
+        ...[...seen].sort().map((path) => ({
+          path: `/${path}`,
+          type: types[path.split(".").pop()!] ?? "application/octet-stream",
+        })),
+      ];
       const hash = createHash("sha256");
       for (const f of seen) {
         const o = bundle[f]!;
@@ -226,10 +239,8 @@ function offlineCopy(): Plugin {
       const files = [
         ...PAGES.map((p) => `${p}.html`),
         "remote-files.json",
-        ...Object.keys(bundle).filter(
-          (f) =>
-            (f.startsWith("assets/") && !f.startsWith("assets/render-")) || f.startsWith("office/"),
-        ),
+        // every built file (the render check's too: a chunk or stylesheet may be shared with it)
+        ...Object.keys(bundle).filter((f) => f.startsWith("assets/") || f.startsWith("office/")),
         ...readdirSync(publicDir),
       ].sort();
       const hash = createHash("sha256");
@@ -249,7 +260,8 @@ function offlineCopy(): Plugin {
   };
 }
 
-// Pages: the operator console and the output and stage windows it opens.
+// The pages: the site's one page (every address: src/router.tsx), and the frames the operator window
+// keeps hidden, documents of their own.
 export default defineConfig({
   base: "./",
   plugins: [
@@ -268,18 +280,10 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(import.meta.dirname, "index.html"),
-        // the planner: the same window without Live
-        plan: resolve(import.meta.dirname, "plan.html"),
-        output: resolve(import.meta.dirname, "output.html"),
-        stage: resolve(import.meta.dirname, "stage.html"),
-        // the choir's songs page (no sign-in)
-        songs: resolve(import.meta.dirname, "songs.html"),
         // LibreOffice, in a hidden frame of the operator window
         office: resolve(import.meta.dirname, "office.html"),
         // listening for verses, in a hidden frame of the operator window
         listen: resolve(import.meta.dirname, "listen.html"),
-        // the remote, as Presenter Companion serves it on the local network (docs/remote.md)
-        remote: resolve(import.meta.dirname, "remote.html"),
         // test-only: tools/e2e/render.mjs compares it with EasyWorship's renders
         render: resolve(import.meta.dirname, "render.html"),
       },

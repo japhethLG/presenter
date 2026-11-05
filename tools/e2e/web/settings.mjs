@@ -60,7 +60,7 @@ export const scenarios = [
         p.getByRole("button", { name: "Open output" }).click(),
       ]);
       const [url, , features] = (await p.evaluate(() => window.opened))[0];
-      expectEqual(url, "output.html#fill", "the output's address asks it to fill its screen");
+      expectEqual(url, "output#fill", "the output's address asks it to fill its screen");
       expect(
         features.includes("left=1512") &&
           features.includes("width=1920") &&

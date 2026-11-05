@@ -99,7 +99,7 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
       main = await app.firstWindow();
       watchErrors(main, errors);
       await main.getByTestId("topbar").waitFor();
-      expectEqual(main.url(), "app://presenter/index.html", "main window URL");
+      expectEqual(main.url(), "app://presenter/", "main window URL");
     },
   ],
 
@@ -126,7 +126,7 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
       ]);
       watchErrors(output, errors);
       await output.waitForLoadState();
-      expectEqual(output.url(), "app://presenter/output.html", "output window URL");
+      expectEqual(output.url(), "app://presenter/output", "output window URL");
       // the Output button's light stays on while the window is open (window.open gave a real window)
       await main.waitForTimeout(1500);
       expect(
@@ -400,13 +400,13 @@ const ok = await run(packagedApp ? "packaged app e2e" : "desktop e2e", [
       const before = await windows();
       await main.evaluate(() => {
         window.open("https://example.org/recording", "_blank", "noopener");
-        window.open("https://example.org/output.html", "_blank", "noopener");
+        window.open("https://example.org/output", "_blank", "noopener");
         window.open("javascript:alert(1)", "_blank");
       });
       await main.waitForTimeout(300);
       expectEqual(
         await app.evaluate(() => globalThis.opened),
-        ["https://example.org/recording", "https://example.org/output.html"],
+        ["https://example.org/recording", "https://example.org/output"],
         "handed to the browser",
       );
       expectEqual(await windows(), before, "no new window in the app");

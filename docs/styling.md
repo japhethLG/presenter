@@ -24,9 +24,12 @@ flowchart LR
 | A page's own palette or sizes (the songs page, the remote) | the page's `tokens.css`, and theme keys in its `styles.css` |
 | Keyframes | the page's `styles.css`, in the components layer |
 
-Each page's entry imports its `styles.css`, which imports `app.css` first:
-`operator/mount.tsx`, `remote/main.tsx`, `songs/main.tsx`, `output/`,
-`stage/`, `render/`.
+Each page's routes import its `styles.css`, which imports `app.css` first:
+`operator/pages.tsx`, `remote/pages.tsx`, `songs/SongsLayout.tsx`,
+`output/Output.tsx`, `stage/Stage.tsx` (and the render check's
+`render/main.tsx`). They load with the page's route (`src/router.tsx`), so a
+document has one page's styles; a page's body classes (the output's black)
+are set by its layout (`usePage`).
 
 ## The theme
 
@@ -144,8 +147,10 @@ the places where Tailwind's obvious utility computes something else:
 
 - **The slides** (`shared/slides/`, `output/`, `stage/`, `render/`) keep the
   screens' own colours and sizes, so they use arbitrary values rather than
-  the app's tokens. Each page's `body` rules (`body.output`, `body.stage-body`,
-  `body.render-check`) are in its `base.css`. The text outline and drop shadow
+  the app's tokens. Each page's body (black for the output and stage display,
+  transparent for the render check, nothing scrolling) is utility classes on
+  the `<body>`: set by the page's layout (`usePage("output", "…")`), and in
+  `render.html` for the render check. The text outline and drop shadow
   are the variables `--outline` and `--drop` behind one `text-shadow`.
 - **The songs page** has its own palette, `songs/tokens.css` (dark, and light
   under `prefers-color-scheme: light`), which replaces the app's colours on

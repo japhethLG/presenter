@@ -1,6 +1,6 @@
 /*
  * The app's stylesheet: Tailwind, with the design system's own theme (docs/styling.md).
- * Every page imports it first (operator/mount.tsx, remote/main.tsx, songs/main.tsx, …).
+ * Every page's stylesheet imports it first (operator/, remote/, songs/, output/, stage/, render/).
  *
  * Layers, lowest first:
  *   theme      the tokens (tokens.css) as Tailwind theme variables

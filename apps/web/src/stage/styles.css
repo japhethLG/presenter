@@ -1,4 +1,4 @@
-/* The stage display: the app's stylesheet, the slides' element defaults, then this page's own. */
+/* The stage display: the app's stylesheet and the slides' element defaults. The page itself (white on
+   black, nothing scrolls) is classes on its body, set by Stage.tsx (usePage). */
 @import "../shared/styles/app.css";
 @import "../shared/slides/base.css" layer(base);
-@import "./base.css" layer(base);

@@ -24,13 +24,9 @@ import {
   type Store,
 } from "./store.ts";
 import type { DocBlock, DocumentPlan, TemplateStyle } from "@ewport/core";
+import { ACCOUNT, type Account, account, isDesktop } from "./account.ts";
 
-export interface Account {
-  /** The server's address, ending in "/": the site the web version is served from. */
-  server: string;
-  name: string;
-  token: string;
-}
+export { type Account, account, isDesktop };
 
 export type SyncStatus =
   | { state: "off" }
@@ -39,23 +35,13 @@ export type SyncStatus =
   | { state: "offline"; waiting: number }
   | { state: "signed-out" };
 
-const ACCOUNT = "presenter.account";
 /** Which account this device's copy of the library belongs to. */
 const OWNER = "presenter.owner";
 const EVERY_MS = 10_000;
 const BATCH_BYTES = 4 * 1024 * 1024;
 
-export const isDesktop = Boolean((globalThis as { presenterDesktop?: unknown }).presenterDesktop);
 /** Where the web version's own server is: next to its pages (the page's base: /songs/<song> is a page at the root). */
 export const ownServer = () => new URL("./", document.baseURI).href;
-
-export function account(): Account | null {
-  try {
-    return JSON.parse(localStorage.getItem(ACCOUNT) ?? "null");
-  } catch {
-    return null;
-  }
-}
 
 class SignedOut extends Error {}
 
@@ -105,6 +91,15 @@ export function onStatus(listener: (s: SyncStatus) => void) {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 }
+
+/**
+ * Signed out while open (here or by another device, the password changed, the account removed):
+ * `then` runs, for a page's router to check its routes again. Offline isn't signed out.
+ */
+export const onSignedOut = (then: () => void) =>
+  onStatus((s) => {
+    if (s.state === "signed-out") then();
+  });
 /** Called with the stores the server changed here. */
 export function onRemoteChange(listener: (stores: Set<Store>) => void) {
   changeListeners.add(listener);

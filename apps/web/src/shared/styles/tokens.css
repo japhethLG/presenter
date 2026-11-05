@@ -3,7 +3,7 @@
  * built on them; a component never names a colour or size of its own.
  *
  * Dark by default. The light theme (Settings → Appearance; "system" follows the computer, set as
- * data-theme by operator/main.tsx) redefines the colours. The slides, Preview and Live keep their
+ * data-theme by operator/state/appearance.ts) redefines the colours. The slides, Preview and Live keep their
  * own colours: they show what the screens show. Every text colour passes WCAG AA (4.5:1) on
  * every surface, in both themes (tools/e2e/layout.mjs checks).
  */

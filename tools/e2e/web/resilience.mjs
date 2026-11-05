@@ -173,7 +173,10 @@ export const scenarios = [
               q.getByRole("button", { name: button }).click(),
             ]);
         await popup.getByText("Sung without the internet").first().waitFor();
-        expect(popup.url().includes(`${page}.html`), `the ${page} window: ${popup.url()}`);
+        expect(
+          new globalThis.URL(popup.url()).pathname.endsWith(`/${page}`),
+          `the ${page} window: ${popup.url()}`,
+        );
         await popup.screenshot({ path: `${out}/offline-${page}.png` });
         await popup.close();
       }

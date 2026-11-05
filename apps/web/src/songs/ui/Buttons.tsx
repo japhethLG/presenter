@@ -23,7 +23,7 @@ export function PrimaryButton(props: Omit<ComponentProps<"button">, "className">
   );
 }
 
-/** A button that reads as a link, in the text's own size (`font: inherit`, songs/base.css). */
+/** A button that reads as a link, in the text's own size (`font: inherit`, styles/songs.css). */
 export function LinkButton({ className, ...props }: ComponentProps<"button">) {
   return (
     <button

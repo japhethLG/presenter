@@ -13,7 +13,7 @@ import {
 } from "../shared/slides/SlideView.tsx";
 import { TransitionStage } from "../shared/slides/TransitionStage.tsx";
 import { useSlideshow } from "./Slideshow.tsx";
-import "./styles.css";
+import "../styles/screens.css";
 
 // The audience screen: shows whatever the operator window broadcasts.
 export function Output() {

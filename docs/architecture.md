@@ -85,12 +85,15 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     to the output windows), `companion.ts`, `screens.ts` and `offline.ts`;
   - `slides/`: drawing slides, for every page that shows them:
     `SlideView.tsx`, `TransitionStage.tsx`, `FillScreen.tsx`, `Embed.tsx`,
-    `Alerts.tsx`, `MediaPlayback.ts`, `base.css` and `fonts.css`;
+    `Alerts.tsx` and `MediaPlayback.ts`;
   - `ui/`: the operator window's component library (Button, the fields,
     Menu, Popover, Dialog, Panel, Toast, Empty, Kbd…), in Tailwind, a file
-    each, imported from `ui/index.ts` (docs/styling.md);
-  - `styles/`: the design tokens (`tokens.css`) and the Tailwind theme built
-    on them (`app.css`).
+    each, imported from `ui/index.ts` (docs/styling.md).
+- **Every stylesheet** (`src/styles/`, docs/styling.md): the design tokens
+  (`tokens.css`), the Tailwind theme built on them (`app.css`), the slides'
+  fonts and element defaults (`fonts.css`, `slides.css`), and each page's
+  stylesheet (`operator.css`, `songs.css`, `remote.css`, and `screens.css`
+  for the output, the stage display and the render check).
 - **The operator console** (`src/operator/`):
   - `pages.tsx` is its routes' components: the operator, the planner and
     sign-in, and their layout, which starts the window (its stylesheet, its
@@ -155,13 +158,11 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
   - `remote/`: the phone remote's side here (`useRemoteHost.ts`,
     `RemotePanel.tsx`);
   - `alerts/AlertsForm.tsx`, and `history/History.tsx`, the History section
-    under the schedule;
-  - `styles.css` (the page's stylesheet: the app's, then `base.css`, the
-    window's element defaults) and `base.css`.
+    under the schedule.
 
   Everything is styled with Tailwind utilities in the components
-  (docs/styling.md); each page's `styles.css` imports `shared/styles/app.css`
-  first. The slides are utilities too, in `shared/slides/`, so the output,
+  (docs/styling.md); each page's stylesheet (`styles/operator.css`…) imports
+  `styles/app.css` first. The slides are utilities too, in `shared/slides/`, so the output,
   stage display and render-check pages need none of the operator's styles.
   Icons are Lucide (ISC licence), bundled.
 - **The phone remote** (`src/remote/`): `Remote.tsx` lays the page out, with
@@ -285,7 +286,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     Paper (Minimal, light, a serif heading), Midnight (Classic, navy and
     gold) and Ember (Bold). Like the Default themes, they can be edited
     (`themesOf`), and "Reset to original" takes the edit away.
-  - The app carries two fonts, Inter and Source Serif 4 (`fonts.css`, Latin,
+  - The app carries two fonts, Inter and Source Serif 4 (`styles/fonts.css`, Latin,
     SIL Open Font License), so slides look the same on every screen and
     offline. LibreOffice in the browser has them too (`office/fonts.ts`:
     fontsource's WOFF files made TrueType again and written into its font
@@ -421,7 +422,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
 
   - **Each page's code and styles load with its route**
     (`lazyRouteComponent`): the shell is the router and the routes' guards,
-    nothing more. Each page has its own stylesheet (`styles.css`: its theme,
+    nothing more. Each page has its own stylesheet (`styles/<page>.css`: its theme,
     its palette) and sets its body's classes (`usePage`), and a route's
     `head` sets the title, the theme colour and the operator's manifest.
   - **A document shows one page** (`shared/routing/page.ts`): going from one

@@ -2,6 +2,9 @@
 
 As of 0.21.1. The details are in [architecture.md](architecture.md), under
 "Listening for verses".
+Whether a model could do better, and whether the listener could move a
+presentation's slides, is measured in
+[listener-research.md](listener-research.md).
 
 The preacher's words take two paths:
 - **Hearing** turns them into suggestions, and **autopilot** decides whether

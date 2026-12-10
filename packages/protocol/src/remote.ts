@@ -5,7 +5,7 @@
 // tells each remote what's on Live and Preview and in the schedule, answers
 // what it asks for (the library, a search, a file), and carries out its
 // commands, refusing one based on what has changed since.
-import type { LiveTab, SlideContent, Theme } from "@ewport/core";
+import type { LiveTab, SlideContent, Theme } from "@presenter/core";
 
 /** What the output shows: the live slide, black, nothing over the background, or the logo. */
 export type OutputMode = "normal" | "black" | "clear" | "logo";

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { clock } from "../shared/slides/MediaPlayback.ts";
-import type { RemoteState } from "@ewport/protocol";
+import type { RemoteState } from "@presenter/protocol";
 import { useSlides } from "./slides.ts";
 import { Monitor } from "./Monitor.tsx";
 import { EYEBROW } from "./ui/text.ts";

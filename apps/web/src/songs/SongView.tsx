@@ -1,6 +1,6 @@
 // A song (/songs/<song>): its words, large enough to sing from, with its links. The text size is
 // this phone's (A− and A+), kept for the next song.
-import { linkName, linkSite } from "@ewport/core";
+import { linkName, linkSite } from "@presenter/core";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { SongList } from "./SongList.tsx";

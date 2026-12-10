@@ -2,7 +2,7 @@
 // (the Word or PowerPoint file it was made from, or that it is), whether to
 // keep that file in Media, under Documents, or delete it with it.
 import { FileText, Trash2, X } from "lucide-react";
-import type { Presentation } from "@ewport/core";
+import type { Presentation } from "@presenter/core";
 import {
   Button,
   Dialog,

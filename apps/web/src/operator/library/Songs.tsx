@@ -14,7 +14,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { completeTitle, type Song } from "@ewport/core";
+import { completeTitle, type Song } from "@presenter/core";
 import type { Collection } from "../../shared/data/store.ts";
 import { startDrag } from "../state/drag.ts";
 import {

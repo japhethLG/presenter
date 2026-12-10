@@ -1,4 +1,4 @@
-import { DEFAULT_TRANSITION, PAGE_VIEW } from "@ewport/core";
+import { DEFAULT_TRANSITION, PAGE_VIEW } from "@presenter/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type BusMessage, type LiveState, outputBus } from "../shared/platform/platform.ts";
 import { usePage } from "../shared/routing/page.ts";

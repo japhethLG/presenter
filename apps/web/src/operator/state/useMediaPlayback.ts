@@ -1,6 +1,6 @@
 // The live video's playback: playing, paused, muted, where the output says it is, and seeking it.
 import { useEffect, useRef, useState } from "react";
-import type { SlideContent } from "@ewport/core";
+import type { SlideContent } from "@presenter/core";
 import type { BusMessage } from "../../shared/platform/platform.ts";
 import type { LiveTabs } from "./useLiveTabs.ts";
 

@@ -4,7 +4,7 @@
 // sheet is laid out on purpose, so it is read without AI (core/document.ts).
 import { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
-import { songsFromDocument, type DocParagraph } from "@ewport/core";
+import { songsFromDocument, type DocParagraph } from "@presenter/core";
 import {
   Button,
   Checkbox,

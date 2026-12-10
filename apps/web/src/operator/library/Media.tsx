@@ -13,7 +13,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { embedSlide, mediaSlide } from "@ewport/core";
+import { embedSlide, mediaSlide } from "@presenter/core";
 import { openLink } from "../../shared/platform/platform.ts";
 import { LinkDialog } from "../documents/LinkDialog.tsx";
 import { SlideView } from "../../shared/slides/SlideView.tsx";

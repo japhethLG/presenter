@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { directionVector, type Fill, type Transition } from "@ewport/core";
+import { directionVector, type Fill, type Transition } from "@presenter/core";
 import type { LiveState } from "../platform/platform.ts";
 import { backgroundOf, SlideBackground, SlideText, Stage, STAGE_H, STAGE_W } from "./SlideView.tsx";
 

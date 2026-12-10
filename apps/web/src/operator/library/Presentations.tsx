@@ -10,7 +10,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { presentationSlides, type Presentation } from "@ewport/core";
+import { presentationSlides, type Presentation } from "@presenter/core";
 import { SlideView } from "../../shared/slides/SlideView.tsx";
 import { startDrag } from "../state/drag.ts";
 import {

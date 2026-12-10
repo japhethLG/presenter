@@ -1,6 +1,6 @@
 // Which editors, dialogs and panels are open, and what for.
 import { useState } from "react";
-import type { Presentation, Song, Theme } from "@ewport/core";
+import type { Presentation, Song, Theme } from "@presenter/core";
 import type { SettingsSection } from "../settings/Settings.tsx";
 
 /** A file open in LibreOffice (OfficeEditor.tsx), or in PowerPoint or Word (OfficeAppEditor.tsx), and what its save makes of it. */

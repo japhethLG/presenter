@@ -22,7 +22,7 @@ import {
   type ScheduleItem,
   type Verse,
   versesAfter,
-} from "@ewport/core";
+} from "@presenter/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { device, saveDevice } from "../../shared/data/store.ts";
 import {

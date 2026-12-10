@@ -835,7 +835,7 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
     alike: `apps/companion/listen.ts`, a utility process a model
     (`listen-worker.ts`, ONNX Runtime for Node, 8-bit on the processor;
     DirectML on Windows for Omnilingual), importing the same `speech.ts` and
-    `transducer.ts` as the page, from `@ewport/listen` (bundled into the
+    `transducer.ts` as the page, from `@presenter/listen` (bundled into the
     packaged app). Its WebSocket takes `listen-load`
     (the files from `base`, the page's site, else this site's; each checked
     against the companion's own catalog's SHA-256; `listen-progress` events),
@@ -1021,9 +1021,9 @@ tools/            reverse-engineering scripts (re/) and the end-to-end tests (e2
 ## server
 
 `apps/server` is TypeScript with no dependencies beyond Node 24 and the
-shared `@ewport/protocol`. It runs as TypeScript in development
+shared `@presenter/protocol`. It runs as TypeScript in development
 (`npm run server`; Node strips the types) and is bundled into plain
-JavaScript for deploying (`npm run build -w @ewport/server`: `dist/server.js`
+JavaScript for deploying (`npm run build -w @presenter/server`: `dist/server.js`
 and `dist/ai-helper.mjs`, which `tools/release/deploy.sh` copies).
 
 ```mermaid

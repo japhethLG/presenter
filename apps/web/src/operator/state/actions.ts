@@ -1,6 +1,12 @@
 // The operations that span domains: saving a song (the schedule shows its title), and deleting
 // from the library, which asks about and takes off what the schedules and Live's tabs show of it.
-import { mapLive, type Presentation, type ScheduleItem, type Song, type Theme } from "@ewport/core";
+import {
+  mapLive,
+  type Presentation,
+  type ScheduleItem,
+  type Song,
+  type Theme,
+} from "@presenter/core";
 import { forgetMediaUrl } from "../../shared/platform/platform.ts";
 import {
   docs,

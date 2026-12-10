@@ -23,7 +23,7 @@ import {
   type Change,
   type Store,
 } from "./store.ts";
-import type { DocBlock, DocumentPlan, TemplateStyle } from "@ewport/core";
+import type { DocBlock, DocumentPlan, TemplateStyle } from "@presenter/core";
 import { ACCOUNT, type Account, account, isDesktop } from "./account.ts";
 
 export { type Account, account, isDesktop };
@@ -192,7 +192,7 @@ export async function getRecord<T>(store: Store, id: string): Promise<T> {
 
 /** A song saved straight to the server, with the collections it changed (the songs page, which keeps no library of its own). */
 export async function sendSong(
-  song: import("@ewport/core").Song,
+  song: import("@presenter/core").Song,
   collections: { id: string; title: string; songIds: string[] }[] = [],
 ): Promise<void> {
   const updated = Date.now();

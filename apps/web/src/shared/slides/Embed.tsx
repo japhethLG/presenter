@@ -4,7 +4,7 @@
 // sound. YouTube and Vimeo players take play, pause, seek and mute from the
 // operator, and say where they are (MediaPlayback.ts).
 import { useContext, useEffect, useRef } from "react";
-import { embedOf, type Embed } from "@ewport/core";
+import { embedOf, type Embed } from "@presenter/core";
 import { MediaPlaybackContext, type MediaReport } from "./MediaPlayback.ts";
 
 export function EmbedLayer({

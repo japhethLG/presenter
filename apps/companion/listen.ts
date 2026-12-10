@@ -24,7 +24,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import type { StreamSettings, WorkerAnswer, WorkerAsk, WorkerRequest } from "./listen-worker.ts";
-import models from "@ewport/listen/models.json" with { type: "json" };
+import models from "@presenter/listen/models.json" with { type: "json" };
 
 type ElectronModule = typeof import("electron");
 

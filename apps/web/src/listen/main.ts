@@ -16,8 +16,8 @@ import {
   type ListenRequest,
   partsOf,
   type WorkerRequest,
-} from "@ewport/listen";
-import { RATE } from "@ewport/listen";
+} from "@presenter/listen";
+import { RATE } from "@presenter/listen";
 
 const reply = (message: ListenReply, transfer: Transferable[] = []) =>
   parent.postMessage(message, location.origin, transfer);

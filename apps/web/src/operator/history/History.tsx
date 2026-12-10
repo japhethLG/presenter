@@ -30,7 +30,7 @@ import {
   type LiveTab,
   type NewScheduleItem,
   type ScheduleItem,
-} from "@ewport/core";
+} from "@presenter/core";
 import { device, saveDevice } from "../../shared/data/store.ts";
 import { startDrag } from "../state/drag.ts";
 import {

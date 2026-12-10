@@ -1,4 +1,4 @@
-import type { EwBible, NewScheduleItem, Presentation, Song, Theme } from "@ewport/core";
+import type { EwBible, NewScheduleItem, Presentation, Song, Theme } from "@presenter/core";
 import type { Collection, Settings, StoredMedia } from "../../shared/data/store.ts";
 
 export type NewItem = NewScheduleItem;

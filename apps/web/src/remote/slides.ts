@@ -1,6 +1,6 @@
 // The slides, kept as they came.
-import type { SlideContent, Theme } from "@ewport/core";
-import type { RemoteSlides } from "@ewport/protocol";
+import type { SlideContent, Theme } from "@presenter/core";
+import type { RemoteSlides } from "@presenter/protocol";
 
 /**
  * The panels' slides as they came, by key: the state leaves them out once sent,

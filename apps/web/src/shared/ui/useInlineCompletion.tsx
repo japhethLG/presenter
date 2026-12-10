@@ -1,7 +1,7 @@
 // Inline completion for a text field (the songs and scripture search boxes, here and on the remote):
 // the rest of the best match shows greyed after what is typed, and Tab or → takes it. A deletion or
 // Escape puts it away until the next letter typed, so it never fights what is being erased.
-import { completionOf } from "@ewport/core";
+import { completionOf } from "@presenter/core";
 import {
   type FocusEvent,
   type FormEvent,

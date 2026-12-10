@@ -10,7 +10,7 @@ import {
   type SlideContent,
   type TextBox,
   type Theme,
-} from "@ewport/core";
+} from "@presenter/core";
 import { SlideView } from "../../shared/slides/SlideView.tsx";
 import { MediaPicker } from "../documents/MediaPicker.tsx";
 import {

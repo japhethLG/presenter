@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import type { RemoteState } from "@ewport/protocol";
+import type { RemoteState } from "@presenter/protocol";
 import { type Run, ICON } from "./parts.ts";
 import { Badge } from "./ui/Badge.tsx";
 import { Button } from "./ui/Button.tsx";

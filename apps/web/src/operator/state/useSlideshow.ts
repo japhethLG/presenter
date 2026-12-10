@@ -1,7 +1,7 @@
 // A PowerPoint presentation played by LibreOffice on the output (output/Slideshow.tsx): stepping
 // through its clicks, and following what the output says of it.
 import { useRef, useState } from "react";
-import type { ScheduleItem, SlideContent } from "@ewport/core";
+import type { ScheduleItem, SlideContent } from "@presenter/core";
 import type { BusMessage, OutputMode } from "../../shared/platform/platform.ts";
 import { device } from "../../shared/data/store.ts";
 import type { Library } from "./useLibrary.ts";

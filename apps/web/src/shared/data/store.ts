@@ -17,8 +17,13 @@ import type {
   Song,
   Theme,
   Transition,
-} from "@ewport/core";
-import { BIG_STORES, type BigStoreName, SMALL_STORES, type SmallStoreName } from "@ewport/protocol";
+} from "@presenter/core";
+import {
+  BIG_STORES,
+  type BigStoreName,
+  SMALL_STORES,
+  type SmallStoreName,
+} from "@presenter/protocol";
 
 export interface StoredBible {
   id: string;

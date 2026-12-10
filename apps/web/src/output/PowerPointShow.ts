@@ -1,4 +1,4 @@
-import { type SlideSteps, slideshowSteps } from "@ewport/core";
+import { type SlideSteps, slideshowSteps } from "@presenter/core";
 import { get, localFile } from "../shared/data/store.ts";
 import { CompanionConnection, type CompanionResult } from "../shared/platform/companion.ts";
 

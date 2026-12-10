@@ -56,7 +56,7 @@ for (const t of targets)
   if (!/^(darwin|win32|linux)-(arm64|x64)$/.test(t))
     throw new Error(`not a target: ${t} (e.g. darwin-arm64, darwin-x64, win32-x64)`);
 
-execFileSync("npm", ["run", "build", "-w", "@ewport/web"], { cwd: root, stdio: "inherit" });
+execFileSync("npm", ["run", "build", "-w", "@presenter/web"], { cwd: root, stdio: "inherit" });
 // a Mac's capture helper (apps/companion/native/capture-window/), for Apple-chip and Intel Macs at once
 if (targets.some((t) => t.startsWith("darwin")))
   execFileSync(`${root}tools/release/build-capture.sh`, { stdio: "inherit" });

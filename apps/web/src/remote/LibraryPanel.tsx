@@ -1,5 +1,5 @@
-import { type BibleBook, completeBook, completeTitle } from "@ewport/core";
-import type { RemoteItem, RemoteLibrary } from "@ewport/protocol";
+import { type BibleBook, completeBook, completeTitle } from "@presenter/core";
+import type { RemoteItem, RemoteLibrary } from "@presenter/protocol";
 import { BookOpen, Music, Presentation } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useInlineCompletion } from "../shared/ui/useInlineCompletion.tsx";

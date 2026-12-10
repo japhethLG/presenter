@@ -17,7 +17,7 @@ import {
   type RemoteCommand,
   type RemoteState,
   type ToRemote,
-} from "@ewport/protocol";
+} from "@presenter/protocol";
 import { account } from "../shared/data/account.ts";
 
 const TOKEN = "presenter.remoteDevice";

@@ -17,7 +17,7 @@ import {
   type Presentation,
   type PresentationSlide,
   type Theme,
-} from "@ewport/core";
+} from "@presenter/core";
 import { getAll, putAll, sha256, type Settings } from "../../shared/data/store.ts";
 import { getFile } from "../../shared/data/sync.ts";
 import { companionStatus, officePdf } from "../../shared/platform/companion.ts";

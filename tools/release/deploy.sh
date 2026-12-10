@@ -30,7 +30,7 @@ cp "$ROOT/deploy/docker-compose.yml" "$ROOT/deploy/Caddyfile" "$STAGE/"
 cp -R "$ROOT/apps/web/dist" "$STAGE/site"
 mkdir "$STAGE/server"
 # the server, bundled: server.js and ai-helper.mjs (apps/server/build.ts)
-npm run build -w @ewport/server >/dev/null
+npm run build -w @presenter/server >/dev/null
 cp "$ROOT"/apps/server/dist/* "$STAGE/server/"
 printf '{ "type": "module", "private": true }\n' > "$STAGE/server/package.json"
 cp "$ROOT/deploy/presenter-ai.service" "$STAGE/"

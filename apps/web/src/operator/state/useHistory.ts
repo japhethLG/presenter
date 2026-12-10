@@ -10,7 +10,7 @@ import {
   type ScheduleItem,
   type SlideContent,
   type Song,
-} from "@ewport/core";
+} from "@presenter/core";
 import { get, getAll, putAll, removeAll, type SavedSchedule } from "../../shared/data/store.ts";
 import type { LiveTabs } from "./useLiveTabs.ts";
 

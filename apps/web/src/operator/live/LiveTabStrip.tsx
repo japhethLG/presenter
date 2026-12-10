@@ -1,5 +1,5 @@
 import { BookOpen, MonitorPlay, ImageIcon, Music, Presentation, Type, X } from "lucide-react";
-import { LIVE_TAB_TITLES, liveTabs, type LiveTab } from "@ewport/core";
+import { LIVE_TAB_TITLES, liveTabs, type LiveTab } from "@presenter/core";
 import { BG_CLEAR, Button, cn, IconButton } from "../../shared/ui/index.ts";
 import { useOperatorContext } from "../state/OperatorContext.tsx";
 

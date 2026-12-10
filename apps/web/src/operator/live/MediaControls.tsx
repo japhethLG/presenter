@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Pause, RotateCcw, Volume2, VolumeX, Play } from "lucide-react";
-import { embedOf } from "@ewport/core";
+import { embedOf } from "@presenter/core";
 import { clock, followedAt } from "../../shared/slides/MediaPlayback.ts";
 import { cn, IconButton, Input } from "../../shared/ui/index.ts";
 import { MONITOR_SEP, MONITOR_TOOL, MONITOR_TOOLBAR } from "./PageControls.tsx";

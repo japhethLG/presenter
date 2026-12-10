@@ -2,7 +2,7 @@
 // background) on a transparent page, at a given stage size and font, so it
 // can be compared with EasyWorship's own text renders. Not linked from the app.
 
-import type { SlideContent, Theme } from "@ewport/core";
+import type { SlideContent, Theme } from "@presenter/core";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { SlideText, Stage, type StageSize } from "../shared/slides/SlideView.tsx";

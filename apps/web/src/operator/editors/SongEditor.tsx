@@ -8,7 +8,7 @@ import {
   type Song,
   type SongLink,
   type Theme,
-} from "@ewport/core";
+} from "@presenter/core";
 import { SlideView } from "../../shared/slides/SlideView.tsx";
 import {
   Button,

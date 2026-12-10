@@ -7,7 +7,7 @@ import {
   type SlideContent,
   type TextBox,
   type Theme,
-} from "@ewport/core";
+} from "@presenter/core";
 import {
   createContext,
   type ReactNode,

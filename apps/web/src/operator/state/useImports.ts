@@ -9,7 +9,7 @@ import {
   readZefania,
   type DocSong,
   type EwImport,
-} from "@ewport/core";
+} from "@presenter/core";
 import { sqlJs } from "../../shared/platform/platform.ts";
 import { getAll, putAll, putFile } from "../../shared/data/store.ts";
 import { getFile } from "../../shared/data/sync.ts";

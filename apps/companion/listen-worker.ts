@@ -6,7 +6,7 @@
 //   each was said (the page cuts the pieces and reads early, as it would itself);
 // - a streaming transducer (Nemotron): takes the sound as it comes, a tenth of
 //   a second at a time, and answers what was heard of the sentence going on.
-// The code that reads them is the web app's own (@ewport/listen: speech.ts, transducer.ts).
+// The code that reads them is the web app's own (@presenter/listen: speech.ts, transducer.ts).
 //
 // Messages (from listen.ts), each with an id, answered with it: WorkerRequest,
 // WorkerAnswer.
@@ -19,7 +19,7 @@ import {
   Transducer,
   type TransducerConfig,
   type Word,
-} from "@ewport/listen";
+} from "@presenter/listen";
 import type { InferenceSession } from "onnxruntime-node";
 import ort from "onnxruntime-node";
 

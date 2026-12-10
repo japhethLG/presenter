@@ -1,7 +1,7 @@
-import type { SlideContent, Theme } from "@ewport/core";
+import type { SlideContent, Theme } from "@presenter/core";
 import { useEffect, useRef, useState } from "react";
 import { SlideView } from "../shared/slides/SlideView.tsx";
-import type { RemoteState } from "@ewport/protocol";
+import type { RemoteState } from "@presenter/protocol";
 import { cn } from "./ui/cn.ts";
 
 function useWidth<T extends HTMLElement>() {

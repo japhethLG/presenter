@@ -1,6 +1,6 @@
 // The songs page's data: the songs the server publishes for the page (api/public/songs), and the
 // last of them fetched, kept on the phone so the page opens offline too.
-import type { SongLink, SongSection } from "@ewport/core";
+import type { SongLink, SongSection } from "@presenter/core";
 
 export interface PageSong {
   id: string;

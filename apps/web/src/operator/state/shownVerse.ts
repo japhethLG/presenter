@@ -3,7 +3,7 @@
 // have typed in, so the verse before or after is a click away there. Only a
 // scripture item; the tab takes it only if its Bible is in the library and
 // the passage is one that Bible has (library/Scripture.tsx).
-import type { ScheduleItem } from "@ewport/core";
+import type { ScheduleItem } from "@presenter/core";
 
 export interface ShownVerse {
   bibleId: string;

@@ -1,7 +1,7 @@
 // Listening for verses: what was heard, as verses to preview.
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import { passageRef } from "@ewport/core";
+import { passageRef } from "@presenter/core";
 import { type AutopilotState, heardItem } from "./useAutopilot.ts";
 import { shownVerse } from "../state/shownVerse.ts";
 import { Button, cn, IconButton } from "../../shared/ui/index.ts";
@@ -27,7 +27,7 @@ export function HeardStrip({
   listening,
   autopilot,
 }: {
-  listening: Listening & { bible?: import("@ewport/core").EwBible };
+  listening: Listening & { bible?: import("@presenter/core").EwBible };
   autopilot: AutopilotState;
 }) {
   const op = useOperatorContext();

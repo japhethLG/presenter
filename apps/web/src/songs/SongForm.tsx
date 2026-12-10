@@ -1,5 +1,11 @@
 // Adding a song (/songs/new) or editing one (/songs/<song>/edit), signed in.
-import { cleanLinks, type Song, type SongLink, sectionsToText, textToSections } from "@ewport/core";
+import {
+  cleanLinks,
+  type Song,
+  type SongLink,
+  sectionsToText,
+  textToSections,
+} from "@presenter/core";
 import { useEffect, useState } from "react";
 import { getRecord, sendSong } from "../shared/data/sync.ts";
 import type { SongsPage } from "./data.ts";

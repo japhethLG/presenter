@@ -14,7 +14,7 @@ import {
   type Presentation,
   type Song,
   type Theme,
-} from "@ewport/core";
+} from "@presenter/core";
 import { sqlJs } from "../../shared/platform/platform.ts";
 import {
   docs,

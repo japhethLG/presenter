@@ -9,7 +9,7 @@ import {
   newTheme,
   themesOf,
   type ScheduleItem,
-} from "@ewport/core";
+} from "@presenter/core";
 import { useAutopilot } from "./listening/useAutopilot.ts";
 import { MediaPlaybackContext } from "../shared/slides/MediaPlayback.ts";
 import { useRemoteHost } from "./remote/useRemoteHost.ts";

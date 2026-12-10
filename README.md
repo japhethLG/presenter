@@ -1,4 +1,4 @@
-# EasyWorship port
+# Presenter
 
 A worship presentation app with EasyWorship 8's core features: songs,
 scripture, media, a service schedule, and preview, live and output screens.

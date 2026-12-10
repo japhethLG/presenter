@@ -30,7 +30,7 @@ import {
   type Song,
   searchText,
   VerseSearch,
-} from "@ewport/core";
+} from "@presenter/core";
 import {
   type FromRemote,
   PROTOCOL,
@@ -40,7 +40,7 @@ import {
   type RemoteSlides,
   type RemoteState,
   type ToRemote,
-} from "@ewport/protocol";
+} from "@presenter/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   device,

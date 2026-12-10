@@ -1,4 +1,4 @@
-import type { NewScheduleItem } from "@ewport/core";
+import type { NewScheduleItem } from "@presenter/core";
 
 // What can be dragged onto the schedule: one of its own items (to reorder),
 // a library item (to add), or a theme (to apply to the item it is dropped on).

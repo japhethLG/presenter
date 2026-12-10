@@ -7,7 +7,7 @@ import {
   type SlideContent,
   type Theme,
   type Transition,
-} from "@ewport/core";
+} from "@presenter/core";
 import type { OutputMode } from "../../shared/platform/platform.ts";
 import { PageViewContext, SlideView, STAGE_W } from "../../shared/slides/SlideView.tsx";
 import { TransitionStage } from "../../shared/slides/TransitionStage.tsx";

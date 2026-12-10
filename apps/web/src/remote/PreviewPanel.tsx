@@ -1,5 +1,5 @@
 import { Play } from "lucide-react";
-import type { RemoteState } from "@ewport/protocol";
+import type { RemoteState } from "@presenter/protocol";
 import { type Run, ICON } from "./parts.ts";
 import { useSlides } from "./slides.ts";
 import { Monitor } from "./Monitor.tsx";

@@ -1,4 +1,4 @@
-import { forSlideshow, type SlideSteps, slideshowSteps } from "@ewport/core";
+import { forSlideshow, type SlideSteps, slideshowSteps } from "@presenter/core";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { OfficeReply, OfficeRequest, ShowState } from "../office/main.ts";
 import { device, get, localFile } from "../shared/data/store.ts";

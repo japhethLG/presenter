@@ -27,8 +27,8 @@ import {
   knownCopies,
   passing,
   stopProcess,
-} from "@ewport/electron-common";
-import { updateSettled } from "@ewport/electron-common";
+} from "@presenter/electron-common";
+import { updateSettled } from "@presenter/electron-common";
 
 /** What the companion says of itself on its port (/status), as far as this app reads it. */
 export interface CompanionStatus {

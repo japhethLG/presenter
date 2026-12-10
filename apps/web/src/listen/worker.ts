@@ -14,9 +14,9 @@
 //   its cost grows with the sound read.
 // - A streaming transducer (NVIDIA's Nemotron, transducer.ts): the sound as it
 //   comes, a tenth of a second at a time, nothing read twice.
-import type { CompanionAsk, ListenReply, WorkerRequest } from "@ewport/listen";
-import { EarlyReading, heldBack, type Piece, Pieces, RATE, type Word } from "@ewport/listen";
-import type { Heard } from "@ewport/listen";
+import type { CompanionAsk, ListenReply, WorkerRequest } from "@presenter/listen";
+import { EarlyReading, heldBack, type Piece, Pieces, RATE, type Word } from "@presenter/listen";
+import type { Heard } from "@presenter/listen";
 
 const reply = (message: ListenReply, transfer: Transferable[] = []) =>
   postMessage(message, { transfer });

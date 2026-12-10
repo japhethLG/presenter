@@ -17,9 +17,9 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 // shared with the web version; in the packaged app it sits next to this file
-import type { ScreenInfo, WindowKind } from "@ewport/core/screens";
-import { placeWindow, realScreens } from "@ewport/core/screens";
-import type { ReadyUpdate } from "@ewport/electron-common";
+import type { ScreenInfo, WindowKind } from "@presenter/core/screens";
+import { placeWindow, realScreens } from "@presenter/core/screens";
+import type { ReadyUpdate } from "@presenter/electron-common";
 import {
   COMPANION_ID,
   COMPANION_NAME,
@@ -28,7 +28,7 @@ import {
   oldCompanion,
   passing,
   stopProcess,
-} from "@ewport/electron-common";
+} from "@presenter/electron-common";
 import type { Display, MediaAccessPermissionRequest } from "electron";
 import {
   app,

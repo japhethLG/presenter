@@ -12,7 +12,7 @@ import {
   type SlideContent,
   type TemplateStyle,
   type Theme,
-} from "@ewport/core";
+} from "@presenter/core";
 import { SlideView } from "../../shared/slides/SlideView.tsx";
 import { templateByAi } from "../../shared/data/sync.ts";
 import {

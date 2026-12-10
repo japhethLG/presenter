@@ -1,7 +1,7 @@
 import { Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { clock, followedAt } from "../shared/slides/MediaPlayback.ts";
-import type { RemoteState } from "@ewport/protocol";
+import type { RemoteState } from "@presenter/protocol";
 import { type Run, ICON } from "./parts.ts";
 import { Button } from "./ui/Button.tsx";
 import { Input } from "./ui/Field.tsx";

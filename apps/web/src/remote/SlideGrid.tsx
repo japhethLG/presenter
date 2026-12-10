@@ -1,4 +1,4 @@
-import type { SlideContent, Theme } from "@ewport/core";
+import type { SlideContent, Theme } from "@presenter/core";
 import { useEffect, useRef } from "react";
 import { ThumbFrame } from "./Monitor.tsx";
 import { Button } from "./ui/Button.tsx";

@@ -13,7 +13,7 @@ import {
   type ScheduleItem,
   type SlideContent,
   type Theme,
-} from "@ewport/core";
+} from "@presenter/core";
 import type { Settings } from "../../shared/data/store.ts";
 import type { Library } from "./useLibrary.ts";
 import type { LiveTabs } from "./useLiveTabs.ts";

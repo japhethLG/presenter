@@ -10,7 +10,7 @@ import {
   type NewScheduleItem,
   type Schedule,
   type ScheduleItem,
-} from "@ewport/core";
+} from "@presenter/core";
 import { sqlJs } from "../../shared/platform/platform.ts";
 import {
   device,

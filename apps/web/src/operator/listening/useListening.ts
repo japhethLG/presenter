@@ -15,7 +15,7 @@ import {
   VerseIndex,
   type EwBible,
   type HeardContext,
-} from "@ewport/core";
+} from "@presenter/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CompanionConnection,
@@ -34,7 +34,7 @@ import {
   type ListenRequest,
   MODELS,
   partsOf,
-} from "@ewport/listen";
+} from "@presenter/listen";
 import { desktop } from "../../shared/platform/platform.ts";
 import { device, saveDevice } from "../../shared/data/store.ts";
 

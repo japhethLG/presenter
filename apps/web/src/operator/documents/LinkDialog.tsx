@@ -3,7 +3,7 @@
 // and played on the output by the site's own player.
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import { cleanUrl, embedOf, embedSlide, isMediaFileLink } from "@ewport/core";
+import { cleanUrl, embedOf, embedSlide, isMediaFileLink } from "@presenter/core";
 import { SlideView } from "../../shared/slides/SlideView.tsx";
 import { linkInfo } from "../../shared/data/sync.ts";
 import {

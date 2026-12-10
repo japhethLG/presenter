@@ -6,7 +6,7 @@ import {
   regroupLive,
   type LiveTabsState,
   type ScheduleItem,
-} from "@ewport/core";
+} from "@presenter/core";
 import type { OutputMode } from "../../shared/platform/platform.ts";
 import type { Settings } from "../../shared/data/store.ts";
 

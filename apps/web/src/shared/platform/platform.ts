@@ -1,6 +1,6 @@
 import initSqlJs, { type SqlJsStatic } from "sql.js";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
-import type { PageView, SlideContent, Theme, Transition } from "@ewport/core";
+import type { PageView, SlideContent, Theme, Transition } from "@presenter/core";
 import { get } from "../data/store.ts";
 import { getFile } from "../data/sync.ts";
 
@@ -8,8 +8,8 @@ import { getFile } from "../data/sync.ts";
 let sql: Promise<SqlJsStatic> | undefined;
 export const sqlJs = () => (sql ??= initSqlJs({ locateFile: () => wasmUrl }));
 
-export type { OutputMode } from "@ewport/protocol";
-import type { OutputMode } from "@ewport/protocol";
+export type { OutputMode } from "@presenter/protocol";
+import type { OutputMode } from "@presenter/protocol";
 
 export interface LiveState {
   slide: SlideContent | null;

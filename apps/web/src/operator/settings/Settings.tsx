@@ -19,7 +19,7 @@ import {
   type LiveTabGrouping,
   type ScreenInfo,
   type WindowKind,
-} from "@ewport/core";
+} from "@presenter/core";
 import { desktop } from "../../shared/platform/platform.ts";
 import { canPlace, getScreens, type Screens } from "../../shared/platform/screens.ts";
 import { device, saveDevice, type DeviceSettings } from "../../shared/data/store.ts";
@@ -56,7 +56,7 @@ import {
 } from "./classes.ts";
 import { canCheckForUpdates, UpdatesSettings } from "./Updates.tsx";
 import { type Status, verdicts } from "../../listen/check.ts";
-import { CHOICES, type ListenModel, modelBytes, partsOf } from "@ewport/listen";
+import { CHOICES, type ListenModel, modelBytes, partsOf } from "@presenter/listen";
 import { companionStatus } from "../../shared/platform/companion.ts";
 import { type Listening, listenChoice, measuredPace } from "../listening/useListening.ts";
 

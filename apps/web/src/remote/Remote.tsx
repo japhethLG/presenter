@@ -14,7 +14,7 @@
 import { BookOpen, Eye, ListMusic, type LucideIcon, MonitorPlay } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Connection, RemoteClient } from "./client.ts";
-import type { RemoteItem, RemoteState } from "@ewport/protocol";
+import type { RemoteItem, RemoteState } from "@presenter/protocol";
 import { keepSlides } from "./slides.ts";
 import { type Run, ICON } from "./parts.ts";
 import { PairScreen } from "./PairScreen.tsx";

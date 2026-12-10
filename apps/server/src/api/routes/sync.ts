@@ -1,4 +1,4 @@
-import { isStoreName } from "@ewport/protocol";
+import { isStoreName } from "@presenter/protocol";
 import { HttpError, readJson, sendJson } from "../../http.ts";
 import type { Handler } from "../context.ts";
 

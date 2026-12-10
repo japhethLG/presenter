@@ -2,7 +2,7 @@
 // for a theme's background and for the logo.
 import { useRef, useState } from "react";
 import { Upload } from "lucide-react";
-import { mediaSlide } from "@ewport/core";
+import { mediaSlide } from "@presenter/core";
 import { SlideView } from "../../shared/slides/SlideView.tsx";
 import { BG_CLEAR, Button, cn, ICON, Input } from "../../shared/ui/index.ts";
 

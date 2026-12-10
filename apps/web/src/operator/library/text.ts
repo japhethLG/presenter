@@ -1,4 +1,4 @@
-import type { Song } from "@ewport/core";
+import type { Song } from "@presenter/core";
 
 /** Text as search compares it: lower case, without punctuation ("holy holy" finds "Holy, Holy, Holy"). */
 export const plain = (s: string) =>

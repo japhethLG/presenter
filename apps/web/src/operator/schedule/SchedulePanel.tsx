@@ -16,7 +16,7 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import { isKnownItem, type ScheduleItem } from "@ewport/core";
+import { isKnownItem, type ScheduleItem } from "@presenter/core";
 import { HistorySection } from "../history/History.tsx";
 import { accepts, startDrag } from "../state/drag.ts";
 import {

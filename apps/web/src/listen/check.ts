@@ -5,7 +5,7 @@
 // once in the companion, and each model's cost is scaled from what it costs on
 // an Apple M4 (packages/listen/models.json `m4`). Speed seen while listening, when
 // there is some, counts over the estimate.
-import { type ListenModel, partsOf } from "@ewport/listen";
+import { type ListenModel, partsOf } from "@presenter/listen";
 
 export interface Machine {
   /** Memory, in GB (the companion's word for it). */

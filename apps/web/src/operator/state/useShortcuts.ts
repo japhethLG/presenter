@@ -1,6 +1,6 @@
 // Live's keyboard shortcuts (layout/Shortcuts.tsx lists them).
 import { useEffect, useRef } from "react";
-import { liveTabs, type LiveTab, type ScheduleItem } from "@ewport/core";
+import { liveTabs, type LiveTab, type ScheduleItem } from "@presenter/core";
 import type { OutputMode } from "../../shared/platform/platform.ts";
 import type { Settings } from "../../shared/data/store.ts";
 import type { Dialogs } from "./useDialogs.ts";

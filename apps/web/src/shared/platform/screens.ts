@@ -2,7 +2,7 @@
 // desktop app, from the Window Management API in Chrome and Edge (after the
 // operator allows it), and unknown elsewhere (those windows then open on the
 // operator's screen, to be dragged across).
-import { placeWindow, realScreens, type ScreenInfo, type WindowKind } from "@ewport/core";
+import { placeWindow, realScreens, type ScreenInfo, type WindowKind } from "@presenter/core";
 import { desktop } from "./platform.ts";
 import { device } from "../data/store.ts";
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { companionLacks, judge, type Machine, verdicts } from "./check.ts";
-import { BOTH, CHOICES, MODELS } from "@ewport/listen";
+import { BOTH, CHOICES, MODELS } from "@presenter/listen";
 
 const model = (id: string) => CHOICES.find((m) => m.id === id)!;
 const none = () => undefined;

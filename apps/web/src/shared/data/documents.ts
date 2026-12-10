@@ -2,7 +2,7 @@
 // core/document.ts, and documents drawn as pages: a PDF with pdf.js, a Word or
 // PowerPoint file first made a PDF by LibreOffice (src/office/main.ts). The
 // readers are loaded only when a document is imported.
-import type { DocParagraph } from "@ewport/core";
+import type { DocParagraph } from "@presenter/core";
 import type { OfficeReply, OfficeRequest } from "../../office/main.ts";
 
 /** A .docx as paragraphs: headings, lines all in bold, text, and table cells, with line breaks inside a paragraph as "\n". */

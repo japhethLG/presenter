@@ -15,7 +15,7 @@ import {
   type PageView,
   type ScheduleItem,
   type SlideContent,
-} from "@ewport/core";
+} from "@presenter/core";
 import {
   desktop,
   outputBus,

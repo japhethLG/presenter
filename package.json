@@ -1,5 +1,5 @@
 {
-  "name": "easyworship-port",
+  "name": "presenter",
   "private": true,
   "version": "0.29.0",
   "type": "module",
@@ -8,8 +8,8 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w @ewport/web",
-    "build": "npm run build -w @ewport/web",
+    "dev": "npm run dev -w @presenter/web",
+    "build": "npm run build -w @presenter/web",
     "test": "vitest run",
     "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/protocol --noEmit && tsc -p packages/listen --noEmit && tsc -p packages/electron-common --noEmit && tsc -p apps/web --noEmit && tsc -p apps/server --noEmit && tsc -p apps/desktop --noEmit && tsc -p apps/companion --noEmit",
     "e2e": "npm run build && node tools/dev/office-files.mjs > /dev/null && node tools/dev/listen-files.mjs all > /dev/null && node tools/e2e/web.mjs && node tools/e2e/layout.mjs && node tools/e2e/desktop.mjs && node tools/e2e/companion.mjs && node tools/e2e/render.mjs",
@@ -18,8 +18,8 @@
     "format": "biome format --write .",
     "format:check": "biome format .",
     "release": "node tools/release/package-desktop.mjs && E2E_APP=\"release/apps.noindex/Presenter-darwin-arm64/Presenter.app\" node tools/e2e/desktop.mjs && E2E_COMPANION_APP=\"release/apps.noindex/Presenter Companion-darwin-arm64/Presenter Companion.app\" node tools/e2e/companion.mjs && E2E_COMPANION_APP=\"release/apps.noindex/Presenter Companion-darwin-arm64/Presenter Companion.app\" E2E_APP=\"release/apps.noindex/Presenter-darwin-arm64/Presenter.app\" node tools/e2e/update.mjs",
-    "desktop": "npm start -w @ewport/desktop",
-    "companion": "npm start -w @ewport/companion",
+    "desktop": "npm start -w @presenter/desktop",
+    "companion": "npm start -w @presenter/companion",
     "server": "DATA_DIR=apps/server/data PORT=8790 node --disable-warning=ExperimentalWarning apps/server/src/main.ts",
     "release:all": "node tools/release/package-desktop.mjs darwin-arm64 darwin-x64 win32-x64 && E2E_APP=\"release/apps.noindex/Presenter-darwin-arm64/Presenter.app\" node tools/e2e/desktop.mjs && E2E_COMPANION_APP=\"release/apps.noindex/Presenter Companion-darwin-arm64/Presenter Companion.app\" node tools/e2e/companion.mjs && E2E_COMPANION_APP=\"release/apps.noindex/Presenter Companion-darwin-arm64/Presenter Companion.app\" E2E_APP=\"release/apps.noindex/Presenter-darwin-arm64/Presenter.app\" node tools/e2e/update.mjs",
     "set-version": "npm version --workspaces --include-workspace-root --no-git-tag-version --allow-same-version"

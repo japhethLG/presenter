@@ -21,7 +21,7 @@ import {
   type LeftOutWhy,
   type NewScheduleItem,
   type SlideKind,
-} from "@ewport/core";
+} from "@presenter/core";
 import { SlideView } from "../../shared/slides/SlideView.tsx";
 import { slidesByAi } from "../../shared/data/sync.ts";
 import {

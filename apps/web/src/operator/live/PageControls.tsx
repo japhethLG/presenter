@@ -6,7 +6,7 @@ import {
   wholePageZoom,
   zoomPage,
   type PageView,
-} from "@ewport/core";
+} from "@presenter/core";
 import { cn, IconButton } from "../../shared/ui/index.ts";
 
 /**

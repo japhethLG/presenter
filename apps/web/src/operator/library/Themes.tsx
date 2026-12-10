@@ -6,7 +6,7 @@ import {
   templateSlide,
   themesOf,
   type Theme,
-} from "@ewport/core";
+} from "@presenter/core";
 import { SlideView } from "../../shared/slides/SlideView.tsx";
 import { startDrag } from "../state/drag.ts";
 import {

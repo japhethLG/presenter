@@ -11,7 +11,7 @@ import {
   parsePassage,
   type BibleBook,
   type EwBible,
-} from "@ewport/core";
+} from "@presenter/core";
 import { lastShownVerse, onShownVerse, type ShownVerse, typedVerse } from "../state/shownVerse.ts";
 import {
   BG_CLEAR,

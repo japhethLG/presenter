@@ -6,7 +6,7 @@
 // twenty… twenty-eight, verse fourteen"), keeps each verse on the output a
 // while before the next, and leaves a song or presentation on the output alone
 // unless told otherwise.
-import type { Passage, Suggestion } from "@ewport/core";
+import type { Passage, Suggestion } from "@presenter/core";
 
 export interface Autopilot {
   on: boolean;

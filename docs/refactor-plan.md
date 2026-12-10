@@ -10,7 +10,7 @@ before.
 | Phase | Result |
 |---|---|
 | 1. Checks | The whole repo is formatted at 100 columns, in one commit listed in `.git-blame-ignore-revs`. Biome's linter is on, with each exception explained in `biome.jsonc`. Every package is strict TypeScript, checked by `npm run typecheck`. All packages share one version, set with `npm run set-version`. |
-| 2. Shared packages | `@ewport/protocol` holds the store names and the remote's messages. `@ewport/listen` holds speech decoding and the model catalogue. `@ewport/electron-common` holds housekeeping and updates. The companion no longer reaches into `apps/web`, and the desktop app no longer symlinks files. The Electron apps are bundled when packaged, and the server is bundled for deploy, so there are no hand-kept file lists. |
+| 2. Shared packages | `@presenter/protocol` holds the store names and the remote's messages. `@presenter/listen` holds speech decoding and the model catalogue. `@presenter/electron-common` holds housekeeping and updates. The companion no longer reaches into `apps/web`, and the desktop app no longer symlinks files. The Electron apps are bundled when packaged, and the server is bundled for deploy, so there are no hand-kept file lists. |
 | 3. Server | Modules under `apps/server/src`, with a route table, typed queries and typed tests. |
 | 4. Web app | `shared/` (data, platform, slides, ui, styles) and feature folders under `operator/`. `useOperator` (2,400 lines) is now 21 hooks behind `useOperatorContext()`. |
 | 5. Styles | Tailwind 4, on the design system's own tokens, with a component library in `shared/ui` (docs/styling.md). No hand-written component CSS is left. |

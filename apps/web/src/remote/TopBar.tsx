@@ -1,4 +1,4 @@
-import type { RemoteState } from "@ewport/protocol";
+import type { RemoteState } from "@presenter/protocol";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Globe, type LucideIcon, Megaphone, Presentation, Wifi, WifiOff } from "lucide-react";
 import { found } from "./Computers.tsx";

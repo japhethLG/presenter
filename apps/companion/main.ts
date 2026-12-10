@@ -28,10 +28,10 @@ import {
   oldCompanion,
   passing,
   stopProcess,
-} from "@ewport/electron-common";
+} from "@presenter/electron-common";
 import { createPowerPoint } from "./powerpoint.ts";
-import type { CheckAnswer, ReadyUpdate } from "@ewport/electron-common";
-import { createUpdater, UPDATE_URL } from "@ewport/electron-common";
+import type { CheckAnswer, ReadyUpdate } from "@presenter/electron-common";
+import { createUpdater, UPDATE_URL } from "@presenter/electron-common";
 
 // PRESENTER_TEST=1 (the e2e tests): no menu bar icon, no login item, nothing of the system's touched.
 const testing = process.env.PRESENTER_TEST === "1";

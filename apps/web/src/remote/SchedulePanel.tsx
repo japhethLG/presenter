@@ -1,4 +1,4 @@
-import type { RemoteItem, RemoteState } from "@ewport/protocol";
+import type { RemoteItem, RemoteState } from "@presenter/protocol";
 import type { Run } from "./parts.ts";
 import { ItemRow, typeIcon } from "./ItemRow.tsx";
 import { Badge } from "./ui/Badge.tsx";

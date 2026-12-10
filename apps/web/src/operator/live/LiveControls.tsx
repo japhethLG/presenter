@@ -1,6 +1,6 @@
 // Live controls: stepping, Black/Clear/Logo, the transition.
 import { ChevronLeft, ChevronRight, Undo2, X } from "lucide-react";
-import { TRANSITIONS, type TransitionKind } from "@ewport/core";
+import { TRANSITIONS, type TransitionKind } from "@presenter/core";
 import type { OutputMode } from "../../shared/platform/platform.ts";
 import { Button, IconButton, Input, Kbd, Select, Spacer } from "../../shared/ui/index.ts";
 import { useOperatorContext } from "../state/OperatorContext.tsx";

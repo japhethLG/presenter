@@ -1,17 +1,17 @@
 {
-  "name": "@ewport/desktop",
+  "name": "@presenter/desktop",
   "version": "0.29.0",
   "private": true,
   "type": "module",
   "main": "main.ts",
   "scripts": {
-    "start": "npm run build -w @ewport/web && env -u ELECTRON_RUN_AS_NODE electron ."
+    "start": "npm run build -w @presenter/web && env -u ELECTRON_RUN_AS_NODE electron ."
   },
   "devDependencies": {
     "electron": "^45.0.0"
   },
   "dependencies": {
-    "@ewport/core": "*",
-    "@ewport/electron-common": "*"
+    "@presenter/core": "*",
+    "@presenter/electron-common": "*"
   }
 }

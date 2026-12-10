@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
-import listen from "@ewport/listen/models.json" with { type: "json" };
+import listen from "@presenter/listen/models.json" with { type: "json" };
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";

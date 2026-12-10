@@ -1,6 +1,6 @@
 // The library's files: their types, how a batch of them is stored, and which ones a presentation
 // uses.
-import type { Presentation } from "@ewport/core";
+import type { Presentation } from "@presenter/core";
 import { putFile, type StoredMedia } from "../../shared/data/store.ts";
 
 const MIME: Record<string, string> = {
